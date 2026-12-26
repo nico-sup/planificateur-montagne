@@ -2,20 +2,26 @@
 // Règle : une donnée absente ne vaut jamais « favorable », et on quitte les hauteurs une heure avant le premier risque.
 import { jourDe } from './calendrier.js';
 import { cumul } from './geo.js';
+import { duréeJour } from './saison.js';
 import { fermeLe } from './toit.js';
 export const PAUSES = 1.2, MARGE = 1, JOURS = 7;
 const JOUR = 864e5, HORAIRES = { weather_code: 'code', temperature_2m: 't', precipitation: 'pluie', precipitation_probability: 'prob', cape: 'cape', wind_gusts_10m: 'raf', freezing_level_height: 'iso', snowfall: 'neige', visibility: 'vis' };
 export const VERDICTS = [{ nom: 'Favorable', signe: '✓' }, { nom: 'À adapter', signe: '!' }, { nom: 'Déconseillé', signe: '×' }];
-export const heure = h => { const m = Math.round(h * 4) * 15, x = Math.floor(m / 60), r = m % 60; return `${x}\u00a0h${r ? `\u00a0${String(r).padStart(2, '0')}` : ''}`; };
+export const heure = h => { const m = Math.round(h * 4) * 15, x = Math.floor(m / 60) % 24, r = m % 60; return `${x}\u00a0h${r ? `\u00a0${String(r).padStart(2, '0')}` : ''}`; };
 export const fiabiliteJour = j => (j <= 1 ? 'fiable' : j <= 3 ? 'assez fiable' : 'tendance, à relire');
 export const pointHaut = e => e.coords.reduce((a, c) => (c[2] > a[2] ? c : a));
-const hm = s => { const [h, m] = s.slice(11, 16).split(':'); return +h + +m / 60; };
+// Lever et coucher en heures depuis minuit du jour. Coucher après minuit (Islande en juin) : 24,2. Soleil de minuit : 0 et 24. Nuit polaire : 12 et 12.
+export function soleil(jour, lever, coucher, lat) {
+  const h = s => { const v = typeof s === 'string' ? (Date.parse(`${s.slice(0, 16)}Z`) - Date.parse(jour)) / 36e5 : NaN; return v > -6 && v < 30 ? v : NaN; }, a = h(lever), d = duréeJour(jour, lat); let b = h(coucher); if (b < a && b + 24 < 30) b += 24;
+  if (d >= 24 || d <= 0 || !(b - a > .2) || Math.abs(b - a - d) > 3) return d >= 23.9 ? [0, 24] : d <= .1 ? [12, 12] : Number.isFinite(a) && b - a > .2 ? [a, b] : [12.5 - d / 2, 12.5 + d / 2]; // service muet ou incohérent : durée du jour calculée ici
+  return [a, b];
+}
 // Une seule demande pour toutes les étapes utiles.
 export async function lirePrevisions(etapes, premier = 0) {
   const l = etapes.slice(premier, premier + JOURS).map(pointHaut), u = new URL('https://api.open-meteo.com/v1/forecast'); u.search = new URLSearchParams({ latitude: l.map(c => c[1].toFixed(3)).join(), longitude: l.map(c => c[0].toFixed(3)).join(), elevation: l.map(c => Math.round(c[2])).join(), hourly: Object.keys(HORAIRES).join(), daily: 'sunrise,sunset', forecast_days: JOURS, timezone: 'auto' });
   const r = await fetch(u, { signal: AbortSignal.timeout(20000) }).catch(() => { throw new Error('Pas de réseau, ou le service météo ne répond pas.'); }); if (r.status === 429) throw new Error('Le quota météo gratuit du jour est atteint sur cette connexion.'); if (!r.ok) throw new Error('Le service météo ne répond pas. Réessaie dans un moment.');
   const j = await r.json(), p = Array.isArray(j) ? j : [j]; if (p.length !== l.length || p.some(x => !x.hourly?.time?.length)) throw new Error('Prévision incomplète. Réessaie dans un moment.');
-  return { lu: Date.now(), premier, debut: p[0].hourly.time[0].slice(0, 10), decalage: p[0].utc_offset_seconds || 0, points: p.map((x, i) => ({ z: Math.round(l[i][2]), lever: x.daily.sunrise.map(hm), coucher: x.daily.sunset.map(hm), ...Object.fromEntries(Object.entries(HORAIRES).map(([k, v]) => [v, x.hourly[k] || []])) })) };
+  return { lu: Date.now(), premier, debut: p[0].hourly.time[0].slice(0, 10), decalage: p[0].utc_offset_seconds || 0, points: p.map((x, i) => { const s = Array.from({ length: JOURS }, (_, k) => soleil(new Date(Date.parse(p[0].hourly.time[0].slice(0, 10)) + k * JOUR).toISOString().slice(0, 10), x.daily?.sunrise?.[k], x.daily?.sunset?.[k], l[i][1])); return { z: Math.round(l[i][2]), lever: s.map(v => v[0]), coucher: s.map(v => v[1]), ...Object.fromEntries(Object.entries(HORAIRES).map(([k, v]) => [v, x.hourly[k] || []])) }; }) };
 }
 // Jour et heure qu'il est là-bas : 0 = premier jour de la prévision.
 export function maintenant(m, t = Date.now()) { const d = new Date(t + m.decalage * 1000), jour = Math.round((Date.parse(d.toISOString().slice(0, 10)) - Date.parse(m.debut)) / JOUR); return { jour, h: d.getUTCHours() + d.getUTCMinutes() / 60 }; }
@@ -60,7 +66,7 @@ export function jugerJour(e, p, j, { hiver = false, tot = null } = {}) {
   if (froid != null && froid <= -27) monter(2, `${Math.round(froid)} °C ressentis là-haut : gelures en moins de 30 minutes`); else if (froid != null && froid <= -12) monter(1, `${Math.round(froid)} °C ressentis là-haut avec le vent : gants, bonnet et coupe-vent`);
   if (chaud >= 38) monter(2, `Environ ${Math.round(chaud)} °C en bas de l’étape : coup de chaleur possible`); else if (chaud >= 31) monter(1, `Environ ${Math.round(chaud)} °C en bas de l’étape : pars tôt, 3 litres d’eau par personne`);
   const sansTrace = (e.alertes || []).some(a => a.code === 'sanstrace'); if (brume >= 2) monter(sansTrace ? 2 : 1, sansTrace ? 'Brouillard là-haut, et un passage sans trace au sol : ne t’y engage pas' : 'Brouillard ou nuage bas là-haut : garde la trace GPX sous les yeux');
-  if (court && !regle) monter(1, `Journée trop longue pour la lumière : il fait nuit à ${heure(coucher)}`);
+  if (lever === coucher) monter(1, 'Nuit polaire : toute la marche se fait à la frontale'); else if (court && !regle) monter(1, `Journée trop longue pour la lumière : il fait nuit à ${heure(coucher)}`);
   const flou = plage(p, 'cape', j, 8, 18).length < 6 || plage(p, 'prob', j, 8, 18).length < 6; if (flou && !hiver && !verdict) monter(1, 'Risque d’orage non mesuré ce jour-là : relis la prévision plus tard');
   const manque = [raf == null && 'vent', !plage(p, 'pluie', j, depart, x.arrivee).length && 'pluie'].filter(Boolean); if (manque.length) monter(1, `Prévision incomplète (${manque.join(' et ')}) : relis-la plus tard`);
   if (hiver) monter(1, 'Avalanche non comprise dans ce jugement : lis le bulletin du jour avant de partir');

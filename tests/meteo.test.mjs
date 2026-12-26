@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { ageHeures, dateDe, departs, heure, indexDe, jugerJour, jugerSejour, lirePrevisions, maintenant, orage, orages, partieHaute, PAUSES, ressenti, solutions, tempsA } from '../src/meteo.js'; import { previsions } from './monde.mjs';
+import { ageHeures, dateDe, departs, heure, indexDe, jugerJour, soleil, jugerSejour, lirePrevisions, maintenant, orage, orages, partieHaute, PAUSES, ressenti, solutions, tempsA } from '../src/meteo.js'; import { previsions } from './monde.mjs';
 globalThis.fetch = async u => new Response(JSON.stringify(previsions(new URL(u).searchParams)));
 // Étape de 10 km : 6 km de montée jusqu'à 2 600 m, puis 4 km de descente. Le haut est entre le km 4,5 et le km 8.
 const pt = (km, z) => [6 + km / 78.8, 45, z], etape = (heures = 6) => ({ titre: 'A → B', km: 10, dplus: 1000, heures, max: 2600, coords: Array.from({ length: 101 }, (_, i) => pt(i / 10, i <= 60 ? 1600 + i / 60 * 1000 : 2600 - (i - 60) / 40 * 500)), points: [{ nom: 'Refuge A' }, { nom: 'Refuge B' }], alertes: [], sections: [{ km0: 0, km: 6, debut: 0, heures: heures * .7, points: [] }, { km0: 6, km: 4, debut: heures * .7, heures: heures * .3, points: [] }] });
@@ -42,4 +42,10 @@ test('orage : un refuge fermé ce jour-là n’est jamais proposé comme repli',
   const v = jugerJour(t.etapes[0], m.points[0], 1), jour = new Date(Date.parse(m.debut) + 864e5), mois = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], M = d => `${mois[(jour.getUTCMonth() + d) % 12]} 01-${mois[(jour.getUTCMonth() + d) % 12]} 28`;
   const avec = ouverture => solutions({ ...t, planB: t.planB.map(l => l.map(b => (b.type === 'refuge' ? { ...b, point: { ouverture } } : b))) }, 0, m, 1, v).some(x => x.type === 'refuge');
   assert.equal(avec(undefined), true); assert.equal(avec(M(6)), false); assert.equal(avec('24/7'), true); assert.equal(avec('sur demande'), true, 'écriture inconnue : on garde, avec le rappel d’appeler');
+});
+test('soleil de minuit, coucher après minuit, nuit polaire : l’heure de la nuit reste juste', () => {
+  assert.deepEqual(soleil('2027-08-10', '2027-08-10T06:30', '2027-08-10T20:45', 45), [6.5, 20.75]); const r = soleil('2027-06-20', '2027-06-20T02:55', '2027-06-21T00:03', 64.1); assert.ok(Math.abs(r[0] - 2.917) < .01 && Math.abs(r[1] - 24.05) < .01);
+  assert.ok(soleil('2027-06-20', '2027-06-20T02:55', '2027-06-20T00:03', 64.1)[1] > 24, 'même si le service donne la date du jour'); for (const x of ['2027-06-20T00:00', '1970-01-01T00:00', null, undefined]) { assert.deepEqual(soleil('2027-06-20', x, x, 68), [0, 24]); assert.deepEqual(soleil('2026-12-26', x, x, 69.6), [12, 12]); }
+  const s = soleil('2027-08-10', null, null, 45); assert.ok(s[0] > 4 && s[0] < 7 && s[1] > 18 && s[1] < 21);
+  const p = { ...m.points[0], lever: Array(7).fill(0), coucher: Array(7).fill(24) }, v = jugerJour(t.etapes[0], p, 0), q = jugerJour(t.etapes[0], { ...p, lever: Array(7).fill(12), coucher: Array(7).fill(12) }, 0); assert.ok(!/nuit/i.test(v.motifs.join()), v.motifs.join()); assert.match(q.motifs.join(), /Nuit polaire/); assert.ok(q.verdict >= 1);
 });
