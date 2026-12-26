@@ -1,0 +1,1 @@
+{"name":"Altisente","short_name":"Altisente","description":"Des séjours en montagne qui restent là-haut.","lang":"fr","start_url":"./","scope":"./","display":"standalone","background_color":"#f4f6fd","theme_color":"#ff7a4d","icons":[{"src":"icone-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"icone.svg","sizes":"any","type":"image/svg+xml"}]}

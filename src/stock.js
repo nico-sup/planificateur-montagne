@@ -1,0 +1,13 @@
+// Séjours gardés sur l'appareil (IndexedDB), avec repli en mémoire si le navigateur l'interdit.
+let base = null; const memoire = new Map();
+const ouvrir = () => base ??= new Promise((ok, non) => { const r = indexedDB.open('sejours', 1); r.onupgradeneeded = () => r.result.createObjectStore('sejours', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => non(r.error); });
+const faire = async (mode, f) => { const d = await ouvrir(); return new Promise((ok, non) => { const t = d.transaction('sejours', mode), r = f(t.objectStore('sejours')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => non(t.error); }); };
+const arrondi = v => Math.round(v * 1e5) / 1e5;
+// Allégé : ni étiquettes de tronçon, ni décimales inutiles.
+export const alleger = p => ({ ...p, etapes: p.etapes.map(({ segments, ...e }) => ({ ...e, coords: e.coords.map(c => [arrondi(c[0]), arrondi(c[1]), Math.round(c[2])]) })) });
+export async function garder(s) { const x = { ...s, props: s.props.map(alleger) }; memoire.set(s.id, x); try { await faire('readwrite', o => o.put(x)); } catch { return false; } menage(); return true; }
+export async function lister() { let l; try { l = await faire('readonly', o => o.getAll()); } catch { l = [...memoire.values()]; } return l.sort((a, b) => b.id - a.id); }
+export async function lire(id) { try { return await faire('readonly', o => o.get(id)) || memoire.get(id) || null; } catch { return memoire.get(id) || null; } }
+export async function oublier(id) { memoire.delete(id); try { await faire('readwrite', o => o.delete(id)); } catch { /* déjà absent */ } }
+// Au-delà de 40 recherches, les plus anciennes s'effacent, jamais les favoris ni les séjours réalisés.
+async function menage() { const l = (await lister()).filter(s => !s.favori && !s.fait); for (const s of l.slice(40)) await oublier(s.id); }

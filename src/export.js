@@ -1,4 +1,5 @@
-const COULEURS = ['#c2362b', '#1f6fb5', '#2f7d3b', '#8a3d9c', '#b8620a', '#0f7f86', '#9c2f63', '#5b6b12', '#3d4fae', '#7a4a2a'];
+import { NOM } from './nom.js';
+const COULEURS = ['#e8452a', '#2437c9', '#0b8a5b', '#a3309b', '#c26a00', '#0a86a8', '#c21f5b', '#5f7a00', '#6a3fb4', '#8a4a22'];
 export const couleur = i => COULEURS[i % COULEURS.length];
 export const xml = s => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
 const kmlCouleur = h => 'ff' + h.slice(5, 7) + h.slice(3, 5) + h.slice(1, 3);
@@ -10,6 +11,7 @@ export function reperes(t) {
     if (vus.has(p.id) && !nuit) return; vus.add(p.id);
     out.push({ p, role: debut ? (t.bilan.estBoucle ? 'Départ et arrivée' : 'Départ') : fin ? 'Arrivée' : nuit ? `Nuit ${i + 1}` : p.type === 'col' ? 'Col' : 'Passage' });
   }));
+  for (const c of t.cols || []) if (!vus.has(c.id)) out.push({ p: c, role: 'Col' });
   return out;
 }
 export function kml(t) {
@@ -20,12 +22,12 @@ export function kml(t) {
   const tous = t.etapes.flatMap(e => e.coords), n = Math.min(90, tous.length), choix = Array.from({ length: n }, (_, i) => tous[Math.floor(i * (tous.length - 1) / Math.max(1, n - 1))]);
   const cap = (a, b) => (Math.atan2((b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) * 180 / Math.PI + 360) % 360;
   const vol = choix.map((c, i) => `<gx:FlyTo><gx:duration>${i ? 2 : 4}</gx:duration><gx:flyToMode>smooth</gx:flyToMode><LookAt><longitude>${f6(c[0])}</longitude><latitude>${f6(c[1])}</latitude><altitude>0</altitude><heading>${cap(c, choix[Math.min(i + 3, n - 1)]).toFixed(1)}</heading><tilt>62</tilt><range>2600</range><altitudeMode>clampToGround</altitudeMode></LookAt></gx:FlyTo>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><name>${xml(t.nom)}</name><description>Trace : contributeurs OpenStreetMap (ODbL), calcul BRouter. À vérifier avant de partir.</description>${styles}\n<Folder><name>Étapes</name>\n${lignes}\n</Folder>\n<Folder><name>Points</name>\n${pts}\n</Folder>\n<gx:Tour><name>Survol</name><gx:Playlist>${vol}</gx:Playlist></gx:Tour></Document></kml>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><name>${xml(t.nom)}</name><description>Trace : contributeurs OpenStreetMap (ODbL), calcul ${NOM}. À vérifier avant de partir.</description>${styles}\n<Folder><name>Étapes</name>\n${lignes}\n</Folder>\n<Folder><name>Points</name>\n${pts}\n</Folder>\n<gx:Tour><name>Survol</name><gx:Playlist>${vol}</gx:Playlist></gx:Tour></Document></kml>`;
 }
 export function gpx(t, jour = null) {
-  if (jour != null) { const e = t.etapes[jour]; t = { nom: `${t.nom}, J${jour + 1}`, etapes: [e], bilan: { estBoucle: false } }; }
+  if (jour != null) { const e = t.etapes[jour]; t = { nom: `${t.nom}, J${jour + 1}`, etapes: [e], bilan: { estBoucle: false }, cols: (t.cols || []).filter(c => c.jour === jour + 1) }; }
   const n = jour ?? 0;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Planificateur montagne" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${xml(t.nom)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/</license></copyright></metadata>\n${reperes(t).map(({ p, role }) => `<wpt lat="${f6(p.coord[1])}" lon="${f6(p.coord[0])}"><name>${xml(`${role} : ${p.nom}`)}</name></wpt>`).join('\n')}\n${t.etapes.map((e, i) => `<trk><name>${xml(`J${i + 1 + n} ${e.titre}`)}</name><trkseg>${e.coords.map(c => `<trkpt lat="${f6(c[1])}" lon="${f6(c[0])}"><ele>${Math.round(c[2])}</ele></trkpt>`).join('')}</trkseg></trk>`).join('\n')}\n</gpx>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="${NOM}" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${xml(t.nom)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/</license></copyright></metadata>\n${reperes(t).map(({ p, role }) => `<wpt lat="${f6(p.coord[1])}" lon="${f6(p.coord[0])}"><name>${xml(`${role} : ${p.nom}`)}</name></wpt>`).join('\n')}\n${t.etapes.map((e, i) => `<trk><name>${xml(`J${i + 1 + n} ${e.titre}`)}</name><trkseg>${e.coords.map(c => `<trkpt lat="${f6(c[1])}" lon="${f6(c[0])}"><ele>${Math.round(c[2])}</ele></trkpt>`).join('')}</trkseg></trk>`).join('\n')}\n</gpx>`;
 }
 export const nomFichier = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'itineraire';
 export async function telecharger(nom, contenu, type) {

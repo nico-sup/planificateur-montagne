@@ -1,0 +1,84 @@
+// La carte, ses fonds et ses calques. Les données s'affichent directement dessus.
+import L from 'leaflet';
+import { CouchePente, FIABLE, morceauxFiables, morceauxRaides, partFiable, PENTES, RAIDEUR } from './calques.js';
+import { couleur, reperes } from './export.js';
+import { imagesEnLigne } from './spots.js';
+import { reserver } from './resa.js';
+import { $, ecrire, el, lireStock, nb, pc, picto, web } from './ui.js';
+
+const large = matchMedia('(min-width:960px)');
+export const carte = L.map('carte', { zoomControl: false, zoomSnap: .5, attributionControl: true }).setView([45.6, 7.0], 8);
+carte.attributionControl.setPrefix(false); L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
+const ign = (couche, fmt, prive) => `https://data.geopf.fr/${prive ? 'private/' : ''}wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${couche}&STYLE=normal&FORMAT=image/${fmt}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}${prive ? `&apikey=${encodeURIComponent(prive)}` : ''}`;
+const FONDS = {
+  topo: ['Topo', 'Monde entier', L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxNativeZoom: 17, maxZoom: 18, attribution: '© contributeurs OpenStreetMap, SRTM | OpenTopoMap (CC-BY-SA)' })],
+  ign: ['Plan IGN', 'France', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'png'), { maxZoom: 18, attribution: '© IGN Géoplateforme' })],
+  photo: ['Photos IGN', 'France, vue du ciel', L.tileLayer(ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg'), { maxZoom: 18, attribution: '© IGN Géoplateforme' })],
+  suisse: ['Swisstopo', 'Suisse et bordures', L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 18, attribution: '© swisstopo' })],
+};
+let fond = 'topo', manuel = false; FONDS.topo[2].addTo(carte);
+export function choisirFond(k, parMoi = false) { if (!FONDS[k] || (manuel && !parMoi)) return; FONDS[fond][2].remove(); fond = k; FONDS[k][2].addTo(carte).bringToBack(); manuel ||= parMoi; listerFonds(); }
+export const fondPays = pays => choisirFond({ fr: 'ign', ch: 'suisse', li: 'suisse' }[pays] || 'topo');
+export function cleIgn(k) { if (FONDS.scan) { if (fond === 'scan') choisirFond('ign', true); delete FONDS.scan; } if (k) FONDS.scan = ['SCAN 25', 'France, ta clé IGN', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR', 'jpeg', k), { maxNativeZoom: 16, maxZoom: 18, attribution: '© IGN SCAN 25' })]; listerFonds(); }
+function listerFonds() { $('liste-fonds').replaceChildren(...Object.entries(FONDS).map(([k, [n, s]]) => el('button', { type: 'button', 'aria-pressed': String(k === fond), onclick: () => { choisirFond(k, true); $('fonds').hidden = true; } }, el('strong', {}, n), el('small', {}, s)))); }
+
+// ---- Calques ----
+const pente = new CouchePente(), dessin = L.layerGroup().addTo(carte), gSpots = L.layerGroup(), gPhotos = L.layerGroup(), gRefuges = L.layerGroup();
+const actifs = new Set((lireStock(localStorage, 'pm-calques') ?? 'spots,photos').split(',').filter(Boolean)); let sejour = null, contexte = {};
+const CALQUES = [['pente', 'Pente', 'pente'], ['fiable', 'Fiabilité', 'fiable'], ['raideur', 'Raideur', 'raideur'], ['spots', 'Beaux spots', 'spot'], ['photos', 'Photos', 'photo'], ['refuges', 'Refuges', 'refuge']];
+const puces = Object.fromEntries(CALQUES.map(([k, n, p]) => [k, el('button', { type: 'button', class: 'calque', 'aria-pressed': 'false', 'data-calque': k, onclick: () => basculer(k) }, picto(p, 20), el('span', {}, n))]));
+$('calques').append(...Object.values(puces));
+export function basculer(k, etat = !actifs.has(k)) {
+  if (etat) actifs.add(k); else actifs.delete(k); if (etat && k === 'fiable') actifs.delete('raideur'); if (etat && k === 'raideur') actifs.delete('fiable');
+  ecrire(localStorage, 'pm-calques', [...actifs].join()); appliquer(); if (k === 'fiable' || k === 'raideur') tracer();
+  if (etat && k === 'pente' && carte.getZoom() < 11) carte.setZoom(11);
+}
+function appliquer() {
+  for (const [k] of CALQUES) puces[k].setAttribute('aria-pressed', String(actifs.has(k)));
+  for (const [k, g] of [['pente', pente], ['spots', gSpots], ['photos', gPhotos], ['refuges', gRefuges]]) if (actifs.has(k) && (k === 'pente' || sejour)) g.addTo(carte); else g.remove();
+  for (const k of ['fiable', 'raideur', 'spots', 'photos', 'refuges']) puces[k].hidden = !sejour;
+  const l = [], cle = (c, t, tiret, court) => el('li', {}, el('i', { style: tiret ? `background:repeating-linear-gradient(90deg,${c} 0 ${tiret}px,transparent ${tiret}px ${tiret + 4}px)` : `background:${c}` }), el('span', { class: court ? 'long' : null }, t), court ? el('span', { class: 'court' }, court) : null);
+  if (actifs.has('pente')) l.push(el('div', {}, el('strong', {}, 'Pente du terrain'), el('ul', {}, PENTES.map(([, c, t, , k]) => cle(c, t, 0, k))), el('small', {}, carte.getZoom() < 11 ? 'Rapproche-toi pour la voir.' : 'Maille de 25 m : une petite barre rocheuse peut manquer.')));
+  if (sejour && actifs.has('fiable')) { const f = partFiable(sejour.etapes); l.push(el('div', {}, el('strong', {}, 'Fiabilité du chemin'), f ? el('ul', {}, [2, 1, 0].map(k => cle(FIABLE[k][0], `${FIABLE[k][1]}, ${pc(f.parts[k])}`, [3, 9, 0][k]))) : null, el('small', {}, f ? 'Qualité de la description sur OpenStreetMap, pas l’état du sentier.' : 'Non mesurée pour ce séjour.'))); }
+  if (sejour && actifs.has('raideur')) l.push(el('div', {}, el('strong', {}, 'Raideur du chemin'), el('ul', {}, RAIDEUR.map(([, c, t, k]) => cle(c, t, 0, k)))));
+  $('legende').replaceChildren(...l); $('legende').hidden = !l.length;
+}
+// De loin, les spots deviennent de simples points pour ne pas cacher la trace.
+const echelle = () => $('carte').classList.toggle('loin', carte.getZoom() < 13);
+carte.on('zoomend', () => { echelle(); if (actifs.has('pente')) appliquer(); });
+
+// ---- Dessin d'un séjour ----
+export const curseur = L.circleMarker([0, 0], { radius: 8, color: '#0f1840', weight: 3, fillColor: '#ffc42e', fillOpacity: 1, interactive: false });
+const ll = c => [c[1], c[0]];
+const pastille = (classe, contenu, t = 30) => L.divIcon({ className: '', html: el('span', { class: `pastille ${classe}` }, contenu), iconSize: [t, t], iconAnchor: [t / 2, t / 2], popupAnchor: [0, -t / 2] });
+const maps = p => web(`https://www.google.com/maps/search/?api=1&query=${p.coord[1]},${p.coord[0]}`, 'Ouvrir dans Maps');
+function infos(p, role, nuit) {
+  const r = ['refuge', 'cabane', 'camping', 'gite'].includes(p.type) ? reserver(p, { ...contexte, nuit })[0] : null;
+  return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, maps(p));
+}
+function tracer() {
+  dessin.clearLayers(); if (!sejour) return; const mode = actifs.has('fiable') ? 'fiable' : actifs.has('raideur') ? 'raideur' : null;
+  for (const [i, e] of sejour.etapes.entries()) L.polyline(e.coords.map(ll), { color: '#fff', weight: 9, opacity: .9, interactive: false }).addTo(dessin);
+  for (const [i, e] of sejour.etapes.entries()) {
+    const m = mode === 'fiable' ? morceauxFiables(e) : mode ? morceauxRaides(e) : null, nom = el('span', {}, `J${i + 1} ${e.titre}`);
+    if (!m) L.polyline(e.coords.map(ll), { color: couleur(i), weight: 5 }).bindTooltip(nom, { sticky: true }).addTo(dessin);
+    else for (const x of m) L.polyline(x.coords.map(ll), { color: mode === 'fiable' ? FIABLE[x.k][0] : RAIDEUR[x.k][1], weight: 5.5, dashArray: mode === 'fiable' ? FIABLE[x.k][2] : null }).bindTooltip(el('span', {}, `J${i + 1}, ${(mode === 'fiable' ? FIABLE[x.k][1] : RAIDEUR[x.k][2]).toLowerCase()}`), { sticky: true }).addTo(dessin);
+  }
+  for (const { p, role } of reperes(sejour)) { const n = role.match(/^Nuit (\d+)/)?.[1], bout = /Départ|Arrivée/.test(role); L.marker(ll(p.coord), { icon: n ? pastille('nuit', n, 32) : bout ? pastille('bout', role === 'Arrivée' ? 'A' : 'D', 32) : pastille('col', p.type === 'col' ? picto('col', 16) : '', 24), title: `${role} : ${p.nom}`, zIndexOffset: n || bout ? 500 : 0 }).bindPopup(() => infos(p, role, n ? n - 1 : 0)).addTo(dessin); }
+}
+export function montrerSpots(t) {
+  gSpots.clearLayers(); gPhotos.clearLayers(); gRefuges.clearLayers();
+  for (const s of t.spots || []) L.marker(ll(s.coord), { icon: pastille(s.type === 'eau' ? 'eau' : 'spot', picto(s.type, 17), 30), title: s.nom }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, s.nom), el('span', {}, [`${s.type[0].toUpperCase()}${s.type.slice(1)}`, s.alt && `${nb(s.alt)} m`, `à ${s.ecart} m du chemin, J${s.jour}`].filter(Boolean).join(', ')), s.type === 'eau' ? null : web(imagesEnLigne(s.nom), 'Voir des photos en ligne', 'fort'), maps(s))).addTo(gSpots);
+  for (const f of (t.photos || []).flat().filter(Boolean)) L.marker(ll(f.coord), { icon: pastille('vignette', el('img', { src: f.vignette, alt: '', loading: 'lazy' }), 46), title: f.nom, zIndexOffset: 200 }).bindPopup(() => el('div', { class: 'bulle-carte photo' }, el('img', { src: f.vignette, alt: f.nom }), el('strong', {}, f.nom), el('span', {}, `${f.auteur}, ${f.licence}`), web(f.page, 'Voir la photo en grand', 'fort')), { minWidth: 230 }).addTo(gPhotos);
+  for (const p of t.autour || []) L.marker(ll(p.coord), { icon: pastille('repli', picto('refuge', 16), 28), title: p.nom }).bindPopup(() => infos(p, { refuge: 'Refuge', cabane: 'Cabane non gardée', camping: 'Camping', gite: 'Gîte' }[p.type] || p.type, 0)).addTo(gRefuges);
+}
+export function dessiner(t, ctx = {}, cadre = true) { sejour = t; contexte = ctx; tracer(); if (t) montrerSpots(t); appliquer(); if (t && cadre) { carte.invalidateSize(); cadrer(t); } }
+export function cadrer(t, jour) { const p = (jour == null ? t.etapes : [t.etapes[jour]]).flatMap(e => e.coords.map(ll)); carte.fitBounds(p, { paddingTopLeft: [28, large.matches ? 28 : 64], paddingBottomRight: [large.matches ? 150 : 28, 36], animate: false }); }
+
+// ---- Commandes de la carte ----
+export function plein(oui) { document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); }
+$('plein').append(picto('plein')); $('ouvrir-fonds').append(picto('fond'));
+$('plein').addEventListener('click', () => { plein(!document.body.classList.contains('carte-pleine')); if (sejour) cadrer(sejour); });
+$('ouvrir-fonds').addEventListener('click', () => { $('fonds').hidden = !$('fonds').hidden; });
+new ResizeObserver(() => carte.invalidateSize()).observe($('carte'));
+listerFonds(); appliquer(); echelle();

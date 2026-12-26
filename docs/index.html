@@ -4,45 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#ffffff">
-<meta name="description" content="Des séjours en montagne qui restent en altitude, à l'écart des grands classiques.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://data.geopf.fr https://*.tile.opentopomap.org https://wmts.geo.admin.ch; connect-src https://api.anthropic.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://www.refuges.info https://brouter.de https://data.geopf.fr; base-uri 'none'; form-action 'none'">
-<title>Planificateur montagne</title>
+<meta name="theme-color" content="#ff7a4d">
+<meta name="description" content="Des séjours en montagne qui restent en altitude, à l'écart des grands classiques. Été et hiver.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Altisente">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://data.geopf.fr https://*.tile.opentopomap.org https://wmts.geo.admin.ch https://upload.wikimedia.org; connect-src 'self' https://api.anthropic.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://www.refuges.info https://brouter.de https://data.geopf.fr https://s3.amazonaws.com/elevation-tiles-prod/ https://commons.wikimedia.org https://archive-api.open-meteo.com https://api.open-meteo.com; base-uri 'none'; form-action 'none'">
+<title>Altisente</title>
 <link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="app.css">
 </head>
-<body data-vue="form">
+<body data-vue="form" data-saison="ete">
 <header class="haut">
-  <button type="button" class="retour" id="retour" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Retour</span></button>
-  <p class="marque"><img src="icone.svg" alt="" width="28" height="28">Planificateur montagne</p>
-  <button type="button" class="texte" id="ouvrir-reglages">Réglages</button>
+  <button type="button" class="rond" id="retour" aria-label="Retour" hidden></button>
+  <a class="marque" href="./" id="accueil"><img src="icone.svg" alt="" width="34" height="34"><span>Altisente</span></a>
+  <button type="button" class="pilule" id="ouvrir-sejours"><span>Mes séjours</span><b id="compte" hidden></b></button>
+  <button type="button" class="rond" id="ouvrir-reglages" aria-label="Réglages"></button>
 </header>
-<div class="cadre-carte"><div id="carte" aria-label="Carte"></div><p class="aide-carte" id="aide-carte">Touche la carte pour choisir ton secteur</p></div>
+<div class="cadre-carte">
+  <div id="carte" aria-label="Carte"></div>
+  <p class="aide-carte" id="aide-carte">Touche la carte pour choisir ton secteur</p>
+  <div class="calques" id="calques" role="group" aria-label="Données à afficher sur la carte"></div>
+  <div class="legende-carte" id="legende" hidden></div>
+  <div class="outils-carte"><button type="button" class="rond" id="ouvrir-fonds" aria-label="Fond de carte"></button><button type="button" class="rond" id="plein" aria-label="Agrandir la carte"></button></div>
+  <div class="fonds" id="fonds" hidden><p>Fond de carte</p><div id="liste-fonds"></div></div>
+  <button type="button" class="principal valider" id="valider-point" hidden>Choisir ce secteur</button>
+</div>
 <main class="panneau" id="panneau">
   <div id="erreur" role="alert" hidden></div>
 
   <section id="vue-form" class="vue">
-    <div class="intro"><h1>Reste là-haut.</h1><p>Un séjour de col en col, en altitude, à l’écart des grands classiques.</p></div>
-    <button type="button" class="rappel" id="reprendre" hidden><span>Reprendre</span><strong id="nom-dernier"></strong></button>
-    <div id="chat" class="carton" hidden>
-      <h2>Décris ton projet</h2>
-      <div id="fil" aria-live="polite"></div>
-      <form id="form-chat"><label class="cache" for="message">Ton message</label><textarea id="message" rows="2" placeholder="4 jours en refuge, sauvage, départ de Clermont"></textarea><button type="submit" class="second" data-attend>Envoyer</button></form>
-    </div>
+    <div class="affiche"><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/><path class="c1" d="M0 260L0 119L3 123L6 125L9 125L12 125L15 123L18 120L21 117L24 114L27 116L30 113L33 112L36 117L39 125L42 132L45 134L48 134L51 134L54 139L57 140L60 141L63 141L66 139L69 137L72 136L75 135L78 137L81 137L84 137L87 135L90 134L93 134L96 135L99 136L102 136L105 134L108 133L111 130L114 131L117 131L120 129L123 129L126 129L129 129L132 129L135 126L138 123L141 123L144 128L147 133L150 134L153 133L156 133L159 137L162 136L165 135L168 134L171 133L174 132L177 135L180 138L183 142L186 141L189 141L192 139L195 136L198 136L201 136L204 135L207 135L210 136L213 137L216 138L219 137L222 133L225 130L228 129L231 131L234 128L237 127L240 126L243 128L246 129L249 127L252 122L255 120L258 119L261 119L264 119L267 119L270 120L273 124L276 126L279 125L282 123L285 118L288 116L291 115L294 115L297 114L300 115L303 118L306 121L309 117L312 116L315 116L318 114L321 117L324 121L327 123L330 119L333 115L336 115L339 118L342 120L345 123L348 127L351 131L354 135L357 139L360 138L363 138L366 139L369 139L372 137L375 133L378 132L381 134L384 138L387 138L390 141L393 143L396 144L399 144L402 139L405 137L408 140L411 143L414 144L417 144L420 147L423 148L426 148L429 147L432 147L435 147L438 151L441 155L444 158L447 158L450 159L453 160L456 155L459 149L462 150L465 151L468 152L471 154L474 155L477 156L480 158L483 160L486 164L489 168L492 171L495 172L498 175L501 179L504 182L507 184L510 186L513 190L516 195L519 198L522 202L525 209L528 210L531 207L534 205L537 203L540 199L543 196L546 192L549 188L552 186L555 185L558 182L561 180L564 178L567 176L570 173L573 171L576 169L579 170L582 173L585 173L588 174L591 174L594 171L597 167L600 165L603 158L606 157L609 158L612 157L615 156L618 156L621 156L624 155L627 155L630 158L633 159L636 157L639 155L642 152L645 153L648 156L651 155L654 155L657 154L660 153L663 153L666 154L669 152L672 153L675 156L678 158L681 159L684 158L687 157L690 156L693 156L696 158L699 162L702 163L705 163L708 164L711 163L714 163L717 162L720 161L720 260z"/><path class="c2" d="M0 260L0 111L3 113L6 113L9 112L12 113L15 116L18 119L21 120L24 119L27 121L30 123L33 127L36 131L39 134L42 136L45 136L48 137L51 138L54 141L57 143L60 146L63 146L66 143L69 143L72 143L75 144L78 144L81 145L84 146L87 147L90 147L93 146L96 146L99 146L102 144L105 147L108 149L111 148L114 146L117 143L120 142L123 142L126 143L129 142L132 142L135 142L138 142L141 140L144 139L147 135L150 133L153 134L156 133L159 131L162 129L165 131L168 134L171 136L174 141L177 139L180 134L183 130L186 125L189 122L192 119L195 117L198 119L201 121L204 123L207 125L210 125L213 125L216 125L219 124L222 122L225 120L228 118L231 117L234 116L237 113L240 109L243 107L246 105L249 106L252 109L255 108L258 105L261 103L264 103L267 103L270 101L273 100L276 97L279 97L282 97L285 99L288 100L291 101L294 100L297 97L300 95L303 95L306 92L309 90L312 88L315 87L318 87L321 86L324 87L327 87L330 88L333 90L336 92L339 96L342 101L345 106L348 113L351 120L354 126L357 130L360 135L363 137L366 139L369 141L372 142L375 143L378 143L381 143L384 141L387 139L390 137L393 134L396 133L399 130L402 127L405 124L408 125L411 128L414 132L417 138L420 141L423 144L426 147L429 143L432 137L435 132L438 130L441 124L444 116L447 114L450 117L453 121L456 127L459 133L462 137L465 140L468 143L471 145L474 146L477 148L480 149L483 149L486 148L489 146L492 144L495 141L498 140L501 139L504 137L507 135L510 135L513 138L516 142L519 145L522 148L525 150L528 149L531 147L534 145L537 144L540 142L543 140L546 139L549 140L552 142L555 145L558 148L561 153L564 156L567 158L570 160L573 162L576 164L579 165L582 166L585 167L588 168L591 168L594 167L597 166L600 166L603 167L606 171L609 176L612 175L615 172L618 167L621 161L624 157L627 157L630 162L633 168L636 170L639 166L642 164L645 165L648 165L651 168L654 173L657 178L660 183L663 189L666 191L669 195L672 202L675 206L678 207L681 204L684 201L687 200L690 200L693 200L696 200L699 203L702 206L705 213L708 219L711 224L714 228L717 231L720 235L720 260z"/><path class="c3" d="M0 260L0 223L3 224L6 224L9 221L12 219L15 217L18 215L21 214L24 217L27 214L30 207L33 202L36 197L39 195L42 194L45 194L48 195L51 196L54 195L57 194L60 192L63 190L66 190L69 191L72 194L75 198L78 200L81 200L84 200L87 201L90 203L93 205L96 207L99 208L102 209L105 209L108 211L111 214L114 217L117 221L120 227L123 232L126 237L129 242L132 247L135 253L138 257L141 260L144 263L147 267L150 267L153 265L156 262L159 260L162 259L165 258L168 258L171 258L174 259L177 259L180 259L183 259L186 258L189 257L192 255L195 253L198 252L201 250L204 248L207 245L210 243L213 241L216 239L219 238L222 236L225 235L228 233L231 231L234 228L237 225L240 222L243 221L246 219L249 214L252 209L255 204L258 199L261 195L264 192L267 191L270 191L273 191L276 191L279 193L282 196L285 198L288 199L291 200L294 200L297 200L300 200L303 200L306 201L309 201L312 202L315 204L318 205L321 205L324 206L327 206L330 207L333 207L336 207L339 207L342 207L345 208L348 208L351 209L354 210L357 210L360 209L363 208L366 207L369 206L372 204L375 202L378 201L381 200L384 199L387 198L390 198L393 198L396 198L399 197L402 197L405 197L408 198L411 199L414 199L417 200L420 200L423 199L426 199L429 198L432 197L435 196L438 196L441 196L444 197L447 197L450 196L453 195L456 195L459 195L462 196L465 198L468 199L471 199L474 199L477 199L480 199L483 198L486 198L489 196L492 196L495 197L498 197L501 198L504 200L507 201L510 201L513 200L516 197L519 195L522 193L525 192L528 193L531 193L534 194L537 193L540 192L543 192L546 192L549 190L552 188L555 187L558 187L561 187L564 187L567 183L570 180L573 177L576 172L579 166L582 162L585 161L588 162L591 164L594 165L597 162L600 160L603 156L606 151L609 147L612 142L615 139L618 139L621 138L624 139L627 138L630 136L633 137L636 139L639 142L642 145L645 147L648 149L651 149L654 149L657 150L660 150L663 152L666 157L669 163L672 166L675 171L678 177L681 184L684 186L687 184L690 184L693 184L696 185L699 187L702 190L705 193L708 196L711 199L714 203L717 207L720 210L720 260z"/><path class="c4" d="M0 260L0 156L3 155L6 154L9 153L12 152L15 152L18 153L21 154L24 155L27 152L30 151L33 150L36 150L39 152L42 155L45 159L48 165L51 170L54 176L57 176L60 174L63 172L66 169L69 167L72 165L75 163L78 161L81 159L84 158L87 156L90 155L93 154L96 154L99 153L102 152L105 152L108 152L111 152L114 152L117 152L120 153L123 153L126 154L129 154L132 154L135 154L138 155L141 156L144 158L147 158L150 159L153 161L156 162L159 163L162 165L165 166L168 168L171 170L174 172L177 174L180 176L183 177L186 178L189 180L192 180L195 181L198 182L201 183L204 184L207 186L210 187L213 189L216 191L219 192L222 194L225 195L228 196L231 197L234 199L237 200L240 201L243 202L246 204L249 206L252 208L255 210L258 213L261 215L264 216L267 218L270 219L273 221L276 222L279 223L282 225L285 226L288 228L291 230L294 232L297 234L300 235L303 236L306 238L309 239L312 240L315 241L318 241L321 241L324 242L327 242L330 243L333 244L336 245L339 246L342 248L345 250L348 252L351 255L354 258L357 261L360 265L363 268L366 272L369 275L372 279L375 282L378 286L381 289L384 293L387 296L390 298L393 302L396 305L399 310L402 315L405 320L408 319L411 319L414 319L417 319L420 319L423 319L426 319L429 319L432 318L435 318L438 317L441 316L444 315L447 315L450 314L453 315L456 315L459 316L462 317L465 318L468 319L471 320L474 320L477 320L480 320L483 320L486 320L489 320L492 319L495 318L498 317L501 317L504 316L507 315L510 314L513 314L516 313L519 313L522 312L525 312L528 311L531 309L534 308L537 307L540 306L543 305L546 305L549 305L552 304L555 304L558 304L561 305L564 305L567 305L570 305L573 306L576 306L579 306L582 306L585 305L588 305L591 304L594 303L597 303L600 302L603 302L606 303L609 303L612 303L615 303L618 303L621 304L624 304L627 304L630 305L633 305L636 304L639 304L642 303L645 302L648 301L651 300L654 299L657 298L660 297L663 297L666 297L669 297L672 297L675 297L678 297L681 296L684 296L687 295L690 293L693 292L696 290L699 287L702 285L705 282L708 280L711 277L714 274L717 272L720 269L720 260z"/></svg><h1>Reste là-haut.</h1><p>Un séjour de col en col, en altitude, à l’écart des grands classiques.</p></div>
     <form id="criteres" novalidate>
-      <div class="champ"><label for="zone">Où ?</label><input id="zone" name="zone" autocomplete="off" enterkeyhint="search" placeholder="Village ou sommet, partout"><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
+      <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando à pied</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes</small></span></label></fieldset>
+      <div class="champ"><label for="zone">Où ?</label><div class="recherche"><input id="zone" name="zone" autocomplete="off" enterkeyhint="search" placeholder="Village ou sommet, partout"><button type="button" class="rond" id="sur-carte" aria-label="Choisir sur la carte"></button></div><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
       <div class="duo">
         <div class="champ"><label for="jours">Jours</label><div class="pas"><button type="button" data-pas="-1" aria-label="Un jour de moins">−</button><input id="jours" name="jours" type="number" inputmode="numeric" min="1" max="21"><button type="button" data-pas="1" aria-label="Un jour de plus">+</button></div></div>
         <div class="champ"><label for="personnes">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
       </div>
-      <fieldset class="champ"><legend>Nuits</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label><input type="radio" name="mode" value="tente"><span>Camping</span></label><label><input type="radio" name="mode" value="mixte"><span>Mixte</span></label></div></fieldset>
+      <fieldset class="champ"><legend>Nuits</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label class="ete"><input type="radio" name="mode" value="tente"><span>Camping</span></label><label><input type="radio" name="mode" value="mixte"><span>Mixte</span></label></div></fieldset>
       <fieldset class="champ"><legend>Parcours</legend><div class="segments"><label><input type="radio" name="forme" value="boucle"><span>Boucle</span></label><label><input type="radio" name="forme" value="traversee"><span>Traversée</span></label><label><input type="radio" name="forme" value="libre"><span>Les deux</span></label></div></fieldset>
-      <fieldset class="champ"><legend>Allure</legend><div class="niveaux" id="niveaux"></div></fieldset>
-      <fieldset class="champ passages"><legend>Passages</legend>
+      <fieldset class="champ"><legend>Allure par jour</legend><div class="niveaux" id="niveaux"></div></fieldset>
+      <fieldset class="champ passages ete"><legend>Passages</legend>
         <div class="ligne"><div><strong id="l-cables">Câbles et échelles</strong><small>Chaîne, main courante ou barreaux sur un sentier</small></div><div class="segments" role="group" aria-labelledby="l-cables"><label><input type="radio" name="eviterCables" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterCables" value="false"><span>D’accord</span></label></div></div>
         <div class="ligne"><div><strong id="l-ferrata">Via ferrata facile</strong><small>Avec baudrier, longe et casque</small></div><div class="segments" role="group" aria-labelledby="l-ferrata"><label><input type="radio" name="eviterFerrata" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterFerrata" value="false"><span>D’accord</span></label></div></div>
         <div class="ligne"><div><strong id="l-glacier">Glacier</strong><small>Avec corde et crampons</small></div><div class="segments" role="group" aria-labelledby="l-glacier"><label><input type="radio" name="eviterGlacier" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterGlacier" value="false"><span>D’accord</span></label></div></div>
       </fieldset>
+      <div class="avis hiver"><strong>En hiver, l’app écarte d’office</strong><p>les pentes de 30° et plus, les câbles, les via ferrata et les glaciers. Elle ne lit pas le bulletin d’avalanche : c’est à toi de le consulter le matin même.</p></div>
       <div class="champ"><label for="budget">Budget par personne <output id="budget-lu"></output></label><input id="budget" name="budget" type="range" min="50" max="1500" step="10"></div>
       <details class="fin"><summary>Affiner</summary><div class="grille">
         <label>Km par jour<input name="kmJour" type="number" inputmode="numeric" min="4" max="45"></label>
@@ -50,27 +59,34 @@
         <label>Rythme<select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option></select></label>
         <label>Difficulté maximale<select name="sac"><option value="1">T1, facile</option><option value="2">T2, montagne</option><option value="3">T3, exigeant</option><option value="4">T4, alpin</option><option value="5">T5, alpin difficile</option></select></label>
         <label>Date de départ<input name="date" type="date"></label>
-        <label>Rayon (km)<input name="rayonKm" type="number" inputmode="numeric" min="5" max="45" placeholder="Auto"></label>
+        <label>Rayon (km)<input name="rayonKm" type="number" inputmode="numeric" min="5" max="35" placeholder="Auto"></label>
         <label class="large">Ville de départ<input name="depart" autocomplete="off"></label>
         <label class="large">Autres envies<textarea name="notes" rows="2" placeholder="Lacs, cols à plus de 3 000 m, petits refuges"></textarea></label>
       </div></details>
-      <p id="sans-cle" class="note">Ça marche sans IA. Pour discuter de ton projet et obtenir une fiche rédigée, <button type="button" class="lien" id="ajouter-cle">ajoute ta clé</button>.</p>
       <div class="action"><button type="submit" class="principal" id="chercher">Trouver mes itinéraires</button></div>
     </form>
+    <div id="chat" class="carton" hidden>
+      <h2>Ou décris ton projet</h2>
+      <div id="fil" aria-live="polite"></div>
+      <form id="form-chat"><label class="cache" for="message">Ton message</label><textarea id="message" rows="2" placeholder="4 jours en refuge, sauvage, départ de Clermont"></textarea><button type="submit" class="second" data-attend>Envoyer</button></form>
+    </div>
+    <p id="sans-cle" class="note">Tout marche sans IA. Pour discuter de ton projet et vérifier prix et fermetures en ligne, <button type="button" class="lien" id="ajouter-cle">ajoute ta clé</button>.</p>
   </section>
 
   <section id="vue-attente" class="vue" hidden>
     <h1>On trace ton séjour</h1>
-    <ol class="etapes-attente" id="etapes-attente"><li>Lire la carte et les refuges</li><li>Calculer sur les vrais sentiers</li><li>Garder les lignes les plus hautes</li></ol>
+    <ol class="etapes-attente" id="etapes-attente"><li>Charger les sentiers, les refuges et le relief</li><li>Comparer les enchaînements possibles</li><li>Contrôler les passages et les altitudes</li></ol>
     <div class="jauge" aria-hidden="true"><i id="jauge"></i></div>
     <p id="etat" role="status" aria-live="polite"></p>
-    <p class="note"><span id="duree">Compte 2 à 5 minutes</span> : les serveurs de calcul sont publics et gratuits. Garde la page ouverte.</p>
+    <p class="note" id="duree"></p>
     <button type="button" class="second" id="annuler">Annuler</button>
   </section>
 
-  <section id="vue-choix" class="vue" hidden><h1 id="t-choix"></h1><div id="liste"></div></section>
+  <section id="vue-choix" class="vue" hidden><header class="titre"><h1 id="t-choix"></h1><p class="note" id="s-choix"></p></header><div id="liste"></div></section>
   <article id="vue-fiche" class="vue" hidden></article>
+  <section id="vue-sejours" class="vue" hidden></section>
 </main>
+<div id="toast" role="status" hidden></div>
 <dialog id="reglages" aria-labelledby="t-reglages"><form method="dialog" id="form-reglages">
   <h2 id="t-reglages">Réglages</h2>
   <label>Clé API Anthropic<input id="cle" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."></label>

@@ -1,0 +1,140 @@
+// Moteur d'itinéraire local : tous les sentiers OpenStreetMap de la zone, chargés une fois, calculés sur l'appareil.
+import { distance, dansAnneau, distanceLigne } from './geo.js';
+export const SAC = { hiking: 1, mountain_hiking: 2, demanding_mountain_hiking: 3, alpine_hiking: 4, demanding_alpine_hiking: 5, difficult_alpine_hiking: 6 };
+const VOIES = 'path|footway|track|steps|bridleway|cycleway|via_ferrata|pedestrian|service|unclassified|residential|living_street|tertiary|secondary|primary';
+export const requeteReseau = b => { const z = [b.sud, b.ouest, b.nord, b.est].map(v => v.toFixed(5)).join(',');
+  return `[out:json][timeout:90];(way["highway"~"^(${VOIES})$"](${z});way["piste:type"~"^(hike|skitour)$"](${z}););out body geom qt;relation["route"~"^(hiking|foot)$"]["network"~"^(iwn|nwn|rwn)$"](${z})->.r;way(r.r)(${z});out ids qt;`; };
+const UTILES = ['highway', 'name', 'ref', 'sac_scale', 'trail_visibility', 'surface', 'tracktype', 'access', 'foot', 'motorroad', 'tunnel', 'via_ferrata_scale', 'safety_rope', 'assisted_trail', 'rungs', 'ladder', 'informal', 'seasonal', 'piste:type', 'winter_service', 'bridge'];
+const PRIVE = /^(no|private|customers|agricultural|forestry|military)$/;
+const cables = t => t.safety_rope === 'yes' || t.assisted_trail === 'yes' || t.rungs === 'yes' || t.ladder === 'yes';
+const ferrata = t => t.highway === 'via_ferrata' || !!t.via_ferrata_scale;
+export const praticable = t => {
+  if (t.foot ? PRIVE.test(t.foot) : PRIVE.test(t.access || '')) return false;
+  if (t.motorroad === 'yes' || (/^(primary|secondary|tertiary)$/.test(t.highway) && t.tunnel === 'yes')) return false;
+  return t.trail_visibility !== 'no';
+};
+// Ce qu'OpenStreetMap sait vraiment du chemin : 2 bien documenté, 1 partiel, 0 à vérifier.
+export function fiabilite(t, pente = 0) {
+  if (/^(primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian)$/.test(t.highway)) return 2;
+  const vu = t.trail_visibility || '';
+  let n = (t.sac_scale ? 2 : 0) + (/excellent|good/.test(vu) ? 2 : /intermediate/.test(vu) ? 1 : /bad|horrible/.test(vu) ? -3 : 0) + (t.grand ? 2 : 0) + (t.surface || t.tracktype ? 1 : 0) + (t.highway === 'track' ? 2 : 0) + (t.name || t.ref ? 1 : 0) - (t.informal === 'yes' ? 2 : 0);
+  if (!t.sac_scale && t.highway !== 'track' && pente > 38) n -= 2; // versant raide et aucune cotation : prudence
+  return n >= 3 ? 2 : n >= 1 ? 1 : 0;
+}
+class Tas {
+  k = []; v = [];
+  get taille() { return this.v.length; }
+  mettre(k, v) { let i = this.v.length; this.k.push(k); this.v.push(v); while (i) { const p = (i - 1) >> 1; if (this.k[p] <= k) break; this.k[i] = this.k[p]; this.v[i] = this.v[p]; i = p; } this.k[i] = k; this.v[i] = v; }
+  prendre() { const r = this.v[0], c = this.k[0], k = this.k.pop(), v = this.v.pop(), n = this.v.length; if (n) { let i = 0; for (;;) { let f = 2 * i + 1; if (f >= n) break; if (f + 1 < n && this.k[f + 1] < this.k[f]) f++; if (this.k[f] >= k) break; this.k[i] = this.k[f]; this.v[i] = this.v[f]; i = f; } this.k[i] = k; this.v[i] = v; } this.cle = c; return r; }
+}
+export class Reseau {
+  lon = []; lat = []; voies = []; index = new Map(); vus = new Set(); morceaux = [];
+  // Une réponse Overpass est lue puis oubliée : la mémoire du téléphone reste légère.
+  ajouter(json) {
+    const grands = new Set(json.elements.filter(e => e.type === 'way' && !e.nodes).map(e => e.id));
+    for (const e of json.elements) {
+      if (!e.nodes || !e.geometry || this.vus.has(e.id)) continue; this.vus.add(e.id);
+      const t = {}; for (const k of UTILES) if (e.tags[k]) t[k] = e.tags[k];
+      if (grands.has(e.id)) t.grand = true;
+      if (!praticable(t)) continue;
+      const v = this.voies.push(t) - 1; let p = [];
+      const finir = () => { if (p.length > 1) this.morceaux.push({ p, v }); p = []; };
+      e.nodes.forEach((n, i) => { const g = e.geometry[i]; if (!g) return finir(); let j = this.index.get(n); if (j == null) { j = this.lon.push(g.lon) - 1; this.lat.push(g.lat); this.index.set(n, j); } p.push(j); });
+      finir();
+    }
+  }
+  xy(i) { return [this.lon[i], this.lat[i]]; }
+  // Accroche chaque lieu au chemin le plus proche relié au reste du réseau, puis découpe en tronçons entre carrefours.
+  construire(lieux, relief, glaciers = [], equipes = []) {
+    const pere = this.lon.map((_, i) => i), rac = i => { while (pere[i] !== i) i = pere[i] = pere[pere[i]]; return i; };
+    for (const { p } of this.morceaux) for (let i = 1; i < p.length; i++) pere[rac(p[i])] = rac(p[i - 1]);
+    const taille = new Map(); this.lon.forEach((_, i) => { const r = rac(i); taille.set(r, (taille.get(r) || 0) + 1); });
+    const mini = Math.min(400, this.lon.length * .02), grille = new Map(), pas = .005, cle = (x, y) => Math.floor(x / pas) * 100000 + Math.floor(y / pas);
+    this.morceaux.forEach(({ p }, m) => { if (taille.get(rac(p[0])) < mini) return; for (let i = 1; i < p.length; i++) { const [ax, ay] = this.xy(p[i - 1]), [bx, by] = this.xy(p[i]); for (let x = Math.floor(Math.min(ax, bx) / pas); x <= Math.floor(Math.max(ax, bx) / pas); x++) for (let y = Math.floor(Math.min(ay, by) / pas); y <= Math.floor(Math.max(ay, by) / pas); y++) { const k = x * 100000 + y; let l = grille.get(k); if (!l) grille.set(k, l = []); l.push(m, i); } } });
+    const inserts = new Map(), noeudDe = new Map();
+    for (const l of lieux) {
+      const [x, y] = l.coord, kx = Math.cos(y * Math.PI / 180); let mieux = null, d = 300;
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const c = grille.get(cle(x + dx * pas, y + dy * pas)); if (c) for (let q = 0; q < c.length; q += 2) {
+        const { p, v } = this.morceaux[c[q]], a = this.xy(p[c[q + 1] - 1]), b = this.xy(p[c[q + 1]]), ux = (b[0] - a[0]) * kx, uy = b[1] - a[1], n = ux * ux + uy * uy, t = n ? Math.max(0, Math.min(1, ((x - a[0]) * kx * ux + (y - a[1]) * uy) / n)) : 0, pt = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], e = distance([x, y], pt) + (ferrata(this.voies[v]) ? 200 : 0);
+        if (e < d) { d = e; mieux = { m: c[q], i: c[q + 1], t, pt }; }
+      } }
+      if (!mieux) continue;
+      const p = this.morceaux[mieux.m].p; let n;
+      if (mieux.t < .02) n = p[mieux.i - 1]; else if (mieux.t > .98) n = p[mieux.i];
+      else { n = this.lon.push(mieux.pt[0]) - 1; this.lat.push(mieux.pt[1]); let l2 = inserts.get(mieux.m); if (!l2) inserts.set(mieux.m, l2 = []); l2.push({ i: mieux.i, t: mieux.t, n }); }
+      noeudDe.set(l.id, n);
+    }
+    for (const [m, l] of inserts) { l.sort((a, b) => b.i - a.i || b.t - a.t); for (const { i, n } of l) this.morceaux[m].p.splice(i, 0, n); }
+    const usage = new Uint8Array(this.lon.length); for (const { p } of this.morceaux) p.forEach((n, i) => { usage[n] = Math.min(9, usage[n] + (i && i < p.length - 1 ? 1 : 2)); }); for (const n of noeudDe.values()) usage[n] = 9;
+    const boites = glaciers.map(a => { let b = [9e9, 9e9, -9e9, -9e9]; for (const q of a) b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; return [a, b]; });
+    const delicats = equipes.filter(e => e.type === 'passage délicat').map(e => e.ligne[0]);
+    this.aretes = [];
+    for (const { p, v } of this.morceaux) for (let i = 1, a = 0; i < p.length; i++) if (usage[p[i]] > 1 || i === p.length - 1) { this.tronçon(p.slice(a, i + 1), v, relief, boites, delicats); a = i; }
+    // Numérotation compacte des carrefours : le calcul des trajets devient presque instantané, même sur un téléphone.
+    const num = new Map(), no = x => { let y = num.get(x); if (y == null) num.set(x, y = num.size); return y; };
+    for (const a of this.aretes) { a.de = no(a.de); a.a = no(a.a); }
+    this.nb = num.size; this.debut = new Int32Array(this.nb + 1); for (const a of this.aretes) { this.debut[a.de + 1]++; if (a.a !== a.de) this.debut[a.a + 1]++; }
+    for (let i = 0; i < this.nb; i++) this.debut[i + 1] += this.debut[i];
+    this.liens = new Int32Array(this.debut[this.nb]); const pos = this.debut.slice(); this.aretes.forEach((a, i) => { this.liens[pos[a.de]++] = i; if (a.a !== a.de) this.liens[pos[a.a]++] = i; });
+    this.noeudDe = new Map([...noeudDe].filter(([, n]) => num.has(n)).map(([l, n]) => [l, num.get(n)])); this.lon = this.lat = null; this.index = this.vus = this.morceaux = null;
+    return this;
+  }
+  tronçon(p, v, relief, glaciers, delicats) {
+    const c = [], P = p.map(i => this.xy(i)); let m = 0, haut = 0, bas = 0, g = 0, raide = 0, expose = 0, pmax = 0, ref = null, zs = 0;
+    for (let i = 0; i < P.length; i++) { const n = i ? Math.max(1, Math.ceil(distance(P[i - 1], P[i]) / 30)) : 1; for (let k = i ? 1 : 0; k <= (i ? n : 0); k++) { const q = i ? [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k / n, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k / n] : P[0]; c.push([+q[0].toFixed(6), +q[1].toFixed(6), Math.round(relief.alt(...q) * 10) / 10]); } }
+    for (let i = 1; i < c.length; i++) {
+      const d = distance(c[i - 1], c[i]), mx = (c[i - 1][0] + c[i][0]) / 2, my = (c[i - 1][1] + c[i][1]) / 2, s = relief.pente(mx, my); m += d; zs += d * (c[i][2] + c[i - 1][2]) / 2; pmax = Math.max(pmax, s || 0);
+      if (s >= 30) raide += d; if (relief.penteProche(mx, my) >= 33) expose += d;
+      if (glaciers.some(([a, b]) => mx > b[0] && mx < b[2] && my > b[1] && my < b[3] && dansAnneau([mx, my], a))) g += d;
+    }
+    ref = c[0][2]; for (const q of c) if (q[2] - ref >= 4) { haut += q[2] - ref; ref = q[2]; } else if (ref - q[2] >= 4) { bas += ref - q[2]; ref = q[2]; }
+    if (!(m > 0) || !Number.isFinite(haut + bas + zs)) return;
+    const a = { de: p[0], a: p.at(-1), v, m, haut, bas, glacier: g, raide, expose, pmax, z: zs / m, c, delicat: delicats.some(q => Math.abs(q[1] - c[0][1]) < .05 && distanceLigne(q, c) < 40) };
+    this.aretes.push(a);
+  }
+  // Coût de marche ressenti, en « km-effort ». Infini : interdit par les critères, sans exception.
+  poids(c, seuil) {
+    const n = this.aretes.length, dir = new Float64Array(n), inv = new Float64Array(n), hiver = c.saison === 'hiver';
+    this.aretes.forEach((a, i) => {
+      const t = this.voies[a.v], s = SAC[t.sac_scale] || 0, h = t.highway || '', route = /^(primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian)$/.test(h); let k = 1;
+      if (s > Math.min(6, c.sac + 1) || (!h && !hiver)) k = Infinity; else if (s > c.sac) k *= 12; // un cran au-dessus : seulement si c'est court, et signalé
+      if (ferrata(t) && (c.eviterFerrata || hiver || parseFloat(t.via_ferrata_scale) > 2)) k = Infinity;
+      if (cables(t) && c.eviterCables) k = Infinity;
+      if (a.glacier > 15 && c.eviterGlacier) k = Infinity;
+      if (a.delicat) k *= 1.5;
+      if (/bad|horrible/.test(t.trail_visibility || '')) k *= 1.6;
+      if (!s && !route && h !== 'track') k *= a.pmax > 38 ? 1.7 : 1.1;
+      if (/^(primary|secondary)$/.test(h)) k *= 2.5; else if (route) k *= 1.5;
+      if (t.grand) k *= 1.12;
+      if (a.z < seuil) k *= 1.12;
+      if (hiver) { if (a.raide > 20) k = Infinity; else if (a.expose > 60) k *= 1 + 5 * a.expose / a.m; if (/hike|skitour/.test(t['piste:type'] || '')) k *= .7; if (s > 2) k *= 4; }
+      const km = a.m / 1000; dir[i] = k * (km + a.haut / 100); inv[i] = k * (km + a.bas / 100);
+    });
+    return { dir, inv };
+  }
+  // Plus court chemin depuis un carrefour, dans la limite de `max`, ou jusqu'à `but`. `malus` : tronçons déjà parcourus.
+  depuis(n, { dir, inv }, max = 60, malus = null, but = -1) {
+    const cout = new Float64Array(this.nb).fill(Infinity), par = new Int32Array(this.nb), t = new Tas(), { debut, liens, aretes } = this; cout[n] = 0; t.mettre(0, n);
+    while (t.taille) {
+      const u = t.prendre(), k = t.cle; if (k > cout[u]) continue; if (k > max || u === but) break;
+      for (let q = debut[u]; q < debut[u + 1]; q++) { const i = liens[q], a = aretes[i], av = a.de === u, w = av ? a.a : a.de; let x = av ? dir[i] : inv[i]; if (malus?.has(i)) x *= 3; x += k; if (x < cout[w]) { cout[w] = x; par[w] = av ? i + 1 : -i - 1; t.mettre(x, w); } }
+    }
+    return { cout, par, de: n };
+  }
+  chemin(arbre, fin) {
+    if (!(arbre.cout[fin] < Infinity)) return null; const l = [];
+    for (let n = fin; n !== arbre.de;) { const s = arbre.par[n]; l.push(s); const a = this.aretes[Math.abs(s) - 1]; n = s > 0 ? a.de : a.a; }
+    return l.reverse();
+  }
+  // Même forme qu'une réponse du serveur : coordonnées, tronçons et étiquettes, plus fiabilité et pente pour la carte.
+  trace(chemin) {
+    const coords = [], segments = [], qualite = [];
+    for (const s of chemin) {
+      const a = this.aretes[Math.abs(s) - 1], t = this.voies[a.v], c = s > 0 ? a.c : a.c.slice().reverse(), i0 = Math.max(0, coords.length - 1);
+      coords.push(...(coords.length ? c.slice(1) : c)); segments.push({ m: a.m, tags: t.grand ? { ...t, route_hiking_rwn: 'yes' } : t });
+      qualite.push({ i0, i1: coords.length - 1, fiable: fiabilite(t, a.pmax), pente: Math.round(a.pmax), raide: a.raide, expose: a.expose, glacier: a.glacier, m: a.m });
+    }
+    for (const q of [coords[0], coords.at(-1)]) if (!q) throw new Error('Trace vide');
+    return { coords, segments, qualite, altitudes: 'relief' };
+  }
+}

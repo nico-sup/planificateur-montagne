@@ -1,3 +1,4 @@
+import { Relief } from './relief.js'; import { Reseau, requeteReseau } from './reseau.js';
 import { boite, distance, joindreAnneaux } from './geo.js';
 
 export class ErreurService extends Error {
@@ -36,7 +37,7 @@ export function requeteOverpass(b) {
   const z = [b.sud, b.ouest, b.nord, b.est].map(v => v.toFixed(5)).join(',');
   return `[out:json][timeout:80];
 way["highway"~"^(primary|secondary|tertiary|unclassified|residential|living_street)$"]["access"!~"^(private|no)$"]["motor_vehicle"!~"^(private|no|agricultural|forestry)$"](${z})->.routes;
-(nwr["tourism"~"^(alpine_hut|wilderness_hut|camp_site)$"](${z});nwr["tourism"~"^(guest_house|hostel|hotel)$"]["name"](${z});nwr["shelter_type"~"^(basic_hut|lean_to)$"]["name"](${z});nwr["aeroway"="aerodrome"]["iata"]["name"](${z});
+(nwr["tourism"~"^(alpine_hut|wilderness_hut|camp_site)$"](${z});nwr["tourism"~"^(guest_house|hostel|hotel)$"]["name"](${z});nwr["shelter_type"~"^(basic_hut|lean_to)$"]["name"](${z});nwr["aeroway"="aerodrome"]["iata"]["name"](${z});node["tourism"="viewpoint"](${z});nwr["natural"="water"]["name"](${z});node["waterway"="waterfall"](${z});node["natural"="peak"]["name"]["ele"](${z});node["amenity"="drinking_water"](${z});
 node["natural"="saddle"]["name"](${z});node["mountain_pass"="yes"]["name"](${z});
 node(around.routes:150)["place"~"^(village|hamlet)$"]["name"](${z});nwr(around.routes:250)["amenity"="parking"]["name"]["access"!~"^(private|no|customers)$"](${z});node["railway"="station"]["name"](${z});node(around.routes:250)["highway"="trailhead"]["name"](${z}););
 out center tags;
@@ -56,8 +57,10 @@ export function nomLisible(t) {
   return l && l !== t.name ? `${l} (${t.name})` : t.name;
 }
 const lien = v => (/^https?:\/\//i.test(v || '') ? v : null);
+// Locations à la semaine : elles ne prennent pas de randonneurs pour une nuit.
+const LOCATION = /\b(app?artament|app?artement|apartment|residence|résidence|residenza|casa vacanz|ferienwohnung|ferienhaus|studios?\b|locations?\b)/i;
 export function lireOverpass(json) {
-  const lieux = [], equipes = [], glaciers = [], parcs = new Set();
+  const lieux = [], equipes = [], glaciers = [], spots = [], parcs = new Set();
   const geom = g => (g || []).filter(Boolean).map(p => [p.lon, p.lat]);
   for (const e of json.elements || []) {
     const t = e.tags || {};
@@ -69,6 +72,8 @@ export function lireOverpass(json) {
     if (t.boundary) { if (t.name) parcs.add(t.name); continue; }
     const lon = e.lon ?? e.center?.lon, lat = e.lat ?? e.center?.lat;
     if (lon == null) continue;
+    const beau = t.tourism === 'viewpoint' ? 'point de vue' : t.natural === 'water' ? 'lac' : t.waterway === 'waterfall' ? 'cascade' : t.natural === 'peak' ? 'sommet' : t.amenity === 'drinking_water' ? 'eau' : null;
+    if (beau) { spots.push({ type: beau, nom: nomLisible(t) || { 'point de vue': 'Point de vue', cascade: 'Cascade', eau: 'Eau potable' }[beau], coord: [lon, lat], alt: Math.round(parseFloat(t.ele)) || null }); continue; }
     let type = null;
     if (t.tourism === 'alpine_hut') type = 'refuge';
     else if (t.tourism === 'wilderness_hut' || /^(basic_hut|lean_to)$/.test(t.shelter_type || '')) type = 'cabane';
@@ -80,19 +85,21 @@ export function lireOverpass(json) {
     else if (t.amenity === 'parking' || t.highway === 'trailhead') type = 'parking';
     else if (t.place) type = 'village';
     if (!type || (!t.name && type !== 'camping')) continue;
+    if (type === 'gite' && LOCATION.test(t.name)) continue;
     const alt = parseFloat(t.ele);
     lieux.push({ type, nom: nomLisible(t) || 'Camping sans nom', coord: [lon, lat], alt: Number.isFinite(alt) ? Math.round(alt) : null,
       places: parseInt(t.capacity || t.beds) || null, tel: t.phone || t['contact:phone'] || null, site: lien(t.website || t['contact:website']),
-      ouverture: t.opening_hours || null, ...(type === 'aéroport' ? { sansRoute: true } : {}), source: `https://www.openstreetmap.org/${e.type}/${e.id}` });
+      ouverture: t.opening_hours || null, reserver: lien(t['website:booking'] || t['reservation:website'] || t['booking:website'] || t['contact:booking']), mail: t.email || t['contact:email'] || null,
+      ...(t.winter_room === 'yes' || /24\/7|Dec|Jan|Feb/.test(t.opening_hours || '') ? { hiver: true } : {}), ...(type === 'aéroport' ? { sansRoute: true } : {}), source: `https://www.openstreetmap.org/${e.type}/${e.id}` });
   }
-  return { lieux, equipes, glaciers, parcs: [...parcs].slice(0, 12) };
+  return { lieux, equipes, glaciers, spots, parcs: [...parcs].slice(0, 12) };
 }
 export function lireRefugesInfo(json) {
   const types = { 7: 'cabane', 9: 'refuge', 10: 'refuge' };
   return (json.features || []).filter(f => types[f.properties?.type?.id]).map(f => {
     const p = f.properties;
     return { type: types[p.type.id], nom: p.nom, coord: f.geometry.coordinates.slice(0, 2).map(Number), alt: Number(p.coord?.alt) || null,
-      places: Number(p.places?.valeur) || null, etat: typeof p.etat?.valeur === 'string' ? p.etat.valeur : null, source: lien(p.lien), genre: p.type.valeur };
+      places: Number(p.places?.valeur) || null, etat: typeof p.etat?.valeur === 'string' ? p.etat.valeur : null, tel: String(p.proprio?.valeur || '').match(/(?:\+|00)[\d .]{9,18}\d|\b0\d(?:[ .]?\d\d){4}\b/)?.[0] || null, site: lien(String(p.remarque?.valeur || '').match(/https?:\/\/[^\s<>"')]+/)?.[0]), hiver: p.type.id === 7 || /en hiver|refuge d.hiver|local d.hiver/i.test(JSON.stringify(p.remarque || '') + JSON.stringify(p.acces || '')) || undefined, source: lien(p.lien), genre: p.type.valeur };
   });
 }
 export const lirePassages = json => (json.features || []).filter(f => f.properties?.type?.id === 3).map(f => ({ nom: f.properties.nom, type: 'passage délicat', source: lien(f.properties.lien), ligne: [f.geometry.coordinates.slice(0, 2).map(Number)] }));
@@ -102,7 +109,7 @@ export function fusionner(osm, ri, centre, large = 1) {
   const lieux = osm.map(l => ({ ...l }));
   for (const r of ri) {
     const m = lieux.find(l => (l.type === 'refuge' || l.type === 'cabane') && distance(l.coord, r.coord) < 200);
-    if (m) { m.places ??= r.places; m.alt ??= r.alt; m.etat = r.etat; m.fiche = r.source; m.recoupe = true; } else lieux.push({ ...r, fiche: r.source });
+    if (m) { m.places ??= r.places; m.alt ??= r.alt; m.etat = r.etat; m.fiche = r.source; m.recoupe = true; m.tel ??= r.tel; m.site ??= r.site; if (r.hiver) m.hiver = true; } else lieux.push({ ...r, fiche: r.source });
   }
   const vus = new Set(), n = {}, gites = [];
   return lieux.sort((a, b) => distance(a.coord, centre) - distance(b.coord, centre)).filter(l => {
@@ -115,11 +122,50 @@ export function fusionner(osm, ri, centre, large = 1) {
     l.id = p + n[p]; return true;
   });
 }
+// Deux serveurs publics : le second est sollicité si le premier refuse ou traîne plus de 6 secondes.
+export async function overpass(requete, suivre) {
+  let erreur;
+  for (const attente of [0, 4000, 9000, 15000]) {
+    if (attente) { suivre?.('Serveurs de cartes chargés, on patiente'); await pause(attente); }
+    let fini = false; const corps = new URLSearchParams({ data: requete }), stop = new AbortController();
+    const essai = async (u, retard) => {
+      if (retard) await Promise.race([pause(retard), echec]); if (fini) throw new Error('inutile');
+      const r = await fetch(u, { method: 'POST', body: corps, signal: AbortSignal.any ? AbortSignal.any([stop.signal, AbortSignal.timeout(95000)]) : stop.signal }).catch(e => { throw new ErreurService('OpenStreetMap', e.name === 'TimeoutError' ? 'pas de réponse à temps' : 'injoignable'); });
+      if (!r.ok) throw new ErreurService('OpenStreetMap', `erreur ${r.status}`);
+      const j = await r.json(); if (j.remark && !j.elements?.length) throw new ErreurService('OpenStreetMap', j.remark.slice(0, 140));
+      return j;
+    };
+    let rate; const echec = new Promise(s => { rate = s; }), premier = essai(OVERPASS[0], 0); premier.catch(rate);
+    try { const j = await Promise.any([premier, essai(OVERPASS[1], 6000)]); fini = true; stop.abort(); return j; } catch (e) { erreur = e.errors?.find(x => x.message !== 'inutile') || e; }
+  }
+  throw /400/.test(erreur?.message) ? erreur : new ErreurService('OpenStreetMap', 'les serveurs publics de cartes sont saturés. Réessaie dans quelques minutes, ou réduis le rayon.');
+}
+// Lieux, sentiers et relief demandés en même temps, par carrés d'environ 30 km, gardés 30 jours sur l'appareil.
+export async function chargerTout(coord, rayonKm, suivre = () => {}, decoder) {
+  const attente = chargerZone(coord, rayonKm); attente.catch(() => {});
+  const b = boite(coord, rayonKm), n = Math.max(1, Math.ceil(rayonKm * 2 / 34)), carres = [], recus = []; let faits = 0;
+  if (zones.has([...coord.map(v => v.toFixed(3)), rayonKm].join())) { const z = await Promise.race([attente, pause(0)]); if (z?.reseau) return z; }
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) carres.push({ ouest: b.ouest + (b.est - b.ouest) * i / n, est: b.ouest + (b.est - b.ouest) * (i + 1) / n, sud: b.sud + (b.nord - b.sud) * j / n, nord: b.sud + (b.nord - b.sud) * (j + 1) / n });
+  const r = new Reseau(), relief = Relief.charger(boite(coord, rayonKm + 1), decoder); relief.catch(() => {});
+  const lire = async () => { for (let c; (c = carres.shift());) {
+    const cle = 'reseau|' + Object.values(c).map(v => v.toFixed(4)); let j = await memoZone(cle);
+    if (!j) { j = await overpass(requeteReseau(c), suivre); j = { elements: j.elements.map(({ type, id, nodes, geometry, tags }) => ({ type, id, nodes, geometry, tags })) }; memoZone(cle, j); }
+    r.ajouter(j); suivre(n > 1 ? `Sentiers chargés : ${++faits} secteur${faits > 1 ? 's' : ''} sur ${n * n}` : 'Sentiers chargés');
+  } };
+  const sentiers = Promise.all([lire(), attente.then(lire)]); sentiers.catch(() => {});
+  const zone = await attente; if (zone.reseau) return zone;
+  suivre('Refuges, cols et accès chargés');
+  const [rel] = await Promise.all([relief, sentiers]); suivre('Analyse du terrain'); await pause(0);
+  for (const l of zone.lieux) { const z = rel.alt(...l.coord); if (l.alt == null && Number.isFinite(z)) l.alt = Math.round(z); }
+  r.construire(zone.lieux, rel, zone.glaciers, zone.equipes);
+  Object.defineProperties(zone, { reseau: { value: r, configurable: true }, relief: { value: rel, configurable: true } }); // hors sauvegarde
+  return zone;
+}
 const zones = new Map();
 // Zones gardées 30 jours sur l'appareil, pour ménager les serveurs publics.
 async function memoZone(cle, valeur) {
   try {
-    const c = await caches.open('zones-v3'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
+    const c = await caches.open('zones-v5'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
     if (valeur) { await c.put(u, new Response(JSON.stringify({ le: Date.now(), valeur }))); return null; }
     const j = await (await c.match(u))?.json(); return j && Date.now() - j.le < 30 * 864e5 ? j.valeur : null;
   } catch { return null; }
@@ -134,23 +180,11 @@ export function chargerZone(coord, rayonKm) {
 }
 async function lireZone(coord, rayonKm) {
   const b = boite(coord, rayonKm), avertissements = []; let incomplet = false;
-  const corps = new URLSearchParams({ data: requeteOverpass(b) });
-  let osm, erreur;
-  for (const [i, attente] of [0, 0, 4000, 4000, 9000, 9000, 15000, 15000].entries()) {
-    const u = OVERPASS[i % 2];
-    try {
-      await pause(attente);
-      const j = await (await appeler('Overpass (OpenStreetMap)', u, { method: 'POST', body: corps })).json();
-      if (j.remark && !j.elements?.length) throw new ErreurService('Overpass (OpenStreetMap)', j.remark.slice(0, 140));
-      osm = lireOverpass(j); break;
-    } catch (e) { erreur = e; }
-  }
-  if (!osm) throw /50\d|429|temps|demandes|injoignable|busy|timed out/.test(erreur.message) ? new ErreurService('OpenStreetMap', 'les serveurs publics de données sont saturés. Réessaie dans quelques minutes, ou réduis le rayon.') : erreur;
-  if (osm.lieux.filter(l => PREFIXE[l.type] === 'A').length < 2) for (const u of [...OVERPASS, ...OVERPASS]) try {
-    const v = lireOverpass(await (await appeler('Overpass (OpenStreetMap)', u, { method: 'POST', body: new URLSearchParams({ data: requeteVillages(b) }) })).json()).lieux;
+  const osm = lireOverpass(await overpass(requeteOverpass(b)));
+  if (osm.lieux.filter(l => PREFIXE[l.type] === 'A').length < 2) try {
+    const v = lireOverpass(await overpass(requeteVillages(b))).lieux;
     if (v.length) { osm.lieux.push(...v.map(l => ({ ...l, sansRoute: true }))); avertissements.push("Presque aucun accès par la route ici d'après la carte : certains départs sont des villages à rejoindre à pied, en avion ou par la piste."); }
-    break;
-  } catch { await pause(3000); }
+  } catch { /* les départs connus suffisent peut-être */ }
   let ri = [], delicats = [];
   try {
     const u = `https://www.refuges.info/api/bbox?bbox=${[b.ouest, b.sud, b.est, b.nord].map(v => v.toFixed(5))}&type_points=refuge,gite,cabane,pt_passage&nb_points=all&format=geojson&detail=complet&format_texte=texte`;

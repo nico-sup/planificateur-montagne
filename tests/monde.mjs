@@ -1,0 +1,46 @@
+// Petit massif inventé, sans réseau : relief calculé, sentiers, refuges, et un raccourci câblé qu'il ne faut pas prendre.
+import zlib from 'node:zlib';
+export const CENTRE = [7.1, 45.55];
+const KX = 111.32 * Math.cos(CENTRE[1] * Math.PI / 180), KY = 110.57;
+export const geo = (x, y) => [CENTRE[0] + x / KX, CENTRE[1] + y / KY];
+export const altitude = (lon, lat) => { const x = (lon - CENTRE[0]) * KX, y = (lat - CENTRE[1]) * KY; return 1750 + 75 * Math.min(9, Math.hypot(x, y)) + 130 * Math.cos(x * 1.5) + 130 * Math.cos(y * 1.2); };
+const crc = b => { let c = ~0; for (const o of b) { c ^= o; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; } return ~c >>> 0; };
+const bloc = (t, d) => { const l = Buffer.alloc(4), x = Buffer.concat([Buffer.from(t), d]), c = Buffer.alloc(4); l.writeUInt32BE(d.length); c.writeUInt32BE(crc(x)); return Buffer.concat([l, x, c]); };
+const tuiles = new Map();
+export function tuileRelief(z, x, y) {
+  const cle = `${z}/${x}/${y}`; if (tuiles.has(cle)) return tuiles.get(cle); const N = 256, r = Buffer.alloc((N * 3 + 1) * N), n = 2 ** z; let k = 0;
+  for (let j = 0; j < N; j++) { r[k++] = 0; const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (j + .5) / N) / n))) * 180 / Math.PI; for (let i = 0; i < N; i++) { const h = altitude((x + (i + .5) / N) / n * 360 - 180, lat) + 32768; r[k++] = h >> 8; r[k++] = h & 255; r[k++] = (h % 1) * 256; } }
+  const e = Buffer.alloc(13); e.writeUInt32BE(N, 0); e.writeUInt32BE(N, 4); e[8] = 8; e[9] = 2;
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloc('IHDR', e), bloc('IDAT', zlib.deflateSync(r, { level: 1 })), bloc('IEND', Buffer.alloc(0))]); tuiles.set(cle, png); return png;
+}
+const P = { D: [0, 0], R1: [6, 1], R2: [9, 8], R3: [1.5, 9.5], R4: [-6, 5], C1: [8.5, 4], C2: [5.5, 10], C3: [-2.5, 8.5] };
+const NOMS = { R1: 'Refuge des Lacs', R2: 'Refuge du Vallon', R3: 'Refuge de la Crête', R4: 'Refuge du Plan' };
+const ways = []; let id = 1000; const ident = {};
+function sentier(a, b, tags, ondule = .25) {
+  const [x0, y0] = P[a], [x1, y1] = P[b], L = Math.hypot(x1 - x0, y1 - y0), n = Math.round(L * 12), nodes = [], geometry = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, w = Math.sin(t * Math.PI * 4) * ondule * Math.sin(t * Math.PI), [lon, lat] = geo(x0 + (x1 - x0) * t - (y1 - y0) / L * w, y0 + (y1 - y0) * t + (x1 - x0) / L * w); geometry.push({ lon, lat }); nodes.push(i === 0 ? ident[a] ??= ++id : i === n ? ident[b] ??= ++id : ++id); }
+  ways.push({ type: 'way', id: ++id, nodes, geometry, tags });
+}
+const S = { highway: 'path', sac_scale: 'mountain_hiking', trail_visibility: 'good', surface: 'ground' };
+sentier('D', 'R1', S); sentier('R1', 'C1', S); sentier('C1', 'R2', { highway: 'path' }); sentier('R2', 'C2', S); sentier('C2', 'R3', S); sentier('R3', 'C3', S); sentier('C3', 'R4', S); sentier('R4', 'D', S); sentier('R1', 'R3', S); sentier('D', 'R3', S);
+sentier('R2', 'R3', { ...S, name: 'Raccourci câblé', assisted_trail: 'yes', safety_rope: 'yes' }, 0);
+const lieu = (c, name, tags) => { const [lon, lat] = geo(...c); return { type: 'node', id: ++id, lon, lat, tags: { name, ...tags } }; };
+const cable = ways.at(-1);
+export const LIEUX = { elements: [lieu(P.D, 'Le Hameau', { amenity: 'parking' }), lieu([.12, .02], 'Les Granges', { place: 'hamlet' }),
+  ...Object.entries(NOMS).map(([k, n]) => lieu(P[k], n, { tourism: 'alpine_hut', capacity: '40', ...(k === 'R1' ? { website: 'https://exemple.fr/lacs', phone: '+33 4 00 00 00 01', email: 'lacs@exemple.fr' } : k === 'R2' ? { 'website:booking': 'https://exemple.fr/reserver', winter_room: 'yes' } : {}) })),
+  ...['C1', 'C2', 'C3'].map((k, i) => lieu(P[k], ['Col des Marmottes', 'Col du Vent', 'Col Perdu'][i], { natural: 'saddle' })),
+  lieu([3, .7], 'Lac Bleu', { natural: 'water' }), lieu([5.4, 9.8], 'Cascade <b>Blanche</b>', { waterway: 'waterfall' }), lieu([-3, 7.6], 'Le Belvédère', { tourism: 'viewpoint' }), lieu([4, .5], 'Fontaine', { amenity: 'drinking_water' }), lieu([2, 5], 'Appartamento Rosa', { tourism: 'guest_house' }),
+  { type: 'way', id: cable.id, geometry: cable.geometry, tags: cable.tags }] };
+export const SENTIERS = { elements: ways };
+// Dix ans de météo inventée : sec en septembre, pluvieux en juillet.
+export function archive() { const d = { time: [], precipitation_sum: [], snowfall_sum: [], temperature_2m_min: [], temperature_2m_max: [], wind_gusts_10m_max: [] }; for (let t = Date.UTC(2016, 0, 1), i = 0; t < Date.UTC(2026, 0, 1); t += 864e5, i++) { const j = new Date(t), m = j.getUTCMonth() + 1; d.time.push(j.toISOString().slice(0, 10)); d.precipitation_sum.push(i % 10 < (m === 9 ? 1 : m === 7 ? 6 : 4) ? 8 : 0); d.snowfall_sum.push(m < 5 || m > 10 ? 3 : 0); d.temperature_2m_min.push(m > 5 && m < 10 ? 4 : -9); d.temperature_2m_max.push(m > 5 && m < 10 ? 14 : -1); d.wind_gusts_10m_max.push(i % 10 === 9 ? 80 : 30); } return { daily: d }; }
+// Réponse simulée à une adresse, ou null si on ne la connaît pas.
+export function repondre(u, corps = '') {
+  const m = u.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/); if (m) return { type: 'image/png', corps: tuileRelief(+m[1], +m[2], +m[3]) };
+  const j = o => ({ type: 'application/json', corps: Buffer.from(JSON.stringify(o)) }), q = decodeURIComponent(corps.replace(/\+/g, ' '));
+  if (/overpass/.test(u)) return j(/piste:type/.test(q) ? SENTIERS : LIEUX);
+  if (/nominatim/.test(u)) return j([{ display_name: 'Le Hameau, Italie', lon: String(CENTRE[0]), lat: String(CENTRE[1]), address: { country_code: 'it' } }]);
+  if (/refuges\.info/.test(u)) return j({ features: [] }); if (/archive-api/.test(u)) return j(archive());
+  if (/commons\.wikimedia/.test(u)) return j({ query: { pages: { 1: { pageid: 1, title: 'File:Lac Bleu.jpg', coordinates: [{ lat: geo(3, .7)[1], lon: geo(3, .7)[0] }], imageinfo: [{ thumburl: 'https://upload.wikimedia.org/x/320px-lac.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Lac_Bleu.jpg', url: 'https://upload.wikimedia.org/x/lac.jpg', mime: 'image/jpeg', width: 2000, height: 1300, extmetadata: { Artist: { value: '<a href="#">Ana</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } });
+  return null;
+}
