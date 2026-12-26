@@ -1,6 +1,6 @@
 import { NOM } from './nom.js';
 import { dire } from './ui.js';
-const COULEURS = ['#e8452a', '#2437c9', '#0b8a5b', '#a3309b', '#c26a00', '#0a86a8', '#c21f5b', '#5f7a00', '#6a3fb4', '#8a4a22'];
+const COULEURS = ['#d33f26', '#2437c9', '#0a8558', '#a3309b', '#b16000', '#097e9e', '#c21f5b', '#5f7a00', '#6a3fb4', '#8a4a22'];
 export const couleur = i => COULEURS[i % COULEURS.length];
 export const xml = s => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
 const kmlCouleur = h => 'ff' + h.slice(5, 7) + h.slice(3, 5) + h.slice(1, 3);

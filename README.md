@@ -23,6 +23,10 @@ L'onglet « Refuges notés » classe les refuges du secteur. Trois notes sur 10,
 - **Tranquillité** : temps de marche depuis la route, grands itinéraires, nombre de places. C'est une déduction, pas un comptage.
 « Dormir ici » ajoute le refuge à la description et relance la recherche. Quand il y a moins de 5 séjours, le secteur s'élargit seul à 20 km.
 
+## Univers
+Quatre ambiances originales (Classique, Sorciers, Quête, Armure), chacune en clair, en sombre ou selon le téléphone. Elles changent couleurs, titres, dessins, pictogrammes, repères, fond de carte et ciel de la 3D. Elles ne changent jamais les alertes, les légendes, les couleurs de pente ni les données. `node tests/navigateur.mjs univers` mesure le contraste de chaque texte dans les huit versions.
+Tout est dans `src/univers.js` (mots, pictogrammes, 3D), `src/univers.css` (couleurs, formes) et `src/decors.js` (dessins). Polices de titre : Almendra, Fondamento et Chakra Petch, sous licence OFL.
+
 ## Plans B
 Pour chaque jour : un passage plus bas, un refuge plus proche ou une sortie vers la vallée. Ils suivent les mêmes exclusions que la trace.
 
