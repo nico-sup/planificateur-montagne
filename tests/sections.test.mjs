@@ -19,3 +19,9 @@ test('chemins bis : ils évitent le passage fermé, restent continus et disent l
     const d = cumul(x.coords), mi = x.coords[d.findIndex(v => v >= (s.km0 + s.km / 2) * 1000)], loin = Math.min(...ouvrir(b.voie.trace).map(q => distance(q, mi))); if (b.tout) assert.ok(loin > 5, 'le bis repasse par le passage fermé'); const t = direBis(b, s); assert.ok(t.ou && t.quand && /marche$/.test(t.ecart));
   } } assert.ok(vus > 0, 'aucun bis');
 });
+test('sentier coté facile dans un versant très raide : plus jamais vert, et signalé', () => {
+  const raide = { ...Q, pente: 42, raide: 90 }, v = juger({ highway: 'path', sac_scale: 'hiking' }, raide); assert.equal(v.n, 1); assert.match(v.raisons.join(), /versant très raide/); assert.equal(v.estime, false);
+  assert.deepEqual(juger({ highway: 'path', sac_scale: 'mountain_hiking' }, raide).raisons, []); assert.match(juger({ highway: 'path', sac_scale: 'mountain_hiking' }, { ...raide, pente: 47 }).raisons.join(), /très raide/);
+  assert.equal(juger({ highway: 'track', sac_scale: 'hiking' }, raide).n, 0); assert.equal(juger({ highway: 'path', sac_scale: 'hiking', tunnel: 'yes' }, raide).n, 0); assert.equal(juger({ highway: 'path', sac_scale: 'hiking' }, { ...raide, raide: 40 }).n, 0);
+});
+test('hiver : aucun sentier n’est annoncé facile, une route le reste', () => { assert.equal(juger({ highway: 'path', sac_scale: 'hiking' }, Q, true).n, 1); assert.equal(juger({ highway: 'footway' }, Q, true).n, 1); assert.equal(juger({ highway: 'tertiary' }, Q, true).n, 0); });

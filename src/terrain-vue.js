@@ -6,8 +6,9 @@ import { distance, heures as enHeures } from './geo.js';
 import { altitudeDe } from './relief.js';
 import { numeroSecours } from './pays.js';
 import { badge } from './sections-vue.js';
-import { abris, bisIci, confirme, dicter, direction, horsTrace, messageSecours, position, situerSurTrace } from './terrain.js';
+import { abris, bisIci, confirme, deuxAbris, dicter, direction, horsTrace, messageSecours, position, situerSurTrace } from './terrain.js';
 import { destination, titreSection } from './sections.js';
+import { precision } from './toit.js';
 import { $, dire, el, km, nb, picto } from './ui.js';
 let vie = null; const large = matchMedia('(min-width:960px)');
 const heures = h => enHeures(h).replaceAll(' ', '\u00a0');
@@ -41,7 +42,7 @@ export function suivre(t, { date } = {}) {
     else { ecrireEtat(`Sur la trace, J${ici.j + 1}, km ${km(ici.km)}`, 'sur'); detail.textContent = ici.reste < .15 ? `Tu arrives : ${e.points.at(-1).nom}.` : `Reste ${km(ici.reste)} km et ${nb(ici.monte)} m de montée, environ ${heures(ici.heures)} avec les pauses, jusqu’à ${e.points.at(-1).nom}.`; }
     if (confirme(v.hors, hors && !loin)) { if (!v.alerte) { v.alerte = true; navigator.vibrate?.([300, 150, 300]); dire(`Tu t’éloignes de la trace : ${metres(ici.ecart)}`); } } else if (!hors) v.alerte = false;
     const s = !hors && (ici.section || null), dur = !hors && ici.dur; suite.hidden = !s; if (s) { const cle = `${ici.j}.${s.km0}.${dur ? Math.round(dur.dans * 5) : ''}`; if (cle !== v.cle) { v.cle = cle; const b = badge(s.niveau == null ? null : { n: s.niveau, estime: s.estime }); suite.replaceChildren(...[`${titreSection(s)} vers ${destination(s)} `, b, dur ? el('small', {}, dur.dans > .05 ? `Passage délicat dans ${metres(dur.dans * 1000)} : prends ton temps.` : 'Passage délicat ici : prends ton temps.') : null].filter(Boolean)); } }
-    bis.hidden = hors || !bisIci(ici); const l = abris(t, p, hors ? null : ici).slice(0, 2); montrer(abri, l.length ? `Abri${l.length > 1 ? 's' : ''} : ${l.map(a => `${a.nom}${a.garde === false ? ' (non gardé)' : ''}, ${a.marche != null ? `${metres(a.marche * 1000)} ${a.sens === 'devant' ? 'devant toi' : 'en arrière'}, ${heures(Math.max(.25, a.heures))}` : `à ${metres(a.vol)} à vol d’oiseau, ${a.vers}`}`).join(' ; ')}.` : '');
+    bis.hidden = hors || !bisIci(ici); const l = deuxAbris(abris(t, p, hors ? null : ici)); montrer(abri, l.length ? `Abri${l.length > 1 ? 's' : ''} : ${l.map(a => `${a.nom}${precision(a)}, ${a.marche != null ? `${metres(a.marche * 1000)} ${a.sens === 'devant' ? 'devant toi' : 'en arrière'}, ${heures(Math.max(.25, a.heures))}` : `à ${metres(a.vol)} à vol d’oiseau, ${a.vers}`}`).join(' ; ')}.` : '');
     coord.textContent = position(p); dicte.textContent = `En degrés et minutes : ${dicter(p)}.`; if (!hors && ici.coord[2] != null) v.fix.alt = ici.coord[2]; direAlt(); envoyer.disabled = false;
     montrerMoi(p, c.accuracy, hors && !loin ? ici.coord : null, hors); vieillir(); if (premier && !loin) centrer(p);
   }

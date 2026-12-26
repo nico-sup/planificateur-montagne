@@ -13,6 +13,9 @@ const ROUTE = /^(primary|secondary|tertiary|unclassified|residential|living_stre
 export function juger(t, q, hiver = false) {
   const s = SAC[t.sac_scale] || 0, raisons = []; let n, estime = false; const monter = (v, texte) => { if (v >= n) { n = v; } raisons.push(texte); };
   if (s) n = Math.min(3, s - 1); else if (ROUTE.test(t.highway || '')) n = 0; else if (t.highway === 'footway' && q.pente < 20) n = 0; else { estime = true; n = q.pente >= 45 || q.raide > q.m * .35 ? 2 : 1; if (n === 2) raisons.push('versant raide'); }
+  // La cotation dit la difficulté du chemin, pas ce qu'il y a dessous : une glissade ne pardonne pas dans un versant très raide.
+  const sentier = !ROUTE.test(t.highway || ''), vide = sentier && !(t.tunnel && t.tunnel !== 'no') && s <= 2 && q.raide > 60 && q.raide > q.m * .5 && q.pente >= (s === 1 ? 40 : 45); if (vide) { if (n < 1) n = 1; if (!raisons.length) raisons.push('versant très raide sous le sentier'); }
+  if (hiver && sentier && n < 1) n = 1; // les cotations valent pour l'été : sous la neige, aucun sentier n'est « facile »
   if (ferrata(t)) { estime = false; monter(3, 'via ferrata'); } else if (cables(t)) { estime = false; monter(t.ladder === 'yes' || t.rungs === 'yes' || s >= 4 ? 3 : Math.max(2, n), t.ladder === 'yes' || t.rungs === 'yes' ? 'échelles ou barreaux' : 'câbles ou main courante'); }
   if (q.glacier > 15) monter(3, 'glacier'); if (q.delicat) monter(Math.max(2, n), 'passage délicat signalé');
   if (t.trail_visibility === 'no') monter(Math.max(2, n), 'sans trace au sol'); else if (/bad|horrible/.test(t.trail_visibility || '')) monter(Math.max(1, n), 'trace peu visible');
@@ -56,7 +59,7 @@ export function decouper(e, lieux = [], spots = [], hiver = false) {
   return brut.map((s, k) => {
     const heures = e.heures * effort[k] / som, debut = h0; h0 += heures;
     // À surveiller : ce qui est plus dur que le reste du passage, ou qui a une raison précise.
-    const l = []; for (const r of s.reperes) { if (r.n < 2 && ![...r.pour].some(t => /peu visible/.test(t))) continue; const p = l.at(-1); if (p && p.n === r.n && d[r.i0] - d[p.i1] < 200) { p.i1 = r.i1; p.m += r.m; p.est += r.est; for (const t of r.pour) p.pour.add(t); } else l.push({ ...r, pour: new Set(r.pour) }); }
+    const l = []; for (const r of s.reperes) { if (r.n < 2 && ![...r.pour].some(t => /peu visible|très raide/.test(t))) continue; const p = l.at(-1); if (p && p.n === r.n && d[r.i0] - d[p.i1] < 200) { p.i1 = r.i1; p.m += r.m; p.est += r.est; for (const t of r.pour) p.pour.add(t); } else l.push({ ...r, pour: new Set(r.pour) }); }
     const { reperes, ...reste } = s;
     return { ...reste, km0: +s.km0.toFixed(2), km: +s.km.toFixed(2), heures: +heures.toFixed(3), debut: +debut.toFixed(3), estime: s.niveau != null && s.sur < s.km * 500, points: l.filter(r => r.m >= 15).sort((a, b) => b.n - a.n || b.m - a.m).slice(0, 4).sort((a, b) => a.i0 - b.i0).map(r => ({ n: r.n, km0: +(d[r.i0] / 1000).toFixed(2), km1: +(d[r.i1] / 1000).toFixed(2), m: Math.round(r.m), i: Math.round((r.i0 + r.i1) / 2), estime: r.est > r.m / 2, pour: [...r.pour].slice(0, 3) })) };
   });
