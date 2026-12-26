@@ -58,7 +58,7 @@ const pastille = (classe, contenu, t = 30) => L.divIcon({ className: '', html: e
 const maps = p => web(`https://www.google.com/maps/search/?api=1&query=${p.coord[1]},${p.coord[0]}`, 'Ouvrir dans Maps');
 function infos(p, role, nuit) {
   const r = ['refuge', 'cabane', 'camping', 'gite'].includes(p.type) ? reserver(p, { ...contexte, nuit })[0] : null;
-  return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), p.notes ? jauges(p.notes) : null, r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, maps(p));
+  return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), p.notes ? jauges(p.notes) : null, r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, /^(Départ|Arrivée|Nuit)/.test(role) ? null : boutonPassage(p), maps(p));
 }
 function tracer() {
   dessin.clearLayers(); if (!sejour) return; const mode = actifs.has('fiable') ? 'fiable' : actifs.has('raideur') ? 'raideur' : null;
@@ -88,10 +88,17 @@ export function ouvrirSpot(s) { const m = marqueurs.get(s); if (!m) return; basc
 export function montrerSpots(t) {
   marqueurs.clear(); gSpots.clearLayers(); gPhotos.clearLayers(); gRefuges.clearLayers();
   // La bulle est construite une seule fois par ouverture : la redessiner ne relance pas la recherche de photos.
-  for (const s of t.spots || []) { let vue = null; const m = L.marker(ll(s.coord), { icon: pastille(s.type === 'eau' ? 'eau' : 'spot', picto(s.type, 17), 30), title: s.nom }).bindPopup(() => vue ??= vueSpot(s, () => m.getPopup()?.isOpen() && m.getPopup().update()), { minWidth: s.type === 'eau' ? 180 : 250, maxWidth: 290, autoPanPaddingTopLeft: [12, 74], autoPanPaddingBottomRight: [12, 24] }).on('popupclose', () => { vue = null; }).addTo(gSpots); marqueurs.set(s, m); }
+  for (const s of t.spots || []) { let vue = null; const m = L.marker(ll(s.coord), { icon: pastille(s.type === 'eau' ? 'eau' : 'spot', picto(s.type, 17), 30), title: s.nom }).bindPopup(() => vue ??= vueSpot(s, () => m.getPopup()?.isOpen() && m.getPopup().update(), s.type === 'eau' ? null : boutonPassage(s)), { minWidth: s.type === 'eau' ? 180 : 250, maxWidth: 290, autoPanPaddingTopLeft: [12, 74], autoPanPaddingBottomRight: [12, 24] }).on('popupclose', () => { vue = null; }).addTo(gSpots); marqueurs.set(s, m); }
   for (const f of (t.photos || []).flat().filter(Boolean)) L.marker(ll(f.coord), { icon: pastille('vignette', el('img', { src: f.vignette, alt: '', loading: 'lazy' }), 46), title: f.nom, zIndexOffset: 200 }).bindPopup(() => el('div', { class: 'bulle-carte photo' }, el('img', { src: f.vignette, alt: f.nom }), el('strong', {}, f.nom), el('span', {}, `${f.auteur}, ${f.licence}`), web(f.page, 'Voir la photo en grand', 'fort')), { minWidth: 230 }).addTo(gPhotos);
   for (const p of t.autour || []) L.marker(ll(p.coord), { icon: pastille('repli', picto('refuge', 16), 28), title: p.nom }).bindPopup(() => infos(p, { refuge: 'Refuge', cabane: 'Cabane non gardée', camping: 'Camping', gite: 'Gîte' }[p.type] || p.type, 0)).addTo(gRefuges);
 }
+// Points de passage choisis : toujours visibles, au-dessus du reste.
+const gPassages = L.layerGroup().addTo(carte); let passerPar = null;
+export const surPassage = f => { passerPar = f; };
+const boutonPassage = p => (passerPar ? el('button', { type: 'button', class: 'second', onclick: () => { carte.closePopup(); passerPar(p); } }, 'Passer par ici') : null);
+export function montrerPassages(liste, retirer) { gPassages.clearLayers(); liste.forEach((p, i) => L.marker(ll(p.coord), { icon: pastille('passage', String(i + 1), 32), title: `Passage ${i + 1} : ${p.nom}`, zIndexOffset: 600 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, `Point de passage ${i + 1}`), el('button', { type: 'button', class: 'second', onclick: () => { carte.closePopup(); retirer(i); } }, 'Retirer'))).addTo(gPassages)); }
+// Un appui sur la carte d'un séjour déjà tracé : on demande avant d'ajouter.
+export const proposerPassage = p => L.popup({ minWidth: 200 }).setLatLng(ll(p.coord)).setContent(el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), boutonPassage(p))).openOn(carte);
 // Les refuges du secteur, avec leur note écrite sur la carte.
 const gNotes = L.layerGroup().addTo(carte);
 export function montrerNotes(liste, choisi = null, ouvrir = () => {}) {

@@ -316,7 +316,7 @@ const GENRES = [[/^(peak|sommet|volcano)$|pic|^sommet/i, 'sommet', 'Sommet'], [/
 const genre = l => { for (const [r, t, n] of GENRES) if (l.some(x => r.test(x))) return [t, n]; return ['lieu', 'Lieu']; };
 const suggIgn = async (texte, signal) => { const j = await (await fetch(`https://data.geopf.fr/geocodage/completion?text=${encodeURIComponent(texte)}&type=PositionOfInterest&maximumResponses=8`, { signal })).json();
   return (j.results || []).filter(r => r.metropole !== false && !/cours d'eau|mairie|office|route|voie|parking|canal|construction|quartier|t[ée]l[ée]ph[ée]rique|remont[ée]e/i.test((r.poiType || []).join()) && ((r.poiType || []).includes('commune') || !(r.poiType || []).includes('administratif'))).map(r => { const [type, sorte] = genre(r.poiType || []), nom = r.names?.[0] || r.fulltext.split(',')[0]; return { nom, detail: [sorte === 'Lieu' ? r.poiType?.[0] : sorte, r.zipcode && `${r.zipcode.slice(0, 2)}, France`].filter(Boolean).join(', '), type, coord: [r.x, r.y], pays: 'fr', rang: /commune/.test(r.poiType?.join()) ? 3 : type !== 'lieu' ? 2 : 1 }; }); };
-const suggPhoton = async (texte, signal, pres) => { const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(texte)}&lang=fr&limit=10${pres ? `&lon=${pres[0].toFixed(2)}&lat=${pres[1].toFixed(2)}&zoom=6` : ''}`, { signal })).json();
+const suggPhoton = async (texte, signal, pres, zoom = 6) => { const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(texte)}&lang=fr&limit=10${pres ? `&lon=${pres[0].toFixed(2)}&lat=${pres[1].toFixed(2)}&zoom=${zoom}` : ''}`, { signal })).json();
   return (j.features || []).flatMap(f => { const p = f.properties, k = p.osm_key, v = p.osm_value; if (!p.name || !(k === 'place' || k === 'natural' || k === 'mountain_pass' || (k === 'tourism' && /hut/.test(v)) || (k === 'railway' && v === 'station') || (k === 'boundary'))) return []; const [type, sorte] = genre([v, k]); return [{ nom: p.name, detail: [sorte, p.state || p.county, p.country].filter((x, i, l) => x && x !== p.name && l.indexOf(x) === i).join(', '), type, coord: f.geometry.coordinates.slice(0, 2), pays: (p.countrycode || '').toLowerCase(), rang: /city|town|village/.test(v) ? 3 : type !== 'lieu' ? 2 : 1 }]; }); };
 const vuesSugg = new Map();
 // Le même lieu arrive des deux services : on garde le premier, à moins de 3 km et même nom.
@@ -328,10 +328,21 @@ function reunir(t, listes) {
 // `partiel` reçoit les premiers résultats sans attendre le service le plus lent. Photon en panne est laissé de côté deux minutes.
 let pannePhoton = 0;
 export async function suggerer(texte, signal, pres = null, partiel = null) {
-  const t = texte.trim(), cle = t.toLowerCase(); if (t.length < 2) return []; if (vuesSugg.has(cle)) return vuesSugg.get(cle);
+  const t = texte.trim(), cle = `${t.toLowerCase()}|${pres ? pres.map(v => v.toFixed(1)) : ''}`; if (t.length < 2) return []; if (vuesSugg.has(cle)) return vuesSugg.get(cle);
   const recus = [[], []], suivre = (k, f) => f.then(l => { recus[k] = l; if (l.length && !signal?.aborted) partiel?.(reunir(t, recus)); });
   const r = await Promise.allSettled([suivre(0, suggIgn(t, signal)), Date.now() - pannePhoton < 120000 ? Promise.reject(new Error('en pause')) : suivre(1, suggPhoton(t, signal, pres).catch(e => { if (!signal?.aborted) pannePhoton = Date.now(); throw e; }))]); if (signal?.aborted && !recus.flat().length) return [];
   const l = reunir(t, recus); if (r.every(x => x.status === 'fulfilled')) vuesSugg.set(cle, l); else if (!l.length && r.every(x => x.status === 'rejected')) throw new Error('Suggestions indisponibles'); return l;
+}
+// Suggestions autour du départ, pour les points de passage : cols, lacs, refuges et sommets d'abord, du plus proche au plus loin.
+export async function suggererPres(texte, signal, centre, km = 45) {
+  const t = texte.trim(); if (t.length < 2) return []; const cherche = simple(t), noms = { col: 'Col', lac: 'Lac', cascade: 'Cascade', sommet: 'Sommet', refuge: 'Refuge', plateau: 'Plateau', village: 'Village' };
+  const u = `https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(t)}&index=poi&autocomplete=1&limit=15&lat=${centre[1].toFixed(4)}&lon=${centre[0].toFixed(4)}`;
+  const officiel = async () => (await (await fetch(u, { signal })).json()).features?.flatMap(f => { const nom = [f.properties.name].flat()[0], cat = f.properties.category || []; if (!nom || cat.some(c => /cours d'eau|quartier|voie|route|transport|t[ée]l[ée]ph[ée]rique|remont[ée]e|parking|r[ée]servoir|construction|canalisation|epci|d[ée]partement|r[ée]gion|arrondissement/.test(c))) return []; const type = [[/refuge/, 'refuge'], [/^col$|^pas$/, 'col'], [/^lac$|plan d'eau/, 'lac'], [/cascade/, 'cascade'], [/sommet|pic$/, 'sommet'], [/plaine|plateau/, 'plateau'], [/hameau|commune|village/, 'village']].find(([r]) => cat.some(c => r.test(c)))?.[1] || 'lieu'; return [{ nom, type, coord: f.geometry.coordinates.slice(0, 2), detail: noms[type] || 'Lieu' }]; }) || [];
+  const r = await Promise.allSettled([officiel(), Date.now() - pannePhoton < 120000 ? Promise.reject(new Error('en pause')) : suggPhoton(t, signal, centre, 11).then(l => l.map(x => ({ ...x, type: x.type === 'lieu' && x.detail.startsWith('Village') ? 'village' : x.type, detail: x.detail.split(',')[0] })))]);
+  if (!signal?.aborted && r[1].status === 'rejected' && r[1].reason?.message !== 'en pause') pannePhoton = Date.now();
+  if (r.every(x => x.status === 'rejected')) throw new Error('Suggestions indisponibles'); const out = [];
+  for (const x of r.flatMap(x => x.value || []).map(x => ({ ...x, d: distance(x.coord, centre) / 1000 })).filter(x => x.d <= km && simple(x.nom).split(/[^\p{L}\p{N}]+/u).some(m => cherche.split(/[^\p{L}\p{N}]+/u).some(c => c.length > 1 && m.startsWith(c)))).sort((a, b) => (simple(b.nom).includes(cherche) - simple(a.nom).includes(cherche)) || a.d - b.d)) if (!out.some(o => simple(o.nom) === simple(x.nom) && distance(o.coord, x.coord) < 1500)) out.push({ nom: x.nom, type: x.type, coord: x.coord, detail: `${x.detail}, à ${x.d < 10 ? x.d.toFixed(1).replace('.', ',') : Math.round(x.d)} km du départ` });
+  return out.slice(0, 7);
 }
 // Recherche mondiale demandée par un appui, jamais pendant la frappe : c'est la règle de Nominatim.
 export async function chercherPartout(texte) {

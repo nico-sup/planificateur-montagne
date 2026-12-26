@@ -1,4 +1,6 @@
-import { chargerTout, chargerZone, chercherPartout, suggerer } from './services.js';
+import { chargerTout, chargerZone, chercherPartout, suggerer, suggererPres } from './services.js';
+import { ajouter as ajouterA, ecrirePassages, lieuTouche, lirePassages, trouverDans } from './passages.js';
+import { altitudeDe } from './relief.js';
 import { etiqueter, TRIS } from './classement.js';
 import { comprendre } from './envies.js';
 import { plansB } from './planb.js';
@@ -6,7 +8,7 @@ import { lirePoint, preparer } from './recherche.js';
 import { ACTIVITES, LIMITES } from './sac.js';
 import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ECART_DPLUS, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
-import { carte, cadrer, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerNotes, plein } from './carte.js';
+import { carte, cadrer, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerNotes, montrerPassages, plein, proposerPassage, surPassage } from './carte.js';
 import { afficherFiche, alertes, caractere, chiffres, envoyerGpx, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
@@ -31,25 +33,44 @@ const VUES = ['form', 'attente', 'choix', 'fiche', 'sejours'];
 function montrer(vue, historique = true) {
   if (historique && vue !== etat.vue) history[vue === 'attente' || etat.vue === 'attente' ? 'replaceState' : 'pushState']({ vue }, '');
   etat.vue = vue; document.body.dataset.vue = vue; for (const v of VUES) $(`vue-${v}`).hidden = v !== vue;
-  $('retour').hidden = vue === 'form' || vue === 'attente'; $('erreur').hidden = true; plein(false); curseur.remove(); $('panneau').scrollTop = 0; scrollTo(0, 0); noter();
+  $('retour').hidden = vue === 'form' || vue === 'attente'; $('erreur').hidden = true; plein(false); curseur.remove(); $('panneau').scrollTop = 0; scrollTo(0, 0); noter(); majPassages();
 }
 const noter = () => ecrire(localStorage, 'pm-ou', JSON.stringify({ vue: etat.vue, id: etat.s?.id ?? null, i: etat.i }));
 addEventListener('popstate', ev => { if (document.body.classList.contains('avec-3d')) { module3d?.fermer3d(); return; } if (document.body.classList.contains('carte-pleine')) plein(false); etat.course++; const v = ev.state?.vue; aller((v === 'choix' && !etat.s) || (v === 'fiche' && !(etat.i >= 0)) || !v || v === 'attente' ? 'form' : v); });
 function aller(v) { montrer(v, false); if (v === 'choix') montrerChoix(false); if (v === 'fiche') montrerFiche(false); if (v === 'sejours') listerSejours(); if (v === 'form') { dessiner(null); marquer(); } }
-$('retour').append(picto('retour', 24)); $('ouvrir-reglages').append(picto('reglages')); $('ouvrir-sejours').prepend(picto('historique', 20)); $('sur-carte').append(picto('carte')); $('arrivee-carte').append(picto('carte')); $('s-ete').prepend(picto('soleil', 28)); $('s-hiver').prepend(picto('neige', 28));
+$('retour').append(picto('retour', 24)); $('ouvrir-reglages').append(picto('reglages')); $('ouvrir-sejours').prepend(picto('historique', 20)); $('sur-carte').append(picto('carte')); $('arrivee-carte').append(picto('carte')); $('passage-sur-carte').append(picto('carte')); $('ouvrir-passage').append(picto('passage')); $('vider').prepend(picto('vider', 20)); $('s-ete').prepend(picto('soleil', 28)); $('s-hiver').prepend(picto('neige', 28));
 $('retour').addEventListener('click', () => { const v = etat.vue === 'fiche' && etat.s.props.length > 1 ? 'choix' : 'form'; history.replaceState({ vue: v }, ''); aller(v); });
 $('accueil').addEventListener('click', ev => { ev.preventDefault(); etat.course++; montrer('form'); dessiner(null); marquer(); });
 
 // ---- Choix du secteur sur la carte ----
 const form = $('criteres'), repere = L.circleMarker([0, 0], { radius: 10, color: '#101a3c', weight: 3, fillColor: '#ffc42e', fillOpacity: 1, interactive: false }), repereFin = L.circleMarker([0, 0], { radius: 10, color: '#fff', weight: 3, fillColor: '#101a3c', fillOpacity: 1, interactive: false });
-// La carte remplit le champ touché en dernier : le départ, ou l'arrivée.
+// La carte place le départ, puis des points de passage. L'arrivée se choisit avec son bouton.
 let pointe = 'zone'; const coordDe = (champ, point) => { const m = form.elements[champ].value.match(/^(-?\d+\.\d+), (-?\d+\.\d+)$/); if (m) return [+m[1], +m[2]]; const p = lirePoint({ [champ]: form.elements[champ].value.trim(), [point]: form.elements[point].value }, champ, point); return p ? [p.coord[1], p.coord[0]] : null; };
-function pointer(champ) { pointe = champ; $('aide-carte').textContent = champ === 'arrivee' ? 'Touche la carte pour choisir l’arrivée' : 'Touche la carte pour choisir ton secteur'; marquer(); }
+function pointer(champ, dit) { pointe = champ === 'zone' || champ === 'arrivee' ? champ : 'passage'; $('aide-carte').textContent = dit || { zone: 'Touche la carte pour choisir ton départ', passage: 'Touche la carte pour ajouter un passage', arrivee: 'Touche la carte pour choisir l’arrivée' }[pointe]; for (const x of $('viser').querySelectorAll('input')) x.checked = x.value === pointe; marquer(); }
 function enTraversee() { if (form.elements.forme.value !== 'traversee') { form.elements.forme.value = 'traversee'; dire('Parcours réglé sur Traversée'); } }
 function marquer() { const v = etat.vue === 'form'; for (const [champ, point, r] of [['zone', 'point', repere], ['arrivee', 'pointArrivee', repereFin]]) { const p = v && coordDe(champ, point); if (p) r.setLatLng(p).addTo(carte); else r.remove(); }
-  $('valider-point').hidden = !(v && /^-?\d+\.\d+, /.test(form.elements[pointe].value)); }
-carte.on('click', ev => { $('fonds').hidden = true; if (etat.vue !== 'form') return; const fin = pointe === 'arrivee'; form.elements[pointe].value = `${ev.latlng.lat.toFixed(4)}, ${ev.latlng.wrap().lng.toFixed(4)}`; form.elements[fin ? 'pointArrivee' : 'point'].value = ''; if (fin) enTraversee(); marquer(); brouillon(); $('aide-carte').textContent = fin ? 'Arrivée choisie' : 'Secteur choisi'; });
-$('sur-carte').addEventListener('click', () => { pointer('zone'); plein(true); }); $('arrivee-carte').addEventListener('click', () => { pointer('arrivee'); plein(true); }); $('valider-point').addEventListener('click', () => plein(false));
+  $('valider-point').hidden = !(v && (form.elements.zone.value || form.elements.arrivee.value || form.elements.passages.value)); majPassages(); }
+carte.on('click', ev => { $('fonds').hidden = true; if (etat.vue === 'choix' || etat.vue === 'fiche') return nommerPoint(ev.latlng.wrap()).then(proposerPassage); if (etat.vue !== 'form') return; if (pointe === 'passage') return nommerPoint(ev.latlng.wrap()).then(ajouterPassage); const fin = pointe === 'arrivee'; form.elements[pointe].value = `${ev.latlng.lat.toFixed(4)}, ${ev.latlng.wrap().lng.toFixed(4)}`; form.elements[fin ? 'pointArrivee' : 'point'].value = ''; if (fin) enTraversee(); brouillon(); pointer('passage', `${fin ? 'Arrivée choisie' : 'Départ choisi'}. Touche où tu veux passer`); });
+$('sur-carte').addEventListener('click', () => { pointer('zone'); plein(true); }); $('arrivee-carte').addEventListener('click', () => { pointer('arrivee'); plein(true); }); $('passage-sur-carte').addEventListener('click', () => { pointer('passage'); plein(true); }); $('ouvrir-passage').addEventListener('click', () => { plein(true); $('passage-carte').focus(); }); $('viser').addEventListener('change', ev => pointer(ev.target.value)); $('valider-point').addEventListener('click', () => plein(false));
+
+// ---- Points de passage : cherchés par leur nom, ou touchés sur la carte ----
+const passages = () => lirePassages(form.elements.passages.value), centre = () => { const p = coordDe('zone', 'point'); return p ? [p[1], p[0]] : etat.s && etat.vue !== 'form' ? etat.s.depart?.coord || etat.s.coord : null; };
+async function nommerPoint({ lng, lat }) { const coord = [+lng.toFixed(5), +lat.toFixed(5)], l = lieuTouche(coord, etat.zone); if (l) return l; const z = await Promise.race([altitudeDe(coord), new Promise(r => setTimeout(r, 1500, null))]); return { nom: z > 0 ? `Point à ${nb(z)} m` : 'Point sur la carte', coord, type: 'point' }; }
+function poserPassages(l) { form.elements.passages.value = ecrirePassages(l); majPassages(); brouillon(); }
+function ajouterPassage(p) { const avant = passages(), { liste, refus } = ajouterA(avant, p); if (refus) return dire(refus); poserPassages(liste); dire(`Passage ajouté : ${liste.at(-1).nom}`, 'Annuler', () => poserPassages(avant)); }
+function retirerPassage(i) { const avant = passages(); poserPassages(avant.filter((_, j) => j !== i)); dire(`Passage retiré : ${avant[i].nom}`, 'Annuler', () => poserPassages(avant)); }
+function majPassages() {
+  const l = passages(), trace = etat.vue === 'choix' || etat.vue === 'fiche'; montrerPassages(trace || etat.vue === 'form' ? l : [], retirerPassage);
+  $('liste-passages').replaceChildren(...l.map((p, i) => el('li', {}, el('b', {}, String(i + 1)), el('span', {}, p.nom), el('button', { type: 'button', class: 'rond', 'aria-label': `Retirer ${p.nom}`, onclick: () => retirerPassage(i) }, picto('fermer', 18))))); $('liste-passages').hidden = $('note-passages').hidden = !l.length;
+  // Sur un séjour déjà tracé, rien ne change tant qu'on n'a pas demandé le nouveau calcul.
+  const change = trace && etat.s && ecrirePassages(l) !== (etat.s.criteres.passages || ''); $('recalcul').hidden = !change; if (change) $('recalcul-texte').textContent = l.length ? `Passer par ${l.map(p => p.nom).join(', ')}` : 'Sans point de passage';
+}
+surPassage(p => ajouterPassage({ nom: p.nom, coord: p.coord, type: p.type }));
+$('recalculer').addEventListener('click', () => { const p = form.elements.passages.value; etat.criteres = nettoyer({ ...etat.s.criteres, passages: p }); remplir(etat.criteres); chercher(); });
+
+// ---- Remise à zéro : tout le formulaire, avec retour possible. Les séjours enregistrés et les réglages ne bougent pas ----
+function vider() { const avant = lire(); etat.criteres = nettoyer({}); remplir(etat.criteres); pointer('zone'); brouillon(); $('erreur').hidden = true; for (const x of [barreDepart, barreArrivee, barrePassage, barreCarte]) x.fermer(); dire('Recherche remise à zéro', 'Annuler', () => { etat.criteres = avant; remplir(avant); brouillon(); }); }
+$('vider').addEventListener('click', () => { vider(); $('panneau').scrollTop = 0; scrollTo(0, 0); });
 
 // ---- Formulaire ----
 // Nom, km minimum et maximum par jour, montée, rythme : un point de départ, que les curseurs affinent.
@@ -100,24 +121,25 @@ form.addEventListener('input', ev => {
   if (n === 'saison') { const avant = [...form.elements.niveau].findIndex(x => x.checked), h = saison() === 'hiver'; habiller(); appliquerNiveau(avant < 0 ? 1 : avant); form.elements.sac.value = h ? 2 : 3; if (h && form.elements.mode.value === 'tente') form.elements.mode.value = 'refuge'; }
   if (n === 'activite') { const a = activite(); habiller(); appliquerNiveau(1); form.elements.sac.value = a === 'balade' || saison() === 'hiver' ? 2 : 3; form.elements.eviterFerrata.value = form.elements.eviterCables.value = String(a !== 'ferrata'); }
   if (n === 'niveau') appliquerNiveau(ev.target.value); if (n === 'zone') { form.elements.point.value = ''; marquer(); barreDepart.proposer(); }
+  if (n === 'passage') barrePassage.proposer();
   if (n === 'arrivee') { form.elements.pointArrivee.value = ''; if (ev.target.value.trim()) enTraversee(); marquer(); barreArrivee.proposer(); }
   if (n === 'forme' && ev.target.value !== 'traversee' && form.elements.arrivee.value) { const avant = [form.elements.arrivee.value, form.elements.pointArrivee.value]; form.elements.arrivee.value = form.elements.pointArrivee.value = ''; marquer(); dire('Arrivée retirée', 'Annuler', () => { [form.elements.arrivee.value, form.elements.pointArrivee.value] = avant; form.elements.forme.value = 'traversee'; marquer(); brouillon(); }); }
   if (n === 'kmMin' || n === 'kmMax') majKm(ev.target); if (n === 'dplusMin' || n === 'dplusMax') majDplus(ev.target); if (n === 'notes') montrerCompris(); majNiveau(); brouillon();
 });
 for (const b of form.querySelectorAll('[data-pas]')) b.addEventListener('click', () => { const i = b.parentElement.querySelector('input'); i.value = Math.min(+i.max, Math.max(+i.min, (+i.value || 0) + +b.dataset.pas)); brouillon(); });
-function remplir(c) { form.elements.saison.value = c.saison; habiller(); if (form.elements.activite) { form.elements.activite.value = c.activite; habiller(); } for (const [k, v] of Object.entries(c)) { const ch = form.elements[k]; if (!ch) continue; if (k === 'rythme') ch.value = [...ch.options].map(o => o.value).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0]; else ch.value = String(v); } majNiveau(); marquer(); montrerCompris(); }
+function remplir(c) { form.elements.saison.value = c.saison; habiller(); if (form.elements.activite) { form.elements.activite.value = c.activite; habiller(); } for (const [k, v] of Object.entries(c)) { const ch = form.elements[k]; if (!ch) continue; if (k === 'rythme') ch.value = [...ch.options].map(o => o.value).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0]; else ch.value = String(v); } majNiveau(); pointer(form.elements.zone.value ? 'passage' : 'zone'); montrerCompris(); }
 function lire() { const c = {}; for (const k of Object.keys(DEFAUT)) c[k] = form.elements[k].value.trim(); return nettoyer(c); }
 function erreur(e) { console.error(e); $('erreur').textContent = expliquer(e); $('erreur').hidden = false; $('erreur').scrollIntoView({ block: 'center' }); }
-form.addEventListener('submit', ev => { ev.preventDefault(); barreDepart.fermer(); barreArrivee.fermer(); chercher(); });
+form.addEventListener('submit', ev => { ev.preventDefault(); barreDepart.fermer(); barreArrivee.fermer(); barrePassage.fermer(); chercher(); });
 
 // ---- Barres de recherche, départ et arrivée : des lieux proposés pendant la frappe ----
-function barre(champ, sugg, point, choisi, pres = () => null) {
+function barre(champ, sugg, point, choisi, pres = () => null, proche = null) {
   let demande = null, attente = 0, choix = [], vise = -1; const id = i => `${sugg.id}-${i}`;
   const fermer = () => { clearTimeout(attente); demande?.abort(); sugg.hidden = true; vise = -1; champ.setAttribute('aria-expanded', 'false'); champ.removeAttribute('aria-activedescendant'); };
   const prendre = x => { if (x.partout) return partout(x.partout); champ.value = x.nom; point.value = JSON.stringify({ nom: x.nom, coord: x.coord.map(v => +v.toFixed(5)), pays: x.pays }); fermer(); choisi(x); marquer(); brouillon(); };
   function montrerListe(l, t, monde = false) {
     const garde = choix[vise]; choix = [...l, ...(monde || t.length < 3 ? [] : [{ partout: t }])]; vise = garde ? choix.findIndex(x => x.nom && x.nom === garde.nom && x.detail === garde.detail) : -1;
-    sugg.replaceChildren(...(l.length || !monde ? [] : [el('li', { class: 'vide-sugg' }, 'Aucun lieu trouvé. Écris le nom en entier, ou touche la carte.')]), ...choix.map((x, i) => el('li', { role: 'option', id: id(i), class: x.partout ? 'partout' : null, 'aria-selected': String(i === vise), onpointerdown: ev => ev.preventDefault(), onclick: () => prendre(x) }, picto(x.partout ? 'carte' : x.type === 'gare' ? 'lieu' : x.type, 20), x.partout ? el('span', {}, el('strong', {}, `Chercher « ${x.partout} » dans le monde entier`)) : el('span', {}, el('strong', {}, x.nom), el('small', {}, x.detail)))));
+    sugg.replaceChildren(...(l.length || !monde ? [] : [el('li', { class: 'vide-sugg' }, proche ? 'Aucun lieu trouvé près du départ. Tu peux aussi toucher la carte.' : 'Aucun lieu trouvé. Écris le nom en entier, ou touche la carte.')]), ...choix.map((x, i) => el('li', { role: 'option', id: id(i), class: x.partout ? 'partout' : null, 'aria-selected': String(i === vise), onpointerdown: ev => ev.preventDefault(), onclick: () => prendre(x) }, picto(x.partout ? 'carte' : x.type === 'gare' ? 'lieu' : x.type, 20), x.partout ? el('span', {}, el('strong', {}, `Chercher « ${x.partout} » dans le monde entier`)) : el('span', {}, el('strong', {}, x.nom), el('small', {}, x.detail)))));
     sugg.hidden = !sugg.children.length; champ.setAttribute('aria-expanded', String(!!choix.length));
   }
   async function partout(t) {
@@ -127,16 +149,20 @@ function barre(champ, sugg, point, choisi, pres = () => null) {
   const viser = i => { vise = (i + choix.length) % choix.length; [...sugg.children].forEach((li, j) => li.setAttribute('aria-selected', String(j === vise))); champ.setAttribute('aria-activedescendant', id(vise)); sugg.children[vise].scrollIntoView({ block: 'nearest' }); };
   function proposer() {
     clearTimeout(attente); demande?.abort(); const t = champ.value.trim(); if (t.length < 2 || /^-?\d/.test(t)) return fermer();
-    attente = setTimeout(async () => { const ici = demande = new AbortController(), actuel = () => ici === demande && champ.value.trim() === t && document.activeElement === champ; setTimeout(() => ici.abort(), 6000); let l = []; try { l = await suggerer(t, ici.signal, pres(), x => { if (actuel()) montrerListe(x, t); }); } catch { l = []; } if (actuel()) montrerListe(l, t); }, 220);
+    attente = setTimeout(async () => { const ici = demande = new AbortController(), actuel = () => ici === demande && champ.value.trim() === t && document.activeElement === champ; setTimeout(() => ici.abort(), 6000); let l = []; try { l = proche && pres() ? await proche(t, ici.signal, x => { if (actuel() && x.length) montrerListe(x, t, true); }) : await suggerer(t, ici.signal, pres(), x => { if (actuel()) montrerListe(x, t, !!proche); }); } catch { l = []; } if (actuel()) montrerListe(l, t, !!proche); }, 220);
   }
-  champ.addEventListener('keydown', ev => { if (sugg.hidden || !choix.length) return; if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); viser(vise + (ev.key === 'ArrowDown' ? 1 : vise < 0 ? 0 : -1)); } else if (ev.key === 'Enter' && vise >= 0) { ev.preventDefault(); prendre(choix[vise]); } else if (ev.key === 'Escape') { ev.preventDefault(); fermer(); } });
+  champ.addEventListener('keydown', ev => { if (proche && ev.key === 'Enter') { ev.preventDefault(); if (!sugg.hidden && choix.length) prendre(choix[Math.max(0, vise)]); return; } if (sugg.hidden || !choix.length) return; if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); viser(vise + (ev.key === 'ArrowDown' ? 1 : vise < 0 ? 0 : -1)); } else if (ev.key === 'Enter' && vise >= 0) { ev.preventDefault(); prendre(choix[vise]); } else if (ev.key === 'Escape') { ev.preventDefault(); fermer(); } });
   // Sur téléphone, le clavier cache le bas de l'écran : le champ remonte pour laisser voir les propositions.
-  champ.addEventListener('focus', () => { pointer(champ.name); if (matchMedia('(max-width:639px)').matches) setTimeout(() => champ.closest('.champ').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }), 60); });
+  champ.addEventListener('focus', () => { pointer(champ.name); if (matchMedia('(max-width:639px)').matches) setTimeout(() => champ.closest('.champ')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }), 60); });
   champ.addEventListener('blur', () => setTimeout(fermer, 150));
   return { fermer, proposer };
 }
 const barreDepart = barre($('zone'), $('suggestions'), form.elements.point, x => carte.setView([x.coord[1], x.coord[0]], 11, { animate: false }));
 const barreArrivee = barre($('arrivee'), $('suggestions-arrivee'), form.elements.pointArrivee, () => enTraversee(), () => lirePoint(lire())?.coord || null);
+const autour = async (t, signal, partiel) => { const c = centre(), la = trouverDans(etat.zone, t, c); partiel(la); let l = []; try { l = await suggererPres(t, signal, c); } catch (e) { if (!la.length) throw e; } return [...la, ...l.filter(x => !la.some(y => distance(x.coord, y.coord) < 400 && x.type === y.type))].slice(0, 8); };
+const passer = champ => x => { champ.value = ''; ajouterPassage(x); if (!champ.closest('.champ')) { champ.blur(); carte.setView([x.coord[1], x.coord[0]], Math.max(12, carte.getZoom()), { animate: false }); } };
+const barrePassage = barre($('passage-form'), $('suggestions-passage'), {}, passer($('passage-form')), centre, autour), barreCarte = barre($('passage-carte'), $('suggestions-carte'), {}, passer($('passage-carte')), centre, autour);
+$('passage-carte').addEventListener('input', () => barreCarte.proposer());
 // Ce que l'app a compris de la description, avant même de chercher.
 function montrerCompris() { const e = comprendre(form.elements.notes.value), l = [...e.lieux.map(x => (x.nuit ? `Dormir : ${x.nom}` : x.nom)), e.alt && `Passer à ${nb(e.alt)} m`, e.altMax && `Rester sous ${nb(e.altMax)} m`, e.depart && `Départ : ${e.depart}`, e.arrivee && `Arrivée : ${e.arrivee}`, ...e.refus.map(x => `Éviter : ${x.nom}`), ...e.genres.map(g => ({ lac: 'Des lacs', cascade: 'Des cascades', 'point de vue': 'Des points de vue', sommet: 'Des sommets', col: 'Des cols' }[g] || g)), e.calme && 'Peu de monde'].filter(Boolean); $('compris').replaceChildren(...l.map(x => el('li', {}, x[0].toUpperCase() + x.slice(1)))); $('compris').hidden = !l.length; }
 
@@ -207,7 +233,7 @@ function montrerChoix(historique = true) {
   $('s-choix').textContent = mesurees ? `${nb(mesurees)} étapes mesurées et ${nb(compares)} itinéraires comparés en ${secondes} s. Enregistré dans « Mes séjours ».` : 'Enregistré dans « Mes séjours ».';
   const s = etat.s, tri = TRIS[s.tri] ? s.tri : 'toi', ordre = props.map((p, i) => [p, i]); if (TRIS[tri][1]) ordre.sort((a, b) => TRIS[tri][1](a[0], b[0]));
   const complet = p => p.envies?.length && p.envies.every(x => x.ok), tenus = props.map((p, i) => [p, i]).filter(([p]) => complet(p)), direct = tenus.find(([p]) => !p.variante) || tenus[0];
-  const compris = s.compris?.length ? el('section', { class: 'carton', id: 'resume-envies' }, el('h2', {}, 'Ta description'), el('ul', { class: 'envies' }, s.compris.map(v => el('li', { class: v.combien ? 'ok' : 'non' }, el('strong', {}, v.nom[0].toUpperCase() + v.nom.slice(1)), el('span', {}, v.combien ? `dans ${v.combien} proposition${v.combien > 1 ? 's' : ''} sur ${n}` : v.raison || 'aucune trace ne peut y passer sans détour avec tes critères')))), direct ? el('p', {}, `Tout tient dans « ${direct[0].nom} »${direct[0].variante ? `, en changeant un critère (${direct[0].variante.toLowerCase()})` : ''}. `, el('button', { type: 'button', class: 'lien', onclick: () => { voir(direct[1]); $(`p${direct[1]}`).scrollIntoView({ block: 'start' }); } }, 'Voir')) : n && s.compris.length > 1 ? el('p', {}, 'Tout ne tient pas dans un seul séjour ici. Les propositions du haut en respectent le plus.') : null, s.ignores?.length ? el('p', { class: 'note' }, `Pas compris : ${s.ignores.join(', ')}. Écris plutôt des noms de lieux ou une altitude.`) : null) : null;
+  const compris = s.compris?.length ? el('section', { class: 'carton', id: 'resume-envies' }, el('h2', {}, s.compris.every(v => v.impose) ? 'Tes points de passage' : s.compris.some(v => v.impose) ? 'Tes points de passage et ta description' : 'Ta description'), el('ul', { class: 'envies' }, s.compris.map(v => el('li', { class: v.combien ? 'ok' : 'non' }, el('strong', {}, v.nom[0].toUpperCase() + v.nom.slice(1)), el('span', {}, v.combien ? `dans ${v.combien} proposition${v.combien > 1 ? 's' : ''} sur ${n}` : v.raison || 'aucune trace ne peut y passer sans détour avec tes critères')))), direct ? el('p', {}, `Tout tient dans « ${direct[0].nom} »${direct[0].variante ? `, en changeant un critère (${direct[0].variante.toLowerCase()})` : ''}. `, el('button', { type: 'button', class: 'lien', onclick: () => { voir(direct[1]); $(`p${direct[1]}`).scrollIntoView({ block: 'start' }); } }, 'Voir')) : n && s.compris.length > 1 ? el('p', {}, 'Tout ne tient pas dans un seul séjour ici. Les propositions du haut en respectent le plus.') : null, s.ignores?.length ? el('p', { class: 'note' }, `Pas compris : ${s.ignores.join(', ')}. Écris plutôt des noms de lieux ou une altitude.`) : null) : null;
   const badges = p => (p.envies?.length || p.atout ? el('ul', { class: 'caractere' }, p.atout ? el('li', { class: 'atout' }, p.atout) : null, (p.envies || []).map(x => el('li', { class: x.ok ? 'bon' : 'bof' }, x.ok ? (x.type === 'altitude' ? `Point haut ${nb(x.alt)} m, J${x.jour}${x.juste ? ' (tout juste en dessous)' : ''}` : `${x.lieu}, ${x.nuit ? 'nuit' : 'J'}${x.nuit ? ' ' : ''}${x.jour}`) : `Sans ${x.nom}`))) : null);
   const fiche = ([p, i]) => el('div', { class: 'proposition', id: `p${i}`, onclick: ev => ev.target.closest('button') || voir(i) }, p.variante ? el('p', { class: 'variante' }, p.variante) : null, el('h2', {}, p.nom), p.accroche && el('p', {}, p.accroche), badges(p), caractere(p), profil(p, false), chiffres(p.bilan), p.beaute != null ? el('p', { class: 'note' }, `Beauté ${p.beaute} sur 100, calme ${p.calme} sur 100${p.refuges ? `, refuges ${virgule(p.refuges)} sur 10` : ''}. Estimations d’après la carte.`) : null,
     p.atouts.length ? el('ul', {}, p.atouts.map(a => el('li', {}, a))) : null, p.limites.length ? el('p', { class: 'note' }, 'Limites : ' + p.limites.join(' ')) : null, alertes(p.bilan.graves),

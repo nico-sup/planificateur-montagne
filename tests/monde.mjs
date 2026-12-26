@@ -42,6 +42,7 @@ export function repondre(u, corps = '') {
   if (/photon\.komoot/.test(u)) return j({ features: /ham/i.test(decodeURIComponent(u)) ? [{ geometry: { coordinates: CENTRE }, properties: { name: 'Le Hameau', osm_key: 'place', osm_value: 'village', state: 'Vallée d’Aoste', country: 'Italie', countrycode: 'IT' } }] : [] });
   if (/brouter\.de.*car-fast/.test(u)) return j({ features: [{ properties: { 'track-length': '26600', 'total-time': '2820' } }] });
   if (/navigation\/itineraire/.test(u)) return j({ distance: 337, duration: 263 });
+  if (/geocodage\/search.*autocomplete=1/.test(u)) return j({ features: /perd/i.test(decodeURIComponent(u)) ? [{ geometry: { coordinates: geo(...P.C3) }, properties: { name: ['Col Perdu'], category: ['col', 'détail orographique'] } }] : [] });
   if (/geocodage\/search/.test(u)) return j({ features: [] });
   if (/overpass/.test(u)) return j(/piste:type/.test(q) ? SENTIERS : LIEUX);
   if (/nominatim.*Clermont/.test(u)) return j([{ display_name: 'Clermont-Ferrand, France', lon: '3.0870', lat: '45.7772', address: { country_code: 'fr' } }]);

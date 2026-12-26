@@ -24,6 +24,8 @@ export async function tuile(z, x, y, decoder = decoderNavigateur) {
   }
   return enMemoire.get(cle);
 }
+// Altitude d'un point isolé, en mètres, ou null sans réseau.
+export async function altitudeDe([lon, lat]) { try { const [x, y] = monde(lon, lat, Z), h = await tuile(Z, Math.floor(x / N), Math.floor(y / N)); return h[Math.floor(y % N) * N + Math.floor(x % N)]; } catch { return null; } }
 export class Relief {
   tuiles = new Map();
   static async charger(b, decoder) {

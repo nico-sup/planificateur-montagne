@@ -26,11 +26,16 @@
 <div class="cadre-carte">
   <div id="carte" aria-label="Carte"></div>
   <p class="aide-carte" id="aide-carte">Touche la carte pour choisir ton secteur</p>
+  <div class="carte-haut" id="carte-haut">
+    <div class="recherche" id="recherche-carte"><input id="passage-carte" name="passage" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Passer par un col, un lac…" aria-label="Ajouter un point de passage" role="combobox" aria-expanded="false" aria-controls="suggestions-carte" aria-autocomplete="list"><ul id="suggestions-carte" class="suggestions" role="listbox" aria-label="Lieux proches proposés" hidden></ul></div>
+    <div class="segments viser" id="viser" role="radiogroup" aria-label="Ce que tu places en touchant la carte"><label><input type="radio" name="vise" value="zone"><span>Départ</span></label><label><input type="radio" name="vise" value="passage"><span>Passage</span></label><label><input type="radio" name="vise" value="arrivee"><span>Arrivée</span></label></div>
+  </div>
   <div class="calques" id="calques" role="group" aria-label="Données à afficher sur la carte"></div>
   <div class="legende-carte" id="legende" hidden></div>
-  <div class="outils-carte"><button type="button" class="rond trois-d" id="ouvrir-3d" aria-label="Voir en relief" hidden>3D</button><button type="button" class="rond" id="ouvrir-fonds" aria-label="Fond de carte"></button><button type="button" class="rond" id="plein" aria-label="Agrandir la carte"></button></div>
+  <div class="outils-carte"><button type="button" class="rond trois-d" id="ouvrir-3d" aria-label="Voir en relief" hidden>3D</button><button type="button" class="rond" id="ouvrir-passage" aria-label="Ajouter un point de passage"></button><button type="button" class="rond" id="ouvrir-fonds" aria-label="Fond de carte"></button><button type="button" class="rond" id="plein" aria-label="Agrandir la carte"></button></div>
   <div class="fonds" id="fonds" hidden><p>Fond de carte</p><div id="liste-fonds"></div></div>
-  <button type="button" class="principal valider" id="valider-point" hidden>Choisir ce secteur</button>
+  <button type="button" class="principal valider" id="valider-point" hidden>Valider</button>
+  <div class="recalcul" id="recalcul" role="status" hidden><span id="recalcul-texte"></span><button type="button" class="principal" id="recalculer">Recalculer</button></div>
 </div>
 <main class="panneau" id="panneau">
   <div id="erreur" role="alert" hidden></div>
@@ -41,6 +46,7 @@
       <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando, course, via ferrata</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes, ski de rando</small></span></label></fieldset>
       <div class="champ"><label for="zone">Départ</label><div class="recherche"><input id="zone" name="zone" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Chamonix, un refuge, un col" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list"><button type="button" class="rond" id="sur-carte" aria-label="Choisir sur la carte"></button><ul id="suggestions" class="suggestions" role="listbox" aria-label="Lieux proposés" hidden></ul></div><input type="hidden" name="point"><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
       <div class="champ"><label for="arrivee">Arrivée <small>facultatif</small></label><div class="recherche"><input id="arrivee" name="arrivee" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Vide : l’app choisit" role="combobox" aria-expanded="false" aria-controls="suggestions-arrivee" aria-autocomplete="list"><button type="button" class="rond" id="arrivee-carte" aria-label="Choisir l’arrivée sur la carte"></button><ul id="suggestions-arrivee" class="suggestions" role="listbox" aria-label="Arrivées proposées" hidden></ul></div><input type="hidden" name="pointArrivee"></div>
+      <div class="champ" id="champ-passage"><label for="passage-form">Points de passage <small>facultatif</small></label><div class="recherche"><input id="passage-form" name="passage" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Un col, un lac, un refuge" role="combobox" aria-expanded="false" aria-controls="suggestions-passage" aria-autocomplete="list"><button type="button" class="rond" id="passage-sur-carte" aria-label="Choisir les points de passage sur la carte"></button><ul id="suggestions-passage" class="suggestions" role="listbox" aria-label="Lieux proches proposés" hidden></ul></div><input type="hidden" name="passages"><ol class="passages-choisis" id="liste-passages" aria-label="Points de passage choisis" hidden></ol><p class="note" id="note-passages" hidden>L’itinéraire passe par chacun, dans l’ordre le plus logique.</p></div>
       <div class="champ"><label for="notes">Ce que tu veux voir <small>facultatif</small></label><textarea id="notes" name="notes" rows="2" placeholder="Plateau d’Emparis, Goléon, 3 000 m"></textarea><ul class="compris" id="compris" aria-live="polite" hidden></ul></div>
       <fieldset class="champ"><legend>Activité</legend><div class="puces choix" id="activites"></div><p class="note" id="limite" hidden></p></fieldset>
       <div class="duo">
@@ -72,6 +78,7 @@
         <label>Rayon (km)<input name="rayonKm" type="number" inputmode="numeric" min="5" max="35" placeholder="Auto"></label>
         <label class="large">Tu viens d’où ?<input name="depart" autocomplete="off" placeholder="Ta ville, pour estimer la route"></label>
       </div></details>
+      <button type="button" class="vider" id="vider"><span>Tout remettre à zéro</span></button>
       <div class="action"><button type="submit" class="principal" id="chercher">Trouver mes itinéraires</button></div>
     </form>
     <div id="chat" class="carton" hidden>
