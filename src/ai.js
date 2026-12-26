@@ -79,7 +79,7 @@ Règles :
 Écris en français, sans tiret cadratin.`;
 function tableau(zone, c) {
   const r = zone.reseau;
-  const nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver');
+  const nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver', c.personnes);
   const lignes = zone.lieux.filter(l => l.id[0] === 'A' || l.type === 'col' || nuits.includes(l)).map(l => [l.id, l.type, l.nom, l.coord[1].toFixed(4), l.coord[0].toFixed(4), l.alt ?? '', l.places ?? '', c.saison === 'hiver' && l.hiver ? 'ouvert l’hiver, à confirmer' : ''].join('\t'));
   if (r) {
     const w = zone.poids?.c === c ? zone.poids.w : r.poids(c, seuilVallee(zone)), { cible, haut } = allure(c), loin = Math.max(cible * 1.8, haut * 1.2), l = nuits.filter(n => r.noeudDe.has(n.id)).slice(0, 60).map(a => { const t = r.depuis(r.noeudDe.get(a.id), w, loin); return `${a.id}: ${[...nuits, ...zone.lieux.filter(x => x.id[0] === 'A')].filter(b => b !== a && r.noeudDe.has(b.id)).map(b => [b.id, t.cout[r.noeudDe.get(b.id)]]).filter(x => x[1] < loin).sort((x, y) => x[1] - y[1]).slice(0, 9).map(([i, k]) => `${i} ${k.toFixed(0)}`).join(', ')}`; });
@@ -93,7 +93,7 @@ export function assembler(brut, etapes, c, zone) {
   return { nom: brut.nom, accroche: brut.accroche, atouts: brut.atouts, limites: brut.limites, etapes: e, bilan: bilan(e, c, zone) };
 }
 export function verifierSuite(it, zone, c) {
-  const pb = [], e = it.etapes, lieu = id => zone.lieux.find(l => l.id === id), nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver');
+  const pb = [], e = it.etapes, lieu = id => zone.lieux.find(l => l.id === id), nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver', c.personnes);
   if (e.length !== c.jours) pb.push(`${e.length} étapes au lieu de ${c.jours}`);
   if (e.some(x => x.points.length < 2)) return [...pb, 'une étape a moins de deux points'];
   const inc = e.flatMap(x => x.points).filter(id => !lieu(id)); if (inc.length) return [...pb, `identifiants inconnus : ${inc}`];

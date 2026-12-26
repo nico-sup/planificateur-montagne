@@ -1,4 +1,5 @@
 // Beaux spots le long de la trace, et photos libres de Wikimedia Commons prises sur place.
+import { abrite } from './toit.js';
 import { cumul, distance, distanceLigne, echantillon } from './geo.js';
 const RAYON = { lac: 400, cascade: 400, 'point de vue': 400, sommet: 600, eau: 120 };
 // Beaucoup de points de vue et de cascades n'ont pas de vrai nom sur la carte : « Point de vue », « Viewpoint »...
@@ -58,7 +59,7 @@ export function refugesAutour(t, lieux) {
   const pris = new Set(t.etapes.flatMap(e => e.points.map(p => p.id))), out = [];
   t.etapes.forEach((e, i) => {
     const l = e.coords.map(c => c.slice(0, 2)), b = [Math.min(...l.map(p => p[0])) - .035, Math.min(...l.map(p => p[1])) - .025, Math.max(...l.map(p => p[0])) + .035, Math.max(...l.map(p => p[1])) + .025];
-    out.push(...lieux.filter(p => ['refuge', 'cabane', 'gite'].includes(p.type) && !pris.has(p.id) && p.coord[0] > b[0] && p.coord[0] < b[2] && p.coord[1] > b[1] && p.coord[1] < b[3]).map(p => ({ ...p, jour: i + 1, ecart: Math.round(distanceLigne(p.coord, l)) })).filter(p => p.ecart < 2500).sort((a, b2) => a.ecart - b2.ecart).slice(0, 4).filter(p => { pris.add(p.id); return true; }));
+    out.push(...lieux.filter(p => ['refuge', 'cabane', 'gite'].includes(p.type) && abrite(p) && !pris.has(p.id) && p.coord[0] > b[0] && p.coord[0] < b[2] && p.coord[1] > b[1] && p.coord[1] < b[3]).map(p => ({ ...p, jour: i + 1, ecart: Math.round(distanceLigne(p.coord, l)) })).filter(p => p.ecart < 2500).sort((a, b2) => a.ecart - b2.ecart).slice(0, 4).filter(p => { pris.add(p.id); return true; }));
   });
   return out;
 }

@@ -84,7 +84,7 @@ function tracer() {
 }
 // Plans B : ce qu'on fait si l'orage, la neige ou la fatigue s'en mêlent.
 export const detailB = p => [p.km > .15 ? `${km(p.km)} km, ${nb(p.dplus)} m de montée, ${nb(p.dmoins)} m de descente, ${heures(p.heures)}` : 'Au bord du chemin', p.km0 > .1 && `à partir du km ${km(p.km0)}`].filter(Boolean).join(', ');
-export const nomB = p => (p.type === 'bas' ? p.nom : `${p.nom}${p.garde === false ? ' (non gardé)' : ''}`);
+export const nomB = p => (p.type === 'bas' ? p.nom : `${p.nom}${p.garde === false ? ` (non gardé${p.petit ? `, ${p.petit}` : ''})` : p.petit ? ` (${p.petit})` : ''}`);
 export const gpxB = (t, p) => telecharger(`${nomFichier(t.nom)}_j${p.jour}_plan_b_${nomFichier(p.type === 'bas' ? 'par_le_bas' : p.nom)}.gpx`, gpxPlanB(p, `J${p.jour}, plan B : ${p.nom}`), 'application/gpx+xml');
 function montrerPlansB(t) {
   gPlanB.clearLayers();

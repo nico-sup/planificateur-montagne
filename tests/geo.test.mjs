@@ -75,3 +75,9 @@ test('un séjour par un passage à éviter est retiré s’il en reste assez, si
   const p = (nom, ...codes) => ({ nom, bilan: { graves: codes.map(code => ({ code })) } }), noms = l => l.map(x => x.nom).join('');
   assert.equal(noms(ecarterInterdits([p('a', 'cables'), p('b'), p('c', 'long'), p('d', 'glacier')])), 'bc'); assert.equal(noms(ecarterInterdits([p('a', 'ferrata'), p('b')])), 'ba'); assert.equal(noms(ecarterInterdits([])), '');
 });
+test('refuge et bivouac voisins : on n’y dort pas deux fois si un autre lieu existe', () => {
+  const L = (id, x, y, type = 'refuge') => ({ id, type, nom: id, coord: [x, y], alt: 2300, places: 30 }), a = { id: 'A', type: 'village', nom: 'A', coord: [7, 45], alt: 1700 }, c = nettoyer({ jours: 4, forme: 'boucle' });
+  const doubles = s => s.map(x => x[0]).filter(x => /^J/.test(x)).length, base = [a, L('J1', 7.09, 45), L('J2', 7.0905, 45.0003), L('R2', 7.09, 45.07)];
+  for (const s of enchainements({ lieux: [...base, L('R3', 7, 45.08)] }, c, 1)) assert.equal(doubles(s), 1);
+  assert.equal(enchainements({ lieux: base }, c, 1).length, 1);
+});

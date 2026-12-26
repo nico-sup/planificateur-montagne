@@ -1,3 +1,4 @@
+import { etatOsm, etatRi, fusionToit } from './toit.js';
 import { confortOsm, confortRi } from './confort.js';
 import { lireElements, lireLignes } from './flux.js'; import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
 import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
@@ -126,7 +127,7 @@ export function lireOverpass(json) {
     const alt = parseFloat(t.ele);
     lieux.push({ type, nom: nomLisible(t) || 'Camping sans nom', coord: [lon, lat], alt: Number.isFinite(alt) ? Math.round(alt) : null,
       places: parseInt(t.capacity || t.beds) || null, tel: t.phone || t['contact:phone'] || null, site: lien(t.website || t['contact:website']),
-      ouverture: t.opening_hours || null, reserver: lien(t['website:booking'] || t['reservation:website'] || t['booking:website'] || t['contact:booking']), mail: t.email || t['contact:email'] || null, ...(['refuge', 'cabane', 'gite'].includes(type) ? { confort: confortOsm(t) } : {}),
+      ouverture: t.opening_hours || null, reserver: lien(t['website:booking'] || t['reservation:website'] || t['booking:website'] || t['contact:booking']), mail: t.email || t['contact:email'] || null, ...(['refuge', 'cabane', 'gite'].includes(type) ? { confort: confortOsm(t), ...etatOsm(t) } : {}),
       ...(t.winter_room === 'yes' || /24\/7|Dec|Jan|Feb/.test(t.opening_hours || '') ? { hiver: true } : {}), ...(type === 'aéroport' ? { sansRoute: true } : {}), source: `https://www.openstreetmap.org/${e.type}/${e.id}` });
   }
   return { lieux, equipes, glaciers, spots, parcs: [...parcs].slice(0, 12) };
@@ -136,7 +137,7 @@ export function lireRefugesInfo(json) {
   return (json.features || []).filter(f => types[f.properties?.type?.id]).map(f => {
     const p = f.properties;
     return { type: types[p.type.id], nom: p.nom, coord: f.geometry.coordinates.slice(0, 2).map(Number), alt: Number(p.coord?.alt) || null,
-      places: Number(p.places?.valeur) || null, etat: typeof p.etat?.valeur === 'string' ? p.etat.valeur : null, tel: String(p.proprio?.valeur || '').match(/(?:\+|00)[\d .]{9,18}\d|\b0\d(?:[ .]?\d\d){4}\b/)?.[0] || null, site: lien(String(p.remarque?.valeur || '').match(/https?:\/\/[^\s<>"')]+/)?.[0]), hiver: p.type.id === 7 || /en hiver|refuge d.hiver|local d.hiver/i.test(JSON.stringify(p.remarque || '') + JSON.stringify(p.acces || '')) || undefined, source: lien(p.lien), genre: p.type.valeur, confort: confortRi(p) };
+      ...etatRi(p), tel: String(p.proprio?.valeur || '').match(/(?:\+|00)[\d .]{9,18}\d|\b0\d(?:[ .]?\d\d){4}\b/)?.[0] || null, site: lien(String(p.remarque?.valeur || '').match(/https?:\/\/[^\s<>"')]+/)?.[0]), hiver: p.type.id === 7 || /en hiver|refuge d.hiver|local d.hiver/i.test(JSON.stringify(p.remarque || '') + JSON.stringify(p.acces || '')) || undefined, source: lien(p.lien), genre: p.type.valeur, confort: confortRi(p) };
   });
 }
 export const lirePassages = json => (json.features || []).filter(f => f.properties?.type?.id === 3).map(f => ({ nom: f.properties.nom, type: 'passage délicat', source: lien(f.properties.lien), ligne: [f.geometry.coordinates.slice(0, 2).map(Number)] }));
@@ -144,10 +145,14 @@ const PREFIXE = { refuge: 'R', cabane: 'K', camping: 'T', gite: 'G', col: 'C', g
 const PLAFOND = { R: 70, K: 40, T: 30, G: 50, C: 130, A: 120 };
 export function fusionner(osm, ri, centre, large = 1) {
   const lieux = osm.map(l => ({ ...l }));
-  for (const r of ri) {
-    const m = lieux.find(l => (l.type === 'refuge' || l.type === 'cabane') && distance(l.coord, r.coord) < 200);
-    if (m) { m.places ??= r.places; m.alt ??= r.alt; m.etat = r.etat; m.fiche = r.source; m.recoupe = true; m.tel ??= r.tel; m.site ??= r.site; if (r.hiver) m.hiver = true; m.confort = { ...r.confort, ...m.confort, ...(r.confort?.garde != null ? { garde: r.confort.garde } : {}) }; } else lieux.push({ ...r, fiche: r.source });
+  // Chaque fiche va à son vrai jumeau, une seule fois : même nom d'abord, puis le plus proche. Une casemate voisine ne prend pas la place du bivouac.
+  const mots = x => new Set(String(x).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/bivacco/g, 'bivouac').replace(/rifugio/g, 'refuge').split(/[^\p{L}\d]+/u).filter(w => w.length > 2)), paires = [], pris = new Set(), lies = new Set(), osmToits = lieux.filter(l => l.type === 'refuge' || l.type === 'cabane');
+  for (const r of ri) for (const m of osmToits) { const d = distance(m.coord, r.coord); if (d < 200) { const a = mots(r.nom), b = mots(m.nom), n = [...a].filter(w => b.has(w)).length; paires.push([d - 200 * n / Math.max(1, Math.min(a.size, b.size)), r, m]); } }
+  for (const [, r, m] of paires.sort((x, y) => x[0] - y[0])) {
+    if (pris.has(m) || lies.has(r)) continue; pris.add(m); lies.add(r);
+    fusionToit(m, r); m.alt ??= r.alt; m.fiche = r.source; m.recoupe = true; m.tel ??= r.tel; m.site ??= r.site; if (r.hiver) m.hiver = true; m.confort = { ...r.confort, ...m.confort, ...(r.confort?.garde != null ? { garde: r.confort.garde } : {}) };
   }
+  for (const r of ri) if (!lies.has(r)) lieux.push({ ...r, fiche: r.source });
   const vus = new Set(), n = {}, gites = [];
   return lieux.sort((a, b) => distance(a.coord, centre) - distance(b.coord, centre)).filter(l => {
     const cle = `${PREFIXE[l.type]}|${l.nom.toLowerCase()}|${l.coord.map(v => v.toFixed(2))}`;
@@ -207,7 +212,7 @@ const zones = new Map();
 // Zones gardées 30 jours sur l'appareil, pour ménager les serveurs publics.
 async function memoZone(cle, valeur) {
   try {
-    const c = await caches.open('zones-v6'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
+    caches.delete('zones-v6'); const c = await caches.open('zones-v7'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
     if (valeur) { await c.put(u, new Response(JSON.stringify({ le: Date.now(), valeur }))); return null; }
     const j = await (await c.match(u))?.json(); return j && Date.now() - j.le < 30 * 864e5 ? j.valeur : null;
   } catch { return null; }
