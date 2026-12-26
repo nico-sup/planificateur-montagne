@@ -93,8 +93,8 @@ export function mesurer(points, trace, zone, criteres) {
   }
   const ech = trace.qualite ? [] : echantillon(coords, 25);
   const boites = zone.equipes.map(e => ({ e, b: [Math.min(...e.ligne.map(p => p[0])) - .001, Math.min(...e.ligne.map(p => p[1])) - .001, Math.max(...e.ligne.map(p => p[0])) + .001, Math.max(...e.ligne.map(p => p[1])) + .001] }));
-  // Un passage compte s'il est vraiment parcouru : au moins 60 % de sa ligne se trouve à moins de 8 m de la trace. Une via ferrata voisine, croisée ou qui part du sentier ne compte pas.
-  const parcouru = (e, pres) => { if (e.ligne.length < 2) return pres.some(p => distance(p, e.ligne[0]) < 30); const l = echantillon(e.ligne, Math.max(3, cumul(e.ligne).at(-1) / 60)); return l.filter(p => distanceLigne(p, coords) < 8).length >= l.length * .6; };
+  // Un passage compte s'il est vraiment parcouru : au moins 60 % de sa ligne se trouve à moins de 8 m de la trace, et moins encore s'il est court : une échelle de 15 m qui part sur le côté reste tout entière près du sentier. Une via ferrata voisine, croisée ou qui part du sentier ne compte pas.
+  const parcouru = (e, pres) => { if (e.ligne.length < 2) return pres.some(p => distance(p, e.ligne[0]) < 30); const m = cumul(e.ligne).at(-1), l = echantillon(e.ligne, m < 60 ? Math.max(1, m / 8) : Math.max(3, m / 60)), marge = Math.min(8, Math.max(2, m / 5)); return l.filter(p => distanceLigne(p, coords) < marge).length >= l.length * .6; };
   for (const { e, b } of ech.length ? boites : []) { const pres = ech.filter(p => p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]); if (pres.length && !/^acc[eè]s/i.test(e.nom) && parcouru(e, pres)) alertes.push({ grave: e.type === 'via ferrata' ? criteres.eviterFerrata : e.type === 'passage équipé' && criteres.eviterCables, code: e.type === 'via ferrata' ? 'ferrata' : e.type === 'passage équipé' ? 'cables' : 'delicat', texte: `${e.type === 'via ferrata' ? 'Via ferrata' : e.type === 'passage équipé' ? 'Passage câblé ou échelles' : 'Passage délicat signalé'}${e.nom ? ` « ${e.nom} »` : ''} sur la trace` }); }
   const cadre = l => [Math.min(...l.map(p => p[0])), Math.min(...l.map(p => p[1])), Math.max(...l.map(p => p[0])), Math.max(...l.map(p => p[1]))], ici = cadre(coords);
   const proches = ech.length ? zone.glaciers.map(a => [a, cadre(a)]).filter(([, b]) => b[0] < ici[2] && b[2] > ici[0] && b[1] < ici[3] && b[3] > ici[1]) : [];
@@ -440,6 +440,11 @@ function repondre(p, v, r) {
   return { ...base, ok: true, jour: mieux.j + 1, lieu: mieux.x.p.nom, lieux: noms.sort((a, b) => a.d - b.d).slice(0, 4).map(n => n.nom), ...(dort >= 0 ? { nuit: true, jour: dort + 1, lieu: p.etapes[dort].points.at(-1).nom } : {}), ...(v.nuit && dort < 0 ? { sansNuit: true } : {}) };
 }
 // Second contrôle, indépendant du premier : géométrie des glaciers et des passages équipés, et altitudes officielles de l'IGN en France.
+// Après le second contrôle : un séjour qui passe par ce que tu as demandé d'éviter est retiré, sauf s'il ne reste presque rien d'autre. Il passe alors en dernier, avec son alerte.
+export function ecarterInterdits(props, mini = 2) {
+  const interdit = p => p.bilan.graves.some(a => /^(cables|ferrata|glacier)$/.test(a.code)), surs = props.filter(p => !interdit(p));
+  return surs.length >= mini ? surs : [...surs, ...props.filter(interdit)];
+}
 export async function controler(p, zone, c, ign = false) {
   const etapes = [], fr = ign && await altitudesIGN(p.etapes.map(e => e.coords[Math.floor(e.coords.length / 2)])), alts = await Promise.all(p.etapes.map(e => fr ? altitudesIGN(e.coords) : null));
   for (const [i, e] of p.etapes.entries()) {

@@ -9,7 +9,7 @@ import { cheminsBis } from './bis.js';
 import { decouper, traits } from './sections.js';
 import { lirePoint, preparer } from './recherche.js';
 import { ACTIVITES, LIMITES } from './sac.js';
-import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ECART_DPLUS, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
+import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ecarterInterdits, ECART_DPLUS, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
 import { carte, cadrer, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerNotes, montrerPassages, plein, proposerPassage, surPassage } from './carte.js';
 import { afficherFiche, alertes, caractere, chiffres, envoyerGpx, profil } from './fiche-vue.js';
@@ -201,7 +201,7 @@ async function chercher(reprise) {
       } catch (e) { if (e instanceof Annule) throw e; console.warn('Secteur élargi indisponible', e); garde(); }
       if (rate) throw rate; compris = props.envies || null; for (const x of envies.refus) if (x.introuvable) avis.push(`« ${x.nom} » est introuvable sur la carte : l’app ne peut pas garantir de l’éviter. Vérifie le tracé.`);
       const bilan = [props.mesurees, props.compares]; progres(2, 'Second contrôle des passages équipés, glaciers et altitudes', 92); await new Promise(r => setTimeout(r));
-      const l = []; for (let i = 0; i < props.length; i += 3) { l.push(...await Promise.all(props.slice(i, i + 3).map(p => controler(p, zone, c, lieu.pays === 'fr')))); garde(); } props = l; [props.mesurees, props.compares] = bilan;
+      const l = []; for (let i = 0; i < props.length; i += 3) { l.push(...await Promise.all(props.slice(i, i + 3).map(p => controler(p, zone, c, lieu.pays === 'fr')))); garde(); } props = ecarterInterdits(l); [props.mesurees, props.compares] = bilan;
       progres(2, 'Plans B et chemins bis, jour par jour', 96); await new Promise(r => setTimeout(r)); for (const p of props) p.planB = plansB(p, zone, c); etiqueter(props);
     } else { avis.push('Le réseau de sentiers complet n’a pas pu être chargé : calcul plus lent, par un serveur public, et fiabilité du chemin non mesurée.'); $('duree').textContent = 'Calcul par un serveur public : compte 2 à 5 minutes. Garde la page ouverte.'; if (pre.voulu) avis.push('Sans le réseau complet, la description n’est pas prise en compte.'); props = await chercherSansIA(zone, c, t => { garde(); const n = +(t.match(/(\d+) étape/)?.[1] || 0); progres(1, t, 55 + n * 40 / Math.max(24, c.jours * 4)); }); garde(); }
     if (zone.reseau) nommerLignes(props, zone); for (const p of props) { enrichir(p, zone, lieu.pays, c.saison === 'hiver'); cheminsBis(p, zone, c); await new Promise(r => setTimeout(r)); } nommer(props);

@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as g from '../src/geo.js';
 import { lireOverpass, lireRefugesInfo, fusionner, lireBrouter, urlBrouter } from '../src/services.js';
-import { nettoyer, mesurer, bilan, enchainements, terrain } from '../src/planner.js';
+import { nettoyer, mesurer, bilan, ecarterInterdits, enchainements, terrain } from '../src/planner.js';
 test('distance : un degré de latitude', () => assert.ok(Math.abs(g.distance([7, 45], [7, 46]) - 111195) < 50));
 test('dénivelé : le bruit sous le seuil est ignoré', () => { assert.deepEqual(g.denivele([100, 104, 99, 103, 100]), { plus: 0, moins: 0 }); assert.deepEqual(g.denivele([100, 200, 150]), { plus: 100, moins: 50 }); });
 test('heures', () => { assert.equal(g.heures(3.74), '3 h 45'); assert.equal(g.heures(2.99), '3 h'); });
@@ -65,4 +65,13 @@ test('serveur saturé : on patiente puis on reprend', async () => {
   globalThis.setTimeout = (g, ms) => st(g, ms > 60000 ? ms : 0);
   globalThis.fetch = async u => { if (!/brouter/.test(u)) throw new Error('hors ligne'); if (++n <= 5) return new Response('busy', { status: 503 }); const [a, b] = new URL(u).searchParams.get('lonlats').split('|').map(s => s.split(',').map(Number)); return new Response(JSON.stringify({ features: [{ properties: { messages: [] }, geometry: { coordinates: [[...a, 2000], [(a[0] + b[0]) / 2, 45.03, 2500], [...b, 2000]] } }] })); };
   try { const r = await chercherSansIA(z, nettoyer({ jours: 2, forme: 'boucle' }), t => dits.push(t), 24, 0); assert.equal(r.length, 1); assert.ok(dits.some(t => /patiente/.test(t))); } finally { globalThis.fetch = f; globalThis.setTimeout = st; }
+});
+test('échelle courte : signalée si on la prend, pas si elle part sur le côté', () => {
+  const m = v => v / 78700, n = v => v / 111200, trace = { coords: Array.from({ length: 60 }, (_, i) => [7 + m(i * 10), 45, 2000]), segments: [] }, juger = ligne => mesurer([], trace, { lieux: [], equipes: [{ nom: '', type: 'passage équipé', ligne }], glaciers: [] }, nettoyer({ eviterCables: true })).alertes.some(a => a.code === 'cables');
+  assert.equal(juger([[7 + m(200), 45], [7 + m(215), 45]]), true); assert.equal(juger([[7 + m(200), 45], [7 + m(206), 45]]), true); assert.equal(juger([[7 + m(203), 45], [7 + m(343), 45]]), true);
+  assert.equal(juger([[7 + m(200), 45], [7 + m(204), 45 + n(14)]]), false); assert.equal(juger([[7 + m(200), 45], [7 + m(212), 45 + n(9.5)]]), false);
+});
+test('un séjour par un passage à éviter est retiré s’il en reste assez, sinon mis en dernier', () => {
+  const p = (nom, ...codes) => ({ nom, bilan: { graves: codes.map(code => ({ code })) } }), noms = l => l.map(x => x.nom).join('');
+  assert.equal(noms(ecarterInterdits([p('a', 'cables'), p('b'), p('c', 'long'), p('d', 'glacier')])), 'bc'); assert.equal(noms(ecarterInterdits([p('a', 'ferrata'), p('b')])), 'ba'); assert.equal(noms(ecarterInterdits([])), '');
 });
