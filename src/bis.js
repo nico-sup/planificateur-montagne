@@ -17,8 +17,10 @@ export function cheminsBis(p, zone, c) {
       const o = { trace: serrer(x.coords), n, estime: niv.filter(q => q.n === n).every(q => q.estime), via }; voies.set(cle, o); return o; };
     const mesure = l => { const cle = l.join(); if (!mesures.has(cle)) { const t = r.trace(l); mesures.set(cle, mesurer([e.points[0], e.points.at(-1)], { coords: t.coords, segments: t.segments, qualite: t.qualite }, zone, c)); } return mesures.get(cle); };
     // `k` : le carrefour d'où l'on repart. 0 : on le sait dès le matin. Plus loin : on le découvre devant la barrière, et on revient d'abord sur ses pas.
-    const D = cumul(e.coords), essayer = (fermes, k, tout, barriere = 0) => {
-      if (!fermes.size || noeuds[k] === fin) return null; const l = r.chemin(r.essai(noeuds[k], w, base, { has: i => fermes.has(i) || r.voies[r.aretes[i].v].trail_visibility === 'no' }, fin, Infinity), fin); if (!l?.length) return null;
+    const D = cumul(e.coords), essayer = (fermes, k, tout, barriere = 0, ke = 0, tient = false) => {
+      if (!fermes.size || noeuds[k] === fin) return null; const clos = { has: i => fermes.has(i) || r.voies[r.aretes[i].v].trail_visibility === 'no' }; let l = r.chemin(r.essai(noeuds[k], w, base, clos, fin, Infinity), fin); if (!l?.length) return null;
+      // Un autre accès au même col ou au même refuge vaut mieux qu'un raccourci qui saute la suite de la journée, s'il reste raisonnable et sans aller-retour.
+      const but = noeuds[ke]; if (tient && ke > k && but !== fin && !l.some(s => bouts(s)[1] === but)) { const x = r.chemin(r.essai(noeuds[k], w, base, clos, but, Infinity), but), y = x?.length ? [...x, ...ch.slice(ke)] : null; if (y && !y.slice(x.length).some(s => clos.has(Math.abs(s) - 1)) && r.repete(y) < 300) { const v = mesure([...ch.slice(0, k), ...y]); if (!v.alertes.some(GRAVES) && v.km + v.dplus / 100 <= (e.km + e.dplus / 100) * 1.35 + 2) l = y; } }
       const v = mesure([...ch.slice(0, k), ...l]); if (v.alertes.some(GRAVES)) return null; let a = 0, depart = k; if (k) while (a < l.length && a < k && l[a] === -ch[k - 1 - a]) a++; else while (a < l.length && l[a] === ch[a]) a++; depart = k ? k - a : a;
       let b = 0; while (b < Math.min(l.length - a, ch.length - depart) && l.at(-1 - b) === ch.at(-1 - b)) b++; const part = l.slice(a, l.length - b); if (!part.length) return null;
       // La barrière est au début du passage, souvent bien après le dernier carrefour : ce bout se fait à l'aller et au retour.
@@ -29,7 +31,7 @@ export function cheminsBis(p, zone, c) {
       const dedans = (a, b) => { const o = new Set(); ch.forEach((x, i) => { const mi = (m[i] + m[i + 1]) / 2; if (mi >= a * f && mi <= b * f) o.add(Math.abs(x) - 1); }); return o; }, a = s.km0 * 1000, b = a + s.km * 1000, entier = dedans(a, b), dur = new Set();
       // D'abord tout le passage fermé : le bis marche où que soit la barrière. Sinon, seulement sa partie délicate.
       for (const q of s.points) for (const i of dedans(q.km0 * 1000 - 30, q.km1 * 1000 + 30)) dur.add(i); if (!dur.size) for (const i of dedans(a + (b - a) * .3, b - (b - a) * .3)) dur.add(i);
-      let k = 0; while (k < ch.length - 1 && m[k + 1] <= a * f + 60) k++; const deux = (fermes, tout) => { const x = essayer(fermes, 0, tout); if (!x) return false; s.bis = x; const y = s.km0 - x.km0 > .3 && k ? essayer(fermes, k, tout, a) : null; if (y) s.demi = y; return true; };
+      let k = 0; while (k < ch.length - 1 && m[k + 1] <= a * f + 60) k++; let ke = k + 1; while (ke < ch.length && m[ke] < b * f - 60) ke++; const tient = ['col', 'refuge', 'cabane', 'sommet', 'lac'].includes(s.lieu) || !!s.nom, deux = (fermes, tout) => { const x = essayer(fermes, 0, tout, 0, ke, tient); if (!x) return false; s.bis = x; const y = s.km0 - x.km0 > .3 && k ? essayer(fermes, k, tout, a, ke, tient) : null; if (y) s.demi = y; return true; };
       delete s.demi; s.bis = null; if (!deux(entier, true)) deux(dur, false);
     }
   }
