@@ -40,4 +40,4 @@ export function etiqueter(props) {
   prendre('Le plus beau', p => p.beaute ?? 0); prendre('Le plus calme', p => p.calme ?? 0); prendre('Le plus haut', p => p.bilan.max); prendre('Le moins de montée', p => -p.bilan.dplus);
   return props;
 }
-export const TRIS = { toi: ['Pour toi', null], beaute: ['Plus beaux', (a, b) => (b.beaute ?? 0) - (a.beaute ?? 0)], calme: ['Moins de monde', (a, b) => (b.calme ?? 0) - (a.calme ?? 0)], haut: ['Plus hauts', (a, b) => b.bilan.max - a.bilan.max], doux: ['Moins de montée', (a, b) => a.bilan.dplus - b.bilan.dplus] };
+export const TRIS = { toi: ['Pour toi', null], beaute: ['Plus beaux', (a, b) => (b.beaute ?? 0) - (a.beaute ?? 0)], calme: ['Moins de monde', (a, b) => (b.calme ?? 0) - (a.calme ?? 0)], refuges: ['Meilleurs refuges', (a, b) => (b.refuges ?? 0) - (a.refuges ?? 0)], haut: ['Plus hauts', (a, b) => b.bilan.max - a.bilan.max], doux: ['Moins de montée', (a, b) => a.bilan.dplus - b.bilan.dplus] };

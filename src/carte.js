@@ -6,6 +6,7 @@ import { heures } from './geo.js';
 import { TITRES } from './planb.js';
 import { vueSpot } from './spot-vue.js';
 import { reserver } from './resa.js';
+import { jauges, virgule } from './refuge-vue.js';
 import { $, ecrire, el, km, lireStock, nb, pc, picto, web } from './ui.js';
 
 const large = matchMedia('(min-width:960px)');
@@ -57,7 +58,7 @@ const pastille = (classe, contenu, t = 30) => L.divIcon({ className: '', html: e
 const maps = p => web(`https://www.google.com/maps/search/?api=1&query=${p.coord[1]},${p.coord[0]}`, 'Ouvrir dans Maps');
 function infos(p, role, nuit) {
   const r = ['refuge', 'cabane', 'camping', 'gite'].includes(p.type) ? reserver(p, { ...contexte, nuit })[0] : null;
-  return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, maps(p));
+  return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), p.notes ? jauges(p.notes) : null, r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, maps(p));
 }
 function tracer() {
   dessin.clearLayers(); if (!sejour) return; const mode = actifs.has('fiable') ? 'fiable' : actifs.has('raideur') ? 'raideur' : null;
@@ -91,7 +92,13 @@ export function montrerSpots(t) {
   for (const f of (t.photos || []).flat().filter(Boolean)) L.marker(ll(f.coord), { icon: pastille('vignette', el('img', { src: f.vignette, alt: '', loading: 'lazy' }), 46), title: f.nom, zIndexOffset: 200 }).bindPopup(() => el('div', { class: 'bulle-carte photo' }, el('img', { src: f.vignette, alt: f.nom }), el('strong', {}, f.nom), el('span', {}, `${f.auteur}, ${f.licence}`), web(f.page, 'Voir la photo en grand', 'fort')), { minWidth: 230 }).addTo(gPhotos);
   for (const p of t.autour || []) L.marker(ll(p.coord), { icon: pastille('repli', picto('refuge', 16), 28), title: p.nom }).bindPopup(() => infos(p, { refuge: 'Refuge', cabane: 'Cabane non gardée', camping: 'Camping', gite: 'Gîte' }[p.type] || p.type, 0)).addTo(gRefuges);
 }
-export function dessiner(t, ctx = {}, cadre = true) { sejour = t; contexte = ctx; tracer(); if (t) { montrerSpots(t); montrerPlansB(t); } appliquer(); if (t && cadre) { carte.invalidateSize(); cadrer(t); } }
+// Les refuges du secteur, avec leur note écrite sur la carte.
+const gNotes = L.layerGroup().addTo(carte);
+export function montrerNotes(liste, choisi = null, ouvrir = () => {}) {
+  gNotes.clearLayers(); const m = liste.map((p, i) => L.marker(ll(p.coord), { icon: L.divIcon({ className: '', html: el('span', { class: `pastille chiffre${p.atteignable ? '' : ' hors'}` }, virgule(p.notes.note)), iconSize: [42, 28], iconAnchor: [21, 14], popupAnchor: [0, -14] }), title: `${p.nom}, ${virgule(p.notes.note)} sur 10`, zIndexOffset: 400 - i * 10 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), jauges(p.notes), el('button', { type: 'button', class: 'second', onclick: () => ouvrir(i) }, 'Voir le détail')), { minWidth: 220 }).addTo(gNotes));
+  if (!liste.length) return; carte.invalidateSize(); if (choisi == null) carte.fitBounds(liste.map(p => ll(p.coord)), { padding: [40, 40], maxZoom: 13, animate: false }); else { carte.setView(ll(liste[choisi].coord), 14, { animate: false }); setTimeout(() => m[choisi].openPopup(), 60); }
+}
+export function dessiner(t, ctx = {}, cadre = true) { gNotes.clearLayers(); sejour = t; contexte = ctx; tracer(); if (t) { montrerSpots(t); montrerPlansB(t); } appliquer(); if (t && cadre) { carte.invalidateSize(); cadrer(t); } }
 export function cadrer(t, jour, plus = []) { const p = [...(jour == null ? t.etapes : [t.etapes[jour]]).flatMap(e => e.coords.map(ll)), ...plus.map(ll)]; carte.fitBounds(p, { paddingTopLeft: [28, large.matches ? 28 : 64], paddingBottomRight: [large.matches ? 150 : 28, 36], animate: false }); }
 
 // ---- Commandes de la carte ----

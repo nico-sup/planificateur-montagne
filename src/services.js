@@ -1,3 +1,4 @@
+import { confortOsm, confortRi } from './confort.js';
 import { Relief } from './relief.js'; import { Reseau, requeteReseau } from './reseau.js';
 import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
 
@@ -105,6 +106,7 @@ export function lireOverpass(json) {
     const lon = e.lon ?? e.center?.lon, lat = e.lat ?? e.center?.lat;
     if (lon == null) continue;
     const beau = t.tourism === 'viewpoint' ? 'point de vue' : t.natural === 'water' ? 'lac' : t.waterway === 'waterfall' ? 'cascade' : t.natural === 'peak' ? 'sommet' : t.amenity === 'drinking_water' ? 'eau' : null;
+    if (beau === 'lac' && (/^(basin|wastewater|canal|river|stream|lock)$/.test(t.water || '') || /usine|bassin|piscine|lagunage|retenue (collinaire|d)/i.test(t.name || ''))) continue; // ni lac artificiel technique, ni rivière
     if (beau) { spots.push({ type: beau, nom: nomLisible(t) || { 'point de vue': 'Point de vue', cascade: 'Cascade', eau: 'Eau potable' }[beau], coord: [lon, lat], alt: Math.round(parseFloat(t.ele)) || null }); continue; }
     let type = null;
     if (t.tourism === 'alpine_hut') type = 'refuge';
@@ -121,7 +123,7 @@ export function lireOverpass(json) {
     const alt = parseFloat(t.ele);
     lieux.push({ type, nom: nomLisible(t) || 'Camping sans nom', coord: [lon, lat], alt: Number.isFinite(alt) ? Math.round(alt) : null,
       places: parseInt(t.capacity || t.beds) || null, tel: t.phone || t['contact:phone'] || null, site: lien(t.website || t['contact:website']),
-      ouverture: t.opening_hours || null, reserver: lien(t['website:booking'] || t['reservation:website'] || t['booking:website'] || t['contact:booking']), mail: t.email || t['contact:email'] || null,
+      ouverture: t.opening_hours || null, reserver: lien(t['website:booking'] || t['reservation:website'] || t['booking:website'] || t['contact:booking']), mail: t.email || t['contact:email'] || null, ...(['refuge', 'cabane', 'gite'].includes(type) ? { confort: confortOsm(t) } : {}),
       ...(t.winter_room === 'yes' || /24\/7|Dec|Jan|Feb/.test(t.opening_hours || '') ? { hiver: true } : {}), ...(type === 'aéroport' ? { sansRoute: true } : {}), source: `https://www.openstreetmap.org/${e.type}/${e.id}` });
   }
   return { lieux, equipes, glaciers, spots, parcs: [...parcs].slice(0, 12) };
@@ -131,7 +133,7 @@ export function lireRefugesInfo(json) {
   return (json.features || []).filter(f => types[f.properties?.type?.id]).map(f => {
     const p = f.properties;
     return { type: types[p.type.id], nom: p.nom, coord: f.geometry.coordinates.slice(0, 2).map(Number), alt: Number(p.coord?.alt) || null,
-      places: Number(p.places?.valeur) || null, etat: typeof p.etat?.valeur === 'string' ? p.etat.valeur : null, tel: String(p.proprio?.valeur || '').match(/(?:\+|00)[\d .]{9,18}\d|\b0\d(?:[ .]?\d\d){4}\b/)?.[0] || null, site: lien(String(p.remarque?.valeur || '').match(/https?:\/\/[^\s<>"')]+/)?.[0]), hiver: p.type.id === 7 || /en hiver|refuge d.hiver|local d.hiver/i.test(JSON.stringify(p.remarque || '') + JSON.stringify(p.acces || '')) || undefined, source: lien(p.lien), genre: p.type.valeur };
+      places: Number(p.places?.valeur) || null, etat: typeof p.etat?.valeur === 'string' ? p.etat.valeur : null, tel: String(p.proprio?.valeur || '').match(/(?:\+|00)[\d .]{9,18}\d|\b0\d(?:[ .]?\d\d){4}\b/)?.[0] || null, site: lien(String(p.remarque?.valeur || '').match(/https?:\/\/[^\s<>"')]+/)?.[0]), hiver: p.type.id === 7 || /en hiver|refuge d.hiver|local d.hiver/i.test(JSON.stringify(p.remarque || '') + JSON.stringify(p.acces || '')) || undefined, source: lien(p.lien), genre: p.type.valeur, confort: confortRi(p) };
   });
 }
 export const lirePassages = json => (json.features || []).filter(f => f.properties?.type?.id === 3).map(f => ({ nom: f.properties.nom, type: 'passage délicat', source: lien(f.properties.lien), ligne: [f.geometry.coordinates.slice(0, 2).map(Number)] }));
@@ -141,7 +143,7 @@ export function fusionner(osm, ri, centre, large = 1) {
   const lieux = osm.map(l => ({ ...l }));
   for (const r of ri) {
     const m = lieux.find(l => (l.type === 'refuge' || l.type === 'cabane') && distance(l.coord, r.coord) < 200);
-    if (m) { m.places ??= r.places; m.alt ??= r.alt; m.etat = r.etat; m.fiche = r.source; m.recoupe = true; m.tel ??= r.tel; m.site ??= r.site; if (r.hiver) m.hiver = true; } else lieux.push({ ...r, fiche: r.source });
+    if (m) { m.places ??= r.places; m.alt ??= r.alt; m.etat = r.etat; m.fiche = r.source; m.recoupe = true; m.tel ??= r.tel; m.site ??= r.site; if (r.hiver) m.hiver = true; m.confort = { ...r.confort, ...m.confort, ...(r.confort?.garde != null ? { garde: r.confort.garde } : {}) }; } else lieux.push({ ...r, fiche: r.source });
   }
   const vus = new Set(), n = {}, gites = [];
   return lieux.sort((a, b) => distance(a.coord, centre) - distance(b.coord, centre)).filter(l => {
@@ -200,7 +202,7 @@ const zones = new Map();
 // Zones gardées 30 jours sur l'appareil, pour ménager les serveurs publics.
 async function memoZone(cle, valeur) {
   try {
-    const c = await caches.open('zones-v5'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
+    const c = await caches.open('zones-v6'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
     if (valeur) { await c.put(u, new Response(JSON.stringify({ le: Date.now(), valeur }))); return null; }
     const j = await (await c.match(u))?.json(); return j && Date.now() - j.le < 30 * 864e5 ? j.valeur : null;
   } catch { return null; }

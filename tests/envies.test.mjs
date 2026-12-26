@@ -36,3 +36,9 @@ test('second contrôle : une via ferrata voisine n’est pas signalée, une via 
   const y = v => 45.5 + v / 111000; assert.equal(juger([[7 + m(500), y(4)], [7 + m(502), y(19)]]), false, 'elle part du sentier'); assert.equal(juger([[7 + m(300), y(25)], [7 + m(600), y(25)]]), false, 'elle longe à 25 m'); assert.equal(juger([[7 + m(500), y(-60)], [7 + m(500), y(60)]]), false, 'elle croise');
   assert.equal(juger([[7 + m(300), y(2)], [7 + m(600), y(3)]]), true, 'suivie sur 300 m'); assert.equal(juger([[7 + m(503), y(1)], [7 + m(518), y(1)]]), true, 'suivie sur 15 m');
 });
+
+test('un nom fait de mots courants reste un nom, et les guillemets sont pris au mot', () => {
+  for (const n of ['Refuge des Lacs', 'Refuge de la Crête']) assert.deepEqual(comprendre(n).lieux, [{ nom: n, nuit: false }]);
+  assert.deepEqual(comprendre('Lac Bleu, dormir « Refuge de l’Alpe et du Lac »').lieux.map(x => [x.nom, x.nuit]).sort(), [['Lac Bleu', false], ["Refuge de l'Alpe et du Lac", true]].sort());
+  assert.deepEqual(comprendre('des lacs et des cascades').lieux, []); assert.deepEqual(comprendre('des lacs et des cascades').genres.sort(), ['cascade', 'lac']); assert.deepEqual(comprendre('grands lacs, belle crête').lieux, []);
+});

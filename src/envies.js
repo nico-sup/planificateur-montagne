@@ -21,10 +21,14 @@ export function comprendre(texte) {
   t = t.replace(/(?:^|[\s,;.])(?:au\s+)?(?:d[ée]part|partir|partant|on part|je pars)\s*(?:depuis |de la |de l'|des |de |du |d'|à la |à l'|à |au |:)\s*([^,;\n.→]+?)(?=[,;\n.→]|\s(?:puis|et|vers|jusqu|en passant|pour|par|avec)\b|\s*$)/iu, (x, nom) => { const n = epurer(nom); if (n) r.depart = avecArticle(x, n); return ' , '; });
   // « Arrivée à La Grave », « finir à Névache ». « Arriver au lac » reste un simple passage.
   t = t.replace(/(?:^|[\s,;.])(?:l')?(?:arriv[ée]e|finir|terminer|on finit|on termine)\s*(?:à la |à l'|à |au |aux |en |sur |:)\s*([^,;\n.→]+?)(?=[,;\n.→]|\s(?:puis|et|en passant|pour|par|avec)\b|\s*$)/iu, (x, nom) => { const n = epurer(nom); if (n) r.arrivee = avecArticle(x, n); return ' , '; });
+  // Entre guillemets : le nom exact, pris tel quel.
+  t = t.replace(/(dormir\s*(?::|à|au)?\s*)?[«"“]\s*([^»"”]{3,80}?)\s*[»"”]/giu, (x, nuit, nom) => { r.lieux.push({ nom, nuit: !!nuit }); return ' , '; });
   for (const brut of t.split(/[,;\n•|+/→]|->|\.\s|\s(?:puis|et|ensuite|avec|ainsi que|en passant par)\s/iu)) {
     const refus = /^\s*(?:en\s+)?(?:[ée]vit\w*|sans|pas|hors|surtout pas|ne pas|je ne veux pas|on ne veut pas)\b/iu.test(brut), nuit = /\b(?:dormir|dors|nuits?|coucher)\b/iu.test(brut) && !/coucher de soleil/iu.test(brut), nom = epurer(refus ? brut.replace(/^\s*(?:en\s+)?(?:[ée]vit\w*|sans|surtout pas|ne pas|pas|hors|je ne veux pas|on ne veut pas)\s*/iu, '') : brut); if (!nom) continue;
     // « Col Perdu », « mont Perdu », « Désert de Platé » : des noms propres, pas une envie de calme.
-    const majuscules = new Set(nom.split(/[\s'-]+/).slice(1).filter(m => /^\p{Lu}/u.test(m)).flatMap(mots)), l = mots(nom).filter(m => !VIDES.has(m)), calme = m => CALME.has(m) && !majuscules.has(m) && !(m === 'perdu' && l.length > 1), propres = l.filter(m => !TYPES[m] && !VAGUES.has(m) && !calme(m) && !/^\d+$/.test(m));
+    const majuscules = new Set(nom.split(/[\s'-]+/).slice(1).filter(m => /^\p{Lu}/u.test(m)).flatMap(mots)), l = mots(nom).filter(m => !VIDES.has(m)), calme = m => CALME.has(m) && !majuscules.has(m) && !(m === 'perdu' && l.length > 1), propre = m => !TYPES[m] && !VAGUES.has(m) && !calme(m) && !/^\d+$/.test(m);
+    // « Refuge des Lacs », « Refuge de la Crête » : un type suivi d'un mot courant en majuscule est un nom propre.
+    let propres = l.filter(propre); if (!propres.length && TYPES[l[0]] && l.length > 1) propres = l.slice(1).filter(m => majuscules.has(m));
     if (l.some(calme)) r.calme = true;
     if (!propres.length) { if (!refus) for (const m of l) if (TYPES[m] && !r.genres.includes(TYPES[m])) r.genres.push(TYPES[m]); continue; }
     if (propres.length > 3 || l.length > 6) { // phrase : on n'y garde que les noms propres

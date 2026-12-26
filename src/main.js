@@ -6,13 +6,15 @@ import { lirePoint, preparer } from './recherche.js';
 import { ACTIVITES, LIMITES } from './sac.js';
 import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
-import { carte, cadrer, choisirFond, cleIgn, curseur, dessiner, fondPays, plein } from './carte.js';
+import { carte, cadrer, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerNotes, plein } from './carte.js';
 import { afficherFiche, alertes, caractere, chiffres, envoyerGpx, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
 import { NOM } from './nom.js';
 import { saisonDe } from './saison.js';
 import { colsFranchis, refugesAutour, situerSpots, spotsSurTrace } from './spots.js';
+import { accrocher, noterSecteur, TRIS_REFUGES } from './refuges.js';
+import { carteRefuge, COMMENT, virgule } from './refuge-vue.js';
 import { garder, lire as lireSejour, lister, oublier } from './stock.js';
 import { $, dire, ecrire, el, jourFr, km, lireStock, nb, pc, picto } from './ui.js';
 import L from 'leaflet';
@@ -135,6 +137,7 @@ function enrichir(p, zone, pays) { p.pays = pays; p.lu = zone.lu; p.spots = spot
 function nommer(props) { const pris = new Set(); for (const p of props) { const c = [...p.cols].sort((a, b) => b.alt - a.alt).find(x => !pris.has(x.nom)); if (c) { pris.add(c.nom); p.nom = `${p.bilan.estBoucle ? 'Boucle' : 'Traversée'} ${/^(col|colle|passo|pas|pass)\b/i.test(c.nom) ? 'du' : 'par'} ${c.nom}`; } const n = [...new Set(p.etapes.slice(0, -1).map(e => e.points.at(-1).nom))]; if (n.length) p.accroche = `Nuit${n.length > 1 ? 's' : ''} : ${n.slice(0, 5).join(', ')}${n.length > 5 ? ` et ${n.length - 5} autres` : ''}.`; } }
 // Le réseau complet est chargé une fois, puis tout se calcule sur l'appareil. Sans lui, on repasse par le serveur BRouter, plus lent.
 async function chargerSecteur({ coord, rayonKm }, suivre) { try { return await chargerTout(coord, rayonKm, suivre); } catch (e) { if (e instanceof Annule) throw e; console.warn('Réseau local indisponible', e); return chargerZone(coord, rayonKm); } }
+const SECTEUR_LARGE = 20; // km
 async function chercher() {
   const c = etat.criteres = lire(); remplir(c); brouillon();
   if (!c.zone && !comprendre(c.notes).depart) { form.elements.zone.focus(); return erreur(new Error('Choisis d’abord un secteur : un nom, ou un point sur la carte.')); }
@@ -143,37 +146,61 @@ async function chercher() {
     dessiner(null); repere.remove(); repereFin.remove(); montrer('attente'); $('duree').textContent = c.jours > 10 ? 'Séjour long : 1 à 2 minutes la première fois, quelques secondes ensuite.' : 'En général 10 à 40 secondes la première fois, quelques secondes ensuite sur le même secteur.';
     progres(0, 'Recherche du lieu', 4); const pre = await preparer(c, t => { garde(); progres(0, t, 7); }), { lieu, envies } = pre; garde();
     const reel = c.date ? saisonDe(c.date, lieu.coord[1]) : c.saison; fondPays(lieu.pays); carte.setView([lieu.coord[1], lieu.coord[0]], 11, { animate: false });
-    let part = 12; const zone = await chargerSecteur(pre.secteur, t => { garde(); progres(0, t, part = Math.min(52, part + 9)); }); garde(); etat.zone = zone; zone.depart = pre.depart; zone.arrivee = pre.arrivee;
+    let part = 12, zone = await chargerSecteur(pre.secteur, t => { garde(); progres(0, t, part = Math.min(52, part + 9)); }); garde(); etat.zone = zone; zone.depart = pre.depart; zone.arrivee = pre.arrivee;
     const avis = [...(zone.avertissements || [])]; if (pre.arrivee) { const l = arriveesPossibles(zone, c), d = Math.min(...l.map(a => distance(a.coord, pre.arrivee.coord))); if (l.length && d > 3000) avis.push(`Aucun accès par la route à moins de ${Math.floor(d / 1000)} km de « ${pre.arrivee.nom} » sur la carte : l’arrivée se fait au plus proche.`); } if (reel !== c.saison) avis.push(`Ta date tombe ${reel === 'hiver' ? 'en hiver' : 'hors de l’hiver'} dans cette région, mais la recherche est en mode ${c.saison === 'hiver' ? 'hiver' : 'été'}.`);
     let props, compris = null;
     if (zone.reseau) {
-      props = await chercherLocal(zone, c, t => { garde(); const m = t.match(/(\d+) sur (\d+)/); progres(1, t, m ? 62 + m[1] / m[2] * 26 : 58); }, pre.voulu ? envies : null); garde(); compris = props.envies || null; for (const x of envies.refus) if (x.introuvable) avis.push(`« ${x.nom} » est introuvable sur la carte : l’app ne peut pas garantir de l’éviter. Vérifie le tracé.`);
+      const calculer = z => chercherLocal(z, c, t => { garde(); const m = t.match(/(\d+) sur (\d+)/); progres(1, t, m ? 62 + m[1] / m[2] * 26 : 58); }, pre.voulu ? envies : null); let rate = null;
+      try { props = await calculer(zone); } catch (e) { if (e instanceof Annule || e.constructor !== Error || c.rayonKm) throw e; rate = e; } garde();
+      // Peu de séjours : le secteur s'élargit tout seul. Si les serveurs de cartes traînent, on garde ce qu'on a.
+      if (!c.rayonKm && pre.secteur.rayonKm < SECTEUR_LARGE && (rate || props.length < 5)) try {
+        progres(1, `${rate ? 'Rien' : 'Peu de séjours'} tout près : j’élargis la recherche`, 60); const z = await Promise.race([chargerTout(pre.secteur.coord, SECTEUR_LARGE, () => garde()), new Promise(r => setTimeout(r, 30000))]); garde();
+        if (z?.reseau) { z.depart = zone.depart; z.arrivee = zone.arrivee; const l = await calculer(z); garde(); if (rate || l.length > props.length) { zone = etat.zone = z; props = l; rate = null; } }
+      } catch (e) { if (e instanceof Annule) throw e; console.warn('Secteur élargi indisponible', e); garde(); }
+      if (rate) throw rate; compris = props.envies || null; for (const x of envies.refus) if (x.introuvable) avis.push(`« ${x.nom} » est introuvable sur la carte : l’app ne peut pas garantir de l’éviter. Vérifie le tracé.`);
       const bilan = [props.mesurees, props.compares]; progres(2, 'Second contrôle des passages équipés, glaciers et altitudes', 92); await new Promise(r => setTimeout(r));
       const l = []; for (let i = 0; i < props.length; i += 3) { l.push(...await Promise.all(props.slice(i, i + 3).map(p => controler(p, zone, c, lieu.pays === 'fr')))); garde(); } props = l; [props.mesurees, props.compares] = bilan;
       progres(2, 'Plans B, jour par jour', 96); await new Promise(r => setTimeout(r)); for (const p of props) p.planB = plansB(p, zone, c); etiqueter(props);
     } else { avis.push('Le réseau de sentiers complet n’a pas pu être chargé : calcul plus lent, par un serveur public, et fiabilité du chemin non mesurée.'); $('duree').textContent = 'Calcul par un serveur public : compte 2 à 5 minutes. Garde la page ouverte.'; if (pre.voulu) avis.push('Sans le réseau complet, la description n’est pas prise en compte.'); props = await chercherSansIA(zone, c, t => { garde(); const n = +(t.match(/(\d+) étape/)?.[1] || 0); progres(1, t, 55 + n * 40 / Math.max(24, c.jours * 4)); }); garde(); }
     if (zone.reseau) nommerLignes(props, zone); for (const p of props) enrichir(p, zone, lieu.pays); nommer(props);
+    const refuges = c.mode === 'tente' ? [] : accrocher(props, noterSecteur(zone, c)).slice(0, 40);
     if (c.saison === 'hiver' && props.every(p => !(p.bilan.partHaute > .3))) avis.push('Ici, en hiver, les accès aux refuges traversent souvent des pentes de 30° et plus, que l’app écarte. Il ne reste que des lignes basses. Essaie un massif plus doux, comme le Queyras, la Clarée ou le Vercors.');
-    etat.s = { id: Date.now(), nom: /^-?\d+\./.test(c.zone) || !c.zone ? lieu.nom?.split(',')[0] || c.zone : c.zone, versNom: pre.arrivee?.nom || null, secteur: pre.secteur, depart: pre.depart, arrivee: pre.arrivee, compris, ignores: envies.ignores || [], envies: pre.voulu ? { lieux: envies.lieux, refus: envies.refus, alt: envies.alt, altMax: envies.altMax, genres: envies.genres, calme: envies.calme } : null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis, mesurees: props.mesurees, compares: props.compares, secondes: Math.round((performance.now() - t0) / 1000), props: [...props], fiches: {} }; etat.i = -1;
+    etat.s = { id: Date.now(), nom: /^-?\d+\./.test(c.zone) || !c.zone ? lieu.nom?.split(',')[0] || c.zone : c.zone, versNom: pre.arrivee?.nom || null, secteur: { ...pre.secteur, rayonKm: zone.rayonKm || pre.secteur.rayonKm }, depart: pre.depart, arrivee: pre.arrivee, compris, ignores: envies.ignores || [], envies: pre.voulu ? { lieux: envies.lieux, refus: envies.refus, alt: envies.alt, altMax: envies.altMax, genres: envies.genres, calme: envies.calme } : null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis, mesurees: props.mesurees, compares: props.compares, secondes: Math.round((performance.now() - t0) / 1000), props: [...props], refuges, fiches: {} }; etat.i = -1;
     await sauver(); montrerChoix();
   } catch (e) { if (!(e instanceof Annule) && moi === etat.course) { montrer('form'); erreur(e); } }
 }
 $('annuler').addEventListener('click', () => { etat.course++; montrer('form'); });
 async function sauver() { if (!etat.s) return; const ok = await garder(etat.s); noter(); compter(); if (!ok && !sauver.dit) { sauver.dit = true; dire('Ton navigateur empêche la sauvegarde : télécharge le GPX avant de partir'); } }
 
+// ---- Refuges du secteur, notés ----
+function dormir(l) {
+  const t = String(etat.s.criteres.notes || '').trim(), voeu = `dormir « ${l.nom} »`; if (t.toLowerCase().includes(voeu.toLowerCase())) return dire('Déjà demandé dans ta description');
+  etat.criteres = { ...etat.s.criteres, notes: [t, voeu].filter(Boolean).join(', ') }; remplir(etat.criteres); chercher();
+}
+function listerRefuges() {
+  const s = etat.s, tri = TRIS_REFUGES[s.triRefuges] ? s.triRefuges : 'note', l = [...s.refuges].sort((a, b) => b.atteignable - a.atteignable || TRIS_REFUGES[tri][1](b) - TRIS_REFUGES[tri][1](a)), tous = listerRefuges.tous === s.id, vus = tous ? l : l.slice(0, 8);
+  const surCarte = i => { montrerNotes(vus, i, ouvrirCarte); if (!matchMedia('(min-width:960px)').matches) plein(true); }, ouvrirCarte = i => { if (document.body.classList.contains('carte-pleine')) plein(false); [...$('liste').querySelectorAll('.refuge')].forEach((x, k) => x.setAttribute('aria-current', String(k === i))); $(`r${i}`)?.scrollIntoView({ block: 'start' }); };
+  $('s-choix').textContent = 'Classés sur le cadre, la tranquillité et le confort connu, autour de ton départ et sur les traces proposées.';
+  $('liste').replaceChildren(...[volets(), el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Classer les refuges' }, Object.entries(TRIS_REFUGES).map(([k, [t]]) => el('button', { type: 'button', 'aria-pressed': String(k === tri), onclick: () => { s.triRefuges = k; sauver(); montrerChoix(false); } }, t))),
+    ...vus.map((x, i) => carteRefuge(x, i, { props: s.props, contexte: contexte(), dormir, surCarte, voir: j => { s.volet = 'sejours'; montrerChoix(false); voir(j); $(`p${j}`).scrollIntoView({ block: 'start' }); } })),
+    l.length > vus.length ? el('button', { type: 'button', class: 'second', onclick: () => { listerRefuges.tous = s.id; const y = $('panneau').scrollTop, Y = scrollY; montrerChoix(false); $('panneau').scrollTop = y; scrollTo(0, Y); } }, `Voir les ${l.length} refuges`) : null, el('p', { class: 'note' }, COMMENT)].filter(Boolean));
+  dessiner(null); montrerNotes(vus, null, ouvrirCarte);
+}
+const volets = () => { const s = etat.s; if (!s.refuges?.length) return null; return el('div', { class: 'segments volets', role: 'tablist', 'aria-label': 'Séjours ou refuges' }, [['sejours', `${s.props.length} séjour${s.props.length > 1 ? 's' : ''}`], ['refuges', `${s.refuges.length} refuge${s.refuges.length > 1 ? 's' : ''} noté${s.refuges.length > 1 ? 's' : ''}`]].map(([k, t]) => el('button', { type: 'button', role: 'tab', 'aria-selected': String((s.volet || 'sejours') === k), onclick: () => { s.volet = k; sauver(); montrerChoix(false); $('liste').querySelector('[aria-selected=true]')?.focus({ preventScroll: true }); } }, t))); };
+
 // ---- Propositions ----
 function montrerChoix(historique = true) {
-  const { props, avis, mesurees, compares, secondes } = etat.s; montrer('choix', historique); const n = props.length; $('t-choix').textContent = n > 1 ? `${n} séjours là-haut` : 'Un séjour là-haut';
+  const { props, avis, mesurees, compares, secondes } = etat.s; montrer('choix', historique); if (etat.s.volet === 'refuges' && etat.s.refuges?.length) { $('t-choix').textContent = 'Les meilleurs refuges'; return listerRefuges(); } const n = props.length; $('t-choix').textContent = n > 1 ? `${n} séjours là-haut` : 'Un séjour là-haut';
   $('s-choix').textContent = mesurees ? `${nb(mesurees)} étapes mesurées et ${nb(compares)} itinéraires comparés en ${secondes} s. Enregistré dans « Mes séjours ».` : 'Enregistré dans « Mes séjours ».';
   const s = etat.s, tri = TRIS[s.tri] ? s.tri : 'toi', ordre = props.map((p, i) => [p, i]); if (TRIS[tri][1]) ordre.sort((a, b) => TRIS[tri][1](a[0], b[0]));
   const complet = p => p.envies?.length && p.envies.every(x => x.ok), tenus = props.map((p, i) => [p, i]).filter(([p]) => complet(p)), direct = tenus.find(([p]) => !p.variante) || tenus[0];
   const compris = s.compris?.length ? el('section', { class: 'carton', id: 'resume-envies' }, el('h2', {}, 'Ta description'), el('ul', { class: 'envies' }, s.compris.map(v => el('li', { class: v.combien ? 'ok' : 'non' }, el('strong', {}, v.nom[0].toUpperCase() + v.nom.slice(1)), el('span', {}, v.combien ? `dans ${v.combien} proposition${v.combien > 1 ? 's' : ''} sur ${n}` : v.raison || 'aucune trace ne peut y passer sans détour avec tes critères')))), direct ? el('p', {}, `Tout tient dans « ${direct[0].nom} »${direct[0].variante ? `, en changeant un critère (${direct[0].variante.toLowerCase()})` : ''}. `, el('button', { type: 'button', class: 'lien', onclick: () => { voir(direct[1]); $(`p${direct[1]}`).scrollIntoView({ block: 'start' }); } }, 'Voir')) : n && s.compris.length > 1 ? el('p', {}, 'Tout ne tient pas dans un seul séjour ici. Les propositions du haut en respectent le plus.') : null, s.ignores?.length ? el('p', { class: 'note' }, `Pas compris : ${s.ignores.join(', ')}. Écris plutôt des noms de lieux ou une altitude.`) : null) : null;
   const badges = p => (p.envies?.length || p.atout ? el('ul', { class: 'caractere' }, p.atout ? el('li', { class: 'atout' }, p.atout) : null, (p.envies || []).map(x => el('li', { class: x.ok ? 'bon' : 'bof' }, x.ok ? (x.type === 'altitude' ? `Point haut ${nb(x.alt)} m, J${x.jour}${x.juste ? ' (tout juste en dessous)' : ''}` : `${x.lieu}, ${x.nuit ? 'nuit' : 'J'}${x.nuit ? ' ' : ''}${x.jour}`) : `Sans ${x.nom}`))) : null);
-  const fiche = ([p, i]) => el('div', { class: 'proposition', id: `p${i}`, onclick: ev => ev.target.closest('button') || voir(i) }, p.variante ? el('p', { class: 'variante' }, p.variante) : null, el('h2', {}, p.nom), p.accroche && el('p', {}, p.accroche), badges(p), caractere(p), profil(p, false), chiffres(p.bilan), p.beaute != null ? el('p', { class: 'note' }, `Beauté ${p.beaute} sur 100, calme ${p.calme} sur 100. Estimations d’après la carte.`) : null,
+  const fiche = ([p, i]) => el('div', { class: 'proposition', id: `p${i}`, onclick: ev => ev.target.closest('button') || voir(i) }, p.variante ? el('p', { class: 'variante' }, p.variante) : null, el('h2', {}, p.nom), p.accroche && el('p', {}, p.accroche), badges(p), caractere(p), profil(p, false), chiffres(p.bilan), p.beaute != null ? el('p', { class: 'note' }, `Beauté ${p.beaute} sur 100, calme ${p.calme} sur 100${p.refuges ? `, refuges ${virgule(p.refuges)} sur 10` : ''}. Estimations d’après la carte.`) : null,
     p.atouts.length ? el('ul', {}, p.atouts.map(a => el('li', {}, a))) : null, p.limites.length ? el('p', { class: 'note' }, 'Limites : ' + p.limites.join(' ')) : null, alertes(p.bilan.graves),
     el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'principal', onclick: () => choisir(i) }, 'Voir la fiche'), el('button', { type: 'button', class: 'second', onclick: () => { voir(i); if (!matchMedia('(min-width:960px)').matches) plein(true); cadrer(p); } }, 'Sur la carte'), el('button', { type: 'button', class: 'second', onclick: () => { voir(i); envoyerGpx(p); } }, 'Trace GPX')));
   const tels = ordre.filter(([p]) => !p.variante), autres = ordre.filter(([p]) => p.variante);
-  $('liste').replaceChildren(...[...avis.map(a => el('p', { class: 'note' }, a)), compris, n > 2 ? el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Classer les propositions' }, Object.entries(TRIS).map(([k, [t]]) => el('button', { type: 'button', 'aria-pressed': String(k === tri), onclick: () => { s.tri = k; sauver(); montrerChoix(false); } }, t))) : null,
+  $('liste').replaceChildren(...[volets(), ...avis.map(a => el('p', { class: 'note' }, a)), compris, n > 2 ? el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Classer les propositions' }, Object.entries(TRIS).map(([k, [t]]) => el('button', { type: 'button', 'aria-pressed': String(k === tri), onclick: () => { s.tri = k; sauver(); montrerChoix(false); } }, t))) : null,
     ...tels.map(fiche), autres.length ? el('h2', { class: 'separe' }, tels.length ? 'En changeant un critère ou deux' : 'Rien ne tient avec tes critères exacts. En changeant un peu :') : null, ...autres.map(fiche),
     pret() ? el('div', { class: 'carton' }, el('h2', {}, 'Chercher encore plus original'), el('p', { class: 'note' }, 'L’IA repart de ces lignes, tient compte de tes envies et en trace d’autres. Compte quelques minutes et un peu de crédit.'), el('button', { type: 'button', class: 'second', id: 'affiner', onclick: ev => affiner(ev.currentTarget) }, 'Demander à l’IA')) : null].filter(Boolean));
   voir(!historique && props[etat.vu] ? etat.vu : Math.max(0, etat.i));
@@ -193,7 +220,7 @@ async function affiner(b) {
     if (!etat.zone || etat.zone.pour !== s.id) { suivre('Chargement du secteur'); etat.zone = await chargerSecteur(s.secteur || { coord: s.coord, rayonKm: rayon(s.criteres) }, suivre); etat.zone.pour = s.id; etat.zone.depart = s.depart; etat.zone.arrivee = s.arrivee || null; }
     const zone = etat.zone; if (zone.reseau) cadre(zone, s.criteres, s.envies); const l = await concevoir(zone, s.criteres, suivre, s.props.filter(p => !p.parIA), s.envies); if (moi !== etat.course) return;
     const neufs = []; for (const p of l) neufs.push({ ...enrichir(zone.reseau ? await controler(p, zone, s.criteres, s.pays === 'fr') : p, zone, s.pays), parIA: true });
-    if (zone.reseau) for (const p of neufs) p.planB = plansB(p, zone, s.criteres); s.fiches = {}; s.props = [...neufs, ...s.props].slice(0, 10); etat.i = -1; await sauver(); if (etat.vue === 'choix') montrerChoix();
+    if (zone.reseau) for (const p of neufs) p.planB = plansB(p, zone, s.criteres); s.fiches = {}; s.props = [...neufs, ...s.props].slice(0, 10); if (s.refuges) accrocher(s.props, s.refuges); etat.i = -1; await sauver(); if (etat.vue === 'choix') montrerChoix();
   } catch (e) { if (!(e instanceof Annule) && moi === etat.course) erreur(e); } finally { b.disabled = false; b.textContent = nom; majCout(); }
 }
 

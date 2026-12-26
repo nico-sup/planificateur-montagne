@@ -115,8 +115,8 @@ export class Reseau {
     return { dir, inv };
   }
   // Plus court chemin depuis un carrefour, dans la limite de `max`, ou jusqu'à `but`. `malus` : tronçons déjà parcourus.
-  depuis(n, { dir, inv }, max = 60, malus = null, but = -1, facteur = 3) {
-    const cout = new Float64Array(this.nb).fill(Infinity), par = new Int32Array(this.nb), t = new Tas(), { debut, liens, aretes } = this; cout[n] = 0; t.mettre(0, n);
+  depuis(n, { dir, inv }, max = 60, malus = null, but = -1, facteur = 3) { // `n` : un carrefour, ou plusieurs départs à la fois
+    const cout = new Float64Array(this.nb).fill(Infinity), par = new Int32Array(this.nb), t = new Tas(), { debut, liens, aretes } = this; for (const x of Array.isArray(n) ? n : [n]) { cout[x] = 0; t.mettre(0, x); }
     while (t.taille) {
       const u = t.prendre(), k = t.cle; if (k > cout[u]) continue; if (k > max || u === but) break;
       for (let q = debut[u]; q < debut[u + 1]; q++) { const i = liens[q], a = aretes[i], av = a.de === u, w = av ? a.a : a.de; let x = av ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; x += k; if (x < cout[w]) { cout[w] = x; par[w] = av ? i + 1 : -i - 1; t.mettre(x, w); } }

@@ -10,6 +10,7 @@ import { NOM } from './nom.js';
 import { TITRES } from './planb.js';
 import { monde, tuile } from './relief.js';
 import { reserver } from './resa.js';
+import { virgule } from './refuge-vue.js';
 import { bulletin } from './saison.js';
 import { jourFr, km, nb } from './ui.js';
 const L = 210, H = 297, M = 16, W = L - 2 * M, ENCRE = '#101a3c', DOUX = '#56608a', TRAIT = '#dde2f3', BLEU = '#2437c9', TEINTE = '#eef1ff';
@@ -64,7 +65,7 @@ export async function dossierPdf(t, f, c, voyage) {
     if (e.alertes.length) { sous('Points d’attention'); e.alertes.forEach(a => puce(a.texte, { coul: a.grave ? '#c42a3b' : '#d98a00' })); }
     if (e.ligne) { sous(e.ligne.prise ? 'Ligne haute' : 'Pourquoi le chemin du bas'); texte(direLigne(e.ligne)); }
     const pb = t.planB?.[i] || []; sous('Plan B'); if (!pb.length) texte('Aucun plan B sûr trouvé sur la carte pour ce jour. En cas de doute, reviens par où tu es venu.'); pb.forEach(p => puce(`${TITRES[p.type]} : ${p.nom}${p.km > .15 ? `, ${km(p.km)} km, ${nb(p.dplus)} m de montée, ${nb(p.dmoins)} m de descente` : ', au bord du chemin'}${p.km0 ? `, à partir du km ${km(p.km0)}` : ''}${p.garde === false ? ' (non gardé)' : ''}.`, { coul: ENCRE }));
-    if (i < n - 1) { const p = e.points.at(-1); sous(`Nuit ${i + 1} : ${p.nom}`); texte([p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`, p.type === 'cabane' && 'non gardé', p.tel, p.mail].filter(Boolean).join(', ') || 'Coordonnées absentes de la carte.', { coul: DOUX }); for (const r of reserver(p, { date: c.date, nuit: i, personnes: c.personnes, pays: t.pays }).slice(0, 4)) lien(r.texte, r.url, { t: 9.5, apres: .4 }); }
+    if (i < n - 1) { const p = e.points.at(-1); sous(`Nuit ${i + 1} : ${p.nom}`); texte([p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`, p.type === 'cabane' && 'non gardé', p.tel, p.mail].filter(Boolean).join(', ') || 'Coordonnées absentes de la carte.', { coul: DOUX }); if (p.notes) texte(`Notes sur 10 : qualité ${p.notes.qualite.n == null ? 'non notée' : virgule(p.notes.qualite.n)}, beauté du lieu ${virgule(p.notes.cadre.n)}, tranquillité ${virgule(p.notes.calme.n)} (risque de monde ${p.notes.calme.risque}). Estimations d’après la carte.`, { coul: DOUX }); for (const r of reserver(p, { date: c.date, nuit: i, personnes: c.personnes, pays: t.pays }).slice(0, 4)) lien(r.texte, r.url, { t: 9.5, apres: .4 }); }
   }
   // Sac, budget, sécurité
   doc.addPage(); y = M; const pourSac = ACTIVITES[f.sac] ? f.sac : activiteDe(c), materiel = pourSac === activiteDe(c) ? f.materiel : sac(pourSac, contexteSac(t, c)); titre(`Dans le sac : ${ACTIVITES[pourSac].long.toLowerCase()}`); if (LIMITES[pourSac]) texte(LIMITES[pourSac], { coul: DOUX }); const lw = (W - 8) / 2; let col = 0, yy = [y, y];

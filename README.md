@@ -16,6 +16,13 @@ La distance est une fourchette de 0 à 100 km : les jours peuvent être inégaux
 ## Description libre
 « Plateau d'Emparis, Goléon, 3000 m » est compris sans IA. Chaque lieu est situé par l'IGN, Nominatim et la carte des sentiers, puis relié aux tronçons qui y passent : col, lac ou refuge du même nom. Ces lieux deviennent des points de passage, jamais des allers-retours. « Éviter… » et « rester sous… » ferment vraiment les chemins. Si tout ne tient pas, l'app propose des variantes et dit quel critère elle a changé.
 
+## Refuges notés
+L'onglet « Refuges notés » classe les refuges du secteur. Trois notes sur 10, avec leurs raisons :
+- **Qualité** : équipements connus dans OpenStreetMap et refuges.info (gardien, eau, toilettes, douche, repas, taille). Pas assez d'informations : « non noté ».
+- **Beauté du lieu** : altitude, lacs, glaciers, parois, vue dégagée d'après le relief, route proche.
+- **Tranquillité** : temps de marche depuis la route, grands itinéraires, nombre de places. C'est une déduction, pas un comptage.
+« Dormir ici » ajoute le refuge à la description et relance la recherche. Quand il y a moins de 5 séjours, le secteur s'élargit seul à 20 km.
+
 ## Plans B
 Pour chaque jour : un passage plus bas, un refuge plus proche ou une sortie vers la vallée. Ils suivent les mêmes exclusions que la trace.
 
