@@ -1,4 +1,4 @@
-import { chargerTout, chargerZone, suggerer } from './services.js';
+import { chargerTout, chargerZone, chercherPartout, suggerer } from './services.js';
 import { etiqueter, TRIS } from './classement.js';
 import { comprendre } from './envies.js';
 import { plansB } from './planb.js';
@@ -72,12 +72,20 @@ form.addEventListener('submit', ev => { ev.preventDefault(); fermerSugg(); cherc
 // ---- Barre de recherche : des lieux proposés pendant la frappe ----
 const sugg = $('suggestions'), champZone = $('zone'); let demande = null, attente = 0, choixSugg = [], vise = -1;
 function fermerSugg() { clearTimeout(attente); demande?.abort(); sugg.hidden = true; vise = -1; champZone.setAttribute('aria-expanded', 'false'); champZone.removeAttribute('aria-activedescendant'); }
-function prendreSugg(x) { champZone.value = x.nom; form.elements.point.value = JSON.stringify({ nom: x.nom, coord: x.coord.map(v => +v.toFixed(5)), pays: x.pays }); fermerSugg(); brouillon(); carte.setView([x.coord[1], x.coord[0]], 11, { animate: false }); }
+function prendreSugg(x) { if (x.partout) return partoutSugg(x.partout); champZone.value = x.nom; form.elements.point.value = JSON.stringify({ nom: x.nom, coord: x.coord.map(v => +v.toFixed(5)), pays: x.pays }); fermerSugg(); brouillon(); carte.setView([x.coord[1], x.coord[0]], 11, { animate: false }); }
+function montrerSugg(l, t, partout = false) {
+  const garde = choixSugg[vise]; choixSugg = [...l, ...(partout || t.length < 3 ? [] : [{ partout: t }])]; vise = garde ? choixSugg.findIndex(x => x.nom && x.nom === garde.nom && x.detail === garde.detail) : -1;
+  sugg.replaceChildren(...(l.length || !partout ? [] : [el('li', { class: 'vide-sugg' }, 'Aucun lieu trouvé. Écris le nom en entier, ou touche la carte.')]), ...choixSugg.map((x, i) => el('li', { role: 'option', id: `sg${i}`, class: x.partout ? 'partout' : null, 'aria-selected': String(i === vise), onpointerdown: ev => ev.preventDefault(), onclick: () => prendreSugg(x) }, picto(x.partout ? 'carte' : x.type === 'gare' ? 'lieu' : x.type, 20), x.partout ? el('span', {}, el('strong', {}, `Chercher « ${x.partout} » dans le monde entier`)) : el('span', {}, el('strong', {}, x.nom), el('small', {}, x.detail)))));
+  sugg.hidden = !sugg.children.length; champZone.setAttribute('aria-expanded', String(!!choixSugg.length));
+}
+async function partoutSugg(t) {
+  demande?.abort(); demande = null; const li = sugg.querySelector('.partout strong'); if (li) li.textContent = 'Recherche dans le monde entier…'; let l = [];
+  try { l = await chercherPartout(t); } catch { if (li) li.textContent = 'Recherche impossible pour le moment. Réessaie.'; return; } if (champZone.value.trim() === t) montrerSugg(l, t, true);
+}
 function viser(i) { vise = (i + choixSugg.length) % choixSugg.length; [...sugg.children].forEach((li, j) => li.setAttribute('aria-selected', String(j === vise))); champZone.setAttribute('aria-activedescendant', `sg${vise}`); sugg.children[vise].scrollIntoView({ block: 'nearest' }); }
 function proposer() {
   clearTimeout(attente); demande?.abort(); const t = champZone.value.trim(); if (t.length < 2 || /^-?\d/.test(t)) return fermerSugg();
-  attente = setTimeout(async () => { const ici = demande = new AbortController(); setTimeout(() => ici.abort(), 6000); let l = []; try { l = await suggerer(t, ici.signal); } catch { l = null; } if (ici !== demande || champZone.value.trim() !== t || document.activeElement !== champZone) return; choixSugg = l || []; vise = -1;
-    sugg.replaceChildren(...(choixSugg.length ? choixSugg.map((x, i) => el('li', { role: 'option', id: `sg${i}`, 'aria-selected': 'false', onpointerdown: ev => ev.preventDefault(), onclick: () => prendreSugg(x) }, picto(x.type === 'gare' ? 'lieu' : x.type, 20), el('span', {}, el('strong', {}, x.nom), el('small', {}, x.detail)))) : [el('li', { class: 'vide-sugg' }, l ? 'Aucun lieu trouvé. Tu peux quand même lancer la recherche.' : 'Suggestions indisponibles. Tu peux quand même lancer la recherche.')])); sugg.hidden = false; champZone.setAttribute('aria-expanded', String(!!choixSugg.length)); }, 220);
+  attente = setTimeout(async () => { const ici = demande = new AbortController(), actuel = () => ici === demande && champZone.value.trim() === t && document.activeElement === champZone; setTimeout(() => ici.abort(), 6000); let l = []; try { l = await suggerer(t, ici.signal, null, x => { if (actuel()) montrerSugg(x, t); }); } catch { l = []; } if (actuel()) montrerSugg(l, t); }, 220);
 }
 champZone.addEventListener('keydown', ev => { if (sugg.hidden || !choixSugg.length) return; if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); viser(vise + (ev.key === 'ArrowDown' ? 1 : vise < 0 ? 0 : -1)); } else if (ev.key === 'Enter' && vise >= 0) { ev.preventDefault(); prendreSugg(choixSugg[vise]); } else if (ev.key === 'Escape') { ev.preventDefault(); fermerSugg(); } });
 // Sur téléphone, le clavier cache le bas de l'écran : le champ remonte pour laisser voir les propositions.

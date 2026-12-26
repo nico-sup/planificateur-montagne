@@ -25,7 +25,7 @@ La clé IGN ne sert qu'à la carte SCAN 25. Le Plan IGN est libre.
 |---|---|---|
 | Lieux, sentiers, spots | OpenStreetMap (Nominatim, Overpass) | ODbL |
 | Refuges | refuges.info | CC BY-SA 2.0 |
-| Suggestions de lieux | IGN Géoplateforme, Photon (Komoot) | Licence ouverte, ODbL |
+| Suggestions de lieux | IGN Géoplateforme, Photon (Komoot), Nominatim sur demande | Licence ouverte, ODbL |
 | Trajets en voiture | IGN en France, BRouter pour les navettes | Licence ouverte, MIT |
 | Relief et pentes | Terrain Tiles (AWS Open Data) | voir le service |
 | Altitudes en France | IGN RGE ALTI | Licence ouverte |

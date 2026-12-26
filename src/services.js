@@ -299,12 +299,26 @@ const suggIgn = async (texte, signal) => { const j = await (await fetch(`https:/
 const suggPhoton = async (texte, signal, pres) => { const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(texte)}&lang=fr&limit=10${pres ? `&lon=${pres[0].toFixed(2)}&lat=${pres[1].toFixed(2)}&zoom=6` : ''}`, { signal })).json();
   return (j.features || []).flatMap(f => { const p = f.properties, k = p.osm_key, v = p.osm_value; if (!p.name || !(k === 'place' || k === 'natural' || k === 'mountain_pass' || (k === 'tourism' && /hut/.test(v)) || (k === 'railway' && v === 'station') || (k === 'boundary'))) return []; const [type, sorte] = genre([v, k]); return [{ nom: p.name, detail: [sorte, p.state || p.county, p.country].filter((x, i, l) => x && x !== p.name && l.indexOf(x) === i).join(', '), type, coord: f.geometry.coordinates.slice(0, 2), pays: (p.countrycode || '').toLowerCase(), rang: /city|town|village/.test(v) ? 3 : type !== 'lieu' ? 2 : 1 }]; }); };
 const vuesSugg = new Map();
-export async function suggerer(texte, signal, pres = null) {
+// Le même lieu arrive des deux services : on garde le premier, à moins de 3 km et même nom.
+function reunir(t, listes) {
+  const cherche = simple(t), out = [];
+  for (const x of listes.flat().map((x, i) => ({ ...x, note: (simple(x.nom).startsWith(cherche) ? 10 : simple(x.nom).includes(cherche) ? 5 : 0) + x.rang * 2 - i * .05 })).sort((a, b) => b.note - a.note)) if (Number.isFinite(x.coord[0] + x.coord[1]) && !out.some(o => distance(o.coord, x.coord) < (simple(o.nom) === simple(x.nom) ? 8000 : 3000) && (simple(o.nom) === simple(x.nom) || (o.type === x.type && o.nom.includes(x.nom))))) out.push(x);
+  return out.slice(0, 7);
+}
+// `partiel` reçoit les premiers résultats sans attendre le service le plus lent. Photon en panne est laissé de côté deux minutes.
+let pannePhoton = 0;
+export async function suggerer(texte, signal, pres = null, partiel = null) {
   const t = texte.trim(), cle = t.toLowerCase(); if (t.length < 2) return []; if (vuesSugg.has(cle)) return vuesSugg.get(cle);
-  const r = await Promise.allSettled([suggIgn(t, signal), suggPhoton(t, signal, pres)]); if (signal?.aborted) return []; const listes = r.map(x => (x.status === 'fulfilled' ? x.value : []));
-  // Le même lieu arrive des deux services : on garde le premier, à moins de 3 km et même nom.
-  const cherche = simple(t), out = []; for (const x of listes.flat().map((x, i) => ({ ...x, note: (simple(x.nom).startsWith(cherche) ? 10 : simple(x.nom).includes(cherche) ? 5 : 0) + x.rang * 2 - i * .05 })).sort((a, b) => b.note - a.note)) if (Number.isFinite(x.coord[0] + x.coord[1]) && !out.some(o => distance(o.coord, x.coord) < (simple(o.nom) === simple(x.nom) ? 8000 : 3000) && (simple(o.nom) === simple(x.nom) || (o.type === x.type && o.nom.includes(x.nom))))) out.push(x);
-  const l = out.slice(0, 7); if (r.every(x => x.status === 'fulfilled')) vuesSugg.set(cle, l); else if (!l.length && r.every(x => x.status === 'rejected')) throw new Error('Suggestions indisponibles'); return l;
+  const recus = [[], []], suivre = (k, f) => f.then(l => { recus[k] = l; if (l.length && !signal?.aborted) partiel?.(reunir(t, recus)); });
+  const r = await Promise.allSettled([suivre(0, suggIgn(t, signal)), Date.now() - pannePhoton < 120000 ? Promise.reject(new Error('en pause')) : suivre(1, suggPhoton(t, signal, pres).catch(e => { if (!signal?.aborted) pannePhoton = Date.now(); throw e; }))]); if (signal?.aborted && !recus.flat().length) return [];
+  const l = reunir(t, recus); if (r.every(x => x.status === 'fulfilled')) vuesSugg.set(cle, l); else if (!l.length && r.every(x => x.status === 'rejected')) throw new Error('Suggestions indisponibles'); return l;
+}
+// Recherche mondiale demandée par un appui, jamais pendant la frappe : c'est la règle de Nominatim.
+export async function chercherPartout(texte) {
+  const u = new URL('https://nominatim.openstreetmap.org/search'); u.search = new URLSearchParams({ q: texte.trim(), format: 'jsonv2', limit: '8', addressdetails: '1', 'accept-language': 'fr' });
+  const t = Math.max(Date.now(), dernierNominatim + 1100); dernierNominatim = t; await pause(t - Date.now());
+  const l = (await (await appeler('Nominatim', u, {}, 12000)).json()).filter(x => /^(place|natural|boundary|mountain_pass|tourism|water|railway|leisure|landuse)$/.test(x.category)).map(x => { const [type, sorte] = genre([x.addresstype || '', x.type, x.category]), a = x.address || {}, nom = x.name || x.display_name.split(',')[0]; return { nom, detail: [sorte, a.state || a.county, a.country].filter((d, i, m) => d && d !== nom && m.indexOf(d) === i).join(', '), type, coord: [Number(x.lon), Number(x.lat)], pays: a.country_code || null, rang: 1 }; });
+  return reunir(texte, [l]);
 }
 // Trajet depuis la ville, sur les routes de l'IGN (France seulement).
 export async function routeIgn(a, b) {

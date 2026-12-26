@@ -45,7 +45,7 @@ export function repondre(u, corps = '') {
   if (/geocodage\/search/.test(u)) return j({ features: [] });
   if (/overpass/.test(u)) return j(/piste:type/.test(q) ? SENTIERS : LIEUX);
   if (/nominatim.*Clermont/.test(u)) return j([{ display_name: 'Clermont-Ferrand, France', lon: '3.0870', lat: '45.7772', address: { country_code: 'fr' } }]);
-  if (/nominatim/.test(u)) return j([{ display_name: 'Le Hameau, Italie', lon: String(CENTRE[0]), lat: String(CENTRE[1]), address: { country_code: 'it' } }]);
+  if (/nominatim/.test(u)) return j([{ name: 'Le Hameau', category: 'place', type: 'village', display_name: 'Le Hameau, Italie', lon: String(CENTRE[0]), lat: String(CENTRE[1]), address: { country_code: 'it' } }]);
   if (/refuges\.info/.test(u)) return j({ features: [] }); if (/archive-api/.test(u)) return j(archive());
   if (/commons\.wikimedia/.test(u)) return j({ query: { pages: { 1: { pageid: 1, title: 'File:Lac Bleu.jpg', coordinates: [{ lat: geo(3, .7)[1], lon: geo(3, .7)[0] }], imageinfo: [{ thumburl: 'https://upload.wikimedia.org/x/320px-lac.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Lac_Bleu.jpg', url: 'https://upload.wikimedia.org/x/lac.jpg', mime: 'image/jpeg', width: 2000, height: 1300, extmetadata: { Artist: { value: '<a href="#">Ana</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } });
   return null;
