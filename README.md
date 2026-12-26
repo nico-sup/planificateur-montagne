@@ -28,6 +28,7 @@ Règle unique dans `src/toit.js`, pour les nuits, les plans B et les abris proch
 - Écartés : ruine, bâtiment fermé, détruit, privé ou sans mur, abri plus petit que le groupe, refuge fermé aux dates du séjour quand OpenStreetMap les donne.
 - Une cabane signalée fermée ou réservée au berger n'est jamais choisie pour dormir. Elle reste un repli, avec la mention « peut être fermé ».
 - Les fermetures écrites sur refuges.info sont citées telles quelles, avec l'année de la fiche.
+- Un plan B ou une solution d'orage n'envoie jamais vers un refuge fermé ce jour-là. Un parking ou une gare n'est jamais annoncé comme un abri : c'est la « route la plus proche ».
 - La plupart des refuges ne publient pas leurs dates dans ces bases : il faut les appeler.
 
 ## Univers
