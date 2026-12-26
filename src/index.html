@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://data.geopf.fr https://*.tile.opentopomap.org https://wmts.geo.admin.ch; connect-src https://api.anthropic.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://www.refuges.info https://brouter.de; base-uri 'none'; form-action 'none'">
+<title>Planificateur montagne</title>
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="haut">
+  <h1>Planificateur montagne</h1>
+  <button type="button" class="discret" id="ouvrir-reglages">Réglages</button>
+</header>
+<main>
+  <div class="panneau">
+    <section id="sejour" aria-labelledby="t-sejour">
+      <h2 id="t-sejour">Ton séjour</h2>
+      <div id="chat" hidden>
+        <div id="fil" aria-live="polite"></div>
+        <form id="form-chat"><label class="cache" for="message">Ton message</label><textarea id="message" rows="2" placeholder="4 jours en refuge, une boucle sauvage près de Cogne, 400 € max"></textarea><button type="submit" class="second">Envoyer</button></form>
+      </div>
+      <p id="sans-cle" class="note">Remplis le formulaire et lance la recherche : ça marche sans IA. Pour discuter de ton projet et obtenir une fiche complète, <button type="button" class="lien" id="ajouter-cle">ajoute ta clé IA</button>.</p>
+      <form id="criteres" novalidate>
+        <label class="large">Zone <input name="zone" required autocomplete="off" placeholder="Village, col ou sommet, par exemple Cogne"></label>
+        <label>Jours <input name="jours" type="number" inputmode="numeric" min="1" max="10"></label>
+        <label>Budget par personne (€) <input name="budget" type="number" inputmode="numeric" min="0" step="10"></label>
+        <label>Nuits <select name="mode"><option value="refuge">Refuge</option><option value="tente">Tente, en camping</option><option value="mixte">Mixte</option></select></label>
+        <label>Forme <select name="forme"><option value="boucle">Boucle</option><option value="traversee">Traversée</option><option value="libre">Peu importe</option></select></label>
+        <details class="large"><summary>Niveau et préférences</summary><div class="grille">
+          <label>Km par jour <input name="kmJour" type="number" inputmode="numeric" min="4" max="45"></label>
+          <label>Montée par jour (m) <input name="dplusJour" type="number" inputmode="numeric" min="100" max="3500" step="50"></label>
+          <label>Rythme <select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option></select></label>
+          <label>Difficulté maximale <select name="sac"><option value="1">T1, facile</option><option value="2">T2, montagne</option><option value="3">T3, exigeant</option><option value="4">T4, alpin</option><option value="5">T5, alpin difficile</option></select></label>
+          <label>Personnes <input name="personnes" type="number" inputmode="numeric" min="1" max="20"></label>
+          <label>Rayon de recherche (km) <input name="rayonKm" type="number" inputmode="numeric" min="5" max="25"></label>
+          <label>Date de départ <input name="date" type="date"></label>
+          <label>Ville de départ <input name="depart" autocomplete="off"></label>
+          <label class="case"><input name="eviterCables" type="checkbox"> Éviter câbles et via ferrata</label>
+          <label class="case"><input name="eviterGlacier" type="checkbox"> Éviter les glaciers</label>
+          <label class="large">Autres envies <textarea name="notes" rows="2" placeholder="Peu connu, lacs, cols à plus de 3 000 m"></textarea></label>
+        </div></details>
+        <button type="submit" class="principal large" id="chercher">Trouver des itinéraires</button>
+      </form>
+      <button type="button" class="lien" id="reprendre" hidden>Rouvrir la dernière fiche</button>
+    </section>
+    <p id="etat" role="status" aria-live="polite" hidden></p>
+    <div id="erreur" role="alert" hidden></div>
+    <section id="choix" hidden aria-labelledby="t-choix"><h2 id="t-choix">Itinéraires possibles</h2><div id="liste"></div></section>
+    <article id="fiche" hidden></article>
+  </div>
+  <div class="cadre-carte"><div id="carte" aria-label="Carte de l'itinéraire"></div></div>
+</main>
+<dialog id="reglages" aria-labelledby="t-reglages"><form method="dialog" id="form-reglages">
+  <h2 id="t-reglages">Réglages</h2>
+  <label>Clé API Anthropic <input id="cle" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."></label>
+  <p class="note">Elle reste dans ce navigateur et n'est envoyée qu'à Anthropic. Elle se crée sur platform.claude.com et se paie à l'usage, à part d'un abonnement Claude. Fixe-lui un plafond de dépense, et n'utilise pas un appareil partagé.</p>
+  <label class="case"><input id="garder" type="checkbox"> Garder la clé après fermeture</label>
+  <label>Modèle <select id="modele"></select></label>
+  <label>Clé IGN pour la carte SCAN 25 (facultatif) <input id="cle-ign" autocomplete="off" spellcheck="false"></label>
+  <p class="note">Le Plan IGN et les photos aériennes marchent sans clé.</p>
+  <div class="rang"><button type="button" class="second" id="effacer">Effacer les clés</button><button type="submit" class="principal" value="ok">Enregistrer</button></div>
+</form></dialog>
+<script src="app.js" type="module"></script>
+</body>
+</html>

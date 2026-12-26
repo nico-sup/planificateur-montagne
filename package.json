@@ -1,0 +1,23 @@
+{
+  "name": "planificateur-montagne",
+  "version": "1.0.0",
+  "description": "",
+  
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build": "node build.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fontsource/barlow": "^6.0.0",
+    "@fontsource/barlow-semi-condensed": "^6.0.0",
+    "leaflet": "^1.9.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "type": "module"
+}

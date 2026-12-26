@@ -1,0 +1,12 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { kml, gpx, nomFichier } from '../src/export.js'; import { ficheBase, total } from '../src/fiche.js'; import { terrain, bilan, nettoyer } from '../src/planner.js';
+import { filtrerFiche, verifierSuite } from '../src/ai.js';
+const P = (id, nom, x) => ({ id, nom, type: id[0] === 'A' ? 'parking' : 'refuge', coord: [x, 45] });
+const e = (a, b) => ({ titre: 'Étape <1> & "test"', points: [a, b], coords: [[a.coord[0], 45, 1500], [b.coord[0], 45, 2600]], km: 8, dplus: 1100, dmoins: 0, heures: 4, max: 2600, min: 1500, alertes: [], terrain: terrain([]) });
+const A = P('A1', 'Parking', 7), R = P('R1', "Refuge de l'Aigle", 7.1), etapes = [e(A, R), e(R, A)], t = { nom: 'Boucle & Co', etapes, bilan: bilan(etapes, {}) };
+test('KML : échappé, une étape par jour, départ unique', () => { const k = kml(t); assert.ok(k.includes('Boucle &amp; Co')); assert.ok(!k.includes('<1>')); assert.equal(k.match(/<LineString>/g).length, 2); assert.equal(k.match(/Départ et arrivée/g).length, 1); assert.equal(k.match(/Nuit 1/g).length, 1); });
+test('GPX : points dans le bon ordre lat/lon', () => assert.match(gpx(t), /<trkpt lat="45\.000000" lon="7\.000000"><ele>1500/));
+test('nom de fichier', () => assert.equal(nomFichier('Traversée été / 2027'), 'traversee_ete_2027'));
+test('budget : total = somme', () => { const f = ficheBase(t, nettoyer({ mode: 'refuge' })); assert.equal(total(f), f.budget.reduce((a, l) => a + l.montant, 0)); });
+test('fiche IA : une URL jamais vue en recherche est retirée', () => { const f = filtrerFiche({ etapes: [1, 2], budget: [{ montant: 60.4, estime: false, url: 'https://invente.fr' }, { montant: 5, estime: false, url: 'https://ok.fr/a' }], sources: [{ url: 'https://invente.fr' }, { url: 'https://ok.fr/a' }] }, new Set(['https://ok.fr/a']), 2); assert.equal(f.budget[0].url, null); assert.equal(f.budget[0].estime, true); assert.equal(f.budget[1].estime, false); assert.equal(f.sources.length, 1); });
+test('proposition IA incohérente refusée', () => { const z = { lieux: [A, R] }, c = nettoyer({ jours: 2, forme: 'boucle' }); assert.deepEqual(verifierSuite({ etapes: [{ points: ['A1', 'R1'] }, { points: ['R1', 'A1'] }] }, z, c), []); assert.ok(verifierSuite({ etapes: [{ points: ['A1', 'R9'] }, { points: ['R1', 'A1'] }] }, z, c).length); });
