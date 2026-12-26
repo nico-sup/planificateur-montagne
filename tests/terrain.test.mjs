@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { abris, bisIci, confirme, deuxAbris, dicter, direction, horsTrace, messageSecours, position, projeter, situerSurTrace } from '../src/terrain.js'; import { serrer } from '../src/bis.js';
+import { abris, bisIci, confirme, deuxAbris, dicter, direction, horsTrace, messageSecours, position, projeter, routeProche, situerSurTrace } from '../src/terrain.js'; import { serrer } from '../src/bis.js';
 const x = km => 6 + km / 78.6266, ligne = (a, b, z0, z1) => Array.from({ length: 51 }, (_, i) => [x(a + (b - a) * i / 50), 45, z0 + (z1 - z0) * i / 50]);
 const etape = (a, b, z0, z1, noms) => ({ titre: noms.join(' → '), km: Math.abs(b - a), heures: 4, coords: ligne(a, b, z0, z1), points: [{ nom: noms[0], coord: [x(a), 45], type: 'refuge' }, { nom: noms[1], coord: [x(b), 45], type: 'refuge' }], sections: [{ km0: 0, km: 5, debut: 0, heures: 2.5, type: 'montee', points: [{ n: 2, km0: 3, km1: 3.5 }], bis: { voie: { trace: serrer([[6, 45, 1], [6.01, 45, 1]]) } } }, { km0: 5, km: 5, debut: 2.5, heures: 1.5, type: 'montee', points: [] }] });
 const t = { etapes: [etape(0, 10, 1000, 2000, ['A', 'B']), etape(10, 0, 2000, 1000, ['B', 'A'])], planB: [[{ type: 'refuge', nom: 'Cabane', garde: false, coord: null, coords: [[x(4), 45.02]], point: { coord: [x(4), 45.02] } }], []] };
@@ -16,3 +16,9 @@ test('abri peut-être fermé : signalé, et jamais annoncé seul s’il en exist
   assert.ok(!l.some(q => q.nom === 'Fermé')); assert.equal(l.find(q => q.nom === 'Berger').doute, true); assert.equal(l.find(q => q.nom === 'Berger').petit, '2 places, vous êtes 6');
 });
 test('position dictée : pas de « 60,000 minutes » à la limite d’un degré', () => { assert.equal(dicter([6.9999999, 44.9999999]), "45° 0,000' Nord, 7° 0,000' Est"); assert.equal(dicter([-0.5, -45.5]), "45° 30,000' Sud, 0° 30,000' Ouest"); });
+test('un parking n’est jamais annoncé comme un abri, même tout près', () => {
+  const p = [x(5), 45], e = { ...t.etapes[0], points: [{ nom: 'Parking du départ', type: 'parking', coord: [x(0), 45] }, { nom: 'Refuge', type: 'refuge', coord: [x(10), 45] }] };
+  const sortie = (nom, type, km) => ({ type: 'sortie', nom, coords: [[x(km), 45]], point: { type, coord: [x(km), 45] } }), l = b => abris({ etapes: [e], planB: [b] }, p, situerSurTrace({ etapes: [e] }, p));
+  const a = l([sortie('Aire de stationnement', 'parking', 5.04), { type: 'refuge', nom: 'Cabane', coords: [[x(5.1), 45]], point: { coord: [x(5.1), 45] } }]); assert.deepEqual(deuxAbris(a).map(q => q.nom), ['Cabane', 'Refuge'], 'la cabane voisine du parking reste annoncée'); assert.equal(routeProche(a).nom, 'Aire de stationnement');
+  const v = l([sortie('Village', 'village', 6)]); assert.deepEqual(deuxAbris(v).map(q => q.nom), ['Village', 'Refuge']); assert.equal(routeProche(v).nom, 'Village'); assert.equal(routeProche(l([])).nom, 'Parking du départ'); assert.equal(routeProche([]), null);
+});
