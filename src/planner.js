@@ -5,22 +5,23 @@ import { activiteDe } from './sac.js';
 import { beaute, calme, preparerDecor, semblables } from './classement.js';
 import { departager, poidsHauts, SANS_TRACE_MAX } from './ligne.js';
 
-export const DEFAUT = { zone: '', arrivee: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', budget: 400, date: '', depart: '', kmMin: 10, kmMax: 21, dplusJour: 1000, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, eviterGlacier: true, rayonKm: '', notes: '', saison: 'ete', point: '', pointArrivee: '', activite: '' };
-const BORNES = { jours: [1, 21], personnes: [1, 20], budget: [0, 10000], kmMin: [0, 97], kmMax: [3, 100], dplusJour: [100, 3500], rythme: [2.5, 10], sac: [1, 5], rayonKm: [5, 35] };
-export const ECART_KM = 3; // écart minimum entre les deux bouts de la fourchette
+export const DEFAUT = { zone: '', arrivee: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', budget: 400, date: '', depart: '', kmMin: 10, kmMax: 21, denivele: false, dplusMin: 300, dplusMax: 1300, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, eviterGlacier: true, rayonKm: '', notes: '', saison: 'ete', point: '', pointArrivee: '', activite: '' };
+const BORNES = { jours: [1, 21], personnes: [1, 20], budget: [0, 10000], kmMin: [0, 97], kmMax: [3, 100], dplusMin: [0, 2800], dplusMax: [200, 3500], rythme: [2.5, 10], sac: [1, 5], rayonKm: [5, 35] };
+export const ECART_DPLUS = 200, ECART_KM = 3; // écart minimum entre les deux bouts de la fourchette
 // Ce que la fourchette de distance veut dire pour le calcul. Dedans, une étape courte et une longue se valent presque : les jours peuvent varier.
 // Elle ne fait jamais dépasser une journée raisonnable, à l'allure choisie : 12 h de marche l'été, 10 h l'hiver.
 export const journee = c => (c.saison === 'hiver' ? 10 : 12);
 export function allure(c) {
-  const montee = c.dplusJour / 100, vite = c.rythme * (c.saison === 'hiver' ? .65 : 1), ref = Math.max(3, Math.min((c.kmMin + c.kmMax) / 2, Math.max(c.kmMin, vite * 6.5 - montee)));
+  const vite = c.rythme * (c.saison === 'hiver' ? .65 : 1), courante = Math.min((c.kmMin + c.kmMax) / 2 * 65, vite * 300), montee = (c.denivele ? Math.min(c.dplusMax, Math.max(c.dplusMin, courante)) : courante) / 100, ref = Math.max(3, Math.min((c.kmMin + c.kmMax) / 2, Math.max(c.kmMin, vite * 6.5 - montee)));
   const max = Math.min(c.kmMax, Math.max(c.kmMin, ref * 1.3, vite * journee(c) - montee)), cible = ref + montee, bas = c.kmMin + montee * .4, haut = max + montee;
-  const ecart = (km, dplus) => (km < c.kmMin ? (c.kmMin - km) / ref : km > max ? (km - max) / ref : 0) * 1.5 + .35 * Math.min(1, Math.abs(km + dplus / 100 - cible) / cible);
-  return { ref, max, cible, bas, haut, ecart };
+  const ecart = (km, dplus) => (km < c.kmMin ? (c.kmMin - km) / ref : km > max ? (km - max) / ref : 0) * 1.5 + .35 * Math.min(1, Math.abs(km + dplus / 100 - cible) / cible) + (c.denivele ? Math.max(0, c.dplusMin - dplus, dplus - c.dplusMax) / Math.max(400, c.dplusMax) * 1.5 : 0);
+  return { ref, max, cible, bas, haut, ecart, montee: montee * 100 };
 }
 // Rayon automatique : plus le séjour est long, plus il faut de place pour ne pas repasser au même endroit.
 export const rayon = c => c.rayonKm || Math.min(32, Math.max(14, 6 + 2 * c.jours, Math.ceil(c.kmMin * c.jours / 5), Math.ceil(allure(c).ref * .55)));
 export function nettoyer(c) {
   const o = { ...DEFAUT }; if (c.kmJour && c.kmMin == null && c.kmMax == null) c = { ...c, kmMin: Math.round(c.kmJour * .6), kmMax: Math.round(c.kmJour * 1.3) }; // recherches enregistrées avec un chiffre unique
+  if (c.dplusJour && c.denivele == null) c = { ...c, denivele: true, dplusMin: 0, dplusMax: c.dplusJour }; // recherches enregistrées avec une montée unique
   for (const k of Object.keys(DEFAUT)) {
     const v = c[k]; if (v == null || v === '') continue;
     if (BORNES[k]) { const n = Number(v); if (Number.isFinite(n)) o[k] = Math.min(BORNES[k][1], Math.max(BORNES[k][0], n)); }
@@ -29,12 +30,15 @@ export function nettoyer(c) {
   }
   o.jours = Math.round(o.jours); o.personnes = Math.round(o.personnes); o.sac = Math.round(o.sac);
   [o.kmMin, o.kmMax] = [Math.round(Math.min(o.kmMin, o.kmMax)), Math.round(Math.max(o.kmMin, o.kmMax))]; if (o.kmMax - o.kmMin < ECART_KM) { o.kmMax = Math.min(100, o.kmMin + ECART_KM); o.kmMin = o.kmMax - ECART_KM; }
+  [o.dplusMin, o.dplusMax] = [Math.min(o.dplusMin, o.dplusMax), Math.max(o.dplusMin, o.dplusMax)]; if (o.dplusMax - o.dplusMin < ECART_DPLUS) o.dplusMin = Math.max(0, o.dplusMax - ECART_DPLUS);
   if (!['refuge', 'tente', 'mixte'].includes(o.mode)) o.mode = 'refuge';
   if (!['ete', 'hiver'].includes(o.saison)) o.saison = 'ete';
   if (o.saison === 'hiver') { if (o.mode === 'tente') o.mode = 'refuge'; o.eviterCables = o.eviterFerrata = o.eviterGlacier = true; }
   if (!['boucle', 'traversee', 'libre'].includes(o.forme)) o.forme = 'boucle';
   // Une arrivée différente du départ, c'est une traversée. La même, c'est une boucle.
   if (o.arrivee && o.arrivee.trim().toLowerCase() === o.zone.trim().toLowerCase()) { o.arrivee = o.pointArrivee = ''; o.forme = 'boucle'; } else if (o.arrivee) o.forme = 'traversee'; else o.pointArrivee = '';
+  // Montée maximale d'une étape. Option éteinte : seule compte la journée de marche raisonnable.
+  o.dplusJour = o.denivele ? o.dplusMax : Math.round(o.rythme * (o.saison === 'hiver' ? .65 : 1) * journee(o) * 50);
   o.activite = activiteDe(o);
   return o;
 }
@@ -105,7 +109,8 @@ export function mesurer(points, trace, zone, criteres) {
   if (km > criteres.kmMax + .5) alertes.push({ grave: true, code: 'long', texte: `${km.toFixed(0)} km, au-delà de ton maximum de ${criteres.kmMax} km` });
   else if (h > long) alertes.push({ grave: true, code: 'long', texte: `${heures(h)} de marche sans les pauses, trop pour une journée à ton rythme` });
   else if (km < criteres.kmMin - .5) alertes.push({ grave: false, code: 'court', texte: `${km.toFixed(0)} km, en dessous de ton minimum de ${criteres.kmMin} km` });
-  if (plus > criteres.dplusJour * 1.3) alertes.push({ grave: true, code: 'raide', texte: `${plus} m de montée, au-delà de ton objectif de ${criteres.dplusJour} m` });
+  if (criteres.denivele && plus > criteres.dplusMax + 50) alertes.push({ grave: plus > criteres.dplusMax * 1.3, code: 'raide', texte: `${plus} m de montée, au-delà de ton maximum de ${criteres.dplusMax} m` });
+  else if (criteres.denivele && plus < criteres.dplusMin - 50) alertes.push({ grave: false, code: 'plat', texte: `${plus} m de montée, en dessous de ton minimum de ${criteres.dplusMin} m` });
   return { km, dplus: plus, dmoins: moins, heures: h, max: Math.round(Math.max(...alts)), min: Math.round(Math.min(...alts)), alertes, terrain: t };
 }
 // Milieu des passages câblés proches : BRouter les évite pour de bon.
@@ -200,7 +205,7 @@ export function enchainements(zone, c, combien = 3, connus = new Map(), exclus =
   const nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver').filter(l => !zone.reseau || zone.reseau.noeudDe.has(l.id)), acces = accesPossibles(zone, c);
   if (!acces.length) throw new Error(c.saison === 'hiver' ? "En hiver, l'app part d'un village ou d'une gare, car les parkings d'altitude sont souvent enneigés. Il n'y en a pas ici : agrandis le rayon." : 'Aucun village, gare ou parking trouvé dans la zone. Agrandis le rayon.');
   if (nuits.length < c.jours - 1) throw new Error(`La carte ne connaît que ${nuits.length} ${c.mode === 'tente' ? 'camping' : 'hébergement'}${nuits.length > 1 ? 's' : ''} ici pour ${c.jours - 1} nuit${c.jours > 2 ? 's' : ''}. Essaie ${c.mode === 'mixte' ? 'moins de jours' : 'les nuits en mode mixte, moins de jours'} ou un autre secteur.`);
-  const A = allure(c), vol = 1000 / 1.55, cible = Math.min(A.ref, A.ref * .6 + c.dplusJour / 100 * .4) * vol, estime = d => (d < c.kmMin * vol ? (c.kmMin * vol - d) / cible : d > A.max * vol ? (d - A.max * vol) / cible : 0) * 1.5 + .35 * Math.min(1, Math.abs(d - cible) / cible), cout = (a, b) => connus.dirige?.(a, b) ?? connus.get(paire(a.id, b.id)) ?? estime(distance(a.coord, b.coord));
+  const A = allure(c), vol = 1000 / 1.55, cible = Math.min(A.ref, A.ref * .6 + A.montee / 100 * .4) * vol, estime = d => (d < c.kmMin * vol ? (c.kmMin * vol - d) / cible : d > A.max * vol ? (d - A.max * vol) / cible : 0) * 1.5 + .35 * Math.min(1, Math.abs(d - cible) / cible), cout = (a, b) => connus.dirige?.(a, b) ?? connus.get(paire(a.id, b.id)) ?? estime(distance(a.coord, b.coord));
   const arrivees = c.forme === 'boucle' ? [] : arriveesPossibles(zone, c), visee = !!zone.arrivee && !zone.arrivee.libre && c.forme === 'traversee', aPortee = new Map();
   const seuil = seuilVallee(zone), bas = l => l.alt ? Math.min(1, Math.max(0, seuil - l.alt) / 800) : l.type === 'camping' ? 0 : .3; // départs hauts et nuits hautes d'abord
   // Départ voulu : on préfère partir tout près, sans l'imposer si la description ne le demande pas.

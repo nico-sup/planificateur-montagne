@@ -18,7 +18,7 @@ test('ligne haute : prise quand elle tient largement dans les critères', async 
   // Le passage sans trace est annoncé, et le chemin du bas reste proposé en plan B.
   const a = e.alertes.find(x => x.code === 'sanstrace'); assert.ok(a && !a.grave); assert.match(a.texte, /300 m sans trace au sol/); const [b] = plansB({ etapes: [e] }, z, c)[0]; assert.equal(b.type, 'bas'); assert.ok(b.max < 1700); assert.match(b.nom, /chemin du bas|Sans dépasser/);
 });
-test('ligne haute : écartée si la montée est trop proche de l’objectif, et la raison est dite', async () => { const { e } = await aller({}, { dplusJour: 500 }); assert.ok(!enHaut(e)); assert.equal(e.ligne.prise, false); assert.match(direLigne(e.ligne), /Je garde le chemin du bas, car elle demande .*m de montée \(objectif : 500 m\)/); assert.ok(!e.alertes.some(a => a.code === 'sanstrace')); });
+test('ligne haute : écartée si la montée est trop proche de l’objectif, et la raison est dite', async () => { const { e } = await aller({}, { dplusJour: 500 }); assert.ok(!enHaut(e)); assert.equal(e.ligne.prise, false); assert.match(direLigne(e.ligne), /Je garde le chemin du bas, car elle demande .*m de montée \(maximum : 500 m\)/); assert.ok(!e.alertes.some(a => a.code === 'sanstrace')); });
 test('ligne haute : écartée si la distance frôle le maximum', async () => { const { e } = await aller({}, { kmMin: 5, kmMax: 16 }); assert.ok(!enHaut(e)); assert.match(direLigne(e.ligne), /maximum de 16 km/); });
 test('ligne haute : jamais au-dessus du niveau, sur glacier, câblée ou délicate', async () => {
   for (const haute of [{ sac_scale: 'alpine_hiking' }, { safety_rope: 'yes' }, { highway: 'via_ferrata' }]) assert.ok(!enHaut((await aller({ haute })).e), JSON.stringify(haute));

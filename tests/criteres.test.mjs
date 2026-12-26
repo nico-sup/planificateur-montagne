@@ -18,3 +18,9 @@ test('spots : un point de vue sans nom prend celui du lieu voisin, jamais une re
   const t = { etapes: [], spots: [{ type: 'point de vue', nom: 'Point de vue', coord: [7.1, 45.5], jour: 1, ecart: 20 }, { type: 'point de vue', nom: 'Point de vue', coord: [8.9, 45.5], jour: 1, ecart: 20 }, { type: 'lac', nom: 'Lac Bleu', coord: [7.12, 45.52], jour: 1, ecart: 20 }] }; situerSpots(t, [{ type: 'col', nom: 'Col du Vent', coord: [7.101, 45.501] }]);
   assert.match(t.spots[0].nom, /Col du Vent/); assert.match(decodeURIComponent(imagesEnLigne(t.spots[0])), /Col du Vent/); assert.equal(imagesEnLigne(t.spots[1]), null); assert.match(decodeURIComponent(imagesEnLigne(t.spots[2])), /Lac Bleu/);
 });
+
+test('dénivelé : éteint par défaut et sans effet, fourchette respectée une fois allumé', () => {
+  const c = nettoyer({}), a = allure(c); assert.equal(c.denivele, false); assert.equal(a.ecart(15, 1000), a.ecart(15, 1000)); assert.ok(c.dplusJour >= 2000);
+  const d = nettoyer({ denivele: 'true', dplusMin: 1400, dplusMax: 800 }), b = allure(d); assert.deepEqual([d.dplusMin, d.dplusMax], [800, 1400]); assert.ok(b.ecart(15, 300) > a.ecart(15, 300)); assert.ok(b.ecart(15, 2200) > a.ecart(15, 2200)); assert.ok(b.ecart(15, 1000) < .35);
+  const v = nettoyer({ dplusJour: 900 }); assert.equal(v.denivele, true); assert.equal(v.dplusMax, 900); assert.equal(nettoyer(JSON.parse(JSON.stringify(c))).denivele, false);
+});

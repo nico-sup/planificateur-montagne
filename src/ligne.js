@@ -29,7 +29,7 @@ export function tropPres(h, b, c, { kmMax, heuresMax }) {
   non(h.dur, b.dur, 0, `${nb(h.dur)} m au-dessus de ton niveau T${c.sac}`);
   non(h.equipe, b.equipe, 0, 'un passage équipé ou une via ferrata'); non(h.glacier, b.glacier, 15, 'un passage sur glacier'); non(h.delicat, b.delicat, 0, 'un passage délicat signalé');
   non(h.sansTrace, b.sansTrace, SANS_TRACE_MAX * .9, `${nb(h.sansTrace)} m sans trace au sol`); non(h.inconnu, b.inconnu, 300, `${nb(h.inconnu)} m raides dont la difficulté n’est pas renseignée`);
-  non(h.m / 1000, b.m / 1000, kmMax * .9, `${kmTexte(h.m)} km (${pres(h.m / 1000, kmMax)} de ton maximum de ${nb(kmMax)} km)`); non(h.haut, b.haut, c.dplusJour, `${nb(h.haut)} m de montée (objectif : ${nb(c.dplusJour)} m)`);
+  non(h.m / 1000, b.m / 1000, kmMax * .9, `${kmTexte(h.m)} km (${pres(h.m / 1000, kmMax)} de ton maximum de ${nb(kmMax)} km)`); if (c.denivele) non(h.haut, b.haut, c.dplusMax, `${nb(h.haut)} m de montée (maximum : ${nb(c.dplusMax)} m)`);
   non(heures(h), heures(b), heuresMax - 2, `environ ${nb(heures(h))} h de marche à ton rythme`);
   non(h.flou, b.flou, b.flou + 2000, `${kmTexte(h.flou)} km de sentier peu visible`); non(h.limite, b.limite, b.limite + 3000, `${kmTexte(h.limite)} km à la limite de ton niveau T${c.sac}`);
   return l;

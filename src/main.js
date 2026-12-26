@@ -4,7 +4,7 @@ import { comprendre } from './envies.js';
 import { plansB } from './planb.js';
 import { lirePoint, preparer } from './recherche.js';
 import { ACTIVITES, LIMITES } from './sac.js';
-import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
+import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ECART_DPLUS, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
 import { carte, cadrer, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerNotes, plein } from './carte.js';
 import { afficherFiche, alertes, caractere, chiffres, envoyerGpx, profil } from './fiche-vue.js';
@@ -61,11 +61,11 @@ function habiller() {
   const s = saison(); document.body.dataset.saison = s; couleurBarre();
   if (ACTIVITES[activite()]?.saison !== s) $('activites').replaceChildren(...Object.entries(ACTIVITES).filter(([, a]) => a.saison === s).map(([k, a], i) => el('label', {}, el('input', { type: 'radio', name: 'activite', value: k, checked: !i }), el('span', {}, a.nom))));
   $('limite').textContent = LIMITES[activite()] || ''; $('limite').hidden = !LIMITES[activite()];
-  $('niveaux').replaceChildren(...niveaux().map(([n, a, b, d], i) => el('label', {}, el('input', { type: 'radio', name: 'niveau', value: i }), el('span', {}, n, el('small', {}, `${a} à ${b} km, ${nb(d)} m`)))));
+  $('niveaux').replaceChildren(...niveaux().map(([n, a, b], i) => el('label', {}, el('input', { type: 'radio', name: 'niveau', value: i }), el('span', {}, n, el('small', {}, `${a} à ${b} km`)))));
   $('idees').replaceChildren(...IDEES[s].map(z => el('button', { type: 'button', onclick: () => { form.elements.zone.value = z; form.elements.point.value = ''; marquer(); brouillon(); } }, z)));
 }
-function appliquerNiveau(i) { const [, a, b, d, r] = niveaux()[i]; form.elements.kmMin.value = a; form.elements.kmMax.value = b; form.elements.dplusJour.value = d; form.elements.rythme.value = r; }
-function majNiveau() { niveaux().forEach(([, a, b, d, r], i) => { form.elements.niveau[i].checked = +form.elements.kmMin.value === a && +form.elements.kmMax.value === b && +form.elements.dplusJour.value === d && form.elements.rythme.value === r; }); $('budget-lu').textContent = `${nb(form.elements.budget.value)} €`; majKm(); }
+function appliquerNiveau(i) { const [, a, b, d, r] = niveaux()[i]; form.elements.kmMin.value = a; form.elements.kmMax.value = b; form.elements.rythme.value = r; if (form.elements.denivele.value !== 'true') { form.elements.dplusMin.value = Math.round(d * .3 / 50) * 50; form.elements.dplusMax.value = Math.round(d * 1.3 / 50) * 50; } }
+function majNiveau() { niveaux().forEach(([, a, b, , r], i) => { form.elements.niveau[i].checked = +form.elements.kmMin.value === a && +form.elements.kmMax.value === b && form.elements.rythme.value === r; }); $('budget-lu').textContent = `${nb(form.elements.budget.value)} €`; majDplus(); majKm(); }
 
 // ---- Distance par jour : deux curseurs sur la même ligne, de 0 à 100 km ----
 const ligneKm = $('fourchette'), kmMin = form.elements.kmMin, kmMax = form.elements.kmMax;
@@ -73,19 +73,27 @@ function majKm(qui) {
   let a = +kmMin.value, b = +kmMax.value; if (b - a < ECART_KM) { if (qui === kmMax) { b = Math.max(ECART_KM, b); a = b - ECART_KM; } else { a = Math.min(100 - ECART_KM, a); b = a + ECART_KM; } kmMin.value = a; kmMax.value = b; }
   ligneKm.style.setProperty('--a', a); ligneKm.style.setProperty('--b', b); $('km-lu').textContent = `${a} à ${b} km`; for (const x of [kmMin, kmMax]) x.setAttribute('aria-valuetext', `${x.value} kilomètres`);
   // Ce que ça donne en heures de marche, montée comprise. Au-delà d'une journée, l'app ne suit pas : elle le dit ici plutôt qu'après la recherche.
-  const c = lire(), v = c.rythme * (c.saison === 'hiver' ? .65 : 1), court = duree(a, c.dplusJour * a / b, v), long = duree(b, c.dplusJour, v), limite = journee(c), trop = court > limite;
+  const c = lire(), v = c.rythme * (c.saison === 'hiver' ? .65 : 1), montee = allure(c).montee, court = duree(a, montee * a / b, v), long = duree(b, montee, v), limite = journee(c), trop = court > limite;
   $('km-note').className = trop ? 'alerte' : 'note';
   $('km-note').textContent = trop ? `À ton rythme, même ${a} km font ${heures(court)} de marche. Baisse le minimum, ou choisis un rythme plus rapide dans « Affiner ».` : long > limite ? `Compte ${heures(court)} de marche pour une petite journée. Les longues s’arrêtent à ${limite} h, vers ${Math.round(allure(c).max)} km à ton rythme. Pour aller plus loin, choisis un rythme plus rapide dans « Affiner ».` : `Compte ${heures(court)} à ${heures(long)} de marche par jour, sans les pauses. Les jours peuvent être inégaux.`;
 }
-{ // Au doigt : on prend le curseur le plus proche, et un défilement de la page ne change rien.
-  let g = null; const T = 30, val = x => { const r = ligneKm.getBoundingClientRect(); return (x - r.left - T / 2) / (r.width - T) * 100; };
-  const poser = (qui, v) => { qui.value = Math.round(Math.min(100, Math.max(0, v))); if (qui === kmMin) kmMin.value = Math.min(+kmMin.value, +kmMax.value - ECART_KM); else kmMax.value = Math.max(+kmMax.value, +kmMin.value + ECART_KM); qui.dispatchEvent(new Event('input', { bubbles: true })); };
-  const choisir = (v, sens) => { const da = Math.abs(v - kmMin.value), db = Math.abs(v - kmMax.value); return Math.abs(da - db) < 3 ? (sens < 0 ? kmMin : kmMax) : da < db ? kmMin : kmMax; };
-  ligneKm.addEventListener('pointerdown', ev => { if (ev.button) return; g = { x: ev.clientX, v: val(ev.clientX), qui: null }; ligneKm.setPointerCapture(ev.pointerId); });
-  ligneKm.addEventListener('pointermove', ev => { if (!g) return; const dx = ev.clientX - g.x; if (!g.qui) { if (Math.abs(dx) < 4) return; g.qui = choisir(g.v, dx); g.de = +g.qui.value; g.qui.focus({ preventScroll: true }); } poser(g.qui, g.de + val(ev.clientX) - g.v); });
-  ligneKm.addEventListener('pointerup', () => { if (g && !g.qui) { const q = choisir(g.v, g.v - (+kmMin.value + +kmMax.value) / 2); q.focus({ preventScroll: true }); if (Math.abs(g.v - q.value) > 3) poser(q, g.v); } g = null; });
-  ligneKm.addEventListener('pointercancel', () => { g = null; });
+// Au doigt : on prend le curseur le plus proche, et un défilement de la page ne change rien.
+function glisser(ligne, bas, haut, ecart) {
+  let g = null; const T = 30, fin = +bas.max, pas = +bas.step, val = x => { const r = ligne.getBoundingClientRect(); return (x - r.left - T / 2) / (r.width - T) * fin; };
+  const poser = (qui, v) => { qui.value = Math.round(Math.min(fin, Math.max(0, v)) / pas) * pas; if (qui === bas) bas.value = Math.min(+bas.value, +haut.value - ecart); else haut.value = Math.max(+haut.value, +bas.value + ecart); qui.dispatchEvent(new Event('input', { bubbles: true })); };
+  const choisir = (v, sens) => { const da = Math.abs(v - bas.value), db = Math.abs(v - haut.value); return Math.abs(da - db) < fin * .03 ? (sens < 0 ? bas : haut) : da < db ? bas : haut; };
+  ligne.addEventListener('pointerdown', ev => { if (ev.button) return; g = { x: ev.clientX, v: val(ev.clientX), qui: null }; ligne.setPointerCapture(ev.pointerId); });
+  ligne.addEventListener('pointermove', ev => { if (!g) return; const dx = ev.clientX - g.x; if (!g.qui) { if (Math.abs(dx) < 4) return; g.qui = choisir(g.v, dx); g.de = +g.qui.value; g.qui.focus({ preventScroll: true }); } poser(g.qui, g.de + val(ev.clientX) - g.v); });
+  ligne.addEventListener('pointerup', () => { if (g && !g.qui) { const q = choisir(g.v, g.v - (+bas.value + +haut.value) / 2); q.focus({ preventScroll: true }); if (Math.abs(g.v - q.value) > fin * .03) poser(q, g.v); } g = null; });
+  ligne.addEventListener('pointercancel', () => { g = null; });
 }
+// Dénivelé par jour : en option. Éteint, il ne limite pas la recherche.
+const dplusMin = form.elements.dplusMin, dplusMax = form.elements.dplusMax;
+function majDplus(qui) {
+  let a = +dplusMin.value, b = +dplusMax.value; const E = ECART_DPLUS; if (b - a < E) { if (qui === dplusMax) { b = Math.max(E, b); a = b - E; } else { a = Math.min(3000 - E, a); b = a + E; } dplusMin.value = a; dplusMax.value = b; }
+  const actif = form.elements.denivele.value === 'true', l = $('fourchette-dplus'); $('dplus-reglage').hidden = !actif; l.style.setProperty('--a', a / 30); l.style.setProperty('--b', b / 30); $('dplus-lu').textContent = actif ? `${nb(a)} à ${nb(b)} m` : ''; for (const x of [dplusMin, dplusMax]) x.setAttribute('aria-valuetext', `${x.value} mètres`);
+}
+glisser(ligneKm, kmMin, kmMax, ECART_KM); glisser($('fourchette-dplus'), dplusMin, dplusMax, ECART_DPLUS);
 const brouillon = () => ecrire(localStorage, 'pm-criteres', JSON.stringify(lire()));
 form.addEventListener('input', ev => {
   const n = ev.target.name;
@@ -94,7 +102,7 @@ form.addEventListener('input', ev => {
   if (n === 'niveau') appliquerNiveau(ev.target.value); if (n === 'zone') { form.elements.point.value = ''; marquer(); barreDepart.proposer(); }
   if (n === 'arrivee') { form.elements.pointArrivee.value = ''; if (ev.target.value.trim()) enTraversee(); marquer(); barreArrivee.proposer(); }
   if (n === 'forme' && ev.target.value !== 'traversee' && form.elements.arrivee.value) { const avant = [form.elements.arrivee.value, form.elements.pointArrivee.value]; form.elements.arrivee.value = form.elements.pointArrivee.value = ''; marquer(); dire('Arrivée retirée', 'Annuler', () => { [form.elements.arrivee.value, form.elements.pointArrivee.value] = avant; form.elements.forme.value = 'traversee'; marquer(); brouillon(); }); }
-  if (n === 'kmMin' || n === 'kmMax') majKm(ev.target); if (n === 'notes') montrerCompris(); majNiveau(); brouillon();
+  if (n === 'kmMin' || n === 'kmMax') majKm(ev.target); if (n === 'dplusMin' || n === 'dplusMax') majDplus(ev.target); if (n === 'notes') montrerCompris(); majNiveau(); brouillon();
 });
 for (const b of form.querySelectorAll('[data-pas]')) b.addEventListener('click', () => { const i = b.parentElement.querySelector('input'); i.value = Math.min(+i.max, Math.max(+i.min, (+i.value || 0) + +b.dataset.pas)); brouillon(); });
 function remplir(c) { form.elements.saison.value = c.saison; habiller(); if (form.elements.activite) { form.elements.activite.value = c.activite; habiller(); } for (const [k, v] of Object.entries(c)) { const ch = form.elements[k]; if (!ch) continue; if (k === 'rythme') ch.value = [...ch.options].map(o => o.value).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0]; else ch.value = String(v); } majNiveau(); marquer(); montrerCompris(); }
@@ -290,6 +298,7 @@ for (const id of ['mettre-accueil', 'reglages-accueil']) $(id).addEventListener(
 // ---- Démarrage : on reprend exactement où on en était ----
 async function demarrer() {
   history.replaceState({ vue: 'form' }, ''); let c = null, ou = null; try { c = JSON.parse(lireStock(localStorage, 'pm-criteres')); ou = JSON.parse(lireStock(localStorage, 'pm-ou')); } catch { /* premier passage */ }
+  if (c && c.denivele == null) delete c.dplusJour; // la montée devient une option, éteinte au départ
   etat.criteres = nettoyer(c || {}); remplir(etat.criteres); appliquer();
   // Dernière fiche de l'ancienne version : elle rejoint l'historique.
   try { const v = JSON.parse(lireStock(localStorage, 'pm-fiche')); if (v?.t) { await garder({ id: Date.now(), nom: v.c?.zone || v.t.nom, criteres: nettoyer(v.c || {}), pays: v.t.pays, avis: ['Séjour créé avec une ancienne version : relance la recherche pour profiter des nouveaux contrôles.'], props: [v.t], fiches: { 0: v.f } }); ecrire(localStorage, 'pm-fiche', null); } } catch { ecrire(localStorage, 'pm-fiche', null); }

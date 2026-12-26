@@ -54,6 +54,10 @@
         <div class="fourchette" id="fourchette"><i class="rail"></i><input type="range" name="kmMin" min="0" max="100" step="1" aria-label="Distance minimum par jour"><input type="range" name="kmMax" min="0" max="100" step="1" aria-label="Distance maximum par jour"></div>
         <div class="graduations" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100 km</span></div>
         <p id="km-note" class="note" aria-live="polite"></p></div>
+      <div class="champ" role="group" aria-labelledby="t-dplus"><div class="titre-champ"><span id="t-dplus">Dénivelé par jour <small>facultatif</small></span><output id="dplus-lu"></output></div>
+        <div class="segments"><label><input type="radio" name="denivele" value="false"><span>Peu importe</span></label><label><input type="radio" name="denivele" value="true"><span>Choisir</span></label></div>
+        <div id="dplus-reglage" hidden><div class="fourchette" id="fourchette-dplus"><i class="rail"></i><input type="range" name="dplusMin" min="0" max="3000" step="50" aria-label="Montée minimum par jour"><input type="range" name="dplusMax" min="0" max="3000" step="50" aria-label="Montée maximum par jour"></div>
+        <div class="graduations" aria-hidden="true"><span>0</span><span>750</span><span>1 500</span><span>2 250</span><span>3 000 m</span></div></div></div>
       <fieldset class="champ passages ete"><legend>Passages</legend>
         <div class="ligne"><div><strong id="l-cables">Câbles et échelles</strong><small>Chaîne, main courante ou barreaux sur un sentier</small></div><div class="segments" role="group" aria-labelledby="l-cables"><label><input type="radio" name="eviterCables" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterCables" value="false"><span>D’accord</span></label></div></div>
         <div class="ligne"><div><strong id="l-ferrata">Via ferrata facile</strong><small>Avec baudrier, longe et casque</small></div><div class="segments" role="group" aria-labelledby="l-ferrata"><label><input type="radio" name="eviterFerrata" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterFerrata" value="false"><span>D’accord</span></label></div></div>
@@ -62,7 +66,6 @@
       <div class="avis hiver"><strong>En hiver, l’app écarte d’office</strong><p>les pentes de 30° et plus, les câbles, les via ferrata et les glaciers. Elle ne lit pas le bulletin d’avalanche : c’est à toi de le consulter le matin même.</p></div>
       <div class="champ"><label for="budget">Budget par personne <output id="budget-lu"></output></label><input id="budget" name="budget" type="range" min="50" max="1500" step="10"></div>
       <details class="fin"><summary>Affiner</summary><div class="grille">
-        <label>Montée par jour (m)<input name="dplusJour" type="number" inputmode="numeric" min="100" max="3500" step="50"></label>
         <label>Rythme<select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option><option value="7">Rando course</option><option value="8.5">Course rapide</option></select></label>
         <label>Difficulté maximale<select name="sac"><option value="1">T1, facile</option><option value="2">T2, montagne</option><option value="3">T3, exigeant</option><option value="4">T4, alpin</option><option value="5">T5, alpin difficile</option></select></label>
         <label>Date de départ<input name="date" type="date"></label>
