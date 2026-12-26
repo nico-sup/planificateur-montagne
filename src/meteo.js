@@ -74,7 +74,8 @@ export function solutions(t, j, m, jour, v, o = {}) {
   if (!v || v.verdict == null || !v.verdict) return []; const e = t.etapes[j], l = [], but = e.points.at(-1).nom, grave = v.verdict === 2, premier = v.orages.find(x => x.b > v.premiere && x.a < v.coucher), frontale = v.depart < v.lever ? ' Prends la frontale.' : '';
   if (v.regle === 'tot' && !grave) l.push({ type: 'tot', titre: `Pars à ${heure(v.depart)} au plus tard`, texte: `${v.arrivee - v.finHaut > .4 ? `Tu quittes les hauteurs vers ${heure(v.finHaut)} et tu arrives` : 'Tu arrives'} vers ${heure(v.arrivee)}, avant l’orage.${frontale}` });
   if (v.regle === 'tard' && !grave) l.push({ type: 'tard', titre: `Attends ${heure(v.depart)} pour partir`, texte: `L’orage est passé. Tu arrives vers ${heure(v.arrivee)}, avant la nuit. Si ça gronde encore, reste à l’abri.` });
-  const limite = premier ? premier.a - .5 : v.coucher - 1, depuis = duree => { const d = Math.floor(Math.min(8, limite - duree) * 4) / 4; return d >= v.premiere ? d : null; };
+  const limite = Math.min(premier ? premier.a - .5 : Infinity, v.coucher - 1), // avant l'orage, et une heure avant la nuit
+     depuis = duree => { const d = Math.floor(Math.min(8, limite - duree) * 4) / 4; return d >= v.premiere ? d : null; };
   for (const b of (t.planB?.[j] || []).filter(b => (v.partout ? b.type === 'sortie' : grave || v.regle || b.type === 'bas'))) {
     const duree = (b.type === 'bas' ? b.heures : tempsA(e, b.km0) + b.heures) * PAUSES, d = depuis(duree); if (d == null || (v.partout && duree > 4)) continue; const arrive = heure(d + duree), lampe = d < v.lever ? ' Prends la frontale.' : '';
     if (b.type === 'bas') l.push({ type: 'bas', planB: b, titre: 'Passe par le bas', texte: `${b.nom}. En partant à ${heure(d)}, tu arrives vers ${arrive}${premier ? ', avant l’orage' : ''}.${lampe}` });

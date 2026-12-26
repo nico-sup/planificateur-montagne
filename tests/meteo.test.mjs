@@ -34,3 +34,7 @@ test('chaleur : calculée à l’altitude du départ et de l’arrivée, pas au 
   const v = jugerJour(e0, calme({ t: 26 }), 0); assert.equal(v.verdict, 1); assert.match(v.motifs.join(), /Environ 33 °C en bas/); assert.equal(jugerJour(e0, calme({ t: 33 }), 0).verdict, 2); assert.equal(jugerJour(e0, calme({ t: 14 }), 0).verdict, 0);
 });
 test('vent ou pluie absents : jamais « favorable »', () => { for (const [k, n] of [['raf', 'vent'], ['pluie', 'pluie']]) { const v = jugerJour(e0, calme({ [k]: null }), 0); assert.equal(v.verdict, 1); assert.match(v.motifs.join(), new RegExp(`incomplète \\(${n}\\)`)); } });
+test('orage juste avant la nuit : la descente conseillée arrive avant les deux', () => {
+  const nuit = 17, p = calme({ raf: 60 }); p.code = p.code.map((x, i) => (i === 17 ? 95 : 1)); p.coucher = Array(7).fill(nuit); const tt = sejour(3, 7.4), v = jugerJour(tt.etapes[0], p, 0), l = solutions(tt, 0, { ...m, points: [p, p, p] }, 0, v).filter(x => /^(bas|refuge|sortie)$/.test(x.type)); assert.ok(l.length);
+  for (const x of l) { const h = [...x.texte.matchAll(/(\d+)\u00a0h(?:\u00a0(\d\d))?/g)].at(-1); assert.ok(+h[1] + (+h[2] || 0) / 60 <= nuit - .85, x.texte); }
+});

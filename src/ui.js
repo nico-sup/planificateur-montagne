@@ -5,7 +5,7 @@ export const $ = id => document.getElementById(id);
 export function el(nom, attrs = {}, ...enfants) {
   const e = document.createElement(nom);
   for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v === true ? '' : v); }
-  e.append(...enfants.flat().filter(x => x != null && x !== false)); return e;
+  e.append(...enfants.flat(Infinity).filter(x => x != null && x !== false)); return e;
 }
 export const svg = (n, a = {}, ...x) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...x.filter(y => y != null)); return e; };
 // Pictogrammes au trait, dessinés sur une grille de 24.
