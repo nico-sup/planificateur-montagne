@@ -9,6 +9,7 @@ import { cumul, heures } from './geo.js';
 import { NOM } from './nom.js';
 import { TITRES } from './planb.js';
 import { direBis } from './bis.js';
+import { ageHeures, heure, indexDe, jugerSejour, VERDICTS } from './meteo.js';
 import { destination, NIVEAUX, titreSection } from './sections.js';
 import { monde, tuile } from './relief.js';
 import { reserver } from './resa.js';
@@ -64,6 +65,7 @@ export async function dossierPdf(t, f, c, voyage) {
     doc.addPage(); y = M; doc.setFillColor(couleur(i)); doc.roundedRect(M, y, 14, 9, 2, 2, 'F'); style(12, true, '#ffffff'); doc.text(`J${i + 1}`, M + 7, y + 6.3, { align: 'center' }); style(14, true); const l = doc.splitTextToSize(propre(e.titre), W - 19).slice(0, 2); doc.text(l, M + 18, y + 6.3); y += l.length > 1 ? 17 : 12; if (c.date) texte(jourFr(jourA(i)), { coul: DOUX });
     tuiles([['Distance', `${km(e.km)} km`], ['Montée', `${nb(e.dplus)} m`], ['Descente', `${nb(e.dmoins)} m`], ['Marche', heures(e.heures)], ['Point haut', `${nb(e.max)} m`]]); doc.addImage(await dessinerCarte(t, i, 1300, 560), 'JPEG', M, y, W, W * 560 / 1300); y += W * 560 / 1300 + 3; profil(e);
     const cols = (t.cols || []).filter(x => x.jour === i + 1); if (cols.length) texte(`Cols : ${cols.map(x => `${x.nom} (${nb(x.alt)} m, km ${km(x.km)})`).join(', ')}.`); const g = f.etapes[i]; if (g) for (const [a, b] of [['Terrain', g.terrain], ['Pause', g.pause], ['Repli', g.repli]]) if (b) { sous(a); texte(b); }
+    const mt = t.meteo && c.date && ageHeures(t.meteo) < 48 ? jugerSejour(t, t.meteo, indexDe(t.meteo, c.date), { hiver })[i] : null; if (mt?.verdict != null) { sous(`Météo : ${VERDICTS[mt.verdict].nom.toLowerCase()}`); texte(`Lue le ${new Date(t.meteo.lu).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}, à relire avant de partir.${mt.verdict === 2 ? '' : ` Départ conseillé à ${heure(mt.depart)}, arrivée vers ${heure(mt.arrivee)}.`}${mt.motifs.map(x => ` ${x}.`).join('')}`); mt.solutions.forEach(x => puce(`${x.titre}. ${x.texte}`, { coul: ENCRE })); }
     const sec = e.sections || []; if (sec.length) {
       sous('Passage par passage', 30); tableau(['Difficulté', 'Passage', 'Du km', 'Longueur', 'Dénivelé', 'Durée'], sec.map(s => [s.niveau == null ? 'Non mesurée' : `${NIVEAUX[s.niveau].nom}${s.estime ? ' (estimé)' : ''}`, `${titreSection(s)} vers ${destination(s)}`, km(s.km0), `${km(s.km)} km`, [s.dplus > 20 && `+${nb(s.dplus)}`, s.dmoins > 20 && `-${nb(s.dmoins)}`].filter(Boolean).join(' / ') + (s.dplus > 20 || s.dmoins > 20 ? ' m' : 'plat'), heures(s.heures)]), [38, 58, 15, 20, 29, 18], sec.map(s => (s.niveau == null ? '#5b6380' : NIVEAUX[s.niveau].couleur)));
       const garde = sec.flatMap(s => s.points.map(q => `Km ${km(q.km0)}, ${nb(Math.max(10, Math.round(q.m / 10) * 10))} m : ${NIVEAUX[q.n].nom.toLowerCase()}${q.estime ? ' (estimé)' : ''}${q.pour.length ? `, ${q.pour.join(', ')}` : ''}.`)); if (garde.length) { sous('À surveiller'); garde.slice(0, 8).forEach(x => puce(x, { coul: '#c92a2a' })); }

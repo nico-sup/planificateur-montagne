@@ -1,0 +1,89 @@
+// Météo des 7 prochains jours, heure par heure, au point haut de chaque étape. Croisée avec l'horaire de marche : où seras-tu quand l'orage éclate ?
+// Règle : une donnée absente ne vaut jamais « favorable », et on quitte les hauteurs une heure avant le premier risque.
+import { cumul } from './geo.js';
+export const PAUSES = 1.2, MARGE = 1, JOURS = 7;
+const JOUR = 864e5, HORAIRES = { weather_code: 'code', temperature_2m: 't', precipitation: 'pluie', precipitation_probability: 'prob', cape: 'cape', wind_gusts_10m: 'raf', freezing_level_height: 'iso', snowfall: 'neige', visibility: 'vis' };
+export const VERDICTS = [{ nom: 'Favorable', signe: '✓' }, { nom: 'À adapter', signe: '!' }, { nom: 'Déconseillé', signe: '×' }];
+export const heure = h => { const m = Math.round(h * 4) * 15, x = Math.floor(m / 60), r = m % 60; return `${x}\u00a0h${r ? `\u00a0${String(r).padStart(2, '0')}` : ''}`; };
+export const fiabiliteJour = j => (j <= 1 ? 'fiable' : j <= 3 ? 'assez fiable' : 'tendance, à relire');
+export const pointHaut = e => e.coords.reduce((a, c) => (c[2] > a[2] ? c : a));
+const hm = s => { const [h, m] = s.slice(11, 16).split(':'); return +h + +m / 60; };
+// Une seule demande pour toutes les étapes utiles.
+export async function lirePrevisions(etapes, premier = 0) {
+  const l = etapes.slice(premier, premier + JOURS).map(pointHaut), u = new URL('https://api.open-meteo.com/v1/forecast'); u.search = new URLSearchParams({ latitude: l.map(c => c[1].toFixed(3)).join(), longitude: l.map(c => c[0].toFixed(3)).join(), elevation: l.map(c => Math.round(c[2])).join(), hourly: Object.keys(HORAIRES).join(), daily: 'sunrise,sunset', forecast_days: JOURS, timezone: 'auto' });
+  const r = await fetch(u, { signal: AbortSignal.timeout(20000) }).catch(() => { throw new Error('Pas de réseau, ou le service météo ne répond pas.'); }); if (r.status === 429) throw new Error('Le quota météo gratuit du jour est atteint sur cette connexion.'); if (!r.ok) throw new Error('Le service météo ne répond pas. Réessaie dans un moment.');
+  const j = await r.json(), p = Array.isArray(j) ? j : [j]; if (p.length !== l.length || p.some(x => !x.hourly?.time?.length)) throw new Error('Prévision incomplète. Réessaie dans un moment.');
+  return { lu: Date.now(), premier, debut: p[0].hourly.time[0].slice(0, 10), decalage: p[0].utc_offset_seconds || 0, points: p.map((x, i) => ({ z: Math.round(l[i][2]), lever: x.daily.sunrise.map(hm), coucher: x.daily.sunset.map(hm), ...Object.fromEntries(Object.entries(HORAIRES).map(([k, v]) => [v, x.hourly[k] || []])) })) };
+}
+// Jour et heure qu'il est là-bas : 0 = premier jour de la prévision.
+export function maintenant(m, t = Date.now()) { const d = new Date(t + m.decalage * 1000), jour = Math.round((Date.parse(d.toISOString().slice(0, 10)) - Date.parse(m.debut)) / JOUR); return { jour, h: d.getUTCHours() + d.getUTCMinutes() / 60 }; }
+export const dateDe = (m, j) => new Date(Date.parse(m.debut) + j * JOUR).toISOString().slice(0, 10);
+export const indexDe = (m, date) => Math.round((Date.parse(date) - Date.parse(m.debut)) / JOUR);
+export const ageHeures = (m, t = Date.now()) => (t - m.lu) / 36e5;
+
+// ---- L'horaire de marche ----
+// Heures de marche écoulées au kilomètre donné, d'après les passages de la journée : une montée prend plus de temps qu'une descente.
+export function tempsA(e, km) { const l = e.sections || []; if (!l.length) return e.heures * Math.min(1, km / Math.max(.1, e.km)); for (const s of l) if (km <= s.km0 + s.km + 1e-6) return s.debut + s.heures * Math.max(0, Math.min(1, (km - s.km0) / Math.max(.01, s.km))); return e.heures; }
+// La partie haute : du premier au dernier point à moins de 250 m du sommet du jour, passages délicats compris.
+export function partieHaute(e) { const d = cumul(e.coords), z = Math.max(...e.coords.map(c => c[2])) - 250; let a = -1, b = 0; e.coords.forEach((c, i) => { if (c[2] >= z) { if (a < 0) a = d[i] / 1000; b = d[i] / 1000; } }); for (const s of e.sections || []) for (const q of s.points || []) if (q.n >= 2) { a = Math.min(a, q.km0); b = Math.max(b, q.km1); } return [a, b]; }
+
+// ---- Les dangers, heure par heure ----
+const at = (l, j, h) => l?.[j * 24 + h] ?? null, plage = (p, k, j, a, b) => { const o = []; for (let h = Math.floor(a); h <= Math.ceil(b); h++) { const v = j * 24 + h >= 0 ? at(p[k], j, h) : null; if (v != null) o.push(v); } return o; }, somme = l => l.reduce((x, y) => x + y, 0), max = l => (l.length ? Math.max(...l) : null);
+// 2 : orage annoncé. 1 : air instable et averses probables. 0 : rien. null : inconnu.
+export function orage(p, j, h) { const c = at(p.code, j, h), e = at(p.cape, j, h), q = at(p.prob, j, h); if (c >= 95) return 2; if (e == null || q == null) return c == null ? null : c >= 80 && c <= 82 ? 1 : 0; return (e >= 800 && q >= 25) || (e >= 400 && q >= 45) || (c >= 80 && c <= 82 && e >= 250) ? 1 : 0; }
+// Une valeur horaire couvre l'heure qui précède : le risque commence donc une heure plus tôt.
+export function orages(p, j) { const l = []; for (let h = 1; h <= 23; h++) { const n = orage(p, j, h); if (!n) continue; const d = l.at(-1); if (d && d.b === h - 1) { d.b = h; d.n = Math.max(d.n, n); } else l.push({ a: h - 1, b: h, n }); } return l; }
+
+// ---- Une étape, un jour ----
+export function jugerJour(e, p, j, { hiver = false, tot = null } = {}) {
+  if (!p || j < 0 || j >= JOURS || p.code.slice(j * 24, j * 24 + 24).filter(v => v != null).length < 20) return { verdict: null, motifs: ['Pas de prévision pour ce jour'], orages: [], solutions: [] };
+  const [ka, kb] = partieHaute(e), ta = tempsA(e, ka) * PAUSES, tb = tempsA(e, kb) * PAUSES, dur = e.heures * PAUSES, lever = p.lever[j], coucher = p.coucher[j], premiere = Math.max(tot ?? 0, 4, Math.ceil((lever - 1) * 4) / 4), O = orages(p, j), motifs = [];
+  const horaire = d => ({ depart: d, haut: d + ta, finHaut: d + tb, arrivee: d + dur }), choc = d => { const x = horaire(d); let n = 0; for (const o of O) { if (o.a < x.finHaut + MARGE && o.b + .5 > x.haut) n = 2; else if (o.a < x.arrivee && o.b + .5 > d) n = Math.max(n, 1); } return n; };
+  let normal = Math.max(premiere, Math.min(8, Math.floor((coucher - 1 - dur) * 4) / 4)); const court = normal + dur > coucher - .5; if (tot != null && normal < tot) normal = tot;
+  const pas = []; for (let d = premiere; d <= 13; d += .25) pas.push(d); let depart = normal, verdict = 0, regle = null; const c0 = choc(normal), monter = (v, texte) => { verdict = Math.max(verdict, v); motifs.push(texte); };
+  if (c0) {
+    const avant = pas.filter(d => d <= normal && !choc(d)).at(-1), apres = pas.find(d => d > normal && !choc(d) && d + dur <= coucher - 1), hautSeul = pas.filter(d => d <= normal && choc(d) < 2).at(-1), dit = O.some(o => o.n === 2) ? 'Orage annoncé' : 'Risque d’orage', quand = O.filter(o => o.b > premiere && o.a < coucher + 2).map(o => `de ${heure(o.a)} à ${heure(o.b)}`).join(' et ');
+    if (avant != null) { depart = avant; regle = 'tot'; } else if (apres != null) { depart = apres; regle = 'tard'; } else if (hautSeul != null) { depart = hautSeul; regle = 'haut'; }
+    monter(!regle || (regle === 'haut' && O.some(o => o.n === 2)) ? 2 : 1, `${dit} ${quand || 'pendant la marche'}`);
+  }
+  const x = horaire(depart), z = p.z, H = (k, a = x.haut - 1, b = x.finHaut + 1) => plage(p, k, j, a, b), raf = max(H('raf')), pluie = somme(plage(p, 'pluie', j, depart, x.arrivee)), neige = somme(plage(p, 'neige', j, depart - 12, x.arrivee)), iso = H('iso'), vis = H('vis'), brume = H('code').filter(v => v === 45 || v === 48).length + vis.filter(v => v < 800).length;
+  if (raf >= 80) monter(2, `Rafales de ${Math.round(raf / 5) * 5} km/h là-haut : tenir debout devient difficile`); else if (raf >= 55) monter(1, `Rafales de ${Math.round(raf / 5) * 5} km/h là-haut : prudence sur les crêtes`);
+  if (pluie >= 20) monter(2, `${Math.round(pluie)} mm de pluie pendant la marche : ruisseaux et pentes à éviter`); else if (pluie >= 5) monter(1, `${Math.round(pluie)} mm de pluie pendant la marche : sentier glissant`);
+  if (neige >= 8 && !hiver) monter(2, `${Math.round(neige)} cm de neige fraîche : trace cachée`); else if (neige >= 1) monter(1, `${neige < 2 ? 'Un peu' : `${Math.round(neige)} cm`} de neige fraîche${hiver ? ' : le risque d’avalanche monte' : ' sur les hauteurs'}`);
+  if (!hiver && neige < 1 && pluie > .5 && iso.length && Math.min(...iso) < z) monter(1, 'Il gèle au point haut avec de l’humidité : verglas possible');
+  const sansTrace = (e.alertes || []).some(a => a.code === 'sanstrace'); if (brume >= 2) monter(sansTrace ? 2 : 1, sansTrace ? 'Brouillard là-haut, et un passage sans trace au sol : ne t’y engage pas' : 'Brouillard ou nuage bas là-haut : garde la trace GPX sous les yeux');
+  if (court && !regle) monter(1, `Journée trop longue pour la lumière : il fait nuit à ${heure(coucher)}`);
+  const flou = plage(p, 'cape', j, 8, 18).length < 6 || plage(p, 'prob', j, 8, 18).length < 6; if (flou && !hiver && !verdict) monter(1, 'Risque d’orage non mesuré ce jour-là : relis la prévision plus tard');
+  if (tot != null && tot > 8 && x.arrivee > coucher - 1 && verdict < 2) monter(2, `Il est trop tard pour partir : arrivée vers ${heure(x.arrivee)}, nuit à ${heure(coucher)}`);
+  const partout = raf >= 80 || pluie >= 20 || (neige >= 8 && !hiver); // tempête : passer plus bas ou s'arrêter en route ne suffit pas
+  const T = plage(p, 't', j, depart, x.arrivee); return { verdict, motifs, orages: O, regle, partout, ...x, lever, coucher, rafales: raf, pluie, neige, t: T.length ? [Math.round(Math.min(...T)), Math.round(max(T))] : null, iso: iso.length ? Math.round(Math.min(...iso) / 50) * 50 : null, premiere, normal };
+}
+
+// ---- Que faire ce jour-là ----
+// Chaque solution est datée et chiffrée. On ne propose un refuge ou une descente que si on y arrive avant l'orage.
+export function solutions(t, j, m, jour, v, o = {}) {
+  if (!v || v.verdict == null || !v.verdict) return []; const e = t.etapes[j], l = [], but = e.points.at(-1).nom, grave = v.verdict === 2, premier = v.orages.find(x => x.b > v.premiere && x.a < v.coucher), frontale = v.depart < v.lever ? ' Prends la frontale.' : '';
+  if (v.regle === 'tot' && !grave) l.push({ type: 'tot', titre: `Pars à ${heure(v.depart)} au plus tard`, texte: `${v.arrivee - v.finHaut > .4 ? `Tu quittes les hauteurs vers ${heure(v.finHaut)} et tu arrives` : 'Tu arrives'} vers ${heure(v.arrivee)}, avant l’orage.${frontale}` });
+  if (v.regle === 'tard' && !grave) l.push({ type: 'tard', titre: `Attends ${heure(v.depart)} pour partir`, texte: `L’orage est passé. Tu arrives vers ${heure(v.arrivee)}, avant la nuit. Si ça gronde encore, reste à l’abri.` });
+  const limite = premier ? premier.a - .5 : v.coucher - 1, depuis = duree => { const d = Math.floor(Math.min(8, limite - duree) * 4) / 4; return d >= v.premiere ? d : null; };
+  for (const b of (t.planB?.[j] || []).filter(b => (v.partout ? b.type === 'sortie' : grave || v.regle || b.type === 'bas'))) {
+    const duree = (b.type === 'bas' ? b.heures : tempsA(e, b.km0) + b.heures) * PAUSES, d = depuis(duree); if (d == null || (v.partout && duree > 4)) continue; const arrive = heure(d + duree);
+    if (b.type === 'bas') l.push({ type: 'bas', planB: b, titre: 'Passe par le bas', texte: `${b.nom}. En partant à ${heure(d)}, tu arrives vers ${arrive}${premier ? ', avant l’orage' : ''}.` });
+    if (b.type === 'refuge') l.push({ type: 'refuge', planB: b, titre: `Arrête-toi plus tôt : ${b.nom}`, texte: `En partant à ${heure(d)}, tu es à l’abri vers ${arrive}. ${b.garde === false ? 'Non gardé : vérifie qu’il est ouvert.' : 'Appelle avant pour une place.'}` });
+    if (b.type === 'sortie') l.push({ type: 'sortie', planB: b, titre: `Redescends vers ${b.nom}`, texte: v.partout ? `Seulement si tu dois partir, et si le gardien juge la descente possible : ${heure(duree)} de marche jusqu’à la route.` : `En partant à ${heure(d)}, tu rejoins la route vers ${arrive}.` });
+  }
+  if (v.regle === 'haut') l.push({ type: 'haut', titre: `Pars à ${heure(v.depart)} au plus tard`, texte: `Les hauteurs sont passées vers ${heure(v.finHaut)}, avant l’orage. Mais il peut te rattraper avant ${but} : repère un abri en route.${frontale}` });
+  if (jour + 1 < JOURS && m.points[j - m.premier]) { const s = jugerJour(e, m.points[j - m.premier], jour + 1, { hiver: o.hiver }); if (s.verdict != null && s.verdict < v.verdict) l.push({ type: 'rester', titre: j ? `Reste une nuit de plus : ${e.points[0].nom}` : 'Pars un jour plus tard', texte: `Le lendemain est ${s.verdict ? 'meilleur, mais demande encore de la prudence' : 'favorable'}.${j ? ' Demande une place, et préviens les refuges suivants.' : ' Préviens les refuges.'}` }); }
+  if (grave) l.unshift({ type: 'non', titre: 'Ne fais pas cette étape comme prévu', texte: l.length ? 'Choisis une des solutions ci-dessous.' : `Reste à l’abri${j ? ` à ${e.points[0].nom}` : ''} et relis la prévision.` });
+  return l;
+}
+// Tout le séjour à partir d'un jour donné de la prévision.
+export function jugerSejour(t, m, debut, o = {}) {
+  const ici = maintenant(m, o.a); return t.etapes.map((e, j) => { const jour = debut + j, p = m.points[j - m.premier]; if (j < m.premier) return { j, jour, passe: true, verdict: null, motifs: [], orages: [], solutions: [] };
+    const v = jugerJour(e, p, jour, { hiver: o.hiver, tot: jour === ici.jour && ici.h > 4 ? Math.ceil((ici.h + .25) * 4) / 4 : null }); return { ...v, j, jour, solutions: solutions(t, j, m, jour, v, o) }; });
+}
+// Les départs possibles dans les 7 jours, du plus sûr au moins sûr. Un jour sans prévision pèse, une prévision lointaine aussi.
+export function departs(t, m, o = {}) {
+  const ici = maintenant(m, o.a), n = t.etapes.length, l = []; for (let s = Math.max(0, ici.jour); s < JOURS; s++) { const v = jugerSejour(t, m, s, o), vus = v.filter(x => x.verdict != null); if (!vus.length) continue; l.push({ debut: s, date: dateDe(m, s), vus: vus.length, pire: Math.max(...vus.map(x => x.verdict)), complet: vus.length === n, note: vus.reduce((a, x) => a + [0, x.regle === 'tot' && x.depart >= 6 ? 2 : 3, 12][x.verdict], 0) + (n - vus.length) * 2.5 + s * .15 }); }
+  const mieux = [...l].sort((a, b) => a.note - b.note)[0]; return l.map(x => ({ ...x, conseille: x === mieux && x.pire < 2 }));
+}

@@ -35,6 +35,11 @@ export const SENTIERS = { elements: ways };
 // Dix ans de météo inventée : sec en septembre, pluvieux en juillet.
 export function archive() { const d = { time: [], precipitation_sum: [], snowfall_sum: [], temperature_2m_min: [], temperature_2m_max: [], wind_gusts_10m_max: [] }; for (let t = Date.UTC(2016, 0, 1), i = 0; t < Date.UTC(2026, 0, 1); t += 864e5, i++) { const j = new Date(t), m = j.getUTCMonth() + 1; d.time.push(j.toISOString().slice(0, 10)); d.precipitation_sum.push(i % 10 < (m === 9 ? 1 : m === 7 ? 6 : 4) ? 8 : 0); d.snowfall_sum.push(m < 5 || m > 10 ? 3 : 0); d.temperature_2m_min.push(m > 5 && m < 10 ? 4 : -9); d.temperature_2m_max.push(m > 5 && m < 10 ? 14 : -1); d.wind_gusts_10m_max.push(i % 10 === 9 ? 80 : 30); } return { daily: d }; }
 // Réponse simulée à une adresse, ou null si on ne la connaît pas.
+// Sept jours fabriqués : beau, orage l'après-midi, tempête, beau, instable toute la journée, beau, orage non mesuré.
+export function previsions(q) {
+  const debut = new Date(new Date().toISOString().slice(0, 10)), jours = Array.from({ length: 7 }, (_, i) => new Date(+debut + i * 864e5).toISOString().slice(0, 10)), h = jours.flatMap((d, j) => Array.from({ length: 24 }, (_, x) => ({ d, j, x }))), l = f => h.map(f), cape = ({ j, x }) => (j === 6 ? null : j === 1 && x >= 14 && x < 19 ? 1500 : j === 4 && x > 3 && x < 23 ? 1200 : 20), un = z => ({ utc_offset_seconds: 0, elevation: z, daily: { time: jours, sunrise: jours.map(d => `${d}T06:00`), sunset: jours.map(d => `${d}T21:00`) }, hourly: { time: l(({ d, x }) => `${d}T${String(x).padStart(2, '0')}:00`), weather_code: l(({ j, x }) => (j === 1 && x >= 15 && x < 18 ? 95 : j === 2 ? 61 : 1)), temperature_2m: l(({ x }) => 6 + 6 * Math.sin((x - 8) / 24 * 6.28)), precipitation: l(({ j }) => (j === 2 ? 3 : 0)), precipitation_probability: l(o => (o.j === 6 ? null : cape(o) > 500 ? 70 : o.j === 2 ? 95 : 5)), cape: l(cape), wind_gusts_10m: l(({ j }) => (j === 2 ? 90 : 20)), freezing_level_height: l(() => 4000), snowfall: l(() => 0), visibility: l(() => 30000) } });
+  const zs = q.get('elevation').split(',').map(Number); return zs.length > 1 ? zs.map(un) : un(zs[0]);
+}
 export function repondre(u, corps = '') {
   const m = u.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/); if (m) return { type: 'image/png', corps: tuileRelief(+m[1], +m[2], +m[3]) };
   const j = o => ({ type: 'application/json', corps: Buffer.from(JSON.stringify(o)) }), q = decodeURIComponent(corps.replace(/\+/g, ' '));
@@ -47,6 +52,7 @@ export function repondre(u, corps = '') {
   if (/overpass/.test(u)) return j(/piste:type/.test(q) ? SENTIERS : LIEUX);
   if (/nominatim.*Clermont/.test(u)) return j([{ display_name: 'Clermont-Ferrand, France', lon: '3.0870', lat: '45.7772', address: { country_code: 'fr' } }]);
   if (/nominatim/.test(u)) return j([{ name: 'Le Hameau', category: 'place', type: 'village', display_name: 'Le Hameau, Italie', lon: String(CENTRE[0]), lat: String(CENTRE[1]), address: { country_code: 'it' } }]);
+  if (/api\.open-meteo\.com.*hourly/.test(decodeURIComponent(u))) return j(previsions(new URL(u).searchParams));
   if (/refuges\.info/.test(u)) return j({ features: [] }); if (/archive-api/.test(u)) return j(archive());
   if (/commons\.wikimedia/.test(u)) return j({ query: { pages: { 1: { pageid: 1, title: 'File:Lac Bleu.jpg', coordinates: [{ lat: geo(3, .7)[1], lon: geo(3, .7)[0] }], imageinfo: [{ thumburl: 'https://upload.wikimedia.org/x/320px-lac.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Lac_Bleu.jpg', url: 'https://upload.wikimedia.org/x/lac.jpg', mime: 'image/jpeg', width: 2000, height: 1300, extmetadata: { Artist: { value: '<a href="#">Ana</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } });
   return null;
