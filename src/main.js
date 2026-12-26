@@ -15,6 +15,7 @@ import { carte, cadrer, choisirFond, cleIgn, curseur, dessiner, fondPays, montre
 import { afficherFiche, alertes, caractere, chiffres, envoyerGpx, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
+import { surveiller } from './version.js';
 import { NOM } from './nom.js';
 import { saisonDe } from './saison.js';
 import { colsFranchis, refugesAutour, situerSpots, spotsSurTrace } from './spots.js';
@@ -343,3 +344,4 @@ async function demarrer() {
 }
 demarrer(); navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+surveiller(() => dire('Une nouvelle version de l’app est prête', 'Recharger', () => location.reload()), () => etat.vue !== 'attente');
