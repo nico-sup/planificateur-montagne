@@ -27,6 +27,25 @@ L'onglet « Refuges notés » classe les refuges du secteur. Trois notes sur 10,
 Quatre ambiances originales (Classique, Sorciers, Quête, Armure), chacune en clair, en sombre ou selon le téléphone. Elles changent couleurs, titres, dessins, pictogrammes, repères, fond de carte et ciel de la 3D. Elles ne changent jamais les alertes, les légendes, les couleurs de pente ni les données. `node tests/navigateur.mjs univers` mesure le contraste de chaque texte dans les huit versions.
 Tout est dans `src/univers.js` (mots, pictogrammes, 3D), `src/univers.css` (couleurs, formes) et `src/decors.js` (dessins). Polices de titre : Almendra, Fondamento et Chakra Petch, sous licence OFL.
 
+## Points de passage
+Une recherche sur la carte, ou un appui sur un spot, ajoute un point de passage. Chaque proposition passe par tous les points demandés, ou dit pourquoi elle n'y arrive pas.
+
+## Passages, difficulté et chemins bis
+Chaque journée est découpée en montées, descentes et traversées, avec une couleur et un symbole : facile, moyen, difficile, très difficile. La cotation vient d'OpenStreetMap ; sans cotation, elle est estimée d'après la pente et marquée comme telle.
+Pour chaque passage, l'app cherche un autre chemin au cas où il serait fermé : soit connu avant de partir, soit découvert devant la barrière, demi-tour compris. Elle ne sait pas si un sentier vient de fermer : il faut appeler le refuge.
+
+## Météo des 7 jours
+Prévision heure par heure au point haut de chaque étape (Open-Meteo), croisée avec l'horaire de marche.
+- **Orage** : annoncé, ou probable quand l'air est instable et que des averses sont prévues. L'app vise à quitter les hauteurs une heure avant.
+- **Solutions** : partir plus tôt ou plus tard, passer par le bas, s'arrêter plus tôt, redescendre, rester une nuit de plus. « Décaler la suite » change aussi les dates de réservation et le PDF.
+- Une donnée absente ne donne jamais « favorable ». Une prévision de plus de 12 heures est signalée.
+
+## Sur le sentier
+- **Ma position** : place sur la trace, ce qui reste, prochain passage, abris les plus proches, alerte si l'on s'écarte. Le suivi s'arrête quand l'écran s'éteint.
+- **Secours** : numéro du pays, position à dicter ou à envoyer. La position ne quitte pas l'appareil tant qu'on ne l'envoie pas.
+- **Carte sans réseau** : le relief est dessiné sur l'appareil. « Préparer la carte sans réseau » garde aussi le Plan IGN en France, en couloir autour du parcours (700 images au plus).
+- **Prévenir quelqu'un** : message avec dates, refuges, heure d'arrivée et consigne sans nouvelles.
+
 ## Plans B
 Pour chaque jour : un passage plus bas, un refuge plus proche ou une sortie vers la vallée. Ils suivent les mêmes exclusions que la trace.
 
@@ -67,7 +86,7 @@ Les 40 dernières recherches, les favoris et les activités importées restent d
 - **Beauté et calme** : notes calculées d'après la carte (cols, lacs, points de vue, part sur de grands itinéraires), pas des avis.
 - **Activité** : elle règle la liste du sac et les conseils. L'app ne valide ni une course d'alpinisme, ni une descente à ski, ni une via ferrata.
 - **Affluence** : estimée avec les vacances, les week-ends et les jours fériés. Ce n'est pas un comptage.
-- **Météo** : fréquence de jours favorables sur dix ans. La prévision n'apparaît qu'à moins de deux semaines du départ.
+- **Météo** : fréquence de jours favorables sur dix ans. À moins de 7 jours, la prévision heure par heure prend le relais. Entre 7 et 15 jours, seule une tendance est affichée.
 
 ## Partout dans le monde, de 1 à 21 jours
 Le rayon s'adapte à la durée. La qualité dépend de ce qui est cartographié sur place. Là où les refuges manquent, les lodges et auberges sont utilisés. Sans route à proximité, le départ se fait d'un village, avec un avertissement.
