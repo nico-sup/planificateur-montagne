@@ -4,6 +4,8 @@ import { altitudeDe } from './relief.js';
 import { etiqueter, TRIS } from './classement.js';
 import { comprendre } from './envies.js';
 import { plansB } from './planb.js';
+import { cheminsBis } from './bis.js';
+import { decouper, traits } from './sections.js';
 import { lirePoint, preparer } from './recherche.js';
 import { ACTIVITES, LIMITES } from './sac.js';
 import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ECART_DPLUS, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
@@ -33,7 +35,7 @@ const VUES = ['form', 'attente', 'choix', 'fiche', 'sejours'];
 function montrer(vue, historique = true) {
   if (historique && vue !== etat.vue) history[vue === 'attente' || etat.vue === 'attente' ? 'replaceState' : 'pushState']({ vue }, '');
   etat.vue = vue; document.body.dataset.vue = vue; for (const v of VUES) $(`vue-${v}`).hidden = v !== vue;
-  $('retour').hidden = vue === 'form' || vue === 'attente'; $('erreur').hidden = true; plein(false); curseur.remove(); $('panneau').scrollTop = 0; scrollTo(0, 0); noter(); majPassages();
+  $('retour').hidden = vue === 'form' || vue === 'attente'; $('erreur').hidden = true; plein(false); curseur.remove(); $('panneau').scrollTop = 0; scrollTo(0, 0); noter(); marquer();
 }
 const noter = () => ecrire(localStorage, 'pm-ou', JSON.stringify({ vue: etat.vue, id: etat.s?.id ?? null, i: etat.i }));
 addEventListener('popstate', ev => { if (document.body.classList.contains('avec-3d')) { module3d?.fermer3d(); return; } if (document.body.classList.contains('carte-pleine')) plein(false); etat.course++; const v = ev.state?.vue; aller((v === 'choix' && !etat.s) || (v === 'fiche' && !(etat.i >= 0)) || !v || v === 'attente' ? 'form' : v); });
@@ -168,7 +170,7 @@ function montrerCompris() { const e = comprendre(form.elements.notes.value), l =
 
 // ---- Recherche ----
 function progres(phase, texte, part) { [...$('etapes-attente').children].forEach((li, i) => { li.className = i < phase ? 'fait' : i === phase ? 'encours' : ''; }); $('etat').textContent = texte; $('jauge').style.width = `${part}%`; }
-function enrichir(p, zone, pays) { p.pays = pays; p.lu = zone.lu; p.spots = spotsSurTrace(p.etapes, zone.spots || []); p.autour = refugesAutour(p, zone.lieux); p.cols = colsFranchis(p.etapes, zone.lieux); return situerSpots(p, zone.lieux); }
+function enrichir(p, zone, pays, hiver) { for (const e of p.etapes) { e.sections = decouper(e, zone.lieux, zone.spots || [], hiver); if (e.segments) e.traits = traits(e, hiver); } p.pays = pays; p.lu = zone.lu; p.spots = spotsSurTrace(p.etapes, zone.spots || []); p.autour = refugesAutour(p, zone.lieux); p.cols = colsFranchis(p.etapes, zone.lieux); return situerSpots(p, zone.lieux); }
 // Un nom parlant : le plus haut col franchi, s'il n'est pas déjà pris par une autre proposition.
 function nommer(props) { const pris = new Set(); for (const p of props) { const c = [...p.cols].sort((a, b) => b.alt - a.alt).find(x => !pris.has(x.nom)); if (c) { pris.add(c.nom); p.nom = `${p.bilan.estBoucle ? 'Boucle' : 'Traversée'} ${/^(col|colle|passo|pas|pass)\b/i.test(c.nom) ? 'du' : 'par'} ${c.nom}`; } const n = [...new Set(p.etapes.slice(0, -1).map(e => e.points.at(-1).nom))]; if (n.length) p.accroche = `Nuit${n.length > 1 ? 's' : ''} : ${n.slice(0, 5).join(', ')}${n.length > 5 ? ` et ${n.length - 5} autres` : ''}.`; } }
 // Le réseau complet est chargé une fois, puis tout se calcule sur l'appareil. Sans lui, on repasse par le serveur BRouter, plus lent.
@@ -199,9 +201,9 @@ async function chercher(reprise) {
       if (rate) throw rate; compris = props.envies || null; for (const x of envies.refus) if (x.introuvable) avis.push(`« ${x.nom} » est introuvable sur la carte : l’app ne peut pas garantir de l’éviter. Vérifie le tracé.`);
       const bilan = [props.mesurees, props.compares]; progres(2, 'Second contrôle des passages équipés, glaciers et altitudes', 92); await new Promise(r => setTimeout(r));
       const l = []; for (let i = 0; i < props.length; i += 3) { l.push(...await Promise.all(props.slice(i, i + 3).map(p => controler(p, zone, c, lieu.pays === 'fr')))); garde(); } props = l; [props.mesurees, props.compares] = bilan;
-      progres(2, 'Plans B, jour par jour', 96); await new Promise(r => setTimeout(r)); for (const p of props) p.planB = plansB(p, zone, c); etiqueter(props);
+      progres(2, 'Plans B et chemins bis, jour par jour', 96); await new Promise(r => setTimeout(r)); for (const p of props) p.planB = plansB(p, zone, c); etiqueter(props);
     } else { avis.push('Le réseau de sentiers complet n’a pas pu être chargé : calcul plus lent, par un serveur public, et fiabilité du chemin non mesurée.'); $('duree').textContent = 'Calcul par un serveur public : compte 2 à 5 minutes. Garde la page ouverte.'; if (pre.voulu) avis.push('Sans le réseau complet, la description n’est pas prise en compte.'); props = await chercherSansIA(zone, c, t => { garde(); const n = +(t.match(/(\d+) étape/)?.[1] || 0); progres(1, t, 55 + n * 40 / Math.max(24, c.jours * 4)); }); garde(); }
-    if (zone.reseau) nommerLignes(props, zone); for (const p of props) enrichir(p, zone, lieu.pays); nommer(props);
+    if (zone.reseau) nommerLignes(props, zone); for (const p of props) { enrichir(p, zone, lieu.pays, c.saison === 'hiver'); cheminsBis(p, zone, c); await new Promise(r => setTimeout(r)); } nommer(props);
     const refuges = c.mode === 'tente' ? [] : accrocher(props, noterSecteur(zone, c)).slice(0, 40);
     if (c.saison === 'hiver' && props.every(p => !(p.bilan.partHaute > .3))) avis.push('Ici, en hiver, les accès aux refuges traversent souvent des pentes de 30° et plus, que l’app écarte. Il ne reste que des lignes basses. Essaie un massif plus doux, comme le Queyras, la Clarée ou le Vercors.');
     etat.s = { id: Date.now(), nom: /^-?\d+\./.test(c.zone) || !c.zone ? lieu.nom?.split(',')[0] || c.zone : c.zone, versNom: pre.arrivee?.nom || null, secteur: { ...pre.secteur, rayonKm: zone.rayonKm || pre.secteur.rayonKm }, depart: pre.depart, arrivee: pre.arrivee, compris, ignores: envies.ignores || [], envies: pre.voulu ? { lieux: envies.lieux, refus: envies.refus, alt: envies.alt, altMax: envies.altMax, genres: envies.genres, calme: envies.calme } : null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis, mesurees: props.mesurees, compares: props.compares, secondes: Math.round((performance.now() - t0) / 1000), props: [...props], refuges, fiches: {} }; etat.i = -1;
@@ -258,8 +260,8 @@ async function affiner(b) {
   try {
     if (!etat.zone || etat.zone.pour !== s.id) { suivre('Chargement du secteur'); etat.zone = await chargerSecteur(s.secteur || { coord: s.coord, rayonKm: rayon(s.criteres) }, suivre); etat.zone.pour = s.id; etat.zone.depart = s.depart; etat.zone.arrivee = s.arrivee || null; }
     const zone = etat.zone; if (zone.reseau) cadre(zone, s.criteres, s.envies); const l = await concevoir(zone, s.criteres, suivre, s.props.filter(p => !p.parIA), s.envies); if (moi !== etat.course) return;
-    const neufs = []; for (const p of l) neufs.push({ ...enrichir(zone.reseau ? await controler(p, zone, s.criteres, s.pays === 'fr') : p, zone, s.pays), parIA: true });
-    if (zone.reseau) for (const p of neufs) p.planB = plansB(p, zone, s.criteres); s.fiches = {}; s.props = [...neufs, ...s.props].slice(0, 10); if (s.refuges) accrocher(s.props, s.refuges); etat.i = -1; await sauver(); if (etat.vue === 'choix') montrerChoix();
+    const neufs = []; for (const p of l) neufs.push({ ...enrichir(zone.reseau ? await controler(p, zone, s.criteres, s.pays === 'fr') : p, zone, s.pays, s.criteres.saison === 'hiver'), parIA: true });
+    if (zone.reseau) for (const p of neufs) { p.planB = plansB(p, zone, s.criteres); cheminsBis(p, zone, s.criteres); } s.fiches = {}; s.props = [...neufs, ...s.props].slice(0, 10); if (s.refuges) accrocher(s.props, s.refuges); etat.i = -1; await sauver(); if (etat.vue === 'choix') montrerChoix();
   } catch (e) { if (!(e instanceof Annule) && moi === etat.course) erreur(e); } finally { b.disabled = false; b.textContent = nom; majCout(); }
 }
 

@@ -1,0 +1,22 @@
+// Les passages d'une journée à l'écran : couleur, signe et mot, points à surveiller, chemin bis.
+import { souligner } from './carte.js';
+import { gpxPlanB, nomFichier, telecharger } from './export.js';
+import { cumul, heures } from './geo.js';
+import { direBis, ouvrir, traceBis } from './bis.js';
+import { destination, NIVEAUX, titreSection } from './sections.js';
+import { el, km, nb, picto } from './ui.js';
+export const badge = (x, avant = '') => (x == null ? null : el('span', { class: `niv n${x.n}` }, el('i', { 'aria-hidden': 'true' }, NIVEAUX[x.n].signe), `${avant}${avant ? NIVEAUX[x.n].nom.toLowerCase() : NIVEAUX[x.n].nom}${x.estime ? ' (estimé)' : ''}`));
+export const cleNiveaux = () => el('details', {}, el('summary', {}, 'Que veulent dire les couleurs ?'), el('ul', { class: 'cle-niv' }, NIVEAUX.map((n, i) => el('li', {}, badge({ n: i }), el('span', {}, n.aide)))), el('p', { class: 'note' }, 'La couleur vient de la cotation du sentier sur la carte. Sans cotation, l’app l’estime avec la pente et l’écrit : un sentier non coté n’est jamais annoncé facile. Par temps sec et sans neige : la pluie, le verglas ou un névé rendent tout plus dur.'));
+export function listeSections(t, j, { versCarte, nom }) {
+  const e = t.etapes[j], l = e.sections || []; if (!l.length) return null; const d = cumul(e.coords), bout = (a, b) => { const i = v => { let k = 0; while (k < d.length - 1 && d[k] < v * 1000) k++; return k; }; return e.coords.slice(Math.max(0, i(a) - 1), i(b) + 1); }, calculé = l.some(s => s.bis !== undefined);
+  const bis = (b, s, titre) => { const x = direBis(b, s), v = b.voie; return el('div', { class: 'bis' }, el('strong', {}, titre), el('span', {}, `${x.ou}. ${x.quand}.`), el('small', {}, `${x.ecart}.`), badge({ n: v.n, estime: v.estime }), ...x.limite.map(q => el('small', {}, `${q}.`)), b.alertes.length ? el('small', {}, `${b.alertes.join('. ')}.`) : null,
+    el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => souligner([{ coords: bout(s.km0, s.km0 + s.km), couleur: '#c92a2a', tirets: '2 11', texte: `Passage fermé : ${titreSection(s).toLowerCase()} vers ${destination(s)}`, croix: true }, { coords: ouvrir(v.trace), couleur: '#101a3c', texte: `Chemin bis : ${x.ou.toLowerCase()}` }])) }, 'Bis sur la carte'), el('button', { type: 'button', class: 'second', onclick: () => telecharger(`${nom}_j${j + 1}_bis_${nomFichier(destination(s))}.gpx`, gpxPlanB({ coords: traceBis(e, b) }, `J${j + 1} bis, sans ${titreSection(s).toLowerCase()} vers ${destination(s)}`), 'application/gpx+xml') }, 'GPX du bis'))); };
+  return el('div', { class: 'bloc' }, el('h4', {}, 'Passage par passage'), el('ul', { class: 'sections' }, l.map(s => el('li', {}, el('details', {}, el('summary', {}, el('span', { class: `puce-niv n${s.niveau ?? 'x'}`, 'aria-hidden': 'true' }, s.niveau == null ? '?' : NIVEAUX[s.niveau].signe), el('strong', {}, `${titreSection(s)} vers ${destination(s)}`),
+    el('small', {}, [s.niveau == null ? 'Difficulté non mesurée' : `${NIVEAUX[s.niveau].nom}${s.estime ? ' (estimé)' : ''}`, `${km(s.km)} km`, s.dplus > 20 && `+${nb(s.dplus)} m`, s.dmoins > 20 && `−${nb(s.dmoins)} m`, heures(s.heures)].filter(Boolean).join(', '))),
+  el('div', { class: 'dedans' }, el('p', { class: 'note' }, `Du km ${km(s.km0)} au km ${km(s.km0 + s.km)}, de ${nb(s.z0)} à ${nb(s.z1)} m${s.haut > Math.max(s.z0, s.z1) + 30 ? `, en passant à ${nb(s.haut)} m` : ''}.`),
+    s.points.length ? el('div', {}, el('h4', {}, 'À surveiller'), el('ul', {}, s.points.map(q => el('li', {}, badge({ n: q.n, estime: q.estime }), ` ${nb(Math.max(10, Math.round(q.m / 10) * 10))} m vers le km ${km(q.km0)}${q.pour.length ? ` : ${q.pour.join(', ')}` : ''}.`)))) : null,
+    el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => souligner([{ coords: bout(s.km0, s.km0 + s.km), couleur: s.niveau == null ? '#5b6380' : NIVEAUX[s.niveau].couleur, texte: `${titreSection(s)} vers ${destination(s)}` }])) }, 'Voir ce passage')),
+    calculé ? el('h4', {}, 'Si ce passage est fermé') : null,
+    ...(!calculé ? [] : s.bis ? [bis(s.bis, s, s.demi ? 'Tu le sais avant de partir' : 'Chemin bis'), s.demi ? bis(s.demi, s, 'Tu le découvres sur place') : null] : [el('p', { class: 'aucun-bis' }, 'Aucun contournement sûr sur la carte. Fais demi-tour, ou suis le plan B de la journée.')])))))),
+  cleNiveaux(), el('p', { class: 'note' }, 'L’app ne sait pas si un sentier vient de fermer. Appelle le refuge la veille : il connaît l’état du chemin.'));
+}

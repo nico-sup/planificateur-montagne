@@ -165,7 +165,7 @@ export class Reseau {
     for (const s of chemin) {
       const a = this.aretes[Math.abs(s) - 1], t = this.voies[a.v], c = s > 0 ? a.c : a.c.reverse(), i0 = Math.max(0, coords.length - 1);
       coords.push(...(coords.length ? c.slice(1) : c)); segments.push({ m: a.m, tags: t.grand ? { ...t, route_hiking_rwn: 'yes' } : t });
-      qualite.push({ i0, i1: coords.length - 1, fiable: fiabilite(t, a.pmax), pente: Math.round(a.pmax), raide: a.raide, expose: a.expose, glacier: a.glacier, m: a.m });
+      qualite.push({ i0, i1: coords.length - 1, fiable: fiabilite(t, a.pmax), pente: Math.round(a.pmax), raide: a.raide, expose: a.expose, glacier: a.glacier, ...(a.delicat ? { delicat: true } : {}), m: a.m });
     }
     for (const q of [coords[0], coords.at(-1)]) if (!q) throw new Error('Trace vide');
     return { coords, segments, qualite, altitudes: 'relief' };

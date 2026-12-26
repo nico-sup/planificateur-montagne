@@ -32,6 +32,8 @@ export function morceauxFiables(e) {
   for (const q of e.qualite) { const d = l.at(-1); if (d && d.k === q.fiable) d.i1 = q.i1; else l.push({ k: q.fiable, i0: q.i0, i1: q.i1 }); }
   return l.map(({ k, i0, i1 }) => ({ k, coords: e.coords.slice(i0, i1 + 1) })).filter(m => m.coords.length > 1);
 }
+// Difficulté : mêmes couleurs que les pistes de ski. Le trait change aussi : pointillé dès que c'est difficile.
+export const NIVEAU_TRAIT = [null, null, '16 8', '3 9'];
 export function partFiable(etapes) {
   const m = [0, 0, 0]; for (const e of etapes) for (const q of e.qualite || []) m[q.fiable] += q.m; const s = m[0] + m[1] + m[2];
   return s ? { parts: m.map(v => v / s), km: m.map(v => v / 1000) } : null;

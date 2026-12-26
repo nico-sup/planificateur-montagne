@@ -27,4 +27,5 @@ export function plansB(p, zone, c) {
     return out;
   });
 }
+// Texte court d'un plan B de refuge ou de route.
 export const TITRES = Object.fromEntries(POSSIBLES);
