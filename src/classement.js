@@ -7,10 +7,10 @@ export function preparerDecor(zone) {
   const r = zone.reseau; if (r.decor) return r.decor; const n = r.aretes.length, spots = zone.spots.filter(s => PORTEE[s.type]), beaux = new Map(), pres = new Uint8Array(n), acces = zone.lieux.filter(l => l.id[0] === 'A' && !l.sansRoute);
   // Tronçons rangés par carrés d'environ 1 km : la recherche reste instantanée sur un téléphone.
   const pas = .012, grille = new Map(), cle = (x, y) => Math.floor(x / pas) * 1e5 + Math.floor(y / pas);
-  r.aretes.forEach((a, i) => { const vus = new Set(); for (const q of a.c) { const k = cle(q[0], q[1]); if (!vus.has(k)) { vus.add(k); let l = grille.get(k); if (!l) grille.set(k, l = []); l.push(i); } } });
+  r.aretes.forEach((a, i) => { const g = a.g, vus = []; for (let j = 0; j < g.length; j += 3) { const k = cle(g[j] / 1e6, g[j + 1] / 1e6); if (k !== vus[vus.length - 1] && !vus.includes(k)) { vus.push(k); let l = grille.get(k); if (!l) grille.set(k, l = []); l.push(i); } } });
   const voisins = p => { const s = new Set(); for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (const i of grille.get(cle(p[0] + x * pas, p[1] + y * pas)) || []) s.add(i); return s; };
   spots.forEach((s, k) => { for (const i of voisins(s.coord)) if (distanceLigne(s.coord, r.aretes[i].c) <= PORTEE[s.type]) { let l = beaux.get(i); if (!l) beaux.set(i, l = []); l.push(k); } });
-  for (const a of acces) for (const i of voisins(a.coord)) { const c = r.aretes[i].c; if (distance(a.coord, c[c.length >> 1]) < 1500) pres[i] = 1; }
+  for (const a of acces) for (const i of voisins(a.coord)) if (distance(a.coord, r.aretes[i].milieu) < 1500) pres[i] = 1;
   return r.decor = { spots, beaux, pres };
 }
 const troncons = p => p.etapes.flatMap(e => e.chemin || []);

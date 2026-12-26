@@ -1,0 +1,14 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { lireElements, lireLignes, ReponseIncomplete } from '../src/flux.js';
+const voie = i => ({ type: 'way', id: i, bounds: { minlat: 1, minlon: 2, maxlat: 3, maxlon: 4 }, nodes: [i, i + 1], geometry: [{ lat: 45.1, lon: 6.1 }, { lat: 45.2, lon: 6.2 }], tags: { name: `Sentier « ${i} » {é]\\n}, 氷河 "x"`, highway: 'path' } });
+const tete = '{\n  "version": 0.6,\n  "generator": "Overpass API",\n  "osm3s": {\n    "copyright": "ODbL"\n  ,\n    "note": "Served by backend"},\n  "elements": [\n\n', page = (l, fin = '\n\n  ]\n}\n') => tete + l.map(e => JSON.stringify(e, null, 2)).join(',\n') + fin;
+const flux = (texte, pas) => { const o = new TextEncoder().encode(texte); let i = 0; return new Response(new ReadableStream({ pull(c) { if (i >= o.length) return c.close(); c.enqueue(o.slice(i, i += pas)); } })); };
+const lire = async r => { const l = []; await lireElements(r, x => l.push(...x)); return l; }, tous = Array.from({ length: 950 }, (_, i) => voie(i)).concat({ type: 'way', id: 7 });
+test('flux : mêmes éléments qu’une lecture d’un bloc, quel que soit le découpage', async () => { const t = page(tous); for (const pas of [997, 4096, 65536, 1e7]) assert.deepEqual(await lire(flux(t, pas)), JSON.parse(t).elements); const court = page(tous.slice(0, 3)); for (const pas of [1, 2, 3, 7]) assert.deepEqual(await lire(flux(court, pas)), tous.slice(0, 3)); });
+test('flux : réponse serrée sur une ligne, ou vide', async () => { assert.deepEqual(await lire(flux(JSON.stringify({ elements: tous }), 777)), tous); assert.deepEqual(await lire(flux(page([]), 50)), []); assert.deepEqual(await lire(new Response('{"elements":[]}')), []); });
+test('flux : une réponse coupée ou un calcul interrompu est refusé', async () => {
+  const t = page(tous); for (const f of [.3, .7, .999]) await assert.rejects(lire(flux(t.slice(0, t.length * f), 5000)), ReponseIncomplete);
+  await assert.rejects(lire(flux(page(tous, '\n\n  ]\n,\n"remark": "runtime error: Query timed out in \\"query\\" at line 1 after 91 seconds."\n}\n'), 5000)), /timed out/);
+  await assert.rejects(lire(new Response(JSON.stringify({ elements: tous, remark: 'runtime error: out of memory' }))), ReponseIncomplete); await assert.rejects(lire(new Response('<html>Too busy</html>')), ReponseIncomplete); await assert.rejects(lire(new Response('')), ReponseIncomplete);
+});
+test('flux : un serveur qui se tait est abandonné', async () => { const r = new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(tete)); } })); await assert.rejects(lireElements(r, () => {}, 80), /arrêté/); });
+test('réserve : une ligne par lot, une fin manquante se voit', async () => { const l = []; assert.equal(await lireLignes(flux('{"a":1}\n{"a":2}\n', 3), x => l.push(x.a)), 2); assert.deepEqual(l, [1, 2]); await assert.rejects(lireLignes(flux('{"a":1}\n{"a":', 3), () => {}), ReponseIncomplete); });

@@ -1,5 +1,5 @@
 import { confortOsm, confortRi } from './confort.js';
-import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
+import { lireElements, lireLignes } from './flux.js'; import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
 import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
 
 export class ErreurService extends Error {
@@ -160,17 +160,19 @@ export function fusionner(osm, ri, centre, large = 1) {
   });
 }
 // Deux serveurs publics : le second est sollicité si le premier refuse ou traîne plus de 6 secondes.
-export async function overpass(requete, suivre) {
+// `recevoir` : pour les gros fichiers de sentiers, chaque lot est transmis dès qu'il arrive. Un lot reçu deux fois est sans effet.
+export async function overpass(requete, suivre, recevoir = null) {
   let erreur, encore = 5; const attentes = [0, 4000, 9000, 15000];
   for (let k = 0; k < attentes.length; k++) {
     const attente = attentes[k], debut = Date.now();
     if (attente) { suivre?.('Serveurs de cartes chargés, on patiente'); await pause(attente); }
-    let fini = false; const corps = new URLSearchParams({ data: requete }), stop = new AbortController();
+    let fini = false, commence = false; const corps = new URLSearchParams({ data: requete }), stop = new AbortController();
     const essai = async (u, retard) => {
-      if (retard) await Promise.race([pause(retard), echec]); if (fini) throw new Error('inutile');
+      if (retard) { await Promise.race([pause(retard), echec]); if (commence && !fini) await echec; } if (fini) throw new Error('inutile'); // le second serveur n'est dérangé que si le premier refuse ou se tait
       const r = await fetch(u, { method: 'POST', body: corps, signal: AbortSignal.any ? AbortSignal.any([stop.signal, AbortSignal.timeout(95000)]) : stop.signal }).catch(e => { throw new ErreurService('OpenStreetMap', e.name === 'TimeoutError' ? 'pas de réponse à temps' : 'injoignable'); });
       if (!r.ok) throw new ErreurService('OpenStreetMap', `erreur ${r.status}`);
-      const j = await r.json(); if (j.remark && !j.elements?.length) throw new ErreurService('OpenStreetMap', j.remark.slice(0, 140));
+      commence = true; if (recevoir) { const lots = []; await lireElements(r, elements => { const l = compacter({ elements }); recevoir(l); lots.push(JSON.stringify(l) + '\n'); }).catch(e => { throw new ErreurService('OpenStreetMap', e.message); }); return lots; }
+      const j = await r.json(); if (/error|timed out|out of memory/i.test(j.remark || '')) throw new ErreurService('OpenStreetMap', j.remark.slice(0, 140)); // calcul coupé : données partielles, refusées
       return j;
     };
     let rate; const echec = new Promise(s => { rate = s; }), premier = essai(OVERPASS[0], 0); premier.catch(rate);
@@ -186,9 +188,8 @@ export async function chargerTout(coord, rayonKm, suivre = () => {}, decoder) {
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) carres.push({ ouest: b.ouest + (b.est - b.ouest) * i / n, est: b.ouest + (b.est - b.ouest) * (i + 1) / n, sud: b.sud + (b.nord - b.sud) * j / n, nord: b.sud + (b.nord - b.sud) * (j + 1) / n });
   const r = new Reseau(), relief = Relief.charger(boite(coord, rayonKm + 1), decoder); relief.catch(() => {});
   const lire = async () => { for (let c; (c = carres.shift());) {
-    const cle = 'reseau|' + Object.values(c).map(v => v.toFixed(4)); let j = await memoZone(cle);
-    if (!j) { j = compacter(await overpass(requeteReseau(c), suivre)); await memoZone(cle, j); }
-    r.ajouter(j); suivre(n > 1 ? `Sentiers chargés : ${++faits} secteur${faits > 1 ? 's' : ''} sur ${n * n}` : 'Sentiers chargés');
+    const cle = 'reseau|' + Object.values(c).map(v => v.toFixed(4)); const recevoir = l => r.ajouter(l);
+    if (!await relire(cle, recevoir)) conserver(cle, await overpass(requeteReseau(c), suivre, recevoir)); suivre(n > 1 ? `Sentiers chargés : ${++faits} secteur${faits > 1 ? 's' : ''} sur ${n * n}` : 'Sentiers chargés');
   } };
   const sentiers = Promise.all([lire(), attente.then(lire)]); sentiers.catch(() => {});
   const zone = await attente; if (zone.reseau) return zone;
@@ -198,7 +199,7 @@ export async function chargerTout(coord, rayonKm, suivre = () => {}, decoder) {
   r.construire(zone.lieux, rel, zone.glaciers, zone.equipes);
   // Une gare sans vraie route à moins de 300 m est une station d'altitude (funiculaire, crémaillère) : ce n'est pas un départ.
   const routes = r.aretes.filter(a => /^(primary|secondary|tertiary|unclassified|residential|living_street)$/.test(r.voies[a.v].highway || ''));
-  zone.lieux = zone.lieux.filter(l => l.type !== 'gare' || routes.some(a => Math.abs(a.c[0][1] - l.coord[1]) < .05 && distanceLigne(l.coord, a.c) < 300));
+  zone.lieux = zone.lieux.filter(l => l.type !== 'gare' || routes.some(a => a.pres(l.coord, .006, .004) && distanceLigne(l.coord, a.c) < 300));
   Object.defineProperties(zone, { reseau: { value: r, configurable: true }, relief: { value: rel, configurable: true } }); // hors sauvegarde
   return zone;
 }
@@ -210,6 +211,19 @@ async function memoZone(cle, valeur) {
     if (valeur) { await c.put(u, new Response(JSON.stringify({ le: Date.now(), valeur }))); return null; }
     const j = await (await c.match(u))?.json(); return j && Date.now() - j.le < 30 * 864e5 ? j.valeur : null;
   } catch { return null; }
+}
+// Sentiers gardés 30 jours, ligne par ligne. Une réserve incomplète ou trop vieille est ignorée : on retélécharge.
+const RESERVE = 'sentiers-v1', MOIS = 30 * 864e5, adresse = cle => `https://zone.invalid/${encodeURIComponent(cle)}`;
+async function relire(cle, recevoir) {
+  try { const r = await (await caches.open(RESERVE)).match(adresse(cle)); if (!r || !(Date.now() - r.headers.get('x-le') < MOIS)) return false; let fin = 0; const n = await lireLignes(r, x => { if (x.fin) fin = x.fin; else recevoir(x); }); return fin === n - 1 && fin > 0; } catch { return false; }
+}
+let menage = null;
+async function conserver(cle, lots) {
+  try {
+    const c = await caches.open(RESERVE); await c.put(adresse(cle), new Response(new Blob([...lots, `{"fin":${lots.length}}\n`]), { headers: { 'x-le': String(Date.now()) } }));
+    // Une fois par visite : les vieux secteurs partent, pour ne pas remplir le téléphone.
+    await (menage ??= (async () => { const l = []; for (const k of await c.keys()) l.push([+(await c.match(k))?.headers.get('x-le') || 0, k]); l.sort((a, b) => b[0] - a[0]); for (const [, k] of l.filter(([le], i) => i >= 30 || Date.now() - le > MOIS)) await c.delete(k); const z = await caches.open('zones-v6'); for (const k of await z.keys()) if (k.url.includes('/reseau%7C')) await z.delete(k); })());
+  } catch { /* pas de réserve : le secteur sera retéléchargé la prochaine fois */ }
 }
 export function chargerZone(coord, rayonKm) {
   const cle = [...coord.map(v => v.toFixed(3)), rayonKm].join();

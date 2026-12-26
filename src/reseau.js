@@ -23,37 +23,48 @@ export function fiabilite(t, pente = 0) {
   return n >= 3 ? 2 : n >= 1 ? 1 : 0;
 }
 // Réponse du serveur réduite à l'utile : trois fois moins de mémoire, sur l'appareil comme dans sa réserve.
-export const compacter = json => ({ grands: json.elements.filter(e => e.type === 'way' && !e.nodes).map(e => e.id), voies: json.elements.filter(e => e.nodes && e.geometry).map(e => {
+export const compacter = ({ elements }) => ({ grands: elements.filter(e => e.type === 'way' && !e.nodes).map(e => e.id), voies: elements.filter(e => e.nodes && e.geometry).map(e => {
   const t = {}, g = []; for (const k of UTILES) if (e.tags?.[k]) t[k] = e.tags[k]; for (const p of e.geometry) g.push(p ? p.lon : null, p ? p.lat : null); return { id: e.id, n: e.nodes, g, t };
 }) });
+// Un tronçon entre deux carrefours. Sa géométrie tient dans un seul tableau d'entiers : lon, lat au millionième, altitude au décimètre.
+export class Troncon {
+  constructor(o, c) { Object.assign(this, o); const g = this.g = new Int32Array(c.length * 3); let x0 = 9e9, y0 = 9e9, x1 = -9e9, y1 = -9e9, zmax = -9e9; c.forEach(([x, y, z], i) => { g[3 * i] = Math.round(x * 1e6); g[3 * i + 1] = Math.round(y * 1e6); g[3 * i + 2] = Math.round(z * 10); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); zmax = Math.max(zmax, z); }); this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; this.zmax = zmax; }
+  get taille() { return this.g.length / 3; }
+  point(i) { const g = this.g; return [g[3 * i] / 1e6, g[3 * i + 1] / 1e6, g[3 * i + 2] / 10]; }
+  get milieu() { return this.point(this.taille >> 1); }
+  get c() { return Array.from({ length: this.taille }, (_, i) => this.point(i)); }
+  pres([x, y], dx, dy = dx) { return x > this.x0 - dx && x < this.x1 + dx && y > this.y0 - dy && y < this.y1 + dy; }
+}
 class Tas {
   k = []; v = [];
+  vider() { this.k.length = this.v.length = 0; return this; }
   get taille() { return this.v.length; }
   mettre(k, v) { let i = this.v.length; this.k.push(k); this.v.push(v); while (i) { const p = (i - 1) >> 1; if (this.k[p] <= k) break; this.k[i] = this.k[p]; this.v[i] = this.v[p]; i = p; } this.k[i] = k; this.v[i] = v; }
   prendre() { const r = this.v[0], c = this.k[0], k = this.k.pop(), v = this.v.pop(), n = this.v.length; if (n) { let i = 0; for (;;) { let f = 2 * i + 1; if (f >= n) break; if (f + 1 < n && this.k[f + 1] < this.k[f]) f++; if (this.k[f] >= k) break; this.k[i] = this.k[f]; this.v[i] = this.v[f]; i = f; } this.k[i] = k; this.v[i] = v; } this.cle = c; return r; }
 }
 export class Reseau {
-  lon = []; lat = []; voies = []; index = new Map(); vus = new Set(); morceaux = [];
+  lon = []; lat = []; voies = []; index = new Map(); vus = new Map(); morceaux = []; tas = new Tas();
   // Une réponse Overpass est lue puis oubliée : la mémoire du téléphone reste légère.
   ajouter(json) {
-    const { voies, grands: ids } = json.voies ? json : compacter(json), grands = new Set(ids);
+    const { voies, grands } = json.voies ? json : compacter(json);
     for (const e of voies) {
-      if (this.vus.has(e.id)) continue; this.vus.add(e.id); const t = { ...e.t };
-      if (grands.has(e.id)) t.grand = true;
+      if (this.vus.has(e.id)) continue; const t = { ...e.t }; this.vus.set(e.id, t);
       if (!praticable(t)) continue;
       const v = this.voies.push(t) - 1; let p = [];
       const finir = () => { if (p.length > 1) this.morceaux.push({ p, v }); p = []; };
       e.n.forEach((n, i) => { const x = e.g[2 * i], y = e.g[2 * i + 1]; if (x == null) return finir(); let j = this.index.get(n); if (j == null) { j = this.lon.push(x) - 1; this.lat.push(y); this.index.set(n, j); } p.push(j); });
       finir();
     }
+    for (const id of grands) { const t = this.vus.get(id); if (t) t.grand = true; } // la liste des grands itinéraires arrive après les chemins
   }
   xy(i) { return [this.lon[i], this.lat[i]]; }
   // Accroche chaque lieu au chemin le plus proche relié au reste du réseau, puis découpe en tronçons entre carrefours.
   construire(lieux, relief, glaciers = [], equipes = []) {
-    const pere = this.lon.map((_, i) => i), rac = i => { while (pere[i] !== i) i = pere[i] = pere[pere[i]]; return i; };
+    this.index = this.vus = null; // chaque brouillon est rendu dès qu'il ne sert plus : c'est ici que la mémoire culmine
+    const pere = Int32Array.from(this.lon, (_, i) => i), rac = i => { while (pere[i] !== i) i = pere[i] = pere[pere[i]]; return i; };
     for (const { p } of this.morceaux) for (let i = 1; i < p.length; i++) pere[rac(p[i])] = rac(p[i - 1]);
     const taille = new Map(); this.lon.forEach((_, i) => { const r = rac(i); taille.set(r, (taille.get(r) || 0) + 1); });
-    const mini = Math.min(400, this.lon.length * .02), grille = new Map(), pas = .005, cle = (x, y) => Math.floor(x / pas) * 100000 + Math.floor(y / pas);
+    const mini = Math.min(400, this.lon.length * .02); let grille = new Map(); const pas = .005, cle = (x, y) => Math.floor(x / pas) * 100000 + Math.floor(y / pas);
     this.morceaux.forEach(({ p }, m) => { if (taille.get(rac(p[0])) < mini) return; for (let i = 1; i < p.length; i++) { const [ax, ay] = this.xy(p[i - 1]), [bx, by] = this.xy(p[i]); for (let x = Math.floor(Math.min(ax, bx) / pas); x <= Math.floor(Math.max(ax, bx) / pas); x++) for (let y = Math.floor(Math.min(ay, by) / pas); y <= Math.floor(Math.max(ay, by) / pas); y++) { const k = x * 100000 + y; let l = grille.get(k); if (!l) grille.set(k, l = []); l.push(m, i); } } });
     const inserts = new Map(), noeudDe = new Map();
     for (const l of lieux) {
@@ -68,19 +79,19 @@ export class Reseau {
       else { n = this.lon.push(mieux.pt[0]) - 1; this.lat.push(mieux.pt[1]); let l2 = inserts.get(mieux.m); if (!l2) inserts.set(mieux.m, l2 = []); l2.push({ i: mieux.i, t: mieux.t, n }); }
       noeudDe.set(l.id, n);
     }
-    for (const [m, l] of inserts) { l.sort((a, b) => b.i - a.i || b.t - a.t); for (const { i, n } of l) this.morceaux[m].p.splice(i, 0, n); }
+    grille = null; taille.clear(); for (const [m, l] of inserts) { l.sort((a, b) => b.i - a.i || b.t - a.t); for (const { i, n } of l) this.morceaux[m].p.splice(i, 0, n); }
     const usage = new Uint8Array(this.lon.length); for (const { p } of this.morceaux) p.forEach((n, i) => { usage[n] = Math.min(9, usage[n] + (i && i < p.length - 1 ? 1 : 2)); }); for (const n of noeudDe.values()) usage[n] = 9;
     const boites = glaciers.map(a => { let b = [9e9, 9e9, -9e9, -9e9]; for (const q of a) b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; return [a, b]; });
     const delicats = equipes.filter(e => e.type === 'passage délicat').map(e => e.ligne[0]);
     this.aretes = [];
-    for (const { p, v } of this.morceaux) for (let i = 1, a = 0; i < p.length; i++) if (usage[p[i]] > 1 || i === p.length - 1) { this.tronçon(p.slice(a, i + 1), v, relief, boites, delicats); a = i; }
+    for (let m = 0; m < this.morceaux.length; m++) { const { p, v } = this.morceaux[m]; this.morceaux[m] = null; for (let i = 1, a = 0; i < p.length; i++) if (usage[p[i]] > 1 || i === p.length - 1) { this.tronçon(p.slice(a, i + 1), v, relief, boites, delicats); a = i; } }
     // Numérotation compacte des carrefours : le calcul des trajets devient presque instantané, même sur un téléphone.
     const num = new Map(), no = x => { let y = num.get(x); if (y == null) num.set(x, y = num.size); return y; };
     for (const a of this.aretes) { a.de = no(a.de); a.a = no(a.a); }
     this.nb = num.size; this.debut = new Int32Array(this.nb + 1); for (const a of this.aretes) { this.debut[a.de + 1]++; if (a.a !== a.de) this.debut[a.a + 1]++; }
     for (let i = 0; i < this.nb; i++) this.debut[i + 1] += this.debut[i];
     this.liens = new Int32Array(this.debut[this.nb]); const pos = this.debut.slice(); this.aretes.forEach((a, i) => { this.liens[pos[a.de]++] = i; if (a.a !== a.de) this.liens[pos[a.a]++] = i; });
-    this.noeudDe = new Map([...noeudDe].filter(([, n]) => num.has(n)).map(([l, n]) => [l, num.get(n)])); this.lon = this.lat = null; this.index = this.vus = this.morceaux = null;
+    this.noeudDe = new Map([...noeudDe].filter(([, n]) => num.has(n)).map(([l, n]) => [l, num.get(n)])); this.lon = this.lat = this.morceaux = null;
     return this;
   }
   tronçon(p, v, relief, glaciers, delicats) {
@@ -93,7 +104,7 @@ export class Reseau {
     }
     ref = c[0][2]; for (const q of c) if (q[2] - ref >= 4) { haut += q[2] - ref; ref = q[2]; } else if (ref - q[2] >= 4) { bas += ref - q[2]; ref = q[2]; }
     if (!(m > 0) || !Number.isFinite(haut + bas + zs)) return;
-    const a = { de: p[0], a: p.at(-1), v, m, haut, bas, glacier: g, raide, expose, pmax, z: zs / m, c, delicat: delicats.some(q => Math.abs(q[1] - c[0][1]) < .05 && distanceLigne(q, c) < 40) };
+    const a = new Troncon({ de: p[0], a: p.at(-1), v, m, haut, bas, glacier: g, raide, expose, pmax, z: zs / m, delicat: delicats.some(q => Math.abs(q[1] - c[0][1]) < .05 && distanceLigne(q, c) < 40) }, c);
     this.aretes.push(a);
   }
   // Coût de marche ressenti, en « km-effort ». Infini : interdit par les critères, sans exception.
@@ -119,7 +130,15 @@ export class Reseau {
   }
   // Plus court chemin depuis un carrefour, dans la limite de `max`, ou jusqu'à `but`. `malus` : tronçons déjà parcourus.
   depuis(n, { dir, inv }, max = 60, malus = null, but = -1, facteur = 3) { // `n` : un carrefour, ou plusieurs départs à la fois
-    const cout = new Float32Array(this.nb).fill(Infinity), par = new Int32Array(this.nb), t = new Tas(), { debut, liens, aretes } = this; for (const x of Array.isArray(n) ? n : [n]) { cout[x] = 0; t.mettre(0, x); }
+    return this.calculer(n, { dir, inv }, max, malus, but, facteur, new Float32Array(this.nb), new Int32Array(this.nb));
+  }
+  // Pareil, sur une ardoise réutilisée : le résultat est à lire tout de suite, le calcul suivant l'efface. Évite des centaines de Mo de brouillons.
+  essai(n, { dir, inv }, max = 60, malus = null, but = -1, facteur = 3) {
+    if (this.ardoise?.[0].length !== this.nb) this.ardoise = [new Float32Array(this.nb), new Int32Array(this.nb)];
+    return this.calculer(n, { dir, inv }, max, malus, but, facteur, ...this.ardoise);
+  }
+  calculer(n, { dir, inv }, max, malus, but, facteur, cout, par) {
+    cout.fill(Infinity); const t = this.tas.vider(), { debut, liens, aretes } = this; for (const x of Array.isArray(n) ? n : [n]) { cout[x] = 0; t.mettre(0, x); }
     while (t.taille) {
       const u = t.prendre(), k = t.cle; if (k > cout[u]) continue; if (k > max || u === but) break;
       for (let q = debut[u]; q < debut[u + 1]; q++) { const i = liens[q], a = aretes[i], av = a.de === u, w = av ? a.a : a.de; let x = av ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; x = Math.fround(x + k); if (x < cout[w]) { cout[w] = x; par[w] = av ? i + 1 : -i - 1; t.mettre(x, w); } }
@@ -133,7 +152,7 @@ export class Reseau {
   }
   // Trajet qui passe par des tronçons imposés, dans l'ordre. Le chemin déjà pris coûte trois fois plus : on ne revient pas sur ses pas s'il existe autre chose.
   enPassant(de, a, via, w, max, deja = new Set()) {
-    const l = []; let n = de; const aller = but => { if (n === but) return true; const c = this.chemin(this.depuis(n, w, max, deja, but), but); if (!c) return false; for (const s of c) deja.add(Math.abs(s) - 1); l.push(...c); n = but; return true; };
+    const l = []; let n = de; const aller = but => { if (n === but) return true; const c = this.chemin(this.essai(n, w, max, deja, but), but); if (!c) return false; for (const s of c) deja.add(Math.abs(s) - 1); l.push(...c); n = but; return true; };
     for (const s of via) { const e = this.aretes[Math.abs(s) - 1]; if (!aller(s > 0 ? e.de : e.a)) return null; if (Math.abs(l.at(-1)) !== Math.abs(s)) { l.push(s); deja.add(Math.abs(s) - 1); n = s > 0 ? e.a : e.de; } }
     return aller(a) ? l : null;
   }
@@ -144,7 +163,7 @@ export class Reseau {
   trace(chemin) {
     const coords = [], segments = [], qualite = [];
     for (const s of chemin) {
-      const a = this.aretes[Math.abs(s) - 1], t = this.voies[a.v], c = s > 0 ? a.c : a.c.slice().reverse(), i0 = Math.max(0, coords.length - 1);
+      const a = this.aretes[Math.abs(s) - 1], t = this.voies[a.v], c = s > 0 ? a.c : a.c.reverse(), i0 = Math.max(0, coords.length - 1);
       coords.push(...(coords.length ? c.slice(1) : c)); segments.push({ m: a.m, tags: t.grand ? { ...t, route_hiking_rwn: 'yes' } : t });
       qualite.push({ i0, i1: coords.length - 1, fiable: fiabilite(t, a.pmax), pente: Math.round(a.pmax), raide: a.raide, expose: a.expose, glacier: a.glacier, m: a.m });
     }

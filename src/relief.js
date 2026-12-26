@@ -3,10 +3,11 @@ export const Z = 12, URL_RELIEF = (z, x, y) => `https://s3.amazonaws.com/elevati
 const N = 256, rad = Math.PI / 180;
 export const monde = (lon, lat, z) => { const n = 2 ** z * N, s = Math.sin(lat * rad); return [(lon + 180) / 360 * n, (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
 export const hauteurs = rgba => { const h = new Float32Array(N * N); for (let i = 0; i < h.length; i++) h[i] = rgba[i * 4] * 256 + rgba[i * 4 + 1] + rgba[i * 4 + 2] / 256 - 32768; return h; };
+let toile = null;
 async function decoderNavigateur(blob) {
-  const image = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas');
-  c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); image.close?.();
-  return x.getImageData(0, 0, N, N).data;
+  const image = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  if (!toile) { const c = document.createElement('canvas'); c.width = c.height = N; toile = c.getContext('2d', { willReadFrequently: true }); } // une seule toile pour toutes les tuiles
+  toile.clearRect(0, 0, N, N); toile.drawImage(image, 0, 0); image.close?.(); return toile.getImageData(0, 0, N, N).data;
 }
 const enMemoire = new Map();
 export async function tuile(z, x, y, decoder = decoderNavigateur) {

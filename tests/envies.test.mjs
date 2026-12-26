@@ -42,3 +42,4 @@ test('un nom fait de mots courants reste un nom, et les guillemets sont pris au 
   assert.deepEqual(comprendre('Lac Bleu, dormir « Refuge de l’Alpe et du Lac »').lieux.map(x => [x.nom, x.nuit]).sort(), [['Lac Bleu', false], ["Refuge de l'Alpe et du Lac", true]].sort());
   assert.deepEqual(comprendre('des lacs et des cascades').lieux, []); assert.deepEqual(comprendre('des lacs et des cascades').genres.sort(), ['cascade', 'lac']); assert.deepEqual(comprendre('grands lacs, belle crête').lieux, []);
 });
+test('altitude voulue : trouvée, avec la vraie hauteur atteinte', async () => { const { l } = await chercher({ notes: '2400 m' }), v = l.map(p => p.envies?.find(x => x.type === 'altitude')).filter(Boolean); assert.ok(v.length); assert.ok(v.some(x => x.ok && x.alt >= 2395), JSON.stringify(v)); });

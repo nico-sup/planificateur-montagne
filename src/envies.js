@@ -69,8 +69,8 @@ export function groupe(candidats, centre, precis = false) {
 
 // Relie chaque envie aux tronçons qui la satisfont. Le calcul d'itinéraire n'a plus qu'à passer par l'un d'eux, sans aller-retour.
 export function placer(zone, envies, poids, seuilHaut = null) {
-  const r = zone.reseau, boites = r.boites ??= r.aretes.map(a => { let b = [9e9, 9e9, -9e9, -9e9, -9e9]; for (const q of a.c) b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1]), Math.max(b[4], q[2])]; return b; });
-  const ouverte = i => poids.dir[i] < Infinity && poids.inv[i] < Infinity, autour = (p, m) => { const dy = m / 110570, dx = m / (111320 * Math.cos(p.coord[1] * Math.PI / 180)), l = []; boites.forEach((b, i) => { if (p.coord[0] > b[0] - dx && p.coord[0] < b[2] + dx && p.coord[1] > b[1] - dy && p.coord[1] < b[3] + dy) { const d = distanceLigne(p.coord, r.aretes[i].c); if (d <= m) l.push([i, d]); } }); return l; };
+  const r = zone.reseau;
+  const ouverte = i => poids.dir[i] < Infinity && poids.inv[i] < Infinity, autour = (p, m) => { const dy = m / 110570, dx = m / (111320 * Math.cos(p.coord[1] * Math.PI / 180)), l = []; r.aretes.forEach((a, i) => { if (a.pres(p.coord, dx, dy)) { const d = distanceLigne(p.coord, a.c); if (d <= m) l.push([i, d]); } }); return l; };
   const pourquoi = l => { const v = l.map(i => ({ a: r.aretes[i], t: r.voies[r.aretes[i].v] })), sac = Math.min(...v.map(x => SAC[x.t.sac_scale] || 9)); return v.some(x => x.a.glacier > 15) ? 'le chemin passe sur un glacier' : v.some(x => ferrata(x.t)) ? 'l’accès est une via ferrata' : v.some(x => cables(x.t)) ? 'l’accès est équipé de câbles ou d’échelles' : sac < 9 ? `l’accès est coté T${sac}` : v.some(x => x.a.raide > 20) ? 'l’accès traverse des pentes raides' : 'aucun chemin conforme à tes critères n’y mène'; };
   const out = [];
   for (const e of envies.lieux) {
@@ -78,11 +78,11 @@ export function placer(zone, envies, poids, seuilHaut = null) {
     const garde = situe ? points : groupe(points, zone.centre, estPrecis(e.nom)), tous = new Map(), nuits = [];
     for (const p of garde) { for (const [i, d] of autour(p, porteeDe(p))) if (!tous.has(i) || tous.get(i).d > d) tous.set(i, { d, p }); if (['refuge', 'cabane', 'gite', 'camping'].includes(p.type)) for (const l of zone.lieux) if (l.type === p.type && distance(l.coord, p.coord) < 120) nuits.push(l.id); }
     // Un chemin qui porte le nom demandé compte aussi (« chemin du Facteur », « GR 54 »).
-    if (!tous.size) r.aretes.forEach((a, i) => { const n = r.voies[a.v].name; if (n && ressemble(e.nom, n) >= 2) tous.set(i, { d: 0, p: { nom: n, type: 'chemin', coord: a.c[0] } }); });
+    if (!tous.size) r.aretes.forEach((a, i) => { const n = r.voies[a.v].name; if (n && ressemble(e.nom, n) >= 2) tous.set(i, { d: 0, p: { nom: n, type: 'chemin', coord: a.point(0) } }); });
     const libres = [...tous.keys()].filter(ouverte), raison = !garde.length && !tous.size ? 'lieu introuvable dans ce secteur' : !tous.size ? 'aucun sentier de la carte n’y passe' : !libres.length ? pourquoi([...tous.keys()]) : null;
     out.push({ ...e, type: 'lieu', points: garde, nuits: [...new Set(nuits)], aretes: new Set(libres), par: new Map(libres.map(i => [i, tous.get(i)])), raison });
   }
-  if (envies.alt) { const l = []; boites.forEach((b, i) => { if (b[4] >= envies.alt - 5) l.push(i); }); const libres = l.filter(ouverte); out.push({ nom: `${envies.alt.toLocaleString('fr-FR')} m`, type: 'altitude', alt: envies.alt, points: [], nuits: [], aretes: new Set(libres), par: new Map(libres.map(i => [i, { d: 0, z: boites[i][4] }])), raison: !l.length ? 'aucun sentier de ce secteur ne monte aussi haut' : !libres.length ? pourquoi(l) : null }); }
+  if (envies.alt) { const l = []; r.aretes.forEach((a, i) => { if (a.zmax >= envies.alt - 5) l.push(i); }); const libres = l.filter(ouverte); out.push({ nom: `${envies.alt.toLocaleString('fr-FR')} m`, type: 'altitude', alt: envies.alt, points: [], nuits: [], aretes: new Set(libres), par: new Map(libres.map(i => [i, { d: 0, z: r.aretes[i].zmax }])), raison: !l.length ? 'aucun sentier de ce secteur ne monte aussi haut' : !libres.length ? pourquoi(l) : null }); }
   out.forEach((w, k) => { w.bit = 1 << k; });
   return out;
 }

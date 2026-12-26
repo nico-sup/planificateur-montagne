@@ -16,7 +16,7 @@ const CARROSSABLE = /^(primary|secondary|tertiary|unclassified|residential|livin
 const loin = m => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 // Une fois par secteur : les portions de route et de grands itinéraires, pour savoir lesquelles passent au refuge.
 function abords(zone) { const r = zone.reseau; return r.abords ??= { routes: r.aretes.filter(a => ROUTE.test(r.voies[a.v].highway || '')), grands: r.aretes.filter(a => r.voies[a.v].grand) }; }
-const passe = (l, aretes, m) => aretes.some(a => { const [x, y] = l.coord; return a.c.some(q => Math.abs(q[1] - y) < .02 && Math.abs(q[0] - x) < .03) && distanceLigne(l.coord, a.c) <= m; });
+const passe = (l, aretes, m) => aretes.some(a => a.pres(l.coord, .03, .02) && distanceLigne(l.coord, a.c) <= m);
 export function noterCadre(l, zone, seuil) {
   const pres = (type, m) => (zone.spots || []).filter(s => s.type === type).map(s => [s, distance(s.coord, l.coord)]).filter(([, d]) => d <= m).sort((a, b) => a[1] - b[1]), z = l.alt || 0; let p = 0; const r = [];
   const lacs = pres('lac', 1000); if (lacs.length) { p += Math.min(3, .8 + 1.2 * lacs.length); r.push(`${lacs[0][0].nom} à ${loin(lacs[0][1])}`); }
