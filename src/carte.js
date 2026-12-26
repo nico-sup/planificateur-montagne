@@ -42,7 +42,7 @@ export function basculer(k, etat = !actifs.has(k)) {
 function appliquer() {
   for (const [k] of CALQUES) puces[k].setAttribute('aria-pressed', String(actifs.has(k)));
   for (const [k, g] of [['pente', pente], ['spots', gSpots], ['photos', gPhotos], ['refuges', gRefuges], ['planb', gPlanB]]) if (actifs.has(k) && (k === 'pente' || sejour)) g.addTo(carte); else g.remove();
-  for (const k of ['fiable', 'raideur', 'spots', 'photos', 'refuges']) puces[k].hidden = !sejour; puces.niveau.hidden = !sejour?.etapes.some(e => e.traits?.length); puces.planb.hidden = !sejour?.planB; $('ouvrir-3d').hidden = !sejour;
+  for (const k of ['fiable', 'raideur', 'spots', 'photos', 'refuges']) puces[k].hidden = !sejour; puces.niveau.hidden = !sejour?.etapes.some(e => e.traits?.length); puces.planb.hidden = !sejour?.planB; $('ouvrir-3d').hidden = !sejour; $('ma-position').hidden = !sejour || document.body.dataset.vue !== 'fiche';
   const l = [], cle = (c, t, tiret, court) => el('li', {}, el('i', { style: tiret ? `background:repeating-linear-gradient(90deg,${c} 0 ${tiret}px,transparent ${tiret}px ${tiret + 4}px)` : `background:${c}` }), el('span', { class: court ? 'long' : null }, t), court ? el('span', { class: 'court' }, court) : null);
   if (actifs.has('pente')) l.push(el('div', {}, el('strong', {}, 'Pente du terrain'), el('ul', {}, PENTES.map(([, c, t, , k]) => cle(c, t, 0, k))), el('small', {}, carte.getZoom() < 11 ? 'Rapproche-toi pour la voir.' : 'Maille de 25 m : une petite barre rocheuse peut manquer.')));
   if (sejour && actifs.has('niveau')) { const f = partNiveaux(sejour.etapes); l.push(el('div', {}, el('strong', {}, 'Difficulté du chemin'), f ? el('ul', {}, NIVEAUX.map((n, i) => cle(n.couleur, `${n.signe} ${n.nom}, ${pc(f[i])}`, [0, 0, 9, 3][i]))) : null, el('small', {}, f ? 'Cotation de la carte, ou estimation d’après la pente. Par temps sec, sans neige.' : 'Non mesurée pour ce séjour.'))); }
@@ -118,6 +118,13 @@ export function souligner(l) {
   carte.fitBounds(l.flatMap(x => x.coords.map(ll)), { paddingTopLeft: [36, large.matches ? 36 : 130], paddingBottomRight: [large.matches ? 150 : 40, 60], maxZoom: 15, animate: false });
 }
 export function cadrer(t, jour, plus = []) { const p = [...(jour == null ? t.etapes : [t.etapes[jour]]).flatMap(e => e.coords.map(ll)), ...plus.map(ll)]; carte.fitBounds(p, { paddingTopLeft: [28, large.matches ? 28 : 64], paddingBottomRight: [large.matches ? 150 : 28, 36], animate: false }); }
+
+// Ma position : le point, sa précision, et le trait le plus court vers la trace si l'on s'en écarte.
+const gMoi = L.layerGroup().addTo(carte);
+export function montrerMoi(p, precision = 0, proche = null, hors = false) {
+  gMoi.clearLayers(); if (!p) return; const c = hors ? '#c92a2a' : '#1c63c4'; if (precision > 15) L.circle(ll(p), { radius: precision, color: c, weight: 1, fillColor: c, fillOpacity: .12, interactive: false }).addTo(gMoi); if (proche) L.polyline([ll(p), ll(proche)], { color: c, weight: 4, dashArray: '2 9', interactive: false }).addTo(gMoi);
+  L.circleMarker(ll(p), { radius: 9, color: '#fff', weight: 4, fillColor: c, fillOpacity: 1, interactive: false }).addTo(gMoi);
+}
 
 // ---- Commandes de la carte ----
 export function plein(oui) { document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); }
