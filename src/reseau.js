@@ -6,8 +6,8 @@ export const requeteReseau = b => { const z = [b.sud, b.ouest, b.nord, b.est].ma
   return `[out:json][timeout:90];(way["highway"~"^(${VOIES})$"](${z});way["piste:type"~"^(hike|skitour)$"](${z}););out body geom qt;relation["route"~"^(hiking|foot)$"]["network"~"^(iwn|nwn|rwn)$"](${z})->.r;way(r.r)(${z});out ids qt;`; };
 const UTILES = ['highway', 'name', 'ref', 'sac_scale', 'trail_visibility', 'surface', 'tracktype', 'access', 'foot', 'motorroad', 'tunnel', 'via_ferrata_scale', 'safety_rope', 'assisted_trail', 'rungs', 'ladder', 'informal', 'seasonal', 'piste:type', 'winter_service', 'bridge'];
 const PRIVE = /^(no|private|customers|agricultural|forestry|military)$/;
-const cables = t => t.safety_rope === 'yes' || t.assisted_trail === 'yes' || t.rungs === 'yes' || t.ladder === 'yes';
-const ferrata = t => t.highway === 'via_ferrata' || !!t.via_ferrata_scale;
+export const cables = t => t.safety_rope === 'yes' || t.assisted_trail === 'yes' || t.rungs === 'yes' || t.ladder === 'yes';
+export const ferrata = t => t.highway === 'via_ferrata' || !!t.via_ferrata_scale;
 export const praticable = t => {
   if (t.foot ? PRIVE.test(t.foot) : PRIVE.test(t.access || '')) return false;
   if (t.motorroad === 'yes' || (/^(primary|secondary|tertiary)$/.test(t.highway) && t.tunnel === 'yes')) return false;
@@ -113,11 +113,11 @@ export class Reseau {
     return { dir, inv };
   }
   // Plus court chemin depuis un carrefour, dans la limite de `max`, ou jusqu'à `but`. `malus` : tronçons déjà parcourus.
-  depuis(n, { dir, inv }, max = 60, malus = null, but = -1) {
+  depuis(n, { dir, inv }, max = 60, malus = null, but = -1, facteur = 3) {
     const cout = new Float64Array(this.nb).fill(Infinity), par = new Int32Array(this.nb), t = new Tas(), { debut, liens, aretes } = this; cout[n] = 0; t.mettre(0, n);
     while (t.taille) {
       const u = t.prendre(), k = t.cle; if (k > cout[u]) continue; if (k > max || u === but) break;
-      for (let q = debut[u]; q < debut[u + 1]; q++) { const i = liens[q], a = aretes[i], av = a.de === u, w = av ? a.a : a.de; let x = av ? dir[i] : inv[i]; if (malus?.has(i)) x *= 3; x += k; if (x < cout[w]) { cout[w] = x; par[w] = av ? i + 1 : -i - 1; t.mettre(x, w); } }
+      for (let q = debut[u]; q < debut[u + 1]; q++) { const i = liens[q], a = aretes[i], av = a.de === u, w = av ? a.a : a.de; let x = av ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; x += k; if (x < cout[w]) { cout[w] = x; par[w] = av ? i + 1 : -i - 1; t.mettre(x, w); } }
     }
     return { cout, par, de: n };
   }
@@ -126,6 +126,15 @@ export class Reseau {
     for (let n = fin; n !== arbre.de;) { const s = arbre.par[n]; l.push(s); const a = this.aretes[Math.abs(s) - 1]; n = s > 0 ? a.de : a.a; }
     return l.reverse();
   }
+  // Trajet qui passe par des tronçons imposés, dans l'ordre. Le chemin déjà pris coûte trois fois plus : on ne revient pas sur ses pas s'il existe autre chose.
+  enPassant(de, a, via, w, max, deja = new Set()) {
+    const l = []; let n = de; const aller = but => { if (n === but) return true; const c = this.chemin(this.depuis(n, w, max, deja, but), but); if (!c) return false; for (const s of c) deja.add(Math.abs(s) - 1); l.push(...c); n = but; return true; };
+    for (const s of via) { const e = this.aretes[Math.abs(s) - 1]; if (!aller(s > 0 ? e.de : e.a)) return null; if (Math.abs(l.at(-1)) !== Math.abs(s)) { l.push(s); deja.add(Math.abs(s) - 1); n = s > 0 ? e.a : e.de; } }
+    return aller(a) ? l : null;
+  }
+  longueur(chemin) { let m = 0; for (const s of chemin) m += this.aretes[Math.abs(s) - 1].m; return m; }
+  // Mètres parcourus deux fois sur un même trajet : la marque d'un aller-retour.
+  repete(chemin) { const vus = new Set(); let m = 0; for (const s of chemin) { const i = Math.abs(s) - 1; if (vus.has(i)) m += this.aretes[i].m; else vus.add(i); } return m; }
   // Même forme qu'une réponse du serveur : coordonnées, tronçons et étiquettes, plus fiabilité et pente pour la carte.
   trace(chemin) {
     const coords = [], segments = [], qualite = [];

@@ -1,10 +1,16 @@
 # Altisente
 
-Site statique qui prépare un séjour de marche en montagne, l'été à pied ou l'hiver en raquettes : itinéraires calculés sur les vrais sentiers, fiche technique, meilleures dates, budget, matériel, export GPX et KML (Google Earth).
+Site statique qui prépare un séjour de marche en montagne, l'été à pied ou l'hiver en raquettes : itinéraires calculés sur les vrais sentiers, fiche technique, meilleures dates, trajets, budget, matériel par activité, plans B, carte en relief, export GPX, KML (Google Earth) et dossier PDF.
 
 ## Principe
 L'app charge une fois tous les sentiers et le relief du secteur, puis compare des milliers d'étapes sur l'appareil. Elle classe les itinéraires selon la part en altitude, le nombre de redescentes en vallée, la part sur de grands itinéraires balisés (GR, Alta Via) et les kilomètres parcourus deux fois.
 Les exclusions (câbles, via ferrata, glacier, cotation trop haute, accès privé, pentes d'avalanche en hiver) sont strictes : le tronçon est retiré du calcul, puis la trace est contrôlée une seconde fois par la géométrie.
+
+## Description libre
+« Plateau d'Emparis, Goléon, 3000 m » est compris sans IA. Chaque lieu est situé par l'IGN, Nominatim et la carte des sentiers, puis relié aux tronçons qui y passent : col, lac ou refuge du même nom. Ces lieux deviennent des points de passage, jamais des allers-retours. « Éviter… » et « rester sous… » ferment vraiment les chemins. Si tout ne tient pas, l'app propose des variantes et dit quel critère elle a changé.
+
+## Plans B
+Pour chaque jour : un passage plus bas, un refuge plus proche ou une sortie vers la vallée. Ils suivent les mêmes exclusions que la trace.
 
 ## Mise en ligne
 1. Dépôt GitHub public, puis **Settings > Pages**.
@@ -19,6 +25,8 @@ La clé IGN ne sert qu'à la carte SCAN 25. Le Plan IGN est libre.
 |---|---|---|
 | Lieux, sentiers, spots | OpenStreetMap (Nominatim, Overpass) | ODbL |
 | Refuges | refuges.info | CC BY-SA 2.0 |
+| Suggestions de lieux | IGN Géoplateforme, Photon (Komoot) | Licence ouverte, ODbL |
+| Trajets en voiture | IGN en France, BRouter pour les navettes | Licence ouverte, MIT |
 | Relief et pentes | Terrain Tiles (AWS Open Data) | voir le service |
 | Altitudes en France | IGN RGE ALTI | Licence ouverte |
 | Météo passée et prévision | Open-Meteo | CC BY 4.0, usage non commercial |
@@ -26,6 +34,8 @@ La clé IGN ne sert qu'à la carte SCAN 25. Le Plan IGN est libre.
 | Cartes | IGN Géoplateforme, OpenTopoMap, swisstopo | voir chaque service |
 | Secours si le réseau de sentiers ne se charge pas | BRouter | MIT |
 | Carte interactive | Leaflet | BSD-2 |
+| Carte en relief | MapLibre GL JS | BSD-3 |
+| Dossier PDF | jsPDF, police Inter | MIT, OFL |
 
 Ce sont des serveurs publics partagés : usage personnel et modéré.
 
@@ -36,6 +46,8 @@ Les 40 dernières recherches, les favoris et les activités importées restent d
 - **Fiabilité du chemin** : qualité de la description dans OpenStreetMap (cotation, visibilité, revêtement), pas l'état du sentier.
 - **Pentes** : maille d'environ 25 m. Une petite barre rocheuse peut manquer.
 - **Hiver** : un chemin qui traverse une pente de 30° ou plus est retiré du calcul. Un chemin proche d'une pente raide est pénalisé et signalé, pas interdit. L'app ne connaît ni la neige ni le risque du jour.
+- **Beauté et calme** : notes calculées d'après la carte (cols, lacs, points de vue, part sur de grands itinéraires), pas des avis.
+- **Activité** : elle règle la liste du sac et les conseils. L'app ne valide ni une course d'alpinisme, ni une descente à ski, ni une via ferrata.
 - **Affluence** : estimée avec les vacances, les week-ends et les jours fériés. Ce n'est pas un comptage.
 - **Météo** : fréquence de jours favorables sur dix ans. La prévision n'apparaît qu'à moins de deux semaines du départ.
 
@@ -47,7 +59,7 @@ Un site sans serveur ne peut pas écrire sur Strava. Le GPX s'importe dans **Mes
 
 ## Développer
 `npm install`, `npm test`, `npm run build` (génère `docs/`). Le nom de l'app est dans `src/nom.js`.
-Tests navigateur, avec Playwright et sans réseau : `node tests/navigateur.mjs tel captures/`, puis `tablette`, `bureau`, `ia` et `horsligne`.
+Tests navigateur, avec Playwright et sans réseau : `node tests/navigateur.mjs tel captures/`, puis `tablette`, `bureau`, `ia`, `horsligne`, `description` et `relief`.
 
 ## Limite
 Une trace calculée n'est pas une trace vérifiée. Fermetures, neige, câbles absents de la carte et places en refuge restent à contrôler auprès des refuges et des offices locaux.

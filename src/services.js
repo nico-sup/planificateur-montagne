@@ -1,5 +1,5 @@
 import { Relief } from './relief.js'; import { Reseau, requeteReseau } from './reseau.js';
-import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js';
+import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
 
 export class ErreurService extends Error {
   constructor(service, detail) { super(`${service} : ${detail}`); this.service = service; }
@@ -31,7 +31,39 @@ export async function chercherLieu(nom) {
   return { nom: l.display_name, coord: [Number(l.lon), Number(l.lat)], pays: l.address?.country_code || null };
 }
 
+// ---- Lieux cités dans la description ----
 const pause = ms => new Promise(s => setTimeout(s, ms));
+// IGN (France) : base de noms officielle, tolérante aux fautes. Les rues, quartiers et ruisseaux sont écartés.
+function lireIgn(j, nom) {
+  const types = [[/refuge|g[iî]te/, 'refuge'], [/^col$|^pas$/, 'col'], [/^lac$|retenue|plan d'eau/, 'lac'], [/cascade/, 'cascade'], [/sommet|pic$/, 'sommet'], [/plaine|plateau/, 'plateau'], [/hameau|lieu-dit|commune|village|chef-lieu/, 'village']];
+  return (j.features || []).flatMap(f => { const p = f.properties, n = [p.name].flat()[0], cat = p.category || [], force = ressemble(nom, n); if (!force || cat.some(c => /cours d'eau|quartier|voie|route|transport|t[ée]l[ée]ph[ée]rique|remont[ée]e|parking|r[ée]servoir|construction|canalisation/.test(c))) return []; const type = types.find(([r]) => cat.some(c => r.test(c)))?.[1] || 'lieu'; return [{ nom: n, type: /^plateau|^alpe/i.test(n) ? 'plateau' : type, coord: f.geometry.coordinates.slice(0, 2), force, source: 'IGN' }]; });
+}
+function lireNominatim(j, nom) {
+  return (Array.isArray(j) ? j : []).flatMap(x => { const n = x.name || x.display_name?.split(',')[0], force = ressemble(nom, n), k = `${x.category}/${x.type}`; if (!force || !/^(natural|place|water|tourism|mountain_pass|leisure|landuse|information|waterway\/waterfall|boundary\/(protected_area|national_park)|amenity\/shelter)/.test(k) || /river|stream|artwork|chalet|apartment|picnic/.test(k)) return [];
+    const type = /alpine_hut/.test(k) ? 'refuge' : /wilderness_hut|shelter/.test(k) ? 'cabane' : /saddle|mountain_pass/.test(k) ? 'col' : /water$|lake|reservoir|pond/.test(k) ? 'lac' : /waterfall/.test(k) ? 'cascade' : /peak|volcano/.test(k) ? 'sommet' : /viewpoint/.test(k) ? 'point de vue' : /place\/(village|town|hamlet|city|suburb|isolated_dwelling)/.test(k) ? 'village' : /^plateau|^alpe/i.test(n) ? 'plateau' : /hotel|guest_house|hostel/.test(k) ? 'gite' : 'lieu', b = (x.boundingbox || []).map(Number), c = [Number(x.lon), Number(x.lat)];
+    return [{ nom: n, type, coord: c, force, source: 'OpenStreetMap', ...(type === 'lac' && b.length === 4 ? { portee: Math.max(250, Math.round(distance([b[2], b[0]], [b[3], b[1]]) / 2 + 150)) } : {}) }]; });
+}
+const situes = new Map(); let dernierNominatim = 0;
+// Cherche un nom à moins de `km` du départ. Renvoie les points d'un même endroit, ou rien.
+export async function situer(nom, centre, pays, km = 45) {
+  const cle = `${nom.toLowerCase()}|${centre.map(v => v.toFixed(2))}`; if (situes.has(cle)) return situes.get(cle);
+  const b = boite(centre, km), garde = await memoZone('lieu|' + cle); if (garde) { situes.set(cle, garde); return garde; }
+  const u1 = new URL('https://data.geopf.fr/geocodage/search'), u2 = new URL('https://nominatim.openstreetmap.org/search'); let rates = 0;
+  u1.search = new URLSearchParams({ q: nom, index: 'poi', lat: centre[1].toFixed(4), lon: centre[0].toFixed(4), limit: '12' }); u2.search = new URLSearchParams({ q: nom, format: 'jsonv2', limit: '12', viewbox: [b.ouest, b.nord, b.est, b.sud].map(v => v.toFixed(4)).join(','), bounded: '1', 'accept-language': 'fr' });
+  const lire = async (service, u, f) => { try { return f(await (await appeler(service, u, {}, 12000)).json(), nom); } catch { rates++; return []; } };
+  // Nominatim demande une requête par seconde au plus.
+  const nominatim = async () => { const t = Math.max(Date.now(), dernierNominatim + 1100); dernierNominatim = t; await pause(t - Date.now()); return lire('Nominatim', u2, lireNominatim); };
+  const tous = (await Promise.all([['fr', 'it', 'ch', 'es', 'ad'].includes(pays) ? lire('IGN', u1, lireIgn) : [], nominatim()])).flat().filter(p => distance(p.coord, centre) < km * 1000), l = [];
+  for (const p of tous.sort((a, b) => b.force - a.force)) if (!l.some(q => q.type === p.type && distance(q.coord, p.coord) < 150)) l.push(p);
+  const g = groupe(l, centre, estPrecis(nom)); if (g.length || !rates) { situes.set(cle, g); if (g.length) memoZone('lieu|' + cle, g); } return g;
+}
+// Secteur qui contient le départ et tous les lieux demandés, calé sur une grille : deux recherches voisines partagent les mêmes données.
+export function secteurPour(depart, points, rayonKm, max = 35) {
+  if (!points.length) return { coord: depart, rayonKm };
+  const tous = [depart, ...points], loin = c => Math.max(...tous.map(p => Math.max(distance([p[0], c[1]], c), distance([c[0], p[1]], c)))) / 1000; if (loin(depart) + 5 <= rayonKm) return { coord: depart, rayonKm };
+  const milieu = i => { const v = tous.map(p => p[i]); return Math.round((Math.min(...v) + Math.max(...v)) / 2 * 20) / 20; }, c = [milieu(0), milieu(1)];
+  return { coord: c, rayonKm: Math.min(max, Math.max(12, Math.ceil((loin(c) + 6) / 2) * 2)) };
+}
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 export function requeteOverpass(b) {
   const z = [b.sud, b.ouest, b.nord, b.est].map(v => v.toFixed(5)).join(',');
@@ -234,15 +266,47 @@ export function lireBrouter(f) {
 }
 
 // Altitudes officielles IGN (RGE ALTI), sans clé. Hors de France, l'IGN répond -99999 : on garde alors celles de BRouter.
+// Service lent ou en panne : on n'attend pas à chaque étape, la fiche dit alors que l'altitude vient du relief.
+let panneIgn = 0;
 export async function altitudesIGN(coords) {
+  if (Date.now() - panneIgn < 60000) return null;
   if (!coords.every(c => c[0] > -5.5 && c[0] < 9.7 && c[1] > 41.2 && c[1] < 51.2)) return null;
-  const z = [];
+  const z = [], t0 = Date.now();
   try {
     for (let i = 0; i < coords.length; i += 2000) {
-      const l = coords.slice(i, i + 2000), j = await (await appeler('IGN', 'https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lon: l.map(c => c[0]).join('|'), lat: l.map(c => c[1]).join('|'), resource: 'ign_rge_alti_wld', delimiter: '|', indent: 'false', measures: 'false', zonly: 'true' }) }, 15000)).json();
+      const l = coords.slice(i, i + 2000), j = await (await appeler('IGN', 'https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lon: l.map(c => c[0]).join('|'), lat: l.map(c => c[1]).join('|'), resource: 'ign_rge_alti_wld', delimiter: '|', indent: 'false', measures: 'false', zonly: 'true' }) }, 9000)).json();
       z.push(...j.elevations);
       if (j.elevations.some(v => !(v > -500))) return null;
     }
-  } catch { return null; }
+  } catch { if (Date.now() - t0 > 4000) panneIgn = Date.now(); return null; }
   return z.length === coords.length ? coords.map((c, i) => [c[0], c[1], z[i]]) : null;
+}
+
+// Trajet en voiture entre deux points proches (navette), sur les routes d'OpenStreetMap.
+const trajetsVus = new Map();
+export async function routeVoiture(a, b) {
+  const cle = [...a, ...b].map(v => v.toFixed(4)).join(); if (trajetsVus.has(cle)) return trajetsVus.get(cle);
+  try {
+    const r = await fetch(`https://brouter.de/brouter?lonlats=${a.map(v => v.toFixed(5)).join()}|${b.map(v => v.toFixed(5)).join()}&profile=car-fast&alternativeidx=0&format=geojson`, { signal: AbortSignal.timeout(25000) }); if (!r.ok) return null;
+    const p = (await r.json()).features?.[0]?.properties, km = p?.['track-length'] / 1000, minutes = p?.['total-time'] / 60; const o = km > 0 && minutes > 0 ? { km: Math.round(km), minutes: Math.round(minutes) } : null; if (o) trajetsVus.set(cle, o); return o;
+  } catch { return null; }
+}
+// Suggestions pendant la frappe. France : complétion officielle de l'IGN. Ailleurs : Photon, moteur libre sur OpenStreetMap fait pour ça.
+const GENRES = [[/^(peak|sommet|volcano)$|pic|^sommet/i, 'sommet', 'Sommet'], [/saddle|mountain_pass|^col$/i, 'col', 'Col'], [/alpine_hut|wilderness_hut|refuge/i, 'refuge', 'Refuge'], [/^(lac|water|lake)$|glacier/i, 'lac', 'Lac'], [/^(city|town|village|hamlet|commune|municipality|suburb|locality|quartier|lieu-dit habité)$/i, 'lieu', 'Village'], [/station|gare/i, 'gare', 'Gare']];
+const genre = l => { for (const [r, t, n] of GENRES) if (l.some(x => r.test(x))) return [t, n]; return ['lieu', 'Lieu']; };
+const suggIgn = async (texte, signal) => { const j = await (await fetch(`https://data.geopf.fr/geocodage/completion?text=${encodeURIComponent(texte)}&type=PositionOfInterest&maximumResponses=8`, { signal })).json();
+  return (j.results || []).filter(r => r.metropole !== false && !/cours d'eau|mairie|office|route|voie|parking|canal|construction|quartier|t[ée]l[ée]ph[ée]rique|remont[ée]e/i.test((r.poiType || []).join()) && ((r.poiType || []).includes('commune') || !(r.poiType || []).includes('administratif'))).map(r => { const [type, sorte] = genre(r.poiType || []), nom = r.names?.[0] || r.fulltext.split(',')[0]; return { nom, detail: [sorte === 'Lieu' ? r.poiType?.[0] : sorte, r.zipcode && `${r.zipcode.slice(0, 2)}, France`].filter(Boolean).join(', '), type, coord: [r.x, r.y], pays: 'fr', rang: /commune/.test(r.poiType?.join()) ? 3 : type !== 'lieu' ? 2 : 1 }; }); };
+const suggPhoton = async (texte, signal, pres) => { const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(texte)}&lang=fr&limit=10${pres ? `&lon=${pres[0].toFixed(2)}&lat=${pres[1].toFixed(2)}&zoom=6` : ''}`, { signal })).json();
+  return (j.features || []).flatMap(f => { const p = f.properties, k = p.osm_key, v = p.osm_value; if (!p.name || !(k === 'place' || k === 'natural' || k === 'mountain_pass' || (k === 'tourism' && /hut/.test(v)) || (k === 'railway' && v === 'station') || (k === 'boundary'))) return []; const [type, sorte] = genre([v, k]); return [{ nom: p.name, detail: [sorte, p.state || p.county, p.country].filter((x, i, l) => x && x !== p.name && l.indexOf(x) === i).join(', '), type, coord: f.geometry.coordinates.slice(0, 2), pays: (p.countrycode || '').toLowerCase(), rang: /city|town|village/.test(v) ? 3 : type !== 'lieu' ? 2 : 1 }]; }); };
+const vuesSugg = new Map();
+export async function suggerer(texte, signal, pres = null) {
+  const t = texte.trim(), cle = t.toLowerCase(); if (t.length < 2) return []; if (vuesSugg.has(cle)) return vuesSugg.get(cle);
+  const r = await Promise.allSettled([suggIgn(t, signal), suggPhoton(t, signal, pres)]); if (signal?.aborted) return []; const listes = r.map(x => (x.status === 'fulfilled' ? x.value : []));
+  // Le même lieu arrive des deux services : on garde le premier, à moins de 3 km et même nom.
+  const cherche = simple(t), out = []; for (const x of listes.flat().map((x, i) => ({ ...x, note: (simple(x.nom).startsWith(cherche) ? 10 : simple(x.nom).includes(cherche) ? 5 : 0) + x.rang * 2 - i * .05 })).sort((a, b) => b.note - a.note)) if (Number.isFinite(x.coord[0] + x.coord[1]) && !out.some(o => distance(o.coord, x.coord) < (simple(o.nom) === simple(x.nom) ? 8000 : 3000) && (simple(o.nom) === simple(x.nom) || (o.type === x.type && o.nom.includes(x.nom))))) out.push(x);
+  const l = out.slice(0, 7); if (r.every(x => x.status === 'fulfilled')) vuesSugg.set(cle, l); else if (!l.length && r.every(x => x.status === 'rejected')) throw new Error('Suggestions indisponibles'); return l;
+}
+// Trajet depuis la ville, sur les routes de l'IGN (France seulement).
+export async function routeIgn(a, b) {
+  try { const r = await fetch(`https://data.geopf.fr/navigation/itineraire?resource=bdtopo-osrm&start=${a.map(v => v.toFixed(5)).join()}&end=${b.map(v => v.toFixed(5)).join()}&profile=car&optimization=fastest&getSteps=false&getBbox=false&distanceUnit=kilometer&timeUnit=minute`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) return null; const j = await r.json(); return j.distance > 0 && j.duration > 0 ? { km: Math.round(j.distance), minutes: Math.round(j.duration) } : null; } catch { return null; }
 }

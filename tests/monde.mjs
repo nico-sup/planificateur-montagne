@@ -38,7 +38,13 @@ export function archive() { const d = { time: [], precipitation_sum: [], snowfal
 export function repondre(u, corps = '') {
   const m = u.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/); if (m) return { type: 'image/png', corps: tuileRelief(+m[1], +m[2], +m[3]) };
   const j = o => ({ type: 'application/json', corps: Buffer.from(JSON.stringify(o)) }), q = decodeURIComponent(corps.replace(/\+/g, ' '));
+  if (/geocodage\/completion/.test(u)) return j({ results: /ham/i.test(decodeURIComponent(u)) ? [{ fulltext: 'Le Hameau, 73000 Le Hameau', names: ['Le Hameau'], poiType: ['commune'], zipcode: '73000', x: 5.9, y: 45.6, metropole: true }] : [] });
+  if (/photon\.komoot/.test(u)) return j({ features: /ham/i.test(decodeURIComponent(u)) ? [{ geometry: { coordinates: CENTRE }, properties: { name: 'Le Hameau', osm_key: 'place', osm_value: 'village', state: 'Vallée d’Aoste', country: 'Italie', countrycode: 'IT' } }] : [] });
+  if (/brouter\.de.*car-fast/.test(u)) return j({ features: [{ properties: { 'track-length': '26600', 'total-time': '2820' } }] });
+  if (/navigation\/itineraire/.test(u)) return j({ distance: 337, duration: 263 });
+  if (/geocodage\/search/.test(u)) return j({ features: [] });
   if (/overpass/.test(u)) return j(/piste:type/.test(q) ? SENTIERS : LIEUX);
+  if (/nominatim.*Clermont/.test(u)) return j([{ display_name: 'Clermont-Ferrand, France', lon: '3.0870', lat: '45.7772', address: { country_code: 'fr' } }]);
   if (/nominatim/.test(u)) return j([{ display_name: 'Le Hameau, Italie', lon: String(CENTRE[0]), lat: String(CENTRE[1]), address: { country_code: 'it' } }]);
   if (/refuges\.info/.test(u)) return j({ features: [] }); if (/archive-api/.test(u)) return j(archive());
   if (/commons\.wikimedia/.test(u)) return j({ query: { pages: { 1: { pageid: 1, title: 'File:Lac Bleu.jpg', coordinates: [{ lat: geo(3, .7)[1], lon: geo(3, .7)[0] }], imageinfo: [{ thumburl: 'https://upload.wikimedia.org/x/320px-lac.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Lac_Bleu.jpg', url: 'https://upload.wikimedia.org/x/lac.jpg', mime: 'image/jpeg', width: 2000, height: 1300, extmetadata: { Artist: { value: '<a href="#">Ana</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } });

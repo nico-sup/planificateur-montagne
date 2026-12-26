@@ -1,0 +1,80 @@
+// Comprendre la description libre, sans IA : lieux cités, altitude à atteindre, départ, refus. Puis les situer sur le réseau de sentiers.
+import { distance, distanceLigne } from './geo.js';
+import { cables, ferrata, SAC } from './reseau.js';
+
+export const simple = t => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’`´]/g, "'").replace(/œ/g, 'oe');
+const mots = t => simple(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const liste = s => new Set(s.split(' '));
+const VIDES = liste("je j on nous tu il elle ils veux veut voudrais voudrait aimerais aimerait aimerions voulons envie souhaite souhaiterais faut faudrait passer passe passant passage passages par en via voir aller va jusqu jusque a au aux le la les l du de des d un une ce cet cette ces son sa ses mon ma mes notre nos dormir dors dormant nuit nuits nuitee arrivee arriver arrive traverser traversant monter montant descendre descendant vers sur faire decouvrir visiter absolument si possible surtout meme et ou atteindre altitude plus moins environ minimum mini maximum maxi max min dessus dessous avec puis ensuite the of to der die das den del della dello dei delle di il lo gli i y pour dans par chez etape etapes etre avoir que qui bien tres aussi tout toute tous toutes comme entre autour cote pres proche direction secteur coin au-dessus");
+const TYPES = { lac: 'lac', lacs: 'lac', lago: 'lac', laghi: 'lac', cascade: 'cascade', cascades: 'cascade', col: 'col', cols: 'col', colle: 'col', pas: 'col', sommet: 'sommet', sommets: 'sommet', pic: 'sommet', pics: 'sommet', refuge: 'refuge', refuges: 'refuge', rifugio: 'refuge', cabane: 'refuge', cabanes: 'refuge', vue: 'point de vue', vues: 'point de vue', panorama: 'point de vue', panoramas: 'point de vue', belvedere: 'point de vue', belvederes: 'point de vue' };
+const CALME = liste('calme tranquille seul seuls seule monde foule gens touristes sauvage sauvages isole isoles desert perdu frequente frequentes frequentation affluence');
+const VAGUES = liste("petit petits petite petites grand grands grande grandes beau beaux belle belles joli jolis jolie jolies sympa sympas ambiance ambiances peu beaucoup sans pas nature paysage paysages varie varies variee variees haute hautes haut hauts montagne montagnes crete cretes glacier glaciers vallon vallons foret forets prairies alpages alpage marmottes bouquetins chamois animaux faune flore baignade baigner bivouac bivouacs boucle traversee randonnee randonnees rando sejour jours jour semaine km kms kilometres eau soleil neige photo photos coucher lever aube bonne bon bouffe repas spa wifi douche douches chien chiens enfants enfant famille amis groupe facile faciles difficile difficiles sportif sportive technique techniques cable cables echelle echelles ferrata ferratas vertigineux vertige aerien aeriens route routes village villages bergerie chalets chalet journee matin soir fin debut itineraire itineraires parcours chemin chemins sentier sentiers classique classiques unique uniques extraordinaire magique spot spots incontournable incontournables original originale voiture navette bus train gare parking autonomie rester reste rest hauteur hauteurs redescendre redescente vallee vallees truc chose choses annee annees derniere dernier prochaine janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre ete hiver automne printemps cool super top original differents different differentes plusieurs quelques altitudes denivele metre metres m heures heure h plutot assez vraiment trop evitant eviter evite evitons confort confortable gardes garde gardien accueil abordable cher chers budget");
+const NOMBRE = /(?:(moins de|sous(?: les)?|pas plus de|en dessous de|maximum|max)\s+)?(?<![\d.,])(\d{1,2})[ .]?(\d{3})(?![\d])\s*(m(?:[eè]tres?)?\b)?(\s*(?:de\s+)?(?:d\s?\+|d[ée]nivel[ée]\w*|mont[ée]e|positif|par jour))?/giu;
+
+// « Plateau d'Emparis, Goléon, 3000 m » → { alt: 3000, lieux: ['Plateau d'Emparis', 'Goléon'] }
+export function comprendre(texte) {
+  const r = { alt: null, altMax: null, depart: null, lieux: [], refus: [], genres: [], calme: false, ignores: [] };
+  let t = ` ${String(texte || '').slice(0, 600).replace(/[’`´]/g, "'").replace(/[\u00a0\u202f]/g, ' ')} `;
+  t = t.replace(NOMBRE, (x, max, a, b, unite, montee) => { const v = +a * 1000 + +b; if (montee) return ' '; if (v < 1000 || v > 8848 || (!unite && v >= 2020 && v <= 2040)) return x; if (max) r.altMax = r.altMax ? Math.min(r.altMax, v) : v; else r.alt = Math.max(r.alt || 0, v); return ' , '; });
+  t = t.replace(/(?:^|[\s,;.])(?:au\s+)?(?:d[ée]part|partir|partant|on part|je pars)\s*(?:depuis |de la |de l'|des |de |du |d'|à la |à l'|à |au |:)\s*([^,;\n.→]+?)(?=[,;\n.→]|\s(?:puis|et|vers|jusqu|en passant|pour|par|avec)\b|\s*$)/iu, (x, nom) => { const n = epurer(nom); if (n) r.depart = n; return ' , '; });
+  for (const brut of t.split(/[,;\n•|+/→]|->|\.\s|\s(?:puis|et|ensuite|avec|ainsi que|en passant par)\s/iu)) {
+    const refus = /^\s*(?:en\s+)?(?:[ée]vit\w*|sans|pas|hors|surtout pas|ne pas|je ne veux pas|on ne veut pas)\b/iu.test(brut), nuit = /\b(?:dormir|dors|nuits?|coucher)\b/iu.test(brut) && !/coucher de soleil/iu.test(brut), nom = epurer(refus ? brut.replace(/^\s*(?:en\s+)?(?:[ée]vit\w*|sans|surtout pas|ne pas|pas|hors|je ne veux pas|on ne veut pas)\s*/iu, '') : brut); if (!nom) continue;
+    // « Col Perdu », « mont Perdu », « Désert de Platé » : des noms propres, pas une envie de calme.
+    const majuscules = new Set(nom.split(/[\s'-]+/).slice(1).filter(m => /^\p{Lu}/u.test(m)).flatMap(mots)), l = mots(nom).filter(m => !VIDES.has(m)), calme = m => CALME.has(m) && !majuscules.has(m) && !(m === 'perdu' && l.length > 1), propres = l.filter(m => !TYPES[m] && !VAGUES.has(m) && !calme(m) && !/^\d+$/.test(m));
+    if (l.some(calme)) r.calme = true;
+    if (!propres.length) { if (!refus) for (const m of l) if (TYPES[m] && !r.genres.includes(TYPES[m])) r.genres.push(TYPES[m]); continue; }
+    if (propres.length > 3 || l.length > 6) { // phrase : on n'y garde que les noms propres
+      const noms = refus ? [] : (nom.slice(1).match(/(?<=\s|')\p{Lu}[\p{L}'-]+(?:\s(?:(?:de|du|des|la|le|les|d'|l')\s?)*\p{Lu}[\p{L}'-]+)*/gu) || []); if (!noms.length) r.ignores.push(nom); for (const n of noms) if (!r.lieux.some(x => simple(x.nom) === simple(n))) r.lieux.push({ nom: n, nuit }); continue; }
+    if (refus) { if (!r.refus.some(x => simple(x.nom) === simple(nom))) r.refus.push({ nom }); } else if (!r.lieux.some(x => simple(x.nom) === simple(nom))) r.lieux.push({ nom, nuit });
+  }
+  if (r.lieux.length > 6) r.ignores.push(...r.lieux.splice(6).map(x => x.nom));
+  return r;
+}
+// Enlève « je veux passer par le… » devant, « si possible » derrière.
+function epurer(t) {
+  let l = t.trim().replace(/^[\s"«(:-]+|[\s"»).!?:-]+$/g, '').split(/\s+/).filter(Boolean); const vide = m => m === '' || mots(m).every(x => VIDES.has(x));
+  while (l.length && vide(l[0])) l = l.slice(1); while (l.length && vide(l.at(-1))) l = l.slice(0, -1);
+  if (l[0]) l[0] = l[0].replace(/^(?:l|d|qu)'(?=\p{L})/iu, ''); return l.join(' ');
+}
+
+function ecartMots(a, b) { if (Math.abs(a.length - b.length) > 2) return 3; let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p.at(-1); }
+const memeMot = (a, b) => a === b || (a.length >= 4 && b.startsWith(a) && b.length - a.length <= 2) || (a.length >= 5 && ecartMots(a, b) <= (a.length >= 8 ? 2 : 1));
+// 0 : rien à voir. 3 : même nom. 2 : contient tous les mots. 1 : contient le mot propre, mais pas le type demandé (« col du Goléon » et « lac du Goléon »).
+export function ressemble(cherche, nom) {
+  const c = mots(cherche).filter(m => !VIDES.has(m)), n = mots(nom).filter(m => !VIDES.has(m)); if (!c.length || !n.length) return 0;
+  const trouve = m => n.some(x => memeMot(m, x)), propres = c.filter(m => !TYPES[m] && !VAGUES.has(m)); if (!(propres.length ? propres : c).every(trouve)) return 0;
+  return !c.every(m => trouve(m) || (TYPES[m] && n.some(x => TYPES[x] === TYPES[m]))) ? 1 : n.length === c.length ? 3 : 2;
+}
+
+// Distance au chemin à partir de laquelle on y est vraiment passé.
+const PORTEE = { refuge: 150, cabane: 150, gite: 150, camping: 200, col: 150, lac: 350, cascade: 250, 'point de vue': 200, sommet: 150, village: 400, gare: 300, parking: 200, lieu: 600, plateau: 1300 };
+// « Lac Noir » vise ce lac et pas la « Tête du Lac Noir » ; « Goléon » tout court vise tout ce qui porte ce nom.
+export const estPrecis = nom => mots(nom).filter(m => !VIDES.has(m)).length > 1;
+export const porteeDe = p => Math.min(1800, p.portee || PORTEE[p.type] || 400);
+
+// Parmi des homonymes éloignés, garde le groupe le plus proche du départ.
+export function groupe(candidats, centre, precis = false) {
+  if (!candidats.length) return []; const fort = Math.max(...candidats.map(c => c.force)), l = candidats.filter(c => c.force >= (precis && fort === 3 ? 3 : Math.min(2, fort))).sort((a, b) => distance(a.coord, centre) - distance(b.coord, centre)), g = [l[0]];
+  for (let n = 0; n !== g.length;) { n = g.length; for (const c of l) if (!g.includes(c) && g.some(x => distance(x.coord, c.coord) < 3500) && distance(g[0].coord, c.coord) < 9000) g.push(c); }
+  return g;
+}
+
+// Relie chaque envie aux tronçons qui la satisfont. Le calcul d'itinéraire n'a plus qu'à passer par l'un d'eux, sans aller-retour.
+export function placer(zone, envies, poids, seuilHaut = null) {
+  const r = zone.reseau, boites = r.boites ??= r.aretes.map(a => { let b = [9e9, 9e9, -9e9, -9e9, -9e9]; for (const q of a.c) b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1]), Math.max(b[4], q[2])]; return b; });
+  const ouverte = i => poids.dir[i] < Infinity && poids.inv[i] < Infinity, autour = (p, m) => { const dy = m / 110570, dx = m / (111320 * Math.cos(p.coord[1] * Math.PI / 180)), l = []; boites.forEach((b, i) => { if (p.coord[0] > b[0] - dx && p.coord[0] < b[2] + dx && p.coord[1] > b[1] - dy && p.coord[1] < b[3] + dy) { const d = distanceLigne(p.coord, r.aretes[i].c); if (d <= m) l.push([i, d]); } }); return l; };
+  const pourquoi = l => { const v = l.map(i => ({ a: r.aretes[i], t: r.voies[r.aretes[i].v] })), sac = Math.min(...v.map(x => SAC[x.t.sac_scale] || 9)); return v.some(x => x.a.glacier > 15) ? 'le chemin passe sur un glacier' : v.some(x => ferrata(x.t)) ? 'l’accès est une via ferrata' : v.some(x => cables(x.t)) ? 'l’accès est équipé de câbles ou d’échelles' : sac < 9 ? `l’accès est coté T${sac}` : v.some(x => x.a.raide > 20) ? 'l’accès traverse des pentes raides' : 'aucun chemin conforme à tes critères n’y mène'; };
+  const out = [];
+  for (const e of envies.lieux) {
+    const situe = e.points?.length > 0, points = [...(e.points || [])]; for (const p of [...zone.lieux.filter(l => l.type !== 'parking'), ...zone.spots.filter(s => s.type !== 'eau')]) { const f = ressemble(e.nom, p.nom); if (f && (!points.length || (points.some(q => distance(q.coord, p.coord) < 4000) && f >= Math.min(2, Math.max(...points.map(q => q.force || 1))))) && !points.some(q => q.type === p.type && distance(q.coord, p.coord) < 120)) points.push({ ...p, force: f }); }
+    const garde = situe ? points : groupe(points, zone.centre, estPrecis(e.nom)), tous = new Map(), nuits = [];
+    for (const p of garde) { for (const [i, d] of autour(p, porteeDe(p))) if (!tous.has(i) || tous.get(i).d > d) tous.set(i, { d, p }); if (['refuge', 'cabane', 'gite', 'camping'].includes(p.type)) for (const l of zone.lieux) if (l.type === p.type && distance(l.coord, p.coord) < 120) nuits.push(l.id); }
+    // Un chemin qui porte le nom demandé compte aussi (« chemin du Facteur », « GR 54 »).
+    if (!tous.size) r.aretes.forEach((a, i) => { const n = r.voies[a.v].name; if (n && ressemble(e.nom, n) >= 2) tous.set(i, { d: 0, p: { nom: n, type: 'chemin', coord: a.c[0] } }); });
+    const libres = [...tous.keys()].filter(ouverte), raison = !garde.length && !tous.size ? 'lieu introuvable dans ce secteur' : !tous.size ? 'aucun sentier de la carte n’y passe' : !libres.length ? pourquoi([...tous.keys()]) : null;
+    out.push({ ...e, type: 'lieu', points: garde, nuits: [...new Set(nuits)], aretes: new Set(libres), par: new Map(libres.map(i => [i, tous.get(i)])), raison });
+  }
+  if (envies.alt) { const l = []; boites.forEach((b, i) => { if (b[4] >= envies.alt - 5) l.push(i); }); const libres = l.filter(ouverte); out.push({ nom: `${envies.alt.toLocaleString('fr-FR')} m`, type: 'altitude', alt: envies.alt, points: [], nuits: [], aretes: new Set(libres), par: new Map(libres.map(i => [i, { d: 0, z: boites[i][4] }])), raison: !l.length ? 'aucun sentier de ce secteur ne monte aussi haut' : !libres.length ? pourquoi(l) : null }); }
+  out.forEach((w, k) => { w.bit = 1 << k; });
+  return out;
+}

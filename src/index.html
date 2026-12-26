@@ -8,7 +8,7 @@
 <meta name="description" content="Des séjours en montagne qui restent en altitude, à l'écart des grands classiques. Été et hiver.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="__NOM__">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://data.geopf.fr https://*.tile.opentopomap.org https://wmts.geo.admin.ch https://upload.wikimedia.org; connect-src 'self' https://api.anthropic.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://www.refuges.info https://brouter.de https://data.geopf.fr https://s3.amazonaws.com/elevation-tiles-prod/ https://commons.wikimedia.org https://archive-api.open-meteo.com https://api.open-meteo.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' data: blob: https://data.geopf.fr https://*.tile.opentopomap.org https://wmts.geo.admin.ch https://upload.wikimedia.org; connect-src 'self' https://api.anthropic.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://www.refuges.info https://brouter.de https://data.geopf.fr https://s3.amazonaws.com/elevation-tiles-prod/ https://commons.wikimedia.org https://archive-api.open-meteo.com https://api.open-meteo.com https://photon.komoot.io https://a.tile.opentopomap.org https://wmts.geo.admin.ch; base-uri 'none'; form-action 'none'">
 <title>__NOM__</title>
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
@@ -27,7 +27,7 @@
   <p class="aide-carte" id="aide-carte">Touche la carte pour choisir ton secteur</p>
   <div class="calques" id="calques" role="group" aria-label="Données à afficher sur la carte"></div>
   <div class="legende-carte" id="legende" hidden></div>
-  <div class="outils-carte"><button type="button" class="rond" id="ouvrir-fonds" aria-label="Fond de carte"></button><button type="button" class="rond" id="plein" aria-label="Agrandir la carte"></button></div>
+  <div class="outils-carte"><button type="button" class="rond trois-d" id="ouvrir-3d" aria-label="Voir en relief" hidden>3D</button><button type="button" class="rond" id="ouvrir-fonds" aria-label="Fond de carte"></button><button type="button" class="rond" id="plein" aria-label="Agrandir la carte"></button></div>
   <div class="fonds" id="fonds" hidden><p>Fond de carte</p><div id="liste-fonds"></div></div>
   <button type="button" class="principal valider" id="valider-point" hidden>Choisir ce secteur</button>
 </div>
@@ -37,8 +37,10 @@
   <section id="vue-form" class="vue">
     <div class="affiche"><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES__</svg><h1>Reste là-haut.</h1><p>Un séjour de col en col, en altitude, à l’écart des grands classiques.</p></div>
     <form id="criteres" novalidate>
-      <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando à pied</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes</small></span></label></fieldset>
-      <div class="champ"><label for="zone">Où ?</label><div class="recherche"><input id="zone" name="zone" autocomplete="off" enterkeyhint="search" placeholder="Village ou sommet, partout"><button type="button" class="rond" id="sur-carte" aria-label="Choisir sur la carte"></button></div><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
+      <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando, course, via ferrata</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes, ski de rando</small></span></label></fieldset>
+      <div class="champ"><label for="zone">Départ</label><div class="recherche"><input id="zone" name="zone" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Chamonix, un refuge, un col" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list"><button type="button" class="rond" id="sur-carte" aria-label="Choisir sur la carte"></button><ul id="suggestions" role="listbox" aria-label="Lieux proposés" hidden></ul></div><input type="hidden" name="point"><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
+      <div class="champ"><label for="notes">Ce que tu veux voir <small>facultatif</small></label><textarea id="notes" name="notes" rows="2" placeholder="Plateau d’Emparis, Goléon, 3 000 m"></textarea><ul class="compris" id="compris" aria-live="polite" hidden></ul></div>
+      <fieldset class="champ"><legend>Activité</legend><div class="puces choix" id="activites"></div><p class="note" id="limite" hidden></p></fieldset>
       <div class="duo">
         <div class="champ"><label for="jours">Jours</label><div class="pas"><button type="button" data-pas="-1" aria-label="Un jour de moins">−</button><input id="jours" name="jours" type="number" inputmode="numeric" min="1" max="21"><button type="button" data-pas="1" aria-label="Un jour de plus">+</button></div></div>
         <div class="champ"><label for="personnes">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
@@ -56,12 +58,11 @@
       <details class="fin"><summary>Affiner</summary><div class="grille">
         <label>Km par jour<input name="kmJour" type="number" inputmode="numeric" min="4" max="45"></label>
         <label>Montée par jour (m)<input name="dplusJour" type="number" inputmode="numeric" min="100" max="3500" step="50"></label>
-        <label>Rythme<select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option></select></label>
+        <label>Rythme<select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option><option value="7">Rando course</option><option value="8.5">Course rapide</option></select></label>
         <label>Difficulté maximale<select name="sac"><option value="1">T1, facile</option><option value="2">T2, montagne</option><option value="3">T3, exigeant</option><option value="4">T4, alpin</option><option value="5">T5, alpin difficile</option></select></label>
         <label>Date de départ<input name="date" type="date"></label>
         <label>Rayon (km)<input name="rayonKm" type="number" inputmode="numeric" min="5" max="35" placeholder="Auto"></label>
-        <label class="large">Ville de départ<input name="depart" autocomplete="off"></label>
-        <label class="large">Autres envies<textarea name="notes" rows="2" placeholder="Lacs, cols à plus de 3 000 m, petits refuges"></textarea></label>
+        <label class="large">Tu viens d’où ?<input name="depart" autocomplete="off" placeholder="Ta ville, pour estimer la route"></label>
       </div></details>
       <div class="action"><button type="submit" class="principal" id="chercher">Trouver mes itinéraires</button></div>
     </form>

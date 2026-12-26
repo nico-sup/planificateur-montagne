@@ -4,7 +4,8 @@ const ouvrir = () => base ??= new Promise((ok, non) => { const r = indexedDB.ope
 const faire = async (mode, f) => { const d = await ouvrir(); return new Promise((ok, non) => { const t = d.transaction('sejours', mode), r = f(t.objectStore('sejours')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => non(t.error); }); };
 const arrondi = v => Math.round(v * 1e5) / 1e5;
 // Allégé : ni étiquettes de tronçon, ni décimales inutiles.
-export const alleger = p => ({ ...p, etapes: p.etapes.map(({ segments, ...e }) => ({ ...e, coords: e.coords.map(c => [arrondi(c[0]), arrondi(c[1]), Math.round(c[2])]) })) });
+const allegerTrace = l => l.map(c => [arrondi(c[0]), arrondi(c[1]), Math.round(c[2])]);
+export const alleger = p => ({ ...p, ...(p.planB ? { planB: p.planB.map(j => j.map(b => ({ ...b, coords: allegerTrace(b.coords) }))) } : {}), etapes: p.etapes.map(({ segments, chemin, ...e }) => ({ ...e, coords: allegerTrace(e.coords) })) });
 export async function garder(s) { const x = { ...s, props: s.props.map(alleger) }; memoire.set(s.id, x); try { await faire('readwrite', o => o.put(x)); } catch { return false; } menage(); return true; }
 export async function lister() { let l; try { l = await faire('readonly', o => o.getAll()); } catch { l = [...memoire.values()]; } return l.sort((a, b) => b.id - a.id); }
 export async function lire(id) { try { return await faire('readonly', o => o.get(id)) || memoire.get(id) || null; } catch { return memoire.get(id) || null; } }

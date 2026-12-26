@@ -1,6 +1,6 @@
 import { urgences } from './pays.js';
 import Anthropic from '@anthropic-ai/sdk';
-import { bilan, hauteur, nettoyer, nuitsPossibles, seuilVallee, tracerEtape } from './planner.js';
+import { bilan, cadre, hauteur, nettoyer, nuitsPossibles, seuilVallee, tracerEtape } from './planner.js';
 import { distance, heures } from './geo.js';
 
 export const MODELES = { 'claude-opus-5-6': { nom: 'Opus 5.6, le plus fiable', e: 4, s: 20, c: .2 }, 'claude-sonnet-5-6': { nom: 'Sonnet 5.6, deux fois moins cher', e: 2, s: 10, c: .1 } };
@@ -68,6 +68,7 @@ Règles :
 - Chaque étape commence où la précédente finit. Nuits selon le mode : refuges R, lodges et auberges G s'ils sont listés, campings T, cabanes non gardées K seulement en mode mixte. Pas de bivouac sauvage inventé.
 - En montagne, la distance réelle vaut souvent 1,5 à 2,5 fois le vol d'oiseau, bien plus si une crête ou un glacier sépare deux points.
 - Un col sert à changer de vallée, jamais d'aller-retour pour la vue. Préfère les lignes hautes et variées aux fonds de vallée, sans répéter un tronçon.
+- lieux_demandes, s'il est fourni, passe avant tout le reste sauf la sécurité : fais passer la ligne par ces lieux, dans la continuité du trajet, sans aller-retour. « par » liste des identifiants à placer dans points. Si l'un d'eux est impossible, dis-le dans limites avec sa raison.
 - Trace toutes les étapes avant de proposer, plusieurs par appel. Corrige celles qui portent une alerte BLOQUANT. S'il en reste une, dis-la dans limites.
 - Ne dépasse pas limite_traces étapes tracées en tout. lignes_de_depart contient ce que l'app a déjà trouvé seule : fais mieux ou autrement, ne les recopie pas.
 - Si saison vaut hiver : raquettes, étapes courtes, pas de camping, préfère les vallons larges et les refuges marqués ouverts l'hiver, garde deux heures de marge avant la nuit. Une alerte d'avalanche se dit toujours dans limites.
@@ -79,7 +80,7 @@ function tableau(zone, c) {
   const nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver');
   const lignes = zone.lieux.filter(l => l.id[0] === 'A' || l.type === 'col' || nuits.includes(l)).map(l => [l.id, l.type, l.nom, l.coord[1].toFixed(4), l.coord[0].toFixed(4), l.alt ?? '', l.places ?? '', c.saison === 'hiver' && l.hiver ? 'ouvert l’hiver, à confirmer' : ''].join('\t'));
   if (r) {
-    const w = r.poids(c, seuilVallee(zone)), cible = c.kmJour + c.dplusJour / 100, l = nuits.filter(n => r.noeudDe.has(n.id)).slice(0, 60).map(a => { const t = r.depuis(r.noeudDe.get(a.id), w, cible * 1.8); return `${a.id}: ${[...nuits, ...zone.lieux.filter(x => x.id[0] === 'A')].filter(b => b !== a && r.noeudDe.has(b.id)).map(b => [b.id, t.cout[r.noeudDe.get(b.id)]]).filter(x => x[1] < cible * 1.8).sort((x, y) => x[1] - y[1]).slice(0, 9).map(([i, k]) => `${i} ${k.toFixed(0)}`).join(', ')}`; });
+    const w = zone.poids?.c === c ? zone.poids.w : r.poids(c, seuilVallee(zone)), cible = c.kmJour + c.dplusJour / 100, l = nuits.filter(n => r.noeudDe.has(n.id)).slice(0, 60).map(a => { const t = r.depuis(r.noeudDe.get(a.id), w, cible * 1.8); return `${a.id}: ${[...nuits, ...zone.lieux.filter(x => x.id[0] === 'A')].filter(b => b !== a && r.noeudDe.has(b.id)).map(b => [b.id, t.cout[r.noeudDe.get(b.id)]]).filter(x => x[1] < cible * 1.8).sort((x, y) => x[1] - y[1]).slice(0, 9).map(([i, k]) => `${i} ${k.toFixed(0)}`).join(', ')}`; });
     return `id\ttype\tnom\tlat\tlon\talt\tplaces\n${lignes.join('\n')}\n\nEffort réel par les sentiers autorisés entre hébergements et accès (km + montée/100, majoré si le chemin est bas ou très fréquenté ; vise environ ${cible.toFixed(0)} par jour) :\n${l.join('\n')}`;
   }
   const proches = nuits.slice(0, 45).map(a => `${a.id}: ${nuits.filter(b => b !== a).map(b => [b.id, distance(a.coord, b.coord) / 1000]).filter(x => x[1] < 16).sort((x, y) => x[1] - y[1]).slice(0, 6).map(([i, d]) => `${i} ${d.toFixed(1)}`).join(', ')}`);
@@ -101,8 +102,13 @@ export function verifierSuite(it, zone, c) {
   if (c.forme === 'traversee' && a === b) pb.push('la traversée revient au départ');
   return pb;
 }
-export async function concevoir(zone, criteres, suivre, depart = []) {
-  const c = nettoyer(criteres), limite = zone.reseau ? 120 : Math.max(28, c.jours * 4), messages = [{ role: 'user', content: `<limite_traces>${limite}</limite_traces>\n<criteres>${JSON.stringify(c)}</criteres>\n<seuil_vallee>${seuilVallee(zone)} m</seuil_vallee>\n<lieux>\n${tableau(zone, c)}\n</lieux>\n<lignes_de_depart>${JSON.stringify(depart.map(p => ({ nom: p.nom, etapes: p.etapes.map(e => ({ points: e.points.map(x => x.id), ...resumeEtape(e, p.bilan.seuil) })) })))}</lignes_de_depart>\nPropose les itinéraires.` }];
+// Lieux et altitude demandés, reliés aux identifiants que l'IA peut utiliser.
+function demandes(voeux, zone) {
+  return voeux.map(v => (v.type === 'altitude' ? { atteindre: `${v.alt} m`, possible: !v.raison, ...(v.raison ? { raison: v.raison } : { par: zone.lieux.filter(l => l.type === 'col' && l.alt >= v.alt).slice(0, 8).map(l => l.id) }) }
+    : { lieu: v.nom, ...(v.nuit ? { yDormir: true } : {}), possible: !v.raison, ...(v.raison ? { raison: v.raison } : { par: zone.lieux.filter(l => l.type !== 'parking' && v.points.some(p => distance(p.coord, l.coord) < 1500)).slice(0, 8).map(l => l.id) }) }));
+}
+export async function concevoir(zone, criteres, suivre, depart = [], envies = null) {
+  const c = zone.poids?.c === criteres ? criteres : nettoyer(criteres), { voeux, juger } = zone.reseau ? cadre(zone, c, envies) : { voeux: [], juger: p => p }, limite = zone.reseau ? 120 : Math.max(28, c.jours * 4), messages = [{ role: 'user', content: `<limite_traces>${limite}</limite_traces>\n<criteres>${JSON.stringify(c)}</criteres>\n<seuil_vallee>${seuilVallee(zone)} m</seuil_vallee>\n<lieux>\n${tableau(zone, c)}\n</lieux>\n<lignes_de_depart>${JSON.stringify(depart.map(p => ({ nom: p.nom, etapes: p.etapes.map(e => ({ points: e.points.map(x => x.id), ...resumeEtape(e, p.bilan.seuil) })) })))}</lignes_de_depart>${voeux.length ? `\n<lieux_demandes>${JSON.stringify(demandes(voeux, zone))}</lieux_demandes>` : ''}\nPropose les itinéraires.` }];
   let traces = 0, rejets = 0, exigence = false;
   for (let tour = 0; tour < 14 + c.jours; tour++) {
     suivre(tour ? 'L’IA compare les étapes' : 'L’IA étudie la carte');
@@ -125,16 +131,16 @@ export async function concevoir(zone, criteres, suivre, depart = []) {
         const bons = [], pbs = [];
         for (const it of a.input.itineraires.slice(0, 3)) {
           const pb = verifierSuite(it, zone, c);
-          if (!pb.length) try { const et = []; const deja = new Set(); for (const x of it.etapes) et.push(await tracerEtape(x.points, zone, c, zone.reseau ? deja : undefined)); bons.push(assembler(it, et, c, zone)); } catch (e) { pb.push(e.message); }
+          if (!pb.length) try { const et = []; const deja = new Set(); for (const x of it.etapes) et.push(await tracerEtape(x.points, zone, c, zone.reseau ? deja : undefined)); bons.push(juger(assembler(it, et, c, zone))); } catch (e) { pb.push(e.message); }
           if (pb.length) pbs.push(`${it.nom} : ${pb.join(' ; ')}`);
         }
         // Une seule relance si la ligne est trop banale ou trop basse, puis on accepte.
-        const ternes = bons.filter(p => p.bilan.descentes || p.bilan.partBalisee > .5 || p.bilan.partHaute < .5);
+        const oublis = p => (p.envies || []).filter(x => !x.ok && !x.raison).map(x => x.nom), ternes = bons.filter(p => oublis(p).length || p.bilan.descentes || p.bilan.partBalisee > .5 || p.bilan.partHaute < .5);
         if (!pbs.length && ternes.length && !exigence && traces < limite - c.jours) {
-          exigence = true; resultats.push({ type: 'tool_result', tool_use_id: a.id, is_error: true, content: `Pas encore assez haut ou assez original : ${ternes.map(p => `${p.nom} : ${p.bilan.descentes} redescente(s) en vallée, ${Math.round(p.bilan.partHaute * 100)} % en altitude, ${Math.round(p.bilan.partBalisee * 100)} % sur de grands itinéraires`).join(' ; ')}. Cherche mieux avec les étapes restantes, ou garde la ligne et dis-le dans limites. Puis rappelle proposer avec tous les itinéraires.` });
+          exigence = true; resultats.push({ type: 'tool_result', tool_use_id: a.id, is_error: true, content: `Pas encore assez fidèle à la demande, assez haut ou assez original : ${ternes.map(p => `${p.nom} : ${oublis(p).length ? `ne passe pas par ${oublis(p).join(', ')}, ` : ''}${p.bilan.descentes} redescente(s) en vallée, ${Math.round(p.bilan.partHaute * 100)} % en altitude, ${Math.round(p.bilan.partBalisee * 100)} % sur de grands itinéraires`).join(' ; ')}. Cherche mieux avec les étapes restantes, ou garde la ligne et dis-le dans limites. Puis rappelle proposer avec tous les itinéraires.` });
           continue;
         }
-        if (bons.length && (!pbs.length || rejets >= 2)) return bons.sort((x, y) => y.bilan.caractere - x.bilan.caractere);
+        if (bons.length && (!pbs.length || rejets >= 2)) { const tenus = p => (p.envies || []).filter(x => x.ok).length; return bons.sort((x, y) => tenus(y) - tenus(x) || y.bilan.caractere - x.bilan.caractere); }
         rejets++; erreur = true; contenu = `Refusé. ${pbs.join('\n') || 'Aucun itinéraire'}. Corrige et rappelle proposer avec tous les itinéraires.`;
         if (rejets > 3) { if (bons.length) return bons; throw new Error("L'IA n'a pas trouvé d'itinéraire qui respecte tes critères. Assouplis-en un ou agrandis le rayon."); }
       } else { contenu = 'Outil inconnu'; erreur = true; }
