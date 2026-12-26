@@ -2,13 +2,14 @@
 import L from 'leaflet';
 import { CouchePente, FIABLE, morceauxFiables, morceauxRaides, NIVEAU_TRAIT, partFiable, PENTES, RAIDEUR } from './calques.js';
 import { morceauxNiveaux, NIVEAUX, partNiveaux } from './sections.js';
+import { CoucheRelief } from './couche-relief.js';
 import { couleur, gpxPlanB, nomFichier, reperes, telecharger } from './export.js';
 import { heures } from './geo.js';
 import { TITRES } from './planb.js';
 import { vueSpot } from './spot-vue.js';
 import { reserver } from './resa.js';
 import { jauges, virgule } from './refuge-vue.js';
-import { $, ecrire, el, km, lireStock, nb, pc, picto, web } from './ui.js';
+import { $, dire, ecrire, el, km, lireStock, nb, pc, picto, web } from './ui.js';
 
 const large = matchMedia('(min-width:960px)');
 export const carte = L.map('carte', { zoomControl: false, zoomSnap: .5, attributionControl: true }).setView([45.6, 7.0], 8);
@@ -20,8 +21,14 @@ const FONDS = {
   photo: ['Photos IGN', 'France, vue du ciel', L.tileLayer(ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg'), { maxZoom: 18, attribution: '© IGN Géoplateforme' })],
   suisse: ['Swisstopo', 'Suisse et bordures', L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { className: 'fond-carte', maxZoom: 18, attribution: '© swisstopo' })],
 };
+FONDS.relief = ['Relief', 'Marche sans réseau', new CoucheRelief()];
 let fond = 'topo', manuel = false; FONDS.topo[2].addTo(carte);
-export function choisirFond(k, parMoi = false) { if (!FONDS[k] || (manuel && !parMoi)) return; FONDS[fond][2].remove(); fond = k; FONDS[k][2].addTo(carte).bringToBack(); manuel ||= parMoi; listerFonds(); }
+export function choisirFond(k, parMoi = false) { if (!FONDS[k] || (manuel && !parMoi)) return; FONDS[fond][2].remove(); fond = k; FONDS[k][2].addTo(carte).bringToBack(); manuel ||= parMoi; if (dessous) { dessous = false; rates = 0; if (k !== 'relief') FONDS.relief[2].remove(); } listerFonds(); }
+// Plus de réseau, ou serveur de cartes en panne : le relief se glisse dessous et remplit les trous. Les morceaux préparés à l'avance restent visibles.
+let rates = 0, dessous = false;
+const renfort = oui => { if (oui === dessous) return; dessous = oui; const c = FONDS.relief[2]; if (oui) { if (fond !== 'relief') c.addTo(carte).bringToBack(); } else if (fond !== 'relief') c.remove(); };
+for (const [k, [, , c]] of Object.entries(FONDS)) if (k !== 'relief') { c.on('tileload', () => { rates = 0; }); c.on('tileerror', () => { if (fond !== k || dessous || ++rates < (navigator.onLine ? 8 : 3)) return; renfort(true); dire(navigator.onLine ? 'Ce fond de carte répond mal : le relief prend le relais' : 'Sans réseau : le relief prend le relais'); }); }
+addEventListener('online', () => { rates = 0; renfort(false); FONDS[fond][2].redraw(); });
 export const fondPays = pays => choisirFond({ fr: 'ign', ch: 'suisse', li: 'suisse' }[pays] || 'topo');
 export function cleIgn(k) { if (FONDS.scan) { if (fond === 'scan') choisirFond('ign', true); delete FONDS.scan; } if (k) FONDS.scan = ['SCAN 25', 'France, ta clé IGN', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR', 'jpeg', k), { className: 'fond-carte', maxNativeZoom: 16, maxZoom: 18, attribution: '© IGN SCAN 25' })]; listerFonds(); }
 function listerFonds() { $('liste-fonds').replaceChildren(...Object.entries(FONDS).map(([k, [n, s]]) => el('button', { type: 'button', 'aria-pressed': String(k === fond), onclick: () => { choisirFond(k, true); $('fonds').hidden = true; } }, el('strong', {}, n), el('small', {}, s)))); }
