@@ -74,6 +74,12 @@ const parcours = {
     // Recherche interrompue par un rechargement : proposée à nouveau. Réseau coupé : message clair.
     await p.setViewportSize({ width: 1440, height: 900 }); await p.click('#accueil'); panne = true; await p.fill('[name=zone]', 'Ailleurs'); await p.click('#chercher'); await p.waitForSelector('#erreur:not([hidden])', { timeout: 30000 }); assert.doesNotMatch(await p.textContent('#erreur'), /fetch|undefined/i); panne = false;
   },
+  // Page rechargée en plein calcul : la recherche reprend seule, deux fois au plus.
+  async reprise() {
+    const p = await ouvrir(devices['iPhone 14']); await p.fill('[name=zone]', 'Le Hameau'); await jours(p, 4); await p.click('#chercher'); await p.waitForFunction(() => document.body.dataset.vue === 'attente'); await p.reload();
+    await p.waitForSelector('.proposition', { timeout: 40000 }); assert.equal(await p.evaluate(() => localStorage.getItem('pm-reprise')), '1');
+    await p.evaluate(() => { localStorage.setItem('pm-ou', JSON.stringify({ vue: 'attente' })); localStorage.setItem('pm-reprise', '2'); }); await p.goto('about:blank'); await p.goBack().catch(() => {}); await p.evaluate(() => { localStorage.setItem('pm-ou', JSON.stringify({ vue: 'attente' })); }); await p.reload(); await p.waitForSelector('#erreur:not([hidden])'); assert.match(await p.textContent('#erreur'), /fermé la page trois fois/);
+  },
   // Barre de recherche, description, tri, plans B, sac et dossier PDF.
   async description() {
     const p = await ouvrir(devices['iPhone 14']); await p.locator('#zone').pressSequentially('hame', { delay: 60 }); await p.waitForSelector('#suggestions li[role=option]'); assert.equal(await p.locator('#suggestions li').count(), 3); assert.match(await p.locator('#suggestions li').last().textContent(), /Chercher « hame » dans le monde entier/); await large(p, 'suggestions'); await photo(p, '1-suggestions');

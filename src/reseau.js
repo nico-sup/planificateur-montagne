@@ -22,6 +22,10 @@ export function fiabilite(t, pente = 0) {
   if (!t.sac_scale && t.highway !== 'track' && pente > 38) n -= 2; // versant raide et aucune cotation : prudence
   return n >= 3 ? 2 : n >= 1 ? 1 : 0;
 }
+// Réponse du serveur réduite à l'utile : trois fois moins de mémoire, sur l'appareil comme dans sa réserve.
+export const compacter = json => ({ grands: json.elements.filter(e => e.type === 'way' && !e.nodes).map(e => e.id), voies: json.elements.filter(e => e.nodes && e.geometry).map(e => {
+  const t = {}, g = []; for (const k of UTILES) if (e.tags?.[k]) t[k] = e.tags[k]; for (const p of e.geometry) g.push(p ? p.lon : null, p ? p.lat : null); return { id: e.id, n: e.nodes, g, t };
+}) });
 class Tas {
   k = []; v = [];
   get taille() { return this.v.length; }
@@ -32,15 +36,14 @@ export class Reseau {
   lon = []; lat = []; voies = []; index = new Map(); vus = new Set(); morceaux = [];
   // Une réponse Overpass est lue puis oubliée : la mémoire du téléphone reste légère.
   ajouter(json) {
-    const grands = new Set(json.elements.filter(e => e.type === 'way' && !e.nodes).map(e => e.id));
-    for (const e of json.elements) {
-      if (!e.nodes || !e.geometry || this.vus.has(e.id)) continue; this.vus.add(e.id);
-      const t = {}; for (const k of UTILES) if (e.tags[k]) t[k] = e.tags[k];
+    const { voies, grands: ids } = json.voies ? json : compacter(json), grands = new Set(ids);
+    for (const e of voies) {
+      if (this.vus.has(e.id)) continue; this.vus.add(e.id); const t = { ...e.t };
       if (grands.has(e.id)) t.grand = true;
       if (!praticable(t)) continue;
       const v = this.voies.push(t) - 1; let p = [];
       const finir = () => { if (p.length > 1) this.morceaux.push({ p, v }); p = []; };
-      e.nodes.forEach((n, i) => { const g = e.geometry[i]; if (!g) return finir(); let j = this.index.get(n); if (j == null) { j = this.lon.push(g.lon) - 1; this.lat.push(g.lat); this.index.set(n, j); } p.push(j); });
+      e.n.forEach((n, i) => { const x = e.g[2 * i], y = e.g[2 * i + 1]; if (x == null) return finir(); let j = this.index.get(n); if (j == null) { j = this.lon.push(x) - 1; this.lat.push(y); this.index.set(n, j); } p.push(j); });
       finir();
     }
   }
@@ -116,10 +119,10 @@ export class Reseau {
   }
   // Plus court chemin depuis un carrefour, dans la limite de `max`, ou jusqu'à `but`. `malus` : tronçons déjà parcourus.
   depuis(n, { dir, inv }, max = 60, malus = null, but = -1, facteur = 3) { // `n` : un carrefour, ou plusieurs départs à la fois
-    const cout = new Float64Array(this.nb).fill(Infinity), par = new Int32Array(this.nb), t = new Tas(), { debut, liens, aretes } = this; for (const x of Array.isArray(n) ? n : [n]) { cout[x] = 0; t.mettre(0, x); }
+    const cout = new Float32Array(this.nb).fill(Infinity), par = new Int32Array(this.nb), t = new Tas(), { debut, liens, aretes } = this; for (const x of Array.isArray(n) ? n : [n]) { cout[x] = 0; t.mettre(0, x); }
     while (t.taille) {
       const u = t.prendre(), k = t.cle; if (k > cout[u]) continue; if (k > max || u === but) break;
-      for (let q = debut[u]; q < debut[u + 1]; q++) { const i = liens[q], a = aretes[i], av = a.de === u, w = av ? a.a : a.de; let x = av ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; x += k; if (x < cout[w]) { cout[w] = x; par[w] = av ? i + 1 : -i - 1; t.mettre(x, w); } }
+      for (let q = debut[u]; q < debut[u + 1]; q++) { const i = liens[q], a = aretes[i], av = a.de === u, w = av ? a.a : a.de; let x = av ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; x = Math.fround(x + k); if (x < cout[w]) { cout[w] = x; par[w] = av ? i + 1 : -i - 1; t.mettre(x, w); } }
     }
     return { cout, par, de: n };
   }

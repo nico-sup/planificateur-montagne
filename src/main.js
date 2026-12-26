@@ -140,10 +140,13 @@ function nommer(props) { const pris = new Set(); for (const p of props) { const 
 // Le réseau complet est chargé une fois, puis tout se calcule sur l'appareil. Sans lui, on repasse par le serveur BRouter, plus lent.
 async function chargerSecteur({ coord, rayonKm }, suivre) { try { return await chargerTout(coord, rayonKm, suivre); } catch (e) { if (e instanceof Annule) throw e; console.warn('Réseau local indisponible', e); return chargerZone(coord, rayonKm); } }
 const SECTEUR_LARGE = 20; // km
-async function chercher() {
+// Une page rechargée en plein calcul (mémoire du téléphone, onglet fermé) reprend seule, en version allégée. Deux fois au plus, pour ne jamais tourner en rond.
+async function chercher(reprise) {
+  const tour = Number.isInteger(reprise) ? reprise : 0; let ecran = null, fini = false; ecrire(localStorage, 'pm-reprise', String(tour));
   const c = etat.criteres = lire(); remplir(c); brouillon();
   if (!c.zone && !comprendre(c.notes).depart) { form.elements.zone.focus(); return erreur(new Error('Choisis d’abord un secteur : un nom, ou un point sur la carte.')); }
   const moi = ++etat.course, garde = () => { if (moi !== etat.course) throw new Annule(); }, t0 = performance.now();
+  navigator.wakeLock?.request('screen').then(v => { if (fini) v.release(); else ecran = v; }).catch(() => {}); // l'écran reste allumé pendant le calcul
   try {
     dessiner(null); repere.remove(); repereFin.remove(); montrer('attente'); $('duree').textContent = c.jours > 10 ? 'Séjour long : 1 à 2 minutes la première fois, quelques secondes ensuite.' : 'En général 10 à 40 secondes la première fois, quelques secondes ensuite sur le même secteur.';
     progres(0, 'Recherche du lieu', 4); const pre = await preparer(c, t => { garde(); progres(0, t, 7); }), { lieu, envies } = pre; garde();
@@ -155,8 +158,8 @@ async function chercher() {
       const calculer = z => chercherLocal(z, c, t => { garde(); const m = t.match(/(\d+) sur (\d+)/); progres(1, t, m ? 62 + m[1] / m[2] * 26 : 58); }, pre.voulu ? envies : null); let rate = null;
       try { props = await calculer(zone); } catch (e) { if (e instanceof Annule || e.constructor !== Error || c.rayonKm) throw e; rate = e; } garde();
       // Peu de séjours : le secteur s'élargit tout seul. Si les serveurs de cartes traînent, on garde ce qu'on a.
-      if (!c.rayonKm && pre.secteur.rayonKm < SECTEUR_LARGE && (rate || props.length < 5)) try {
-        progres(1, `${rate ? 'Rien' : 'Peu de séjours'} tout près : j’élargis la recherche`, 60); const z = await Promise.race([chargerTout(pre.secteur.coord, SECTEUR_LARGE, () => garde()), new Promise(r => setTimeout(r, 30000))]); garde();
+      let tard = false; if (!tour && !c.rayonKm && pre.secteur.rayonKm < SECTEUR_LARGE && (rate || props.length < 5)) try {
+        progres(1, `${rate ? 'Rien' : 'Peu de séjours'} tout près : j’élargis la recherche`, 60); const z = await Promise.race([chargerTout(pre.secteur.coord, SECTEUR_LARGE, () => { garde(); if (tard) throw new Error('trop long'); }), new Promise(r => setTimeout(() => { tard = true; r(); }, 30000))]); garde();
         if (z?.reseau) { z.depart = zone.depart; z.arrivee = zone.arrivee; const l = await calculer(z); garde(); if (rate || l.length > props.length) { zone = etat.zone = z; props = l; rate = null; } }
       } catch (e) { if (e instanceof Annule) throw e; console.warn('Secteur élargi indisponible', e); garde(); }
       if (rate) throw rate; compris = props.envies || null; for (const x of envies.refus) if (x.introuvable) avis.push(`« ${x.nom} » est introuvable sur la carte : l’app ne peut pas garantir de l’éviter. Vérifie le tracé.`);
@@ -169,7 +172,7 @@ async function chercher() {
     if (c.saison === 'hiver' && props.every(p => !(p.bilan.partHaute > .3))) avis.push('Ici, en hiver, les accès aux refuges traversent souvent des pentes de 30° et plus, que l’app écarte. Il ne reste que des lignes basses. Essaie un massif plus doux, comme le Queyras, la Clarée ou le Vercors.');
     etat.s = { id: Date.now(), nom: /^-?\d+\./.test(c.zone) || !c.zone ? lieu.nom?.split(',')[0] || c.zone : c.zone, versNom: pre.arrivee?.nom || null, secteur: { ...pre.secteur, rayonKm: zone.rayonKm || pre.secteur.rayonKm }, depart: pre.depart, arrivee: pre.arrivee, compris, ignores: envies.ignores || [], envies: pre.voulu ? { lieux: envies.lieux, refus: envies.refus, alt: envies.alt, altMax: envies.altMax, genres: envies.genres, calme: envies.calme } : null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis, mesurees: props.mesurees, compares: props.compares, secondes: Math.round((performance.now() - t0) / 1000), props: [...props], refuges, fiches: {} }; etat.i = -1;
     await sauver(); montrerChoix();
-  } catch (e) { if (!(e instanceof Annule) && moi === etat.course) { montrer('form'); erreur(e); } }
+  } catch (e) { if (!(e instanceof Annule) && moi === etat.course) { montrer('form'); erreur(e); } } finally { fini = true; ecran?.release().catch(() => {}); }
 }
 $('annuler').addEventListener('click', () => { etat.course++; montrer('form'); });
 async function sauver() { if (!etat.s) return; const ok = await garder(etat.s); noter(); compter(); if (!ok && !sauver.dit) { sauver.dit = true; dire('Ton navigateur empêche la sauvegarde : télécharge le GPX avant de partir'); } }
@@ -291,7 +294,7 @@ async function demarrer() {
   // Dernière fiche de l'ancienne version : elle rejoint l'historique.
   try { const v = JSON.parse(lireStock(localStorage, 'pm-fiche')); if (v?.t) { await garder({ id: Date.now(), nom: v.c?.zone || v.t.nom, criteres: nettoyer(v.c || {}), pays: v.t.pays, avis: ['Séjour créé avec une ancienne version : relance la recherche pour profiter des nouveaux contrôles.'], props: [v.t], fiches: { 0: v.f } }); ecrire(localStorage, 'pm-fiche', null); } } catch { ecrire(localStorage, 'pm-fiche', null); }
   compter(); if (ou?.id && ['choix', 'fiche'].includes(ou.vue)) { if (await ouvrir(ou.id, ou.vue === 'fiche' ? ou.i : -1)) return; }
-  if (ou?.vue === 'attente' && etat.criteres.zone) dire('Recherche interrompue', 'Relancer', chercher); if (ou?.vue === 'sejours') { montrer('sejours'); listerSejours(); }
+  if (ou?.vue === 'attente' && (etat.criteres.zone || etat.criteres.notes)) { const n = (+lireStock(localStorage, 'pm-reprise') || 0) + 1; if (n <= 2) { dire('La page s’est rechargée : je reprends ta recherche'); chercher(n); } else erreur(new Error('Ton téléphone a fermé la page trois fois pendant le calcul, sans doute par manque de mémoire. Ferme tes autres onglets, ou réduis le rayon à 12 km dans « Affiner », puis relance.')); } if (ou?.vue === 'sejours') { montrer('sejours'); listerSejours(); }
 }
 demarrer(); navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

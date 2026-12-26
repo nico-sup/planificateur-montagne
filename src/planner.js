@@ -314,6 +314,8 @@ export async function chercherLocal(zone, c, suivre, envies = null, combien = 8)
     const l = []; let ou = de; for (const s of via) { const [u, v] = bouts(s), x = r.chemin(monter(ou), u); if (!x) return ch; l.push(...x, s); ou = v; } const f = r.chemin(monter(ou), fin); if (!f) return ch; l.push(...f);
     return r.repete(l) <= r.repete(ch) + 150 && departager(r, ch, l, seuil, c, limites(c))?.prise ? l : ch;
   };
+  // Les trajets depuis un même lieu servent à toutes les pistes : calculés et gardés une seule fois, sinon un téléphone manque de mémoire.
+  const trajets = [new Map(), new Map()], depuisLieu = (n, retour) => { const m = trajets[+retour]; let t = m.get(n.id); if (!t) m.set(n.id, t = r.depuis(r.noeudDe.get(n.id), retour ? contre : w, max)); return t; };
   const mesurer1 = async (cj, tousDeparts) => {
     // Un calcul à l'aller et un au retour depuis chaque hébergement : inutile de partir de chaque village, sauf pour y imposer un passage.
     const etude = new Map(), departs = tousDeparts ? accesPossibles(zone, cj) : departsPossibles(zone, cj), arrivees = cj.forme === 'boucle' ? departs : arriveesPossibles(zone, cj), aller = new Map(), venir = new Map(); let i = 0;
@@ -330,9 +332,9 @@ export async function chercherLocal(zone, c, suivre, envies = null, combien = 8)
       return l.filter((x, _, t) => !t.some(y => y !== x && (y.mask & x.mask) === x.mask && y.mask !== x.mask && y.km + y.haut / 100 <= x.km + x.haut / 100));
     };
     const bas = cj.jours > 1 ? nuits : departs;
-    for (const n of bas) { aller.set(n.id, r.depuis(r.noeudDe.get(n.id), w, max)); if (but || cj.jours > 1) venir.set(n.id, r.depuis(r.noeudDe.get(n.id), contre, max)); await noter(); }
-    if (but && cj.jours > 1) { for (const n of departs) { aller.set(n.id, r.depuis(r.noeudDe.get(n.id), w, max)); await noter(); } for (const n of arrivees) { venir.set(n.id, r.depuis(r.noeudDe.get(n.id), contre, max)); await noter(); } }
-    else if (but) for (const n of arrivees) if (!venir.has(n.id)) { venir.set(n.id, r.depuis(r.noeudDe.get(n.id), contre, max)); await noter(); }
+    for (const n of bas) { aller.set(n.id, depuisLieu(n, false)); if (but || cj.jours > 1) venir.set(n.id, depuisLieu(n, true)); await noter(); }
+    if (but && cj.jours > 1) { for (const n of departs) { aller.set(n.id, depuisLieu(n, false)); await noter(); } for (const n of arrivees) { venir.set(n.id, depuisLieu(n, true)); await noter(); } }
+    else if (but) for (const n of arrivees) if (!venir.has(n.id)) { venir.set(n.id, depuisLieu(n, true)); await noter(); }
     const paires = cj.jours > 1 ? [...nuits.flatMap(a => nuits.map(b => [a, b])), ...departs.flatMap(a => nuits.map(b => [a, b])), ...arrivees.flatMap(b => nuits.map(a => [a, b]))] : departs.flatMap(a => arrivees.map(b => [a, b])); let faits = 0;
     for (const [a, b] of paires) {
       if (a === b) continue; const Fa = aller.get(a.id), Rb = venir.get(b.id); let ch = Fa ? r.chemin(Fa, r.noeudDe.get(b.id)) : r.chemin(Rb, r.noeudDe.get(a.id)); if (!ch?.length) continue; if (!Fa) ch = ch.reverse().map(s => -s);

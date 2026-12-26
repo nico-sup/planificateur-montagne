@@ -1,14 +1,17 @@
 import { confortOsm, confortRi } from './confort.js';
-import { Relief } from './relief.js'; import { Reseau, requeteReseau } from './reseau.js';
+import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
 import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
 
 export class ErreurService extends Error {
   constructor(service, detail) { super(`${service} : ${detail}`); this.service = service; }
 }
-async function appeler(service, url, options = {}, delai = 70000) {
-  let r;
+// Écran verrouillé ou autre app ouverte : le téléphone coupe les téléchargements. On attend le retour, puis on redemande.
+let masquee = 0; globalThis.document?.addEventListener?.('visibilitychange', () => { if (document.hidden) masquee = Date.now(); });
+async function revenue(debut) { if (!globalThis.document || !(document.hidden || masquee >= debut)) return false; while (document.hidden) await pause(400); await pause(500); return true; }
+async function appeler(service, url, options = {}, delai = 70000, encore = 3) {
+  let r; const debut = Date.now();
   try { r = await fetch(url, { ...options, signal: AbortSignal.timeout(delai) }); }
-  catch (e) { throw new ErreurService(service, e.name === 'TimeoutError' ? 'pas de réponse à temps' : 'injoignable depuis ce navigateur'); }
+  catch (e) { if (encore && await revenue(debut)) return appeler(service, url, options, delai, encore - 1); throw new ErreurService(service, e.name === 'TimeoutError' ? 'pas de réponse à temps' : 'injoignable depuis ce navigateur'); }
   if (!r.ok) {
     const texte = (await r.text().catch(() => '')).slice(0, 160);
     const e = new ErreurService(service, r.status === 429 ? 'trop de demandes, attends une minute' : `erreur ${r.status} ${texte.replace(/<[^>]*>?/g, ' ').trim()}`.trim());
@@ -158,8 +161,9 @@ export function fusionner(osm, ri, centre, large = 1) {
 }
 // Deux serveurs publics : le second est sollicité si le premier refuse ou traîne plus de 6 secondes.
 export async function overpass(requete, suivre) {
-  let erreur;
-  for (const attente of [0, 4000, 9000, 15000]) {
+  let erreur, encore = 5; const attentes = [0, 4000, 9000, 15000];
+  for (let k = 0; k < attentes.length; k++) {
+    const attente = attentes[k], debut = Date.now();
     if (attente) { suivre?.('Serveurs de cartes chargés, on patiente'); await pause(attente); }
     let fini = false; const corps = new URLSearchParams({ data: requete }), stop = new AbortController();
     const essai = async (u, retard) => {
@@ -170,7 +174,7 @@ export async function overpass(requete, suivre) {
       return j;
     };
     let rate; const echec = new Promise(s => { rate = s; }), premier = essai(OVERPASS[0], 0); premier.catch(rate);
-    try { const j = await Promise.any([premier, essai(OVERPASS[1], 6000)]); fini = true; stop.abort(); return j; } catch (e) { erreur = e.errors?.find(x => x.message !== 'inutile') || e; }
+    try { const j = await Promise.any([premier, essai(OVERPASS[1], 6000)]); fini = true; stop.abort(); return j; } catch (e) { erreur = e.errors?.find(x => x.message !== 'inutile') || e; if (encore-- > 0 && await revenue(debut)) k = -1; }
   }
   throw /400/.test(erreur?.message) ? erreur : new ErreurService('OpenStreetMap', 'les serveurs publics de cartes sont saturés. Réessaie dans quelques minutes, ou réduis le rayon.');
 }
@@ -183,7 +187,7 @@ export async function chargerTout(coord, rayonKm, suivre = () => {}, decoder) {
   const r = new Reseau(), relief = Relief.charger(boite(coord, rayonKm + 1), decoder); relief.catch(() => {});
   const lire = async () => { for (let c; (c = carres.shift());) {
     const cle = 'reseau|' + Object.values(c).map(v => v.toFixed(4)); let j = await memoZone(cle);
-    if (!j) { j = await overpass(requeteReseau(c), suivre); j = { elements: j.elements.map(({ type, id, nodes, geometry, tags }) => ({ type, id, nodes, geometry, tags })) }; memoZone(cle, j); }
+    if (!j) { j = compacter(await overpass(requeteReseau(c), suivre)); await memoZone(cle, j); }
     r.ajouter(j); suivre(n > 1 ? `Sentiers chargés : ${++faits} secteur${faits > 1 ? 's' : ''} sur ${n * n}` : 'Sentiers chargés');
   } };
   const sentiers = Promise.all([lire(), attente.then(lire)]); sentiers.catch(() => {});
