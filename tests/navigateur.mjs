@@ -49,6 +49,7 @@ const parcours = {
     const p = await ouvrir(devices['iPhone 14']); await large(p, 'accueil'); await photo(p, '1');
     await p.click('#chercher'); await p.waitForSelector('#erreur:not([hidden])'); await p.fill('[name=zone]', 'Le Hameau'); await jours(p, 4); await chercher(p); await large(p, 'choix'); await photo(p, '2');
     // Rechargement accidentel : les résultats reviennent, puis la fiche aussi, même sans réseau.
+    assert.match(await p.locator('.proposition .trajet').first().innerText(), /Départ[\s\S]*Nuits?/);
     await p.reload(); await p.waitForSelector('.proposition'); await p.locator('.proposition .principal').first().click(); await p.waitForSelector('#vue-fiche:not([hidden])'); panne = true; const titre = await p.textContent('#vue-fiche h1'); await p.reload(); await p.waitForSelector('#vue-fiche h1'); assert.equal(await p.textContent('#vue-fiche h1'), titre); panne = false;
     for (let i = 0; i < 8; i++) { await p.click(`#o${i}`); await p.waitForTimeout(250); await large(p, 'onglet ' + i); if (i < 5) await photo(p, `3-onglet${i}`); }
     await p.click('#o3'); await p.waitForSelector('.fenetre'); assert.equal(await p.locator('.fenetre').count(), 3); assert.match(await p.locator('.fenetre strong').first().textContent(), /septembre/); await p.locator('.semaines').scrollIntoViewIfNeeded(); await photo(p, '4-semaines'); await p.locator('.semaines g').nth(3).dispatchEvent('pointerdown'); assert.match(await p.textContent('#pan3'), /Semaine du .* de jours favorables/);

@@ -1,5 +1,5 @@
 // Hors ligne : l'app elle-même reste ouverte sans réseau. Toujours la version en ligne d'abord, pour ne jamais rester bloqué sur une ancienne.
-const CACHE = 'app-46d01faa28';
+const CACHE = 'app-47f9d2449f';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'app.js', 'app.css', 'icone.svg']).then(() => Promise.allSettled(["3d.css","Inter_400Regular.ttf","Inter_700Bold.ttf","almendra-latin-700-normal-3A4BWPC7.woff2","avant.js","carte3d-SZ6BZOBD.js","carte3d-worker.js","chakra-petch-latin-700-normal-6WN4N5QM.woff2","chunk-5C5NPHSA.js","chunk-7HE4AAP2.js","chunk-I77VC4GI.js","chunk-L3ETSKJJ.js","chunk-O6YBMZQY.js","chunk-SQE76S5B.js","fondamento-latin-400-normal-EM7HQCE6.woff2","mona-sans-extra-wdth-normal-5S26E5TB.woff2","mona-sans-latin-ext-wdth-normal-3AFJZWOQ.woff2","mona-sans-latin-wdth-normal-2SOTQBGW.woff2","mona-sans-vietnamese-wdth-normal-NQGRTBNY.woff2","node.browser-7YGE5CNS.js","node.browser-HG7C56HR.js","node.browser-TBUXPUO6.js","pdf-DC5HAU7Y.js"].map(f => c.add(f)))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('app-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
