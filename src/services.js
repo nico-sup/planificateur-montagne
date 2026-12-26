@@ -165,6 +165,8 @@ export function fusionner(osm, ri, centre, large = 1) {
   });
 }
 // Deux serveurs publics : le second est sollicité si le premier refuse ou traîne plus de 6 secondes.
+// Celui qui vient de répondre passe en tête : un serveur en panne ne fait attendre qu'une fois, pas à chaque secteur.
+let ordre = [...OVERPASS];
 // `recevoir` : pour les gros fichiers de sentiers, chaque lot est transmis dès qu'il arrive. Un lot reçu deux fois est sans effet.
 export async function overpass(requete, suivre, recevoir = null) {
   let erreur, encore = 5; const attentes = [0, 4000, 9000, 15000, 30000, 60000]; // on insiste de plus en plus doucement, sans abandonner la recherche au premier refus
@@ -172,16 +174,16 @@ export async function overpass(requete, suivre, recevoir = null) {
     const attente = attentes[k], debut = Date.now();
     if (attente > 15000) for (let s = attente / 1000; s > 0; s -= 5) { suivre?.(`Serveurs de cartes saturés : nouvel essai dans ${s} s`); await pause(5000); } else if (attente) { suivre?.('Serveurs de cartes chargés, on patiente'); await pause(attente); }
     let fini = false, commence = false; const corps = new URLSearchParams({ data: requete }), stop = new AbortController();
-    const essai = async (u, retard) => {
+    const [un, deux] = ordre, gagne = (u, r) => { if (u !== ordre[0]) ordre = [u, ...OVERPASS.filter(x => x !== u)]; return r; }, essai = async (u, retard) => {
       if (retard) { await Promise.race([pause(retard), echec]); if (commence && !fini) await echec; } if (fini) throw new Error('inutile'); // le second serveur n'est dérangé que si le premier refuse ou se tait
       const r = await fetch(u, { method: 'POST', body: corps, signal: AbortSignal.any ? AbortSignal.any([stop.signal, AbortSignal.timeout(95000)]) : stop.signal }).catch(e => { throw new ErreurService('OpenStreetMap', e.name === 'TimeoutError' ? 'pas de réponse à temps' : 'injoignable'); });
       if (!r.ok) throw new ErreurService('OpenStreetMap', `erreur ${r.status}`);
-      commence = true; if (recevoir) { const lots = []; await lireElements(r, elements => { const l = compacter({ elements }); recevoir(l); lots.push(JSON.stringify(l) + '\n'); }).catch(e => { throw new ErreurService('OpenStreetMap', e.message); }); return lots; }
+      commence = true; if (recevoir) { const lots = []; await lireElements(r, elements => { const l = compacter({ elements }); recevoir(l); lots.push(JSON.stringify(l) + '\n'); }).catch(e => { throw new ErreurService('OpenStreetMap', e.message); }); return gagne(u, lots); }
       const j = await r.json(); if (/error|timed out|out of memory/i.test(j.remark || '')) throw new ErreurService('OpenStreetMap', j.remark.slice(0, 140)); // calcul coupé : données partielles, refusées
-      return j;
+      return gagne(u, j);
     };
-    let rate; const echec = new Promise(s => { rate = s; }), premier = essai(OVERPASS[0], 0); premier.catch(rate);
-    try { const j = await Promise.any([premier, essai(OVERPASS[1], 6000)]); fini = true; stop.abort(); return j; } catch (e) { erreur = e.errors?.find(x => x.message !== 'inutile') || e; if (encore-- > 0 && await revenue(debut)) k = -1; }
+    let rate; const echec = new Promise(s => { rate = s; }), premier = essai(un, 0); premier.catch(rate);
+    try { const j = await Promise.any([premier, essai(deux, 6000)]); fini = true; stop.abort(); return j; } catch (e) { erreur = e.errors?.find(x => x.message !== 'inutile') || e; if (encore-- > 0 && await revenue(debut)) k = -1; }
   }
   throw /400/.test(erreur?.message) ? erreur : new ErreurService('OpenStreetMap', 'les serveurs publics de cartes sont saturés. Réessaie dans quelques minutes : ce qui est déjà chargé est gardé.');
 }
