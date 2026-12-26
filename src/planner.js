@@ -1,8 +1,10 @@
 import { cumul, dansAnneau, denivele, distance, distanceLigne, duree, echantillon } from './geo.js';
 import { altitudesIGN, itineraire } from './services.js';
 
-export const DEFAUT = { zone: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', budget: 400, date: '', depart: '', kmJour: 16, dplusJour: 1000, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, eviterGlacier: true, rayonKm: 14, notes: '' };
-const BORNES = { jours: [1, 10], personnes: [1, 20], budget: [0, 10000], kmJour: [4, 45], dplusJour: [100, 3500], rythme: [2.5, 7], sac: [1, 5], rayonKm: [5, 25] };
+export const DEFAUT = { zone: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', budget: 400, date: '', depart: '', kmJour: 16, dplusJour: 1000, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, eviterGlacier: true, rayonKm: '', notes: '' };
+const BORNES = { jours: [1, 21], personnes: [1, 20], budget: [0, 10000], kmJour: [4, 45], dplusJour: [100, 3500], rythme: [2.5, 7], sac: [1, 5], rayonKm: [5, 45] };
+// Rayon automatique : plus le séjour est long, plus il faut de place pour ne pas repasser au même endroit.
+export const rayon = c => c.rayonKm || Math.min(45, Math.max(14, 6 + 2 * c.jours));
 export function nettoyer(c) {
   const o = { ...DEFAUT };
   for (const k of Object.keys(DEFAUT)) {
@@ -20,9 +22,9 @@ const SAC = { hiking: 1, mountain_hiking: 2, demanding_mountain_hiking: 3, alpin
 const mediane = l => { const t = l.slice().sort((a, b) => a - b); return t[Math.floor(t.length / 2)]; };
 // Altitude sous laquelle on est « en vallée », propre à chaque massif.
 export function seuilVallee(zone) {
-  const alts = types => zone.lieux.filter(l => types.includes(l.type) && l.alt).map(l => l.alt), h = alts(['refuge', 'cabane']), k = alts(['col']);
-  const s = h.length >= 3 ? mediane(h) - 300 : k.length >= 3 ? mediane(k) - 800 : 1500;
-  return Math.min(2000, Math.max(500, Math.round(s / 100) * 100));
+  const alts = types => zone.lieux.filter(l => types.includes(l.type) && l.alt).map(l => l.alt), h = alts(['refuge', 'cabane']), n = alts(['refuge', 'cabane', 'camping', 'gite']), k = alts(['col']);
+  const s = h.length >= 3 ? mediane(h) - 300 : n.length >= 3 ? mediane(n) - 200 : k.length >= 2 ? mediane(k) - 1200 : 1500;
+  return Math.min(s > 2600 ? 3000 : 2000, Math.max(300, Math.round(s / 100) * 100)); // 2 000 m au plus dans les Alpes, 3 000 m en Himalaya ou dans les Andes
 }
 // Ce qui se passe entre la première montée et la dernière descente : c'est là qu'on veut rester en haut.
 export function hauteur(etapes, seuil) {
@@ -88,6 +90,8 @@ export async function tracerEtape(ids, zone, criteres) {
   trace ??= await itineraire(xy, base);
   if (trace.altitudes == null) { const c = await altitudesIGN(trace.coords); if (c) trace.coords = c; trace.altitudes = c ? 'IGN' : 'SRTM'; }
   if (trace.coords.length < 2) throw new Error('Trace vide');
+  // Loin des Alpes, la carte donne rarement l'altitude des lieux : on la reprend de la trace.
+  for (const [p, q] of [[points[0], trace.coords[0]], [points.at(-1), trace.coords.at(-1)]]) if (p.alt == null && q[2] != null && distance(p.coord, q) < 400) p.alt = Math.round(q[2]);
   return { points, coords: trace.coords, altitudes: trace.altitudes, ...mesurer(points, trace, zone, criteres) };
 }
 export function bilan(etapes, criteres, zone) {
@@ -98,33 +102,39 @@ export function bilan(etapes, criteres, zone) {
     const a = e.coords[i - 1].slice(0, 2).join(), b = e.coords[i].slice(0, 2).join(), k = a < b ? a + '|' + b : b + '|' + a;
     if (vus.has(k)) repete += distance(e.coords[i - 1], e.coords[i]); else vus.set(k, j);
   } });
+  // Au-dessus de 3 000 m, on ne gagne pas plus de 500 m d'une nuit à l'autre sans repos.
+  const mal = etapes.slice(0, -1).flatMap((e, i) => { const n = e.coords.at(-1)[2], avant = i ? Math.max(2500, etapes[i - 1].coords.at(-1)[2]) : 2500; return n > 3000 && n - avant > 550 ? [{ jour: i + 1, grave: true, code: 'altitude', texte: `nuit à ${Math.round(n)} m, montée trop rapide pour s'acclimater. Ajoute une nuit plus bas ou un jour de repos` }] : []; });
   const debut = etapes[0].coords[0], fin = etapes.at(-1).coords.at(-1);
   const seuil = zone ? seuilVallee(zone) : 1500, h = hauteur(etapes, seuil), metres = Object.values(sol).reduce((a, b) => a + b, 0) || 1;
   const nuits = etapes.slice(0, -1).map(e => e.coords.at(-1)[2]), partBalisee = etapes.reduce((a, e) => a + (e.terrain.balise || 0), 0) / metres, partRoute = (sol.route || 0) / metres;
   // Sert seulement à classer les propositions entre elles.
   const caractere = 40 * h.partHaute + 25 * Math.max(0, 1 - h.descentes / Math.max(1, etapes.length - 1)) + 20 * (1 - partBalisee) + 10 * Math.max(0, 1 - repete / 1000 / Math.max(1, s('km')) * 3) + 5 * (1 - partRoute);
-  return { seuil, ...h, partBalisee, nuitMoyenne: nuits.length ? Math.round(nuits.reduce((a, b) => a + b, 0) / nuits.length) : null, caractere, km: s('km'), dplus: s('dplus'), dmoins: s('dmoins'), heures: s('heures'), max: Math.max(...etapes.map(e => e.max)), min: Math.min(...etapes.map(e => e.min)), repeteKm: repete / 1000, estBoucle: distance(debut, fin) < 500, sol, difficulte, graves: etapes.flatMap((e, i) => e.alertes.filter(a => a.grave).map(a => ({ jour: i + 1, ...a }))) };
+  return { seuil, ...h, partBalisee, nuitMoyenne: nuits.length ? Math.round(nuits.reduce((a, b) => a + b, 0) / nuits.length) : null, caractere, km: s('km'), dplus: s('dplus'), dmoins: s('dmoins'), heures: s('heures'), max: Math.max(...etapes.map(e => e.max)), min: Math.min(...etapes.map(e => e.min)), repeteKm: repete / 1000, estBoucle: distance(debut, fin) < 500, sol, difficulte, graves: [...etapes.flatMap((e, i) => e.alertes.filter(a => a.grave).map(a => ({ jour: i + 1, ...a }))), ...mal] };
 }
 const estOuvert = l => !/ferm|détruit|ruine/i.test(l.etat || '');
-export function nuitsPossibles(zone, mode) {
-  return zone.lieux.filter(l => estOuvert(l) && (mode === 'refuge' ? l.type === 'refuge' : mode === 'tente' ? l.type === 'camping' : ['refuge', 'cabane', 'camping'].includes(l.type)));
+export function nuitsPossibles(zone, mode, jours = 2) {
+  // Lodges, auberges et hôtels ne comptent que là où les refuges manquent (Himalaya, Andes...).
+  const refuges = zone.lieux.filter(l => l.type === 'refuge' && estOuvert(l)).length, gites = mode !== 'tente' && refuges < 2 * (jours - 1);
+  return zone.lieux.filter(l => estOuvert(l) && (l.type === 'gite' ? gites : mode === 'refuge' ? l.type === 'refuge' : mode === 'tente' ? l.type === 'camping' : ['refuge', 'cabane', 'camping'].includes(l.type)));
 }
 const paire = (a, b) => (a < b ? a + b : b + a);
 // Sans IA : enchaîne des nuits à bonne distance, à partir des distances à vol d'oiseau.
 export function enchainements(zone, c, combien = 3, connus = new Map(), exclus = []) {
-  const nuits = nuitsPossibles(zone, c.mode), acces = zone.lieux.filter(l => l.id[0] === 'A');
+  const nuits = nuitsPossibles(zone, c.mode, c.jours), acces = zone.lieux.filter(l => l.id[0] === 'A');
   if (!acces.length) throw new Error("Aucun village, gare ou parking trouvé dans la zone. Agrandis le rayon.");
-  if (c.jours > 1 && nuits.length < Math.min(2, c.jours - 1)) throw new Error(c.mode === 'tente' ? "Trop peu de campings dans la zone. Essaie le mode mixte ou agrandis le rayon." : "Trop peu d'hébergements dans la zone. Agrandis le rayon.");
+  if (nuits.length < c.jours - 1) throw new Error(`La carte ne connaît que ${nuits.length} ${c.mode === 'tente' ? 'camping' : 'hébergement'}${nuits.length > 1 ? 's' : ''} ici pour ${c.jours - 1} nuit${c.jours > 2 ? 's' : ''}. Essaie ${c.mode === 'mixte' ? 'moins de jours' : 'les nuits en mode mixte, moins de jours'} ou un autre secteur.`);
   const cible = Math.min(c.kmJour, c.kmJour * .6 + c.dplusJour / 100 * .4) * 1000 / 1.55, cout = (a, b) => connus.get(paire(a.id, b.id)) ?? Math.abs(distance(a.coord, b.coord) - cible) / cible;
   const seuil = seuilVallee(zone), bas = l => l.alt ? Math.min(1, Math.max(0, seuil - l.alt) / 800) : l.type === 'camping' ? 0 : .3; // départs hauts et nuits hautes d'abord
-  let faisceau = acces.map(a => ({ s: [a], k: bas(a) * .4 }));
+  let faisceau = acces.map(a => ({ s: [a], k: bas(a) * .4 + (a.sansRoute ? .3 : 0) }));
+  const largeur = c.jours > 8 ? 1500 : 3000, voisins = new Map();
+  const suivants = l => { if (!voisins.has(l)) voisins.set(l, nuits.flatMap(n => { const x = n === l ? 9 : cout(l, n); return x < .95 ? [{ n, x, k: x * x + (n.places || n.type === 'camping' ? 0 : .3) + (n.recoupe || n.type === 'camping' ? 0 : .15) + (n.type === 'gite' ? .1 : 0) + bas(n) * .8 + (n.alt > 3000 && n.alt - Math.max(2500, l.alt || 2500) > 550 ? 1.5 : 0) }] : []; })); return voisins.get(l); }; // capacité inconnue : hébergement douteux ; +1,5 : montée trop rapide pour s'acclimater
   for (let j = 1; j < c.jours; j++) {
-    const suite = [];
-    for (const f of faisceau) for (const n of nuits) {
-      if (f.s.includes(n)) continue;
-      const x = cout(f.s.at(-1), n); if (x < .95) suite.push({ s: [...f.s, n], k: f.k + x * x + (n.places || n.type === 'camping' ? 0 : .3) + (n.recoupe || n.type === 'camping' ? 0 : .15) + bas(n) * .8 }); // capacité inconnue : hébergement douteux
+    const suite = [], retour = (c.jours - j) * cible * 1.5; // une boucle doit garder le temps de rentrer
+    for (const f of faisceau) for (const { n, k } of suivants(f.s.at(-1))) {
+      if (f.s.includes(n) || (c.forme === 'boucle' && distance(n.coord, f.s[0].coord) > retour)) continue;
+      suite.push({ s: [...f.s, n], k: f.k + k });
     }
-    faisceau = suite.sort((a, b) => a.k - b.k).slice(0, 3000);
+    faisceau = suite.sort((a, b) => a.k - b.k).slice(0, largeur);
   }
   const finis = [];
   for (const f of faisceau) {
@@ -146,10 +156,11 @@ export function enchainements(zone, c, combien = 3, connus = new Map(), exclus =
 
 // Trace les meilleures suites une à une. Chaque vraie distance corrige l'estimation à vol d'oiseau,
 // et une suite est abandonnée dès qu'une étape ne respecte pas les critères.
-export async function chercherSansIA(zone, c, suivre, maxTraces = 24) {
-  const connus = new Map(), souples = new Map(), exclus = [], bons = [], moyens = [], cible = c.kmJour + c.dplusJour / 100, seuil = seuilVallee(zone); let n = 0, erreur;
+export async function chercherSansIA(zone, c, suivre, maxTraces = Math.max(24, c.jours * 4), pauseMs = 20000) {
+  const voulus = c.jours > 7 ? 1 : 3;
+  const connus = new Map(), souples = new Map(), exclus = [], bons = [], moyens = [], cible = c.kmJour + c.dplusJour / 100; let n = 0, sature = 0, erreur;
   const nommer = et => { const b = bilan(et, c, zone), v = et.length > 1 ? et.slice(0, -1).map(e => e.points.at(-1).nom).slice(0, 2).join(' et ') : et[0].points[1].nom; return { nom: `${b.estBoucle ? 'Boucle' : 'Traversée'} par ${v}`, accroche: '', atouts: [], limites: [], etapes: et, bilan: b }; };
-  for (let tour = 0; tour < 60 && n < maxTraces && bons.length < 6 && bons.filter(p => !p.bilan.descentes && p.bilan.partBalisee < .4).length < 3; tour++) {
+  for (let tour = 0; tour < 60 + c.jours * 4 && n < maxTraces && sature < 9 && bons.length < voulus * 2 && bons.filter(p => !p.bilan.descentes && p.bilan.partBalisee < .4).length < voulus; tour++) {
     const [suite] = enchainements(zone, c, 1, connus, exclus); if (!suite) break;
     const et = []; let rate = false;
     for (const ids of suite) {
@@ -158,10 +169,12 @@ export async function chercherSansIA(zone, c, suivre, maxTraces = 24) {
       try {
         const e = await tracerEtape(ids, zone, c), ecart = Math.abs(e.km + e.dplus / 100 - cible) / cible, graves = e.alertes.some(a => a.grave), redhibitoire = ecart > .6 || e.alertes.some(a => a.grave && a.code !== 'long' && a.code !== 'raide');
         if (!e.alertes.some(a => a.grave && a.code !== 'long' && a.code !== 'raide')) souples.set(cle, Math.min(.94, ecart / 2)); 
-        const h = hauteur([e], seuil), sauvage = h.descentes * .5 + (e.terrain.balise || 0) / 1000 / Math.max(1, e.km) * .3;
+        const h = hauteur([e], seuilVallee(zone)), sauvage = h.descentes * .5 + (e.terrain.balise || 0) / 1000 / Math.max(1, e.km) * .3;
         connus.set(cle, ecart + sauvage + (redhibitoire ? 1.5 : graves ? .4 : 0)); et.push({ ...e, titre: e.points.map(p => p.nom).join(' → ') });
-        if (redhibitoire) { rate = true; break; }
-      } catch (e) { if (/surchargé/.test(e.message)) { if (bons.length || moyens.length) return [...bons, ...moyens].slice(0, 3); throw e; } erreur = e; connus.set(cle, 9); rate = true; break; }
+        // L'altitude réelle vient d'être connue : si la nuit monte trop vite, on cherche plus bas tant qu'il reste des essais.
+        const z = e.points.at(-1).alt, avant = Math.max(2500, e.points[0].alt || 2500);
+        if (redhibitoire || (neuf && n < maxTraces * .7 && suite.at(-1) !== ids && z > 3000 && z - avant > 550)) { rate = true; break; }
+      } catch (e) { if (/surchargé/.test(e.message)) { if (bons.length || moyens.length) { sature = 9; rate = true; break; } if (++sature > (c.jours > 7 ? 5 : 2)) throw e; suivre('Serveur de calcul saturé, on patiente'); await new Promise(r => setTimeout(r, pauseMs)); rate = true; break; } erreur = e; connus.set(cle, 9); rate = true; break; }
     }
     if (rate) continue;
     const p = nommer(et); exclus.push(suite.slice(0, -1).map(s => s.at(-1)));
@@ -173,6 +186,7 @@ export async function chercherSansIA(zone, c, suivre, maxTraces = 24) {
     if (suite?.every(s => souples.has(paire(s[0], s.at(-1))))) { const et = []; for (const ids of suite) { const e = await tracerEtape(ids, zone, c); et.push({ ...e, titre: e.points.map(p => p.nom).join(' → ') }); } moyens.push(nommer(et)); }
   }
   if (!bons.length && !moyens.length) throw erreur ?? new Error("Aucun enchaînement ne respecte tes critères ici. Augmente les km ou la montée par jour, ou change de zone.");
-  const tri = l => l.sort((a, b) => b.bilan.caractere - a.bilan.caractere);
+  for (const p of [...bons, ...moyens]) p.bilan = bilan(p.etapes, c, zone); // même seuil de vallée pour tous
+  const risque = p => p.bilan.graves.some(a => a.code === 'altitude') ? 1 : 0, tri = l => l.sort((a, b) => risque(a) - risque(b) || b.bilan.caractere - a.bilan.caractere);
   return [...tri(bons), ...tri(moyens)].slice(0, 3);
 }

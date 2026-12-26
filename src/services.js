@@ -17,21 +17,26 @@ async function appeler(service, url, options = {}, delai = 70000) {
 
 export async function chercherLieu(nom) {
   const c = nom.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
-  if (c && Math.abs(c[1]) <= 90) return { nom: 'Point choisi sur la carte', coord: [Number(c[2]), Number(c[1])] };
+  if (c && Math.abs(c[1]) <= 90) {
+    const u = new URL('https://nominatim.openstreetmap.org/reverse'); let pays = null;
+    u.search = new URLSearchParams({ lat: c[1], lon: c[2], format: 'jsonv2', zoom: '5', 'accept-language': 'fr' });
+    try { pays = (await (await appeler('Nominatim', u, {}, 12000)).json()).address?.country_code || null; } catch { /* le pays sert seulement aux conseils de la fiche */ }
+    return { nom: 'Point choisi sur la carte', coord: [Number(c[2]), Number(c[1])], pays };
+  }
   const u = new URL('https://nominatim.openstreetmap.org/search');
-  u.search = new URLSearchParams({ q: nom, format: 'jsonv2', limit: '1', 'accept-language': 'fr' });
+  u.search = new URLSearchParams({ q: nom, format: 'jsonv2', limit: '1', addressdetails: '1', 'accept-language': 'fr' });
   const [l] = await (await appeler('Nominatim', u, {}, 20000)).json();
   if (!l) throw new ErreurService('Nominatim', `lieu « ${nom} » introuvable. Essaie un village ou un sommet connu.`);
-  return { nom: l.display_name, coord: [Number(l.lon), Number(l.lat)] };
+  return { nom: l.display_name, coord: [Number(l.lon), Number(l.lat)], pays: l.address?.country_code || null };
 }
 
 const pause = ms => new Promise(s => setTimeout(s, ms));
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 export function requeteOverpass(b) {
   const z = [b.sud, b.ouest, b.nord, b.est].map(v => v.toFixed(5)).join(',');
-  return `[out:json][timeout:60];
+  return `[out:json][timeout:80];
 way["highway"~"^(primary|secondary|tertiary|unclassified|residential|living_street)$"]["access"!~"^(private|no)$"]["motor_vehicle"!~"^(private|no|agricultural|forestry)$"](${z})->.routes;
-(nwr["tourism"~"^(alpine_hut|wilderness_hut|camp_site)$"](${z});
+(nwr["tourism"~"^(alpine_hut|wilderness_hut|camp_site)$"](${z});nwr["tourism"~"^(guest_house|hostel|hotel)$"]["name"](${z});nwr["shelter_type"~"^(basic_hut|lean_to)$"]["name"](${z});nwr["aeroway"="aerodrome"]["iata"]["name"](${z});
 node["natural"="saddle"]["name"](${z});node["mountain_pass"="yes"]["name"](${z});
 node(around.routes:150)["place"~"^(village|hamlet)$"]["name"](${z});nwr(around.routes:250)["amenity"="parking"]["name"]["access"!~"^(private|no|customers)$"](${z});node["railway"="station"]["name"](${z});node(around.routes:250)["highway"="trailhead"]["name"](${z}););
 out center tags;
@@ -41,6 +46,14 @@ out geom;
 out geom;
 relation["boundary"~"^(national_park|protected_area)$"]["name"](${z});
 out tags;`;
+}
+// Régions sans route (Himalaya, grands parcs) : on part alors d'un village, en le signalant.
+export const requeteVillages = b => `[out:json][timeout:40];node["place"~"^(town|village|hamlet)$"]["name"](${[b.sud, b.ouest, b.nord, b.est].map(v => v.toFixed(5)).join(',')});out tags center;`;
+// Nom local en alphabet latin, sinon version lisible suivie du nom d'origine (utile sur les panneaux).
+export function nomLisible(t) {
+  if (!t.name || !/\p{L}/u.test(t.name.replace(/\p{Script=Latin}/gu, ''))) return t.name || null;
+  const l = t['name:fr'] || t['name:en'] || t.int_name || t['name:ja-Latn'] || t['name:ja_rm'] || t['name:latin'];
+  return l && l !== t.name ? `${l} (${t.name})` : t.name;
 }
 const lien = v => (/^https?:\/\//i.test(v || '') ? v : null);
 export function lireOverpass(json) {
@@ -58,17 +71,19 @@ export function lireOverpass(json) {
     if (lon == null) continue;
     let type = null;
     if (t.tourism === 'alpine_hut') type = 'refuge';
-    else if (t.tourism === 'wilderness_hut') type = 'cabane';
+    else if (t.tourism === 'wilderness_hut' || /^(basic_hut|lean_to)$/.test(t.shelter_type || '')) type = 'cabane';
+    else if (/^(guest_house|hostel|hotel)$/.test(t.tourism || '')) type = 'gite';
     else if (t.tourism === 'camp_site') type = 'camping';
     else if (t.natural === 'saddle' || t.mountain_pass === 'yes') type = 'col';
     else if (t.railway === 'station') type = 'gare';
+    else if (t.aeroway) type = 'aéroport';
     else if (t.amenity === 'parking' || t.highway === 'trailhead') type = 'parking';
     else if (t.place) type = 'village';
     if (!type || (!t.name && type !== 'camping')) continue;
     const alt = parseFloat(t.ele);
-    lieux.push({ type, nom: t.name || 'Camping sans nom', coord: [lon, lat], alt: Number.isFinite(alt) ? Math.round(alt) : null,
+    lieux.push({ type, nom: nomLisible(t) || 'Camping sans nom', coord: [lon, lat], alt: Number.isFinite(alt) ? Math.round(alt) : null,
       places: parseInt(t.capacity || t.beds) || null, tel: t.phone || t['contact:phone'] || null, site: lien(t.website || t['contact:website']),
-      ouverture: t.opening_hours || null, source: `https://www.openstreetmap.org/${e.type}/${e.id}` });
+      ouverture: t.opening_hours || null, ...(type === 'aéroport' ? { sansRoute: true } : {}), source: `https://www.openstreetmap.org/${e.type}/${e.id}` });
   }
   return { lieux, equipes, glaciers, parcs: [...parcs].slice(0, 12) };
 }
@@ -81,21 +96,22 @@ export function lireRefugesInfo(json) {
   });
 }
 export const lirePassages = json => (json.features || []).filter(f => f.properties?.type?.id === 3).map(f => ({ nom: f.properties.nom, type: 'passage délicat', source: lien(f.properties.lien), ligne: [f.geometry.coordinates.slice(0, 2).map(Number)] }));
-const PREFIXE = { refuge: 'R', cabane: 'K', camping: 'T', col: 'C', gare: 'A', parking: 'A', village: 'A' };
-const PLAFOND = { R: 70, K: 40, T: 30, C: 130, A: 120 };
-export function fusionner(osm, ri, centre) {
+const PREFIXE = { refuge: 'R', cabane: 'K', camping: 'T', gite: 'G', col: 'C', gare: 'A', 'aéroport': 'A', parking: 'A', village: 'A' };
+const PLAFOND = { R: 70, K: 40, T: 30, G: 50, C: 130, A: 120 };
+export function fusionner(osm, ri, centre, large = 1) {
   const lieux = osm.map(l => ({ ...l }));
   for (const r of ri) {
     const m = lieux.find(l => (l.type === 'refuge' || l.type === 'cabane') && distance(l.coord, r.coord) < 200);
     if (m) { m.places ??= r.places; m.alt ??= r.alt; m.etat = r.etat; m.fiche = r.source; m.recoupe = true; } else lieux.push({ ...r, fiche: r.source });
   }
-  const vus = new Set(), n = {};
+  const vus = new Set(), n = {}, gites = [];
   return lieux.sort((a, b) => distance(a.coord, centre) - distance(b.coord, centre)).filter(l => {
     const cle = `${PREFIXE[l.type]}|${l.nom.toLowerCase()}|${l.coord.map(v => v.toFixed(2))}`;
     if (vus.has(cle)) return false;
     vus.add(cle);
+    if (l.type === 'gite') { if (gites.some(g => distance(g, l.coord) < 1200)) return false; gites.push(l.coord); } // un lodge par village suffit, pour couvrir toute la zone
     const p = PREFIXE[l.type]; n[p] = (n[p] || 0) + 1;
-    if (n[p] > PLAFOND[p]) return false;
+    if (n[p] > PLAFOND[p] * large) return false;
     l.id = p + n[p]; return true;
   });
 }
@@ -103,7 +119,7 @@ const zones = new Map();
 // Zones gardées 30 jours sur l'appareil, pour ménager les serveurs publics.
 async function memoZone(cle, valeur) {
   try {
-    const c = await caches.open('zones-v2'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
+    const c = await caches.open('zones-v3'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
     if (valeur) { await c.put(u, new Response(JSON.stringify({ le: Date.now(), valeur }))); return null; }
     const j = await (await c.match(u))?.json(); return j && Date.now() - j.le < 30 * 864e5 ? j.valeur : null;
   } catch { return null; }
@@ -111,13 +127,13 @@ async function memoZone(cle, valeur) {
 export function chargerZone(coord, rayonKm) {
   const cle = [...coord.map(v => v.toFixed(3)), rayonKm].join();
   if (!zones.has(cle)) {
-    const p = memoZone(cle).then(z => z || lireZone(coord, rayonKm).then(z => { if (!z.avertissements.length) memoZone(cle, z); return z; }));
-    zones.set(cle, p); p.then(z => z.avertissements.length && zones.delete(cle), () => zones.delete(cle));
+    const p = memoZone(cle).then(z => z || lireZone(coord, rayonKm).then(z => { if (!z.incomplet) memoZone(cle, z); return z; }));
+    zones.set(cle, p); p.then(z => z.incomplet && zones.delete(cle), () => zones.delete(cle));
   }
   return zones.get(cle);
 }
 async function lireZone(coord, rayonKm) {
-  const b = boite(coord, rayonKm), avertissements = [];
+  const b = boite(coord, rayonKm), avertissements = []; let incomplet = false;
   const corps = new URLSearchParams({ data: requeteOverpass(b) });
   let osm, erreur;
   for (const [i, attente] of [0, 0, 4000, 4000, 9000, 9000, 15000, 15000].entries()) {
@@ -130,12 +146,17 @@ async function lireZone(coord, rayonKm) {
     } catch (e) { erreur = e; }
   }
   if (!osm) throw /50\d|429|temps|demandes|injoignable|busy|timed out/.test(erreur.message) ? new ErreurService('OpenStreetMap', 'les serveurs publics de données sont saturés. Réessaie dans quelques minutes, ou réduis le rayon.') : erreur;
+  if (osm.lieux.filter(l => PREFIXE[l.type] === 'A').length < 2) for (const u of [...OVERPASS, ...OVERPASS]) try {
+    const v = lireOverpass(await (await appeler('Overpass (OpenStreetMap)', u, { method: 'POST', body: new URLSearchParams({ data: requeteVillages(b) }) })).json()).lieux;
+    if (v.length) { osm.lieux.push(...v.map(l => ({ ...l, sansRoute: true }))); avertissements.push("Presque aucun accès par la route ici d'après la carte : certains départs sont des villages à rejoindre à pied, en avion ou par la piste."); }
+    break;
+  } catch { await pause(3000); }
   let ri = [], delicats = [];
   try {
     const u = `https://www.refuges.info/api/bbox?bbox=${[b.ouest, b.sud, b.est, b.nord].map(v => v.toFixed(5))}&type_points=refuge,gite,cabane,pt_passage&nb_points=all&format=geojson&detail=complet&format_texte=texte`;
     const j = await (await appeler('refuges.info', u, {}, 30000)).json(); ri = lireRefugesInfo(j); delicats = lirePassages(j);
-  } catch (e) { avertissements.push(`${e.message}. Les refuges viennent d'OpenStreetMap seulement.`); }
-  return { ...osm, equipes: [...osm.equipes, ...delicats], lieux: fusionner(osm.lieux, ri, coord), avertissements, lu: Date.now(), centre: coord, rayonKm };
+  } catch (e) { incomplet = true; avertissements.push(`${e.message}. Les refuges viennent d'OpenStreetMap seulement.`); }
+  return { ...osm, equipes: [...osm.equipes, ...delicats], lieux: fusionner(osm.lieux, ri, coord, rayonKm > 25 ? 2 : 1), avertissements, incomplet, lu: Date.now(), centre: coord, rayonKm };
 }
 
 // BRouter : calcul d'itinéraire libre, sur les sentiers OpenStreetMap. Une seule demande à la fois.

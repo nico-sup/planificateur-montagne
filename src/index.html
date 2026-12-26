@@ -30,9 +30,9 @@
       <form id="form-chat"><label class="cache" for="message">Ton message</label><textarea id="message" rows="2" placeholder="4 jours en refuge, sauvage, départ de Clermont"></textarea><button type="submit" class="second" data-attend>Envoyer</button></form>
     </div>
     <form id="criteres" novalidate>
-      <div class="champ"><label for="zone">Où ?</label><input id="zone" name="zone" autocomplete="off" enterkeyhint="search" placeholder="Village, col ou sommet"><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
+      <div class="champ"><label for="zone">Où ?</label><input id="zone" name="zone" autocomplete="off" enterkeyhint="search" placeholder="Village ou sommet, partout"><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
       <div class="duo">
-        <div class="champ"><label for="jours">Jours</label><div class="pas"><button type="button" data-pas="-1" aria-label="Un jour de moins">−</button><input id="jours" name="jours" type="number" inputmode="numeric" min="1" max="10"><button type="button" data-pas="1" aria-label="Un jour de plus">+</button></div></div>
+        <div class="champ"><label for="jours">Jours</label><div class="pas"><button type="button" data-pas="-1" aria-label="Un jour de moins">−</button><input id="jours" name="jours" type="number" inputmode="numeric" min="1" max="21"><button type="button" data-pas="1" aria-label="Un jour de plus">+</button></div></div>
         <div class="champ"><label for="personnes">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
       </div>
       <fieldset class="champ"><legend>Nuits</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label><input type="radio" name="mode" value="tente"><span>Camping</span></label><label><input type="radio" name="mode" value="mixte"><span>Mixte</span></label></div></fieldset>
@@ -50,7 +50,7 @@
         <label>Rythme<select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option></select></label>
         <label>Difficulté maximale<select name="sac"><option value="1">T1, facile</option><option value="2">T2, montagne</option><option value="3">T3, exigeant</option><option value="4">T4, alpin</option><option value="5">T5, alpin difficile</option></select></label>
         <label>Date de départ<input name="date" type="date"></label>
-        <label>Rayon (km)<input name="rayonKm" type="number" inputmode="numeric" min="5" max="25"></label>
+        <label>Rayon (km)<input name="rayonKm" type="number" inputmode="numeric" min="5" max="45" placeholder="Auto"></label>
         <label class="large">Ville de départ<input name="depart" autocomplete="off"></label>
         <label class="large">Autres envies<textarea name="notes" rows="2" placeholder="Lacs, cols à plus de 3 000 m, petits refuges"></textarea></label>
       </div></details>
@@ -64,7 +64,7 @@
     <ol class="etapes-attente" id="etapes-attente"><li>Lire la carte et les refuges</li><li>Calculer sur les vrais sentiers</li><li>Garder les lignes les plus hautes</li></ol>
     <div class="jauge" aria-hidden="true"><i id="jauge"></i></div>
     <p id="etat" role="status" aria-live="polite"></p>
-    <p class="note">Compte 2 à 5 minutes : les serveurs de calcul sont publics et gratuits. Garde la page ouverte.</p>
+    <p class="note"><span id="duree">Compte 2 à 5 minutes</span> : les serveurs de calcul sont publics et gratuits. Garde la page ouverte.</p>
     <button type="button" class="second" id="annuler">Annuler</button>
   </section>
 

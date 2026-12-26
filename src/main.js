@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import { chargerZone, chercherLieu } from './services.js';
-import { chercherSansIA, DEFAUT, nettoyer } from './planner.js';
+import { chercherSansIA, DEFAUT, nettoyer, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
 import { couleur, gpx, kml, nomFichier, reperes, telecharger } from './export.js';
 import { ficheBase, total } from './fiche.js';
@@ -74,13 +74,13 @@ async function chercher() {
   if (!c.zone) { form.elements.zone.focus(); return erreur(new Error('Choisis d’abord un secteur : un nom, ou un point sur la carte.')); }
   const moi = ++etat.course, garde = () => { if (moi !== etat.course) throw new Annule(); };
   try {
-    montrer('attente'); progres(0, 'Recherche du lieu', 4); const lieu = await chercherLieu(c.zone); garde();
+    montrer('attente'); $('duree').textContent = c.jours > 10 ? 'Séjour long : compte 10 à 20 minutes' : c.jours > 5 ? 'Compte 5 à 10 minutes' : 'Compte 2 à 5 minutes'; progres(0, 'Recherche du lieu', 4); const lieu = await chercherLieu(c.zone); garde();
     carte.setView([lieu.coord[1], lieu.coord[0]], 11);
-    progres(0, 'Lecture des refuges, cols et accès par la route', 10); const zone = await chargerZone(lieu.coord, c.rayonKm); garde(); etat.zone = zone;
-    const suivre = t => { garde(); const n = +(t.match(/(\d+) étape/)?.[1] || 0); progres(1, t, n ? 18 + n * 2.7 : 18); };
+    progres(0, 'Lecture des refuges, cols et accès par la route', 10); const zone = await chargerZone(lieu.coord, rayon(c)); garde(); etat.zone = zone;
+    const suivre = t => { garde(); const n = +(t.match(/(\d+) étape/)?.[1] || 0); progres(1, t, n ? 18 + n * 65 / Math.max(24, c.jours * 4) : 18); };
     suivre('Préparation des étapes');
     const props = await (pret() ? concevoir : chercherSansIA)(zone, c, suivre); garde();
-    etat.propositions = props; etat.courant = null; montrerChoix();
+    for (const p of props) p.pays = lieu.pays; etat.propositions = props; etat.courant = null; montrerChoix();
   } catch (e) { if (!(e instanceof Annule) && moi === etat.course) { montrer('form'); erreur(e); } } finally { majCout(); }
 }
 $('annuler').addEventListener('click', () => { etat.course++; montrer('form'); });

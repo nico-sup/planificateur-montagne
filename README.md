@@ -25,6 +25,13 @@ La clé IGN ne sert qu'à la carte SCAN 25. Le Plan IGN est libre.
 
 Ce sont des serveurs publics partagés : usage personnel et modéré. Pour beaucoup d'utilisateurs, héberge ton propre BRouter.
 
+## Partout dans le monde, de 1 à 21 jours
+Le rayon s'adapte à la durée (14 km pour 4 jours, 45 km pour 21). Les sentiers viennent d'OpenStreetMap : la qualité dépend donc de ce qui y est cartographié.
+- Là où les refuges manquent, les lodges et auberges sont utilisés, un par village.
+- Sans route à proximité (Himalaya, grands parcs), le départ se fait d'un village, avec un avertissement.
+- Au-dessus de 3 000 m, une nuit plus haute de plus de 550 m que la précédente est signalée.
+- Le numéro de secours s'affiche seulement pour les pays où il est sûr. Hors d'Europe, les prix sont à remplir.
+
 ## Fiabilité
 - Départs : seulement près d'une route ouverte dans OpenStreetMap.
 - Refuges : recoupés entre OpenStreetMap et refuges.info, sinon marqués « à confirmer ».

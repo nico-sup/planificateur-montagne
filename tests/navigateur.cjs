@@ -35,7 +35,7 @@ function ia(req) {
   // 1. iPhone, sans clé
   let p = await ouvrir(devices['iPhone 14']); assert.equal(await large(p), 0); await p.screenshot({ path: out + '/1-accueil.png' });
   await p.click('#chercher'); await p.waitForSelector('#erreur:not([hidden])');
-  await p.fill('[name=zone]', 'Valgrisenche'); await p.fill('[name=jours]', '3'); await p.check('[name=forme][value=traversee]', { force: true }); await p.click('#chercher');
+  await p.fill('[name=zone]', 'Valgrisenche'); assert.equal(await p.getAttribute('[name=jours]', 'max'), '21'); await p.fill('[name=jours]', '3'); await p.check('[name=forme][value=traversee]', { force: true }); await p.click('#chercher');
   await p.waitForSelector('.proposition', { timeout: 30000 }); await p.screenshot({ path: out + '/2-choix.png' });
   assert.ok(await large(p) <= 0, 'débordement choix'); await p.click('.proposition .principal'); await p.waitForSelector('#vue-fiche:not([hidden])');
   for (let i = 0; i < 5; i++) { await p.click(`#o${i}`); await p.waitForTimeout(150); assert.ok(await large(p) <= 0, 'débordement onglet ' + i); await p.screenshot({ path: `${out}/3-fiche-${i}.png` }); }
