@@ -10,7 +10,7 @@ const fiche = { resume: 'Résumé rédigé par l’IA.', etapes: Array(4).fill({
 const demandes = [];
 function ia(req) {
   demandes.push(req); let c, stop = 'end_turn';
-  if (req.output_config.format && req.system.includes('critères en posant')) c = [{ type: 'text', text: JSON.stringify({ message: 'Compris. Tu peux lancer la recherche.', complet: true, criteres: { zone: 'Valgrisenche', jours: 4, personnes: 6, mode: 'refuge', forme: 'traversee', budget: 500, date: null, depart: null, kmJour: 18, dplusJour: 1400, rythme: 5.5, sac: 3, eviterCables: true, eviterGlacier: null, rayonKm: 18, notes: null } }) }];
+  if (req.output_config.format && req.system.includes('critères en posant')) c = [{ type: 'text', text: JSON.stringify({ message: 'Compris. Tu peux lancer la recherche.', complet: true, criteres: { zone: 'Valgrisenche', jours: 4, personnes: 6, mode: 'refuge', forme: 'traversee', budget: 500, date: null, depart: null, kmJour: 18, dplusJour: 1400, rythme: 5.5, sac: 3, eviterCables: false, eviterFerrata: true, eviterGlacier: null, rayonKm: 18, notes: null } }) }];
   else if (req.output_config.format) c = [{ type: 'text', text: JSON.stringify(fiche) }];
   else if (req.tools?.[0].name === 'web_search') c = [{ type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'x' } }, { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1', content: [{ type: 'web_search_result', url: 'https://exemple.fr/prix', title: 'Prix', encrypted_content: 'x', page_age: null }] }, { type: 'text', text: 'Bezzi 63 € 2026' }];
   else { stop = 'tool_use'; const id = n => req.messages[0].content.match(new RegExp(`^(\\S+)\\t\\S+\\t${n}\\t`, 'm'))[1]; const s = [['Bonne', 'Rifugio Bezzi'], ['Rifugio Bezzi', 'Col Rosset', 'Rifugio Savoia'], ['Rifugio Savoia', 'Rifugio Vittorio Emanuele'], ['Rifugio Vittorio Emanuele', 'Pravieux']].map(x => x.map(id));
@@ -21,7 +21,7 @@ function ia(req) {
 }
 (async () => {
   const serveur = http.createServer((q, r) => { const f = path.join(racine, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0);
-  const url = `http://localhost:${serveur.address().port}/`, nav = await chromium.launch(), erreurs = [];
+  const url = `http://localhost:${serveur.address().port}/`, nav = await chromium.launch(), erreurs = global.erreurs = [];
   async function ouvrir(opts) {
     const ctx = await nav.newContext({ ...opts, acceptDownloads: true }), p = await ctx.newPage();
     p.on('pageerror', e => erreurs.push(e.message)); p.on('console', m => /Content Security|Refused/.test(m.text()) && erreurs.push(m.text()));
@@ -35,21 +35,25 @@ function ia(req) {
   // 1. iPhone, sans clé
   let p = await ouvrir(devices['iPhone 14']); assert.equal(await large(p), 0); await p.screenshot({ path: out + '/1-accueil.png' });
   await p.click('#chercher'); await p.waitForSelector('#erreur:not([hidden])');
-  await p.fill('[name=zone]', 'Valgrisenche'); await p.fill('[name=jours]', '3'); await p.selectOption('[name=forme]', 'traversee'); await p.click('#chercher');
+  await p.fill('[name=zone]', 'Valgrisenche'); await p.fill('[name=jours]', '3'); await p.check('[name=forme][value=traversee]', { force: true }); await p.click('#chercher');
   await p.waitForSelector('.proposition', { timeout: 30000 }); await p.screenshot({ path: out + '/2-choix.png' });
-  await p.click('.proposition .principal'); await p.waitForSelector('#fiche:not([hidden])'); assert.ok(await large(p) <= 0, 'débordement'); await p.locator('#fiche').screenshot({ path: out + '/3-fiche-mobile.png' });
+  assert.ok(await large(p) <= 0, 'débordement choix'); await p.click('.proposition .principal'); await p.waitForSelector('#vue-fiche:not([hidden])');
+  for (let i = 0; i < 5; i++) { await p.click(`#o${i}`); await p.waitForTimeout(150); assert.ok(await large(p) <= 0, 'débordement onglet ' + i); await p.screenshot({ path: `${out}/3-fiche-${i}.png` }); }
+  await p.click('#o1'); { const [j] = await Promise.all([p.waitForEvent('download'), p.locator('.jour button', { hasText: 'GPX du J2' }).click()]); assert.match(j.suggestedFilename(), /_j2\.gpx$/); await j.saveAs(out + '/j2.gpx'); assert.equal(fs.readFileSync(out + '/j2.gpx', 'utf8').match(/<trk>/g).length, 1); }
+  await p.goBack(); await p.waitForSelector('#vue-choix:not([hidden])'); await p.goForward(); await p.waitForSelector('#vue-fiche:not([hidden])');
   let [d] = await Promise.all([p.waitForEvent('download'), p.click('#dl-kml')]); assert.match(d.suggestedFilename(), /\.kml$/); await d.saveAs(out + '/sans-ia.kml');
-  await p.reload(); await p.click('#reprendre'); await p.waitForSelector('#fiche:not([hidden])');
+  await p.reload(); await p.click('#reprendre'); await p.waitForSelector('#vue-fiche:not([hidden])'); await p.click('#retour'); await p.locator('#carte').click({ position: { x: 100, y: 150 } }); assert.match(await p.inputValue('[name=zone]'), /^\d+\.\d{4}, \d+\.\d{4}$/);
+  assert.equal(await p.isChecked('[name=eviterCables][value=true]'), true); await p.check('[name=eviterFerrata][value=false]', { force: true }); assert.equal(await p.isChecked('[name=eviterCables][value=true]'), true);
   // 2. Ordinateur, avec IA
   p = await ouvrir({ viewport: { width: 1360, height: 850 } }); await p.click('#ouvrir-reglages'); await p.fill('#cle', 'sk-ant-test'); await p.screenshot({ path: out + '/4-reglages.png' }); await p.click('#form-reglages .principal');
-  await p.fill('#message', '4 jours en refuge, traversée'); await p.click('#form-chat button'); await p.waitForFunction(() => document.querySelectorAll('.bulle').length === 3);
-  assert.equal(await p.inputValue('[name=zone]'), 'Valgrisenche'); assert.equal(await p.inputValue('[name=rythme]'), '5.5');
-  await p.click('#chercher'); await p.waitForSelector('.proposition', { timeout: 30000 }); await p.click('.proposition .principal'); await p.waitForFunction(() => /rédigé par/.test(document.querySelector('#fiche').textContent)); await p.waitForSelector('#etat[hidden]', { state: 'attached' });
+  await p.screenshot({ path: out + '/4-bureau-form.png' }); await p.fill('#message', '4 jours en refuge, traversée'); await p.click('#form-chat button'); await p.waitForFunction(() => document.querySelectorAll('.bulle').length === 3);
+  assert.equal(await p.inputValue('[name=zone]'), 'Valgrisenche'); assert.equal(await p.inputValue('[name=rythme]'), '5.5'); assert.ok(await p.isChecked('[name=eviterCables][value=false]')); assert.ok(await p.isChecked('[name=eviterFerrata][value=true]'));
+  await p.click('#chercher'); await p.waitForSelector('.proposition', { timeout: 30000 }); await p.click('.proposition .principal'); await p.waitForFunction(() => /rédigé par/.test(document.querySelector('#vue-fiche').textContent));
   await p.screenshot({ path: out + '/5-bureau.png' });
   assert.equal(await p.evaluate(() => window.PIRATE), undefined); assert.equal(await p.locator('a[href*="invente.fr"]').count(), 0); assert.ok(await p.locator('a[href="https://exemple.fr/prix"]').count());
-  await p.locator('.profil').hover(); assert.match(await p.textContent('#lecture'), /J\d, km/);
+  await p.locator('#pan0 .profil').hover(); assert.match(await p.textContent('#lecture'), /J\d, km/);
   [d] = await Promise.all([p.waitForEvent('download'), p.click('#dl-kml')]); await d.saveAs(out + '/avec-ia.kml'); [d] = await Promise.all([p.waitForEvent('download'), p.click('#dl-gpx')]); await d.saveAs(out + '/avec-ia.gpx');
   assert.equal(await p.evaluate(() => localStorage.getItem('pm-cle')), null, 'clé gardée sans accord');
   assert.ok(demandes.every(r => r.thinking.type === 'adaptive' && r.fallbacks === 'default')); assert.deepEqual(erreurs, []);
   console.log('Navigateur : tout passe,', demandes.length, 'appels IA simulés'); await nav.close(); serveur.close();
-})().catch(e => { console.error('ÉCHEC', e); process.exit(1); });
+})().catch(e => { console.error('ÉCHEC', e.message.split('\n')[0], (e.stack||'').match(/navigateur.cjs:\d+:\d+/)?.[0], global.erreurs); process.exit(1); });

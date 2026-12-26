@@ -1,6 +1,7 @@
 // Fiche de base, sans IA. L'IA complète ensuite ces mêmes champs.
 export function ficheBase(t, c) {
   const nuits = t.etapes.length - 1, tente = c.mode !== 'refuge', refuge = c.mode !== 'tente';
+  const ferrata = t.etapes.some(e => e.alertes.some(a => a.code === 'ferrata')), cables = t.etapes.some(e => e.alertes.some(a => a.code === 'cables'));
   const haut = t.bilan.max > 2500, cat = (nom, objets) => ({ nom, objets });
   return {
     resume: `${t.etapes.length} jour${t.etapes.length > 1 ? 's' : ''} ${t.bilan.estBoucle ? 'en boucle' : 'en traversée'}, entre ${t.bilan.min} et ${t.bilan.max} m.`,
@@ -10,6 +11,7 @@ export function ficheBase(t, c) {
       cat('Dans le sac', ['Eau : 2 L par personne', 'Encas et repas de midi', 'Lampe frontale', 'Pharmacie, couverture de survie, sifflet', 'Batterie externe', "Pièce d'identité, carte d'assurance maladie", 'Espèces']),
       ...(refuge ? [cat('Refuge', ['Drap de sac', "Bouchons d'oreilles", 'Vêtements de rechange légers'])] : []),
       ...(tente ? [cat('Tente', ['Tente légère', `Sac de couchage (confort ${haut ? '-5' : '0'} °C)`, 'Matelas isolant', 'Réchaud, gaz, popote', "Filtre à eau", 'Sacs pour rapporter les déchets'])] : []),
+      ...(ferrata || cables ? [cat('Passages équipés', [...(ferrata ? ['Baudrier et longe de via ferrata'] : []), 'Casque', 'Gants'])] : []),
       cat('Orientation', ['Trace GPX dans le téléphone et la montre', 'Carte téléchargée hors ligne', 'Carte papier']),
     ],
     budget: [

@@ -22,11 +22,15 @@ export function kml(t) {
   const vol = choix.map((c, i) => `<gx:FlyTo><gx:duration>${i ? 2 : 4}</gx:duration><gx:flyToMode>smooth</gx:flyToMode><LookAt><longitude>${f6(c[0])}</longitude><latitude>${f6(c[1])}</latitude><altitude>0</altitude><heading>${cap(c, choix[Math.min(i + 3, n - 1)]).toFixed(1)}</heading><tilt>62</tilt><range>2600</range><altitudeMode>clampToGround</altitudeMode></LookAt></gx:FlyTo>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><name>${xml(t.nom)}</name><description>Trace : contributeurs OpenStreetMap (ODbL), calcul BRouter. À vérifier avant de partir.</description>${styles}\n<Folder><name>Étapes</name>\n${lignes}\n</Folder>\n<Folder><name>Points</name>\n${pts}\n</Folder>\n<gx:Tour><name>Survol</name><gx:Playlist>${vol}</gx:Playlist></gx:Tour></Document></kml>`;
 }
-export function gpx(t) {
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Planificateur montagne" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${xml(t.nom)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/</license></copyright></metadata>\n${reperes(t).map(({ p, role }) => `<wpt lat="${f6(p.coord[1])}" lon="${f6(p.coord[0])}"><name>${xml(`${role} : ${p.nom}`)}</name></wpt>`).join('\n')}\n${t.etapes.map((e, i) => `<trk><name>${xml(`J${i + 1} ${e.titre}`)}</name><trkseg>${e.coords.map(c => `<trkpt lat="${f6(c[1])}" lon="${f6(c[0])}"><ele>${Math.round(c[2])}</ele></trkpt>`).join('')}</trkseg></trk>`).join('\n')}\n</gpx>`;
+export function gpx(t, jour = null) {
+  if (jour != null) { const e = t.etapes[jour]; t = { nom: `${t.nom}, J${jour + 1}`, etapes: [e], bilan: { estBoucle: false } }; }
+  const n = jour ?? 0;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Planificateur montagne" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${xml(t.nom)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/</license></copyright></metadata>\n${reperes(t).map(({ p, role }) => `<wpt lat="${f6(p.coord[1])}" lon="${f6(p.coord[0])}"><name>${xml(`${role} : ${p.nom}`)}</name></wpt>`).join('\n')}\n${t.etapes.map((e, i) => `<trk><name>${xml(`J${i + 1 + n} ${e.titre}`)}</name><trkseg>${e.coords.map(c => `<trkpt lat="${f6(c[1])}" lon="${f6(c[0])}"><ele>${Math.round(c[2])}</ele></trkpt>`).join('')}</trkseg></trk>`).join('\n')}\n</gpx>`;
 }
 export const nomFichier = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'itineraire';
-export function telecharger(nom, contenu, type) {
+export async function telecharger(nom, contenu, type) {
+  // App ouverte depuis l'écran d'accueil de l'iPhone : le partage remplace le téléchargement.
+  if (navigator.standalone) { const f = new File([contenu], nom, { type }); if (navigator.canShare?.({ files: [f] })) try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; } }
   const u = URL.createObjectURL(new Blob([contenu], { type })), a = document.createElement('a');
   a.href = u; a.download = nom; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
