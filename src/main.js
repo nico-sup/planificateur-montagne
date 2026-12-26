@@ -16,6 +16,8 @@ import { colsFranchis, refugesAutour, situerSpots, spotsSurTrace } from './spots
 import { accrocher, noterSecteur, TRIS_REFUGES } from './refuges.js';
 import { carteRefuge, COMMENT, virgule } from './refuge-vue.js';
 import { garder, lire as lireSejour, lister, oublier } from './stock.js';
+import { couleurBarre, ouvrirUnivers, vetir } from './univers-vue.js';
+import { installer, majInstaller } from './installer.js';
 import { $, dire, ecrire, el, jourFr, km, lireStock, nb, pc, picto } from './ui.js';
 import L from 'leaflet';
 
@@ -56,7 +58,7 @@ const IDEES = { ete: ['Valgrisenche', 'Maljasset', 'Ceillac', 'Bonneval-sur-Arc'
 const activite = () => form.elements.activite?.value, niveaux = () => NIVEAUX[activite()] || NIVEAUX[saison()];
 const saison = () => (form.elements.saison.value === 'hiver' ? 'hiver' : 'ete');
 function habiller() {
-  const s = saison(); document.body.dataset.saison = s; document.querySelector('meta[name=theme-color]').content = s === 'hiver' ? '#14307f' : '#ff7a4d';
+  const s = saison(); document.body.dataset.saison = s; couleurBarre();
   if (ACTIVITES[activite()]?.saison !== s) $('activites').replaceChildren(...Object.entries(ACTIVITES).filter(([, a]) => a.saison === s).map(([k, a], i) => el('label', {}, el('input', { type: 'radio', name: 'activite', value: k, checked: !i }), el('span', {}, a.nom))));
   $('limite').textContent = LIMITES[activite()] || ''; $('limite').hidden = !LIMITES[activite()];
   $('niveaux').replaceChildren(...niveaux().map(([n, a, b, d], i) => el('label', {}, el('input', { type: 'radio', name: 'niveau', value: i }), el('span', {}, n, el('small', {}, `${a} à ${b} km, ${nb(d)} m`)))));
@@ -278,6 +280,9 @@ function appliquer() {
 for (const id of ['ouvrir-reglages', 'ajouter-cle']) $(id).addEventListener('click', () => $('reglages').showModal());
 $('form-reglages').addEventListener('submit', () => { const cle = $('cle').value.trim() || null, g = $('garder').checked; ecrire(sessionStorage, 'pm-cle', cle); ecrire(localStorage, 'pm-cle', g ? cle : null); ecrire(localStorage, 'pm-modele', $('modele').value); ecrire(localStorage, 'pm-ign', $('cle-ign').value.trim() || null); appliquer(); if (etat.vue === 'choix') montrerChoix(false); });
 $('effacer').addEventListener('click', () => { for (const s of [sessionStorage, localStorage]) for (const k of ['pm-cle', 'pm-ign']) ecrire(s, k, null); appliquer(); $('reglages').close(); });
+
+$('ouvrir-univers').prepend(picto('univers', 20)); $('mettre-accueil').prepend(picto('ajouter', 20)); $('reglages-univers').addEventListener('click', () => { $('reglages').close(); ouvrirUnivers(); }); $('ouvrir-univers').addEventListener('click', ouvrirUnivers); vetir(); majInstaller();
+for (const id of ['mettre-accueil', 'reglages-accueil']) $(id).addEventListener('click', () => { $('reglages').close(); installer(); });
 
 // ---- Démarrage : on reprend exactement où on en était ----
 async function demarrer() {

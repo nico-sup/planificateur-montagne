@@ -1,0 +1,83 @@
+/* Univers : quatre ambiances, chacune en clair et en sombre. À l'impression, tout redevient clair. */
+@media screen{
+html[data-mode=sombre]{color-scheme:dark}
+[data-univers=classique][data-mode=sombre]{--encre:#eef1ff;--doux:#aeb7dc;--fond:#0c1126;--papier:#171e3c;--trait:#2c3664;--bord:#7682b8;--p:#9aabff;--p2:#c0caff;--sur-p:#0b1030;--accent-p:#0b1030;--teinte:#26305f;--a:#ff7d5f;--sur-a:#2b0d05;--soleil:#ffc93f;--sur-soleil:#2b2000;--inv:#33407d;--sur-inv:#fff;
+--rouge:#ffb9c0;--fond-rouge:#4a1520;--jaune:#403309;--sur-jaune:#ffe093;--vert:#113d29;--sur-vert:#a2ebc2;--fond-carte:#141a33;--ciel1:#1b1147;--ciel2:#c2456f;--astre:#ffe9b0;--m1:#8a4290;--m2:#55307f;--m3:#2e2267;--m4:#0c1126;--sur-ciel:#fff;--filtre:brightness(.74) contrast(1.08) saturate(.9)}
+[data-univers=classique][data-mode=sombre] body[data-saison=hiver]{--p:#82c7ff;--p2:#b4deff;--sur-p:#04182b;--accent-p:#04182b;--teinte:#173a60;--fond:#0a1524;--papier:#13253d;--trait:#254666;--bord:#6d92b8;--inv:#23527f;--a:#ff74b5;--ciel1:#050d24;--ciel2:#2f659f;--astre:#fff;--m1:#5b8fc6;--m2:#3a68a0;--m3:#1e4173;--m4:#0a1524}
+
+/* Sorciers : lettre cachetée le jour, grande salle la nuit */
+[data-univers=sorciers]{--encre:#2b1a12;--doux:#6a523c;--fond:#f3e9d2;--papier:#fdf7e8;--trait:#e0cfa8;--bord:#94794a;--p:#7a1226;--p2:#650d1e;--sur-p:#fff6e0;--accent-p:#f4cf6b;--teinte:#f0dcc0;--a:#b8860b;--sur-a:#241603;--soleil:#e8b93a;--sur-soleil:#2b1a12;--inv:#3a2114;--sur-inv:#fdf1d8;
+--rouge:#93192b;--fond-rouge:#fbe0dc;--jaune:#fbe8b4;--sur-jaune:#573f00;--vert:#dcebd0;--sur-vert:#24501f;--fond-carte:#e9dcbb;--mur:#1a1238;--ciel1:#0e1030;--ciel2:#8d52a3;--astre:#fff3c9;--m1:#6d4790;--m2:#432c6c;--m3:#291d4f;--m4:#15112f;--sur-ciel:#fff3d6;
+--affiche:"Almendra","Mona Sans Variable",serif;--r:12px;--rc:14px;--cadre:inset 0 0 0 1px #cfae62,inset 0 0 0 4px var(--papier),inset 0 0 0 5px var(--trait);--filtre:sepia(.5) saturate(1.05) contrast(1.02)}
+[data-univers=sorciers][data-mode=sombre]{--encre:#f6edd8;--doux:#c0b1d0;--fond:#12101f;--papier:#1e1a32;--trait:#3a3259;--bord:#8f81b8;--p:#ebbf49;--p2:#f7da8b;--sur-p:#241603;--accent-p:#241603;--teinte:#3d2f20;--a:#d9475a;--sur-a:#1d0206;--soleil:#f2c84b;--sur-soleil:#2b1a02;--inv:#5b1626;--sur-inv:#fff1d2;
+--rouge:#ffb9bd;--fond-rouge:#4c1420;--jaune:#43340c;--sur-jaune:#ffe08d;--vert:#1c3d26;--sur-vert:#b0e8b4;--fond-carte:#1a1730;--mur:#0c091c;--ciel1:#07061a;--ciel2:#5b3592;--m1:#4f3478;--m2:#33225a;--m3:#1f173d;--m4:#12101f;--cadre:inset 0 0 0 1px #8c6d2b,inset 0 0 0 4px var(--papier),inset 0 0 0 5px var(--trait);--filtre:sepia(.3) hue-rotate(205deg) saturate(.85) brightness(.68) contrast(1.12)}
+[data-univers=sorciers] body[data-saison=hiver]{--m1:#c3c0ea;--m2:#8c88c6;--m3:#4d498c}
+
+/* Grande quête : carte au trésor et collines le jour, braises la nuit */
+[data-univers=quete]{--encre:#1f2a18;--doux:#525d3c;--fond:#eef0dc;--papier:#fcfbef;--trait:#d5d9b8;--bord:#7c875a;--p:#2f5d2a;--p2:#234a1f;--sur-p:#fcfbef;--accent-p:#f3d27a;--teinte:#dde6c0;--a:#a85a16;--sur-a:#fff;--soleil:#e0a92e;--sur-soleil:#2a1c05;--inv:#2d3a22;--sur-inv:#fbf6e0;
+--rouge:#96251a;--fond-rouge:#fbe2da;--jaune:#f8e6b0;--sur-jaune:#564000;--vert:#d6ecc9;--sur-vert:#1f4f1c;--fond-carte:#e3e0c0;--ciel1:#f0bf63;--ciel2:#fbedc4;--astre:#fff8df;--m1:#bcc083;--m2:#8c9f5a;--m3:#56783a;--m4:#2c4a22;--sur-ciel:#2c2109;
+--affiche:"Fondamento","Mona Sans Variable",serif;--r:14px 9px 16px 8px/9px 16px 8px 14px;--rc:26px 12px 22px 10px/12px 24px 10px 26px;--rp:18px 12px 20px 11px/12px 20px 11px 18px;--cadre:inset 0 0 0 1.5px #b9b385;--filtre:sepia(.7) saturate(1.15) contrast(1.04)}
+[data-univers=quete][data-mode=sombre]{--encre:#f3edda;--doux:#bcbb9b;--fond:#14150f;--papier:#21231a;--trait:#3c3f2f;--bord:#8f9470;--p:#b9d37e;--p2:#d8e9ae;--sur-p:#16200a;--accent-p:#16200a;--teinte:#313d1f;--a:#e0672b;--sur-a:#1d0a02;--soleil:#f0b245;--sur-soleil:#2a1a03;--inv:#5a3214;--sur-inv:#fff0d8;
+--rouge:#ffbcae;--fond-rouge:#4c1a10;--jaune:#43330c;--sur-jaune:#ffdf90;--vert:#22401d;--sur-vert:#bceaa6;--fond-carte:#1b1c13;--ciel1:#1a0d0a;--ciel2:#b5431a;--astre:#ffb347;--m1:#6b2b19;--m2:#451e14;--m3:#291610;--m4:#14150f;--sur-ciel:#ffe9c9;--cadre:inset 0 0 0 1.5px #57502f;--filtre:sepia(.55) brightness(.66) contrast(1.14)}
+[data-univers=quete] body[data-saison=hiver]{--ciel1:#a9c4d8;--ciel2:#eef3ea;--m1:#f4f7f5;--m2:#c9d6cf;--m3:#8ba596}
+[data-univers=quete][data-mode=sombre] body[data-saison=hiver]{--ciel1:#0b0f14;--ciel2:#8e4a2c;--m1:#a9b4b6;--m2:#66727a;--m3:#2f3a41}
+
+/* Armure : métal rouge et or le jour, viseur la nuit */
+[data-univers=armure]{--encre:#15181d;--doux:#535b67;--fond:#eceff2;--papier:#fff;--trait:#d2d7de;--bord:#7a828e;--p:#b3121d;--p2:#8a0b14;--sur-p:#fff;--accent-p:#ffd35c;--teinte:#fbe9c3;--a:#087a9e;--sur-a:#fff;--soleil:#f4b824;--sur-soleil:#2a1c00;--inv:#22262d;--sur-inv:#fff;
+--rouge:#9c1322;--fond-rouge:#ffe4e4;--jaune:#ffefc0;--sur-jaune:#5a4200;--vert:#d9f2e2;--sur-vert:#0b5a37;--fond-carte:#dfe3e7;--ciel1:#6b0a12;--ciel2:#e0801f;--astre:#e4fcff;--m1:#c2331f;--m2:#96151c;--m3:#5c0d14;--m4:#1d0d10;--sur-ciel:#fff;
+--affiche:"Chakra Petch","Mona Sans Variable",sans-serif;--r:5px;--rc:6px;--rp:6px;--cadre:inset 0 0 0 1px var(--trait),inset 3px 0 0 var(--soleil);--filtre:grayscale(.55) contrast(1.06) brightness(1.03)}
+[data-univers=armure][data-mode=sombre]{--encre:#e6f7ff;--doux:#9dbdce;--fond:#05090f;--papier:#0e1824;--trait:#1f3a50;--bord:#5588a5;--p:#4fd8f7;--p2:#a8eefe;--sur-p:#03222c;--accent-p:#03222c;--teinte:#103445;--a:#ff5b4e;--sur-a:#1f0300;--soleil:#ffc53a;--sur-soleil:#2a1c00;--inv:#8d1019;--sur-inv:#fff;
+--rouge:#ffb6b4;--fond-rouge:#4b1016;--jaune:#3d300a;--sur-jaune:#ffe08a;--vert:#0c3b30;--sur-vert:#93efc9;--fond-carte:#081520;--ciel1:#05090f;--ciel2:#0e4c65;--astre:#c9f7ff;--m1:#165a77;--m2:#104158;--m3:#0a2a3a;--m4:#05090f;--sur-ciel:#e6f7ff;--cadre:inset 0 0 0 1px var(--trait),inset 3px 0 0 var(--p);--filtre:grayscale(.85) sepia(.45) hue-rotate(155deg) saturate(1.8) brightness(.66) contrast(1.16)}
+[data-univers=armure] body[data-saison=hiver]{--m1:#f0d5cf;--m2:#c96a62;--m3:#7e1a21}
+[data-univers=armure][data-mode=sombre] body[data-saison=hiver]{--m1:#c4effa;--m2:#6cb3cd;--m3:#1d5a75}
+}
+
+/* Polices de titre : plus hautes ou plus larges que la nôtre, on les remet à la même taille visuelle */
+[data-univers=sorciers] :is(h1,h2,h3){font-weight:700;letter-spacing:0;line-height:1.08}[data-univers=sorciers]{--echelle:1.14}
+[data-univers=quete] :is(h1,h2,h3){font-weight:400;letter-spacing:0;line-height:1.12}[data-univers=quete]{--echelle:1.1}
+[data-univers=armure] :is(h1,h2,h3){font-weight:700;letter-spacing:0;line-height:1.12}
+:is([data-univers=sorciers],[data-univers=quete]) h1{font-size:calc(1.85rem*var(--echelle))}:is([data-univers=sorciers],[data-univers=quete]) h2{font-size:calc(1.25rem*var(--echelle))}:is([data-univers=sorciers],[data-univers=quete]) h3{font-size:calc(1.05rem*var(--echelle))}
+[data-univers=sorciers] .affiche h1{font-size:clamp(3rem,13.5vw,4.6rem);font-weight:700;letter-spacing:-.01em;line-height:.92}[data-univers=quete] .affiche h1{font-size:clamp(2.7rem,12.5vw,4.2rem);font-weight:400;letter-spacing:-.01em;line-height:.98}[data-univers=armure] .affiche h1{font-size:clamp(2.4rem,11.5vw,3.9rem);font-weight:700;letter-spacing:-.02em;line-height:1}
+[data-univers=sorciers] .action .principal{font-size:1.3rem}[data-univers=quete] :is(.action .principal,.marque span){font-weight:400}[data-univers=quete] .marque span{font-size:1.25rem}[data-univers=quete] .action .principal{font-size:1.35rem}[data-univers=armure] .action .principal{letter-spacing:.02em}
+[data-univers=armure] .chiffres dd,[data-univers=armure] .total,[data-univers=armure] .note-ronde{font-family:var(--affiche);font-weight:700}
+
+/* Fond de carte assorti : seules les tuiles changent de ton, jamais la pente, la trace ni les repères */
+.fond-carte{filter:var(--filtre)}html[data-carte=vraie] .fond-carte{filter:none}
+.cadre-carte::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none}
+[data-univers=sorciers] .cadre-carte::after{box-shadow:inset 0 0 0 3px var(--papier),inset 0 0 0 4px #b98a2e,inset 0 0 46px #1a0f3355}
+[data-univers=quete] .cadre-carte::after{box-shadow:inset 0 0 0 2px #6d5a2c,inset 0 0 60px #5a3a1266}
+[data-univers=armure] .cadre-carte::after{inset:8px;--e:color-mix(in srgb,var(--p) 85%,transparent);background:linear-gradient(var(--e),var(--e)) 0 0/26px 2px,linear-gradient(var(--e),var(--e)) 0 0/2px 26px,linear-gradient(var(--e),var(--e)) 100% 0/26px 2px,linear-gradient(var(--e),var(--e)) 100% 0/2px 26px,linear-gradient(var(--e),var(--e)) 0 100%/26px 2px,linear-gradient(var(--e),var(--e)) 0 100%/2px 26px,linear-gradient(var(--e),var(--e)) 100% 100%/26px 2px,linear-gradient(var(--e),var(--e)) 100% 100%/2px 26px;background-repeat:no-repeat}
+
+/* Repères de la carte */
+[data-univers=sorciers] .pastille:not(.vignette,.chiffre){border-color:#f3d27c;box-shadow:0 0 0 1.5px #5a3a0a,0 2px 6px #0007}[data-univers=sorciers] .nuit{background:#7a1226;color:#ffe9b0}
+[data-univers=quete] .pastille:not(.vignette,.chiffre){border:2.5px solid #d9a441;box-shadow:0 0 0 1.5px #3a2a08,0 2px 6px #0007}[data-univers=quete] .nuit{background:#2c4a22;color:#ffe7a8}
+[data-univers=armure] .pastille:not(.vignette){border-radius:0;border:0;clip-path:polygon(26% 0,74% 0,100% 50%,74% 100%,26% 100%,0 50%);box-shadow:none}[data-univers=armure] .pastille.chiffre{clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}[data-univers=armure] .nuit{background:#8d1019;color:#ffd35c}[data-univers=armure] .pastille.vignette{border-radius:3px}
+
+/* Petites pièces */
+[data-univers=sorciers] .haut{border-bottom:3px double #b98a2e}[data-univers=quete] .haut{border-bottom:2px solid #b9a25a}[data-univers=armure] .haut{border-bottom:2px solid var(--p)}
+:is(.carton,.jour,.fenetre:not(:first-child),.liste-refuges li,.sejours li,.vide){box-shadow:var(--cadre)}[data-univers=classique] :is(.carton,.jour,.fenetre,.liste-refuges li,.sejours li,.vide){box-shadow:none}
+[data-univers=sorciers] .principal{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-p) 70%,transparent)}
+[data-univers=armure][data-mode=sombre] .principal{box-shadow:0 0 18px color-mix(in srgb,var(--p) 40%,transparent)}
+[data-univers=armure][data-mode=sombre] .panneau{background-image:linear-gradient(#4fd8f70a 1px,transparent 1px),linear-gradient(90deg,#4fd8f70a 1px,transparent 1px);background-size:32px 32px}
+[data-univers=armure] .jauge{height:12px;border-radius:2px}[data-univers=armure] .jauge i{background:repeating-linear-gradient(90deg,var(--p) 0 10px,transparent 10px 13px)}
+[data-univers=quete] .jauge i{background:linear-gradient(90deg,var(--p),var(--soleil))}
+
+/* ---- Affiche ---- */
+.raccourcis{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}.raccourcis button{display:flex;align-items:center;gap:.45rem;min-height:44px;padding:.3rem .95rem .3rem .75rem;border-radius:var(--rp);background:color-mix(in srgb,var(--papier) 90%,transparent);color:var(--encre);font-size:.95rem}.raccourcis button:hover{background:var(--papier)}.raccourcis .picto{color:var(--p)}
+.deco{display:none}[data-univers=sorciers] .d-sorciers,[data-univers=quete] .d-quete,[data-univers=armure] .d-armure{display:inline}[data-univers=quete] .affiche .c4,[data-univers=armure] .affiche .astre,[data-univers=quete] .affiche .astre{display:none}
+.d-sorciers .mur{fill:var(--mur)}.d-sorciers .feu{fill:#ffd257}.d-sorciers .cire{fill:#fff3d6}.d-sorciers .flamme{fill:#ffb938}.d-sorciers .halo{fill:#ffcf5a;opacity:.22}.d-sorciers .aile{fill:#171230}
+.d-quete .colline{fill:var(--m4)}.d-quete .porte{fill:#3f7d3a;stroke:#d9a441;stroke-width:4}.d-quete .bois{fill:none;stroke:#2b5a28;stroke-width:1.4}.d-quete .or{fill:#f3c14b}.d-quete .fumee{fill:none;stroke:var(--sur-ciel);stroke-width:2.2;stroke-linecap:round;opacity:.35}.d-quete .marcheur{fill:var(--m4);stroke:var(--m4);stroke-width:1.500;stroke-linecap:round}[data-mode=sombre] .d-quete .marcheur{fill:#120907;stroke:#120907}.d-quete .anneau{fill:none;stroke:#e9a92b;stroke-width:7}.d-quete .reflet{fill:none;stroke:#fff2c4;stroke-width:1.800;stroke-linecap:round}.d-quete .coeur{fill:var(--astre);opacity:.55}
+.d-armure :is(.trait,.pale){fill:none;stroke:#d9fbff;stroke-width:1.6}.d-armure .pale{stroke-width:7;stroke-dasharray:9.500 3.360}.d-armure .noyau{fill:#eafdff}.d-armure .halo{fill:#7fe9ff;opacity:.25}.d-armure .sillage{fill:none;stroke:url(#sillage);stroke-width:4;stroke-linecap:round}[data-univers=armure] .affiche .cretes path:is(.c1,.c2,.c3){stroke:color-mix(in srgb,var(--astre) 45%,transparent);stroke-width:1.2}
+[data-univers=sorciers] .affiche::before{content:"";position:absolute;inset:0;z-index:-2;background-image:radial-gradient(1.4px 1.4px at 22px 38px,#fff,transparent),radial-gradient(1px 1px at 78px 96px,#ffe9b0,transparent),radial-gradient(1.6px 1.6px at 131px 21px,#fff,transparent),radial-gradient(1px 1px at 164px 122px,#fff,transparent),radial-gradient(1.2px 1.2px at 201px 66px,#ffe9b0,transparent);background-size:223px 151px;animation:scintille 5s ease-in-out infinite alternate}
+[data-univers=quete][data-mode=sombre] .affiche::before{content:"";position:absolute;inset:0;z-index:-2;background-image:radial-gradient(1.4px 1.4px at 30px 140px,#ffb347,transparent),radial-gradient(1px 1px at 96px 60px,#ff8a3c,transparent),radial-gradient(1.3px 1.3px at 158px 108px,#ffd08a,transparent);background-size:211px 187px;animation:scintille 4s ease-in-out infinite alternate}
+[data-univers=armure] .affiche::before{content:"";position:absolute;inset:0;z-index:-2;background-image:linear-gradient(#ffffff14 1px,transparent 1px),linear-gradient(90deg,#ffffff14 1px,transparent 1px);background-size:36px 36px}
+.bougie{animation:flotte 5s ease-in-out infinite alternate}.bougie:nth-of-type(2n){animation-delay:-2.5s;animation-duration:6.5s}.tourne{animation:tour 24s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes flotte{to{transform:translateY(-6px)}}@keyframes scintille{from{opacity:.55}to{opacity:1}}@keyframes tour{to{transform:rotate(1turn)}}
+
+/* ---- Feuilles : univers, écran d'accueil ---- */
+.feuille{padding:1.2rem 1.1rem calc(1.2rem + env(safe-area-inset-bottom));gap:1.1rem;max-height:86dvh;overflow:auto;overscroll-behavior:contain}.feuille[open]{display:grid}.feuille::backdrop{background:#0a0f2655}.feuille .tete-titre{align-items:center}.feuille .rond{background:var(--fond);align-self:center}.feuille .picto{color:var(--p)}
+@media(max-width:639px){.feuille{width:100%;max-width:none;margin:auto 0 0;border-radius:22px 22px 0 0}}
+.mondes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.monde{position:relative;display:grid;align-content:start;padding:0;text-align:left;border-radius:14px;overflow:hidden;background:var(--papier);color:var(--encre);box-shadow:inset 0 0 0 1.5px var(--trait);min-height:0;isolation:isolate}
+.monde .vue-monde{height:5.6rem;background:linear-gradient(var(--ciel1),var(--ciel2));position:relative;overflow:hidden;display:block}.monde svg{position:absolute;inset:auto 0 0;width:100%;height:100%;display:block}.monde .texte{display:grid;gap:.15rem;padding:.6rem .75rem .75rem}.monde strong{font-family:var(--affiche);font-weight:700;font-size:1.12rem;line-height:1.15}.monde[data-univers=quete] strong{font-weight:400;font-size:1.25rem}.monde small{font-weight:450;color:var(--doux);font-size:.86rem;line-height:1.3}
+.monde[aria-pressed=true]{outline:3px solid var(--p);outline-offset:2px}.monde[aria-pressed=true]::after{content:"✓";position:absolute;right:.5rem;top:.5rem;width:1.7rem;height:1.7rem;border-radius:50%;display:grid;place-items:center;background:var(--p);color:var(--sur-p);font-weight:800}
+.etapes-guide{list-style:none;padding:0;display:grid;gap:.75rem}.etapes-guide li{margin:0;display:grid;grid-template-columns:44px minmax(0,1fr);gap:.8rem;align-items:center}.etapes-guide .icone{width:44px;height:44px;border-radius:12px;background:var(--teinte);display:grid;place-items:center}

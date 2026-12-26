@@ -1,5 +1,6 @@
 // Carte en relief, orientable au doigt. Chargée seulement quand on l'ouvre.
 import * as M from 'maplibre-gl';
+import { relief3d } from './univers.js';
 import { peindrePente } from './calques.js';
 import { couleur, reperes } from './export.js';
 import { tuile, URL_RELIEF } from './relief.js';
@@ -45,14 +46,15 @@ export async function ouvrir3d(t, { planB = false, jour = null, fermer = fermer3
   const sources = { mnt: { type: 'raster-dem', tiles: ['relief://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 256, maxzoom: 12, attribution: FONDS.relief.attribution }, ombre: { type: 'raster-dem', tiles: ['relief://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 256, maxzoom: 12 }, pente: { type: 'raster', tiles: ['pente://{z}/{x}/{y}'], tileSize: 256, minzoom: 10, maxzoom: 12 },
     trace: { type: 'geojson', data: fc(t.etapes.map((e, i) => ligne(e.coords, { c: couleur(i) }))) }, planb: { type: 'geojson', data: fc(plansB.map(p => ligne(p.coords, { c: couleur(p.jour - 1) }))) } };
   for (const [k, f] of fonds) if (f.tuiles) sources[`f-${k}`] = { type: 'raster', tiles: [f.tuiles], tileSize: 256, maxzoom: f.max, attribution: f.attribution };
+  const teintes = relief3d(), rampe = [0, 800, 1500, 2000, 2500, 3000, 3500, 4500].flatMap((z, i) => [z, teintes.rampe[i]]);
   const rond2 = { 'line-cap': 'round', 'line-join': 'round' }, d = t.etapes[total ?? 0].coords;
   try {
     carte = new M.Map({ container: boite, center: d[Math.floor(d.length / 2)].slice(0, 2), zoom: 11, pitch: 60, bearing: -20, maxPitch: 80, minZoom: 6, maxZoom: 17, attributionControl: false, fadeDuration: 0,
-      style: { version: 8, sources, sky: { 'sky-color': '#7fb6f0', 'horizon-color': '#e8f2fd', 'fog-color': '#e8f2fd', 'sky-horizon-blend': .6, 'horizon-fog-blend': .7, 'fog-ground-blend': .9 }, terrain: { source: 'mnt', exaggeration: 1 },
-        layers: [{ id: 'fond', type: 'background', paint: { 'background-color': '#dfe6ea' } },
-          { id: 'f-relief', type: 'color-relief', source: 'ombre', paint: { 'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, '#9cc48a', 800, '#a9cb8d', 1500, '#c3d49a', 2000, '#ded9a8', 2500, '#dcc9a6', 3000, '#cfc4bd', 3500, '#f1f3f6', 4500, '#ffffff'] } },
+      style: { version: 8, sources, sky: { 'sky-color': teintes.ciel, 'horizon-color': teintes.horizon, 'fog-color': teintes.horizon, 'sky-horizon-blend': .6, 'horizon-fog-blend': .7, 'fog-ground-blend': .9 }, terrain: { source: 'mnt', exaggeration: 1 },
+        layers: [{ id: 'fond', type: 'background', paint: { 'background-color': teintes.horizon } },
+          { id: 'f-relief', type: 'color-relief', source: 'ombre', paint: { 'color-relief-color': ['interpolate', ['linear'], ['elevation'], ...rampe] } },
           ...fonds.filter(([, f]) => f.tuiles).map(([k]) => ({ id: `f-${k}`, type: 'raster', source: `f-${k}`, layout: { visibility: 'none' } })),
-          { id: 'ombrage', type: 'hillshade', source: 'ombre', paint: { 'hillshade-exaggeration': .45, 'hillshade-shadow-color': '#2a3350' } }, { id: 'pente', type: 'raster', source: 'pente', layout: { visibility: 'none' }, paint: { 'raster-opacity': .85 } },
+          { id: 'ombrage', type: 'hillshade', source: 'ombre', paint: { 'hillshade-exaggeration': .45, 'hillshade-shadow-color': teintes.ombre } }, { id: 'pente', type: 'raster', source: 'pente', layout: { visibility: 'none' }, paint: { 'raster-opacity': .85 } },
           { id: 'planb', type: 'line', source: 'planb', layout: { ...rond2, visibility: planB ? 'visible' : 'none' }, paint: { 'line-color': '#0f1840', 'line-width': 3.5, 'line-dasharray': [1, 1.8] } },
           { id: 'bord', type: 'line', source: 'trace', layout: rond2, paint: { 'line-color': '#fff', 'line-width': 8 } }, { id: 'trace', type: 'line', source: 'trace', layout: rond2, paint: { 'line-color': ['get', 'c'], 'line-width': 4.5 } }] } });
   } catch (e) { fermer3d(); throw new Error('Cet appareil ne peut pas afficher le relief en 3D. La carte à plat reste disponible.', { cause: e }); }

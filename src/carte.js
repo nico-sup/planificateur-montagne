@@ -14,15 +14,15 @@ export const carte = L.map('carte', { zoomControl: false, zoomSnap: .5, attribut
 carte.attributionControl.setPrefix(false); L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
 const ign = (couche, fmt, prive) => `https://data.geopf.fr/${prive ? 'private/' : ''}wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${couche}&STYLE=normal&FORMAT=image/${fmt}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}${prive ? `&apikey=${encodeURIComponent(prive)}` : ''}`;
 const FONDS = {
-  topo: ['Topo', 'Monde entier', L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxNativeZoom: 17, maxZoom: 18, attribution: '© contributeurs OpenStreetMap, SRTM | OpenTopoMap (CC-BY-SA)' })],
-  ign: ['Plan IGN', 'France', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'png'), { maxZoom: 18, attribution: '© IGN Géoplateforme' })],
+  topo: ['Topo', 'Monde entier', L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { className: 'fond-carte', maxNativeZoom: 17, maxZoom: 18, attribution: '© contributeurs OpenStreetMap, SRTM | OpenTopoMap (CC-BY-SA)' })],
+  ign: ['Plan IGN', 'France', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'png'), { className: 'fond-carte', maxZoom: 18, attribution: '© IGN Géoplateforme' })],
   photo: ['Photos IGN', 'France, vue du ciel', L.tileLayer(ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg'), { maxZoom: 18, attribution: '© IGN Géoplateforme' })],
-  suisse: ['Swisstopo', 'Suisse et bordures', L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 18, attribution: '© swisstopo' })],
+  suisse: ['Swisstopo', 'Suisse et bordures', L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { className: 'fond-carte', maxZoom: 18, attribution: '© swisstopo' })],
 };
 let fond = 'topo', manuel = false; FONDS.topo[2].addTo(carte);
 export function choisirFond(k, parMoi = false) { if (!FONDS[k] || (manuel && !parMoi)) return; FONDS[fond][2].remove(); fond = k; FONDS[k][2].addTo(carte).bringToBack(); manuel ||= parMoi; listerFonds(); }
 export const fondPays = pays => choisirFond({ fr: 'ign', ch: 'suisse', li: 'suisse' }[pays] || 'topo');
-export function cleIgn(k) { if (FONDS.scan) { if (fond === 'scan') choisirFond('ign', true); delete FONDS.scan; } if (k) FONDS.scan = ['SCAN 25', 'France, ta clé IGN', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR', 'jpeg', k), { maxNativeZoom: 16, maxZoom: 18, attribution: '© IGN SCAN 25' })]; listerFonds(); }
+export function cleIgn(k) { if (FONDS.scan) { if (fond === 'scan') choisirFond('ign', true); delete FONDS.scan; } if (k) FONDS.scan = ['SCAN 25', 'France, ta clé IGN', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR', 'jpeg', k), { className: 'fond-carte', maxNativeZoom: 16, maxZoom: 18, attribution: '© IGN SCAN 25' })]; listerFonds(); }
 function listerFonds() { $('liste-fonds').replaceChildren(...Object.entries(FONDS).map(([k, [n, s]]) => el('button', { type: 'button', 'aria-pressed': String(k === fond), onclick: () => { choisirFond(k, true); $('fonds').hidden = true; } }, el('strong', {}, n), el('small', {}, s)))); }
 
 // ---- Calques ----
@@ -44,7 +44,7 @@ function appliquer() {
   if (actifs.has('pente')) l.push(el('div', {}, el('strong', {}, 'Pente du terrain'), el('ul', {}, PENTES.map(([, c, t, , k]) => cle(c, t, 0, k))), el('small', {}, carte.getZoom() < 11 ? 'Rapproche-toi pour la voir.' : 'Maille de 25 m : une petite barre rocheuse peut manquer.')));
   if (sejour && actifs.has('fiable')) { const f = partFiable(sejour.etapes); l.push(el('div', {}, el('strong', {}, 'Fiabilité du chemin'), f ? el('ul', {}, [2, 1, 0].map(k => cle(FIABLE[k][0], `${FIABLE[k][1]}, ${pc(f.parts[k])}`, [3, 9, 0][k]))) : null, el('small', {}, f ? 'Qualité de la description sur OpenStreetMap, pas l’état du sentier.' : 'Non mesurée pour ce séjour.'))); }
   if (sejour && actifs.has('raideur')) l.push(el('div', {}, el('strong', {}, 'Raideur du chemin'), el('ul', {}, RAIDEUR.map(([, c, t, k]) => cle(c, t, 0, k)))));
-  if (sejour?.planB && actifs.has('planb')) { const b = sejour.planB.flat(); l.push(el('div', {}, el('strong', {}, 'Plan B'), b.length ? el('ul', {}, cle('#101a3c', 'En pointillés : touche un tracé pour le détail', 5, 'Touche un pointillé')) : null, el('small', {}, b.length ? 'Mêmes règles de sécurité que la trace. À vérifier sur place.' : 'Aucun plan B sûr trouvé sur la carte. Reviens par où tu es venu.'))); }
+  if (sejour?.planB && actifs.has('planb')) { const b = sejour.planB.flat(); l.push(el('div', {}, el('strong', {}, 'Plan B'), b.length ? el('ul', {}, cle('var(--encre)', 'En pointillés : touche un tracé pour le détail', 5, 'Touche un pointillé')) : null, el('small', {}, b.length ? 'Mêmes règles de sécurité que la trace. À vérifier sur place.' : 'Aucun plan B sûr trouvé sur la carte. Reviens par où tu es venu.'))); }
   $('legende').replaceChildren(...l); $('legende').hidden = !l.length;
 }
 // De loin, les spots deviennent de simples points pour ne pas cacher la trace.
@@ -98,6 +98,8 @@ export function montrerNotes(liste, choisi = null, ouvrir = () => {}) {
   gNotes.clearLayers(); const m = liste.map((p, i) => L.marker(ll(p.coord), { icon: L.divIcon({ className: '', html: el('span', { class: `pastille chiffre${p.atteignable ? '' : ' hors'}` }, virgule(p.notes.note)), iconSize: [42, 28], iconAnchor: [21, 14], popupAnchor: [0, -14] }), title: `${p.nom}, ${virgule(p.notes.note)} sur 10`, zIndexOffset: 400 - i * 10 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), jauges(p.notes), el('button', { type: 'button', class: 'second', onclick: () => ouvrir(i) }, 'Voir le détail')), { minWidth: 220 }).addTo(gNotes));
   if (!liste.length) return; carte.invalidateSize(); if (choisi == null) carte.fitBounds(liste.map(p => ll(p.coord)), { padding: [40, 40], maxZoom: 13, animate: false }); else { carte.setView(ll(liste[choisi].coord), 14, { animate: false }); setTimeout(() => m[choisi].openPopup(), 60); }
 }
+// L'univers change : les repères sont redessinés, y compris ceux des calques masqués.
+document.addEventListener('univers', () => { tracer(); if (sejour) { montrerSpots(sejour); montrerPlansB(sejour); } });
 export function dessiner(t, ctx = {}, cadre = true) { gNotes.clearLayers(); sejour = t; contexte = ctx; tracer(); if (t) { montrerSpots(t); montrerPlansB(t); } appliquer(); if (t && cadre) { carte.invalidateSize(); cadrer(t); } }
 export function cadrer(t, jour, plus = []) { const p = [...(jour == null ? t.etapes : [t.etapes[jour]]).flatMap(e => e.coords.map(ll)), ...plus.map(ll)]; carte.fitBounds(p, { paddingTopLeft: [28, large.matches ? 28 : 64], paddingBottomRight: [large.matches ? 150 : 28, 36], animate: false }); }
 
