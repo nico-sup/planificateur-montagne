@@ -4,7 +4,7 @@ Site statique qui prépare un séjour de marche : critères, itinéraires calcul
 
 ## Mise en ligne
 1. Dépôt GitHub public, puis **Settings > Pages**.
-2. **Deploy from a branch**, branche `main`, dossier `/docs`, **Save**.
+2. **Deploy from a branch**, branche `master`, dossier `/docs`, **Save**.
 
 ## Clés
 Aucune clé dans ce dépôt, et il ne faut jamais en ajouter. La clé de l'IA se colle dans **Réglages**, dans l'app. Elle reste dans le navigateur et n'est envoyée qu'à Anthropic. Sans clé, l'app marche avec une fiche de base.
