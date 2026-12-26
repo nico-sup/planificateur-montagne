@@ -35,6 +35,8 @@ export function orage(p, j, h) { const c = at(p.code, j, h), e = at(p.cape, j, h
 // Une valeur horaire couvre l'heure qui précède : le risque commence donc une heure plus tôt.
 export function orages(p, j) { const l = []; for (let h = 1; h <= 23; h++) { const n = orage(p, j, h); if (!n) continue; const d = l.at(-1); if (d && d.b === h - 1) { d.b = h; d.n = Math.max(d.n, n); } else l.push({ a: h - 1, b: h, n }); } return l; }
 
+// Température ressentie (formule canadienne et américaine), vent en km/h.
+export const ressenti = (t, v) => (t > 10 || v < 5 ? t : Math.min(t, 13.12 + .6215 * t - 11.37 * v ** .16 + .3965 * t * v ** .16));
 // ---- Une étape, un jour ----
 export function jugerJour(e, p, j, { hiver = false, tot = null } = {}) {
   if (!p || j < 0 || j >= JOURS || p.code.slice(j * 24, j * 24 + 24).filter(v => v != null).length < 20) return { verdict: null, motifs: ['Pas de prévision pour ce jour'], orages: [], solutions: [] };
@@ -50,13 +52,19 @@ export function jugerJour(e, p, j, { hiver = false, tot = null } = {}) {
   const x = horaire(depart), z = p.z, H = (k, a = x.haut - 1, b = x.finHaut + 1) => plage(p, k, j, a, b), raf = max(H('raf')), pluie = somme(plage(p, 'pluie', j, depart, x.arrivee)), neige = somme(plage(p, 'neige', j, depart - 12, x.arrivee)), iso = H('iso'), vis = H('vis'), brume = H('code').filter(v => v === 45 || v === 48).length + vis.filter(v => v < 800).length;
   if (raf >= 80) monter(2, `Rafales de ${Math.round(raf / 5) * 5} km/h là-haut : tenir debout devient difficile`); else if (raf >= 55) monter(1, `Rafales de ${Math.round(raf / 5) * 5} km/h là-haut : prudence sur les crêtes`);
   if (pluie >= 20) monter(2, `${Math.round(pluie)} mm de pluie pendant la marche : ruisseaux et pentes à éviter`); else if (pluie >= 5) monter(1, `${Math.round(pluie)} mm de pluie pendant la marche : sentier glissant`);
-  if (neige >= 8 && !hiver) monter(2, `${Math.round(neige)} cm de neige fraîche : trace cachée`); else if (neige >= 1) monter(1, `${neige < 2 ? 'Un peu' : `${Math.round(neige)} cm`} de neige fraîche${hiver ? ' : le risque d’avalanche monte' : ' sur les hauteurs'}`);
+  if (hiver && neige >= 20) monter(2, `${Math.round(neige)} cm de neige fraîche : le risque d’avalanche devient fort`); else if (neige >= 8 && !hiver) monter(2, `${Math.round(neige)} cm de neige fraîche : trace cachée`); else if (neige >= 1) monter(1, `${neige < 2 ? 'Un peu' : `${Math.round(neige)} cm`} de neige fraîche${hiver ? ' : le risque d’avalanche monte' : ' sur les hauteurs'}`);
   if (!hiver && neige < 1 && pluie > .5 && iso.length && Math.min(...iso) < z) monter(1, 'Il gèle au point haut avec de l’humidité : verglas possible');
+  // Froid ressenti au vent, et chaleur aux deux bouts de l'étape : la prévision est donnée au point haut, on la ramène à leur altitude (6,5 °C par 1 000 m).
+  const Tc = H('t'), froid = Tc.length && raf != null ? ressenti(Math.min(...Tc), raf * .6) : null, bout = (h, c) => { const v = at(p.t, j, Math.min(23, Math.round(h))); return v == null || !c ? -99 : v + (z - c[2]) * .0065; }, chaud = Math.max(bout(depart, e.coords[0]), bout(x.arrivee, e.coords.at(-1)));
+  if (froid != null && froid <= -27) monter(2, `${Math.round(froid)} °C ressentis là-haut : gelures en moins de 30 minutes`); else if (froid != null && froid <= -12) monter(1, `${Math.round(froid)} °C ressentis là-haut avec le vent : gants, bonnet et coupe-vent`);
+  if (chaud >= 38) monter(2, `Environ ${Math.round(chaud)} °C en bas de l’étape : coup de chaleur possible`); else if (chaud >= 31) monter(1, `Environ ${Math.round(chaud)} °C en bas de l’étape : pars tôt, 3 litres d’eau par personne`);
   const sansTrace = (e.alertes || []).some(a => a.code === 'sanstrace'); if (brume >= 2) monter(sansTrace ? 2 : 1, sansTrace ? 'Brouillard là-haut, et un passage sans trace au sol : ne t’y engage pas' : 'Brouillard ou nuage bas là-haut : garde la trace GPX sous les yeux');
   if (court && !regle) monter(1, `Journée trop longue pour la lumière : il fait nuit à ${heure(coucher)}`);
   const flou = plage(p, 'cape', j, 8, 18).length < 6 || plage(p, 'prob', j, 8, 18).length < 6; if (flou && !hiver && !verdict) monter(1, 'Risque d’orage non mesuré ce jour-là : relis la prévision plus tard');
+  const manque = [raf == null && 'vent', !plage(p, 'pluie', j, depart, x.arrivee).length && 'pluie'].filter(Boolean); if (manque.length) monter(1, `Prévision incomplète (${manque.join(' et ')}) : relis-la plus tard`);
+  if (hiver) monter(1, 'Avalanche non comprise dans ce jugement : lis le bulletin du jour avant de partir');
   if (tot != null && tot > 8 && x.arrivee > coucher - 1 && verdict < 2) monter(2, `Il est trop tard pour partir : arrivée vers ${heure(x.arrivee)}, nuit à ${heure(coucher)}`);
-  const partout = raf >= 80 || pluie >= 20 || (neige >= 8 && !hiver); // tempête : passer plus bas ou s'arrêter en route ne suffit pas
+  const partout = raf >= 80 || pluie >= 20 || neige >= (hiver ? 20 : 8); // tempête : passer plus bas ou s'arrêter en route ne suffit pas
   const T = plage(p, 't', j, depart, x.arrivee); return { verdict, motifs, orages: O, regle, partout, ...x, lever, coucher, rafales: raf, pluie, neige, t: T.length ? [Math.round(Math.min(...T)), Math.round(max(T))] : null, iso: iso.length ? Math.round(Math.min(...iso) / 50) * 50 : null, premiere, normal };
 }
 

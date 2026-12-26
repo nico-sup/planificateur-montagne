@@ -9,7 +9,7 @@ const LANGUES = {
 const langue = pays => LANGUES[{ fr: 'fr', it: 'it', at: 'de', de: 'de', li: 'de' }[pays] || 'en'];
 export function reserver(p, { date, nuit = 0, personnes = 2, pays } = {}) {
   const l = [], g = langue(pays), j = date ? plus(date, nuit).toLocaleDateString(g.d, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null;
-  if (p.type === 'cabane') return p.fiche ? [{ texte: 'Voir sur refuges.info', url: p.fiche, note: 'Cabane non gardée : pas de réservation en général.' }] : [];
+  if (p.type === 'cabane') return p.fiche ? [{ texte: 'Voir sur refuges.info', url: p.fiche }] : [];
   if (p.reserver) l.push({ texte: 'Réserver en ligne', url: p.reserver, note: 'Lien de réservation indiqué sur OpenStreetMap.' });
   if (p.site && p.site !== p.reserver) l.push({ texte: l.length ? 'Site du refuge' : 'Réserver sur le site', url: p.site, note: 'Site officiel indiqué sur la carte.' });
   if (p.tel) l.push({ texte: `Appeler le ${p.tel}`, url: `tel:${p.tel.split(/[;,/]/)[0].replace(/[^\d+]/g, '')}` });

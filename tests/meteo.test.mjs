@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { ageHeures, dateDe, departs, heure, indexDe, jugerJour, jugerSejour, lirePrevisions, maintenant, orage, orages, partieHaute, PAUSES, solutions, tempsA } from '../src/meteo.js'; import { previsions } from './monde.mjs';
+import { ageHeures, dateDe, departs, heure, indexDe, jugerJour, jugerSejour, lirePrevisions, maintenant, orage, orages, partieHaute, PAUSES, ressenti, solutions, tempsA } from '../src/meteo.js'; import { previsions } from './monde.mjs';
 globalThis.fetch = async u => new Response(JSON.stringify(previsions(new URL(u).searchParams)));
 // Étape de 10 km : 6 km de montée jusqu'à 2 600 m, puis 4 km de descente. Le haut est entre le km 4,5 et le km 8.
 const pt = (km, z) => [6 + km / 78.8, 45, z], etape = (heures = 6) => ({ titre: 'A → B', km: 10, dplus: 1000, heures, max: 2600, coords: Array.from({ length: 101 }, (_, i) => pt(i / 10, i <= 60 ? 1600 + i / 60 * 1000 : 2600 - (i - 60) / 40 * 500)), points: [{ nom: 'Refuge A' }, { nom: 'Refuge B' }], alertes: [], sections: [{ km0: 0, km: 6, debut: 0, heures: heures * .7, points: [] }, { km0: 6, km: 4, debut: heures * .7, heures: heures * .3, points: [] }] });
@@ -19,3 +19,18 @@ test('trop tard pour partir aujourd’hui : l’app le dit', () => { const v = j
 test('le départ conseillé évite la tempête, et une prévision partielle ne passe jamais devant une complète favorable', () => { const l = departs(sejour(1), m, { a: midi }); assert.equal(l.length, 7); assert.equal(l.find(x => x.conseille).debut, 0); assert.equal(l[2].pire, 2); const l3 = departs(t, m, { a: midi }); assert.ok(!l3.find(x => x.debut <= 2)?.conseille); assert.ok(l3.every(x => x.vus <= 3)); assert.equal(jugerSejour(t, m, 5, { a: midi })[2].verdict, null); });
 test('séjour déjà commencé : seules les étapes restantes sont jugées', async () => { const x = sejour(4), k = await lirePrevisions(x.etapes, 2); assert.equal(k.points.length, 2); const l = jugerSejour(x, k, -2, { a: midi }); assert.ok(l[0].passe && l[1].passe); assert.equal(l[2].jour, 0); assert.equal(l[2].verdict, 0); });
 test('les heures s’écrivent simplement', () => { assert.equal(heure(6.25), '6\u00a0h\u00a015'); assert.equal(heure(14), '14\u00a0h'); });
+// Une prévision calme dont on change une seule donnée, toutes les heures.
+const calme = o => ({ ...m.points[0], ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array(168).fill(v)])) }), e0 = t.etapes[0];
+test('hiver : jamais « favorable » sans rappeler l’avalanche, et la grosse neige est déconseillée', () => {
+  const v = jugerJour(e0, m.points[0], 0, { hiver: true }); assert.equal(v.verdict, 1); assert.match(v.motifs.join(), /bulletin/);
+  const n = jugerJour(e0, calme({ neige: 2 }), 1, { hiver: true }); assert.equal(n.verdict, 2); assert.equal(n.partout, true); assert.match(n.motifs.join(), /avalanche devient fort/);
+});
+test('froid ressenti : prudence, puis déconseillé', () => {
+  assert.ok(Math.abs(ressenti(-10, 30) + 19.5) < .3); assert.equal(ressenti(15, 50), 15); assert.equal(ressenti(-5, 0), -5);
+  const v = jugerJour(e0, calme({ t: -6, raf: 50 }), 0); assert.equal(v.verdict, 1); assert.match(v.motifs.join(), /ressentis/);
+  const g = jugerJour(e0, calme({ t: -18, raf: 50 }), 0); assert.equal(g.verdict, 2); assert.match(g.motifs.join(), /gelures/);
+});
+test('chaleur : calculée à l’altitude du départ et de l’arrivée, pas au sommet', () => {
+  const v = jugerJour(e0, calme({ t: 26 }), 0); assert.equal(v.verdict, 1); assert.match(v.motifs.join(), /Environ 33 °C en bas/); assert.equal(jugerJour(e0, calme({ t: 33 }), 0).verdict, 2); assert.equal(jugerJour(e0, calme({ t: 14 }), 0).verdict, 0);
+});
+test('vent ou pluie absents : jamais « favorable »', () => { for (const [k, n] of [['raf', 'vent'], ['pluie', 'pluie']]) { const v = jugerJour(e0, calme({ [k]: null }), 0); assert.equal(v.verdict, 1); assert.match(v.motifs.join(), new RegExp(`incomplète \\(${n}\\)`)); } });
