@@ -1,4 +1,4 @@
-import { etatOsm, etatRi, fusionToit } from './toit.js';
+import { etatOsm, etatRi, fusionToit, signalement } from './toit.js';
 import { confortOsm, confortRi } from './confort.js';
 import { lireElements, lireLignes } from './flux.js'; import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
 import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
@@ -137,7 +137,7 @@ export function lireRefugesInfo(json) {
   return (json.features || []).filter(f => types[f.properties?.type?.id]).map(f => {
     const p = f.properties;
     return { type: types[p.type.id], nom: p.nom, coord: f.geometry.coordinates.slice(0, 2).map(Number), alt: Number(p.coord?.alt) || null,
-      ...etatRi(p), tel: String(p.proprio?.valeur || '').match(/(?:\+|00)[\d .]{9,18}\d|\b0\d(?:[ .]?\d\d){4}\b/)?.[0] || null, site: lien(String(p.remarque?.valeur || '').match(/https?:\/\/[^\s<>"')]+/)?.[0]), hiver: p.type.id === 7 || /en hiver|refuge d.hiver|local d.hiver/i.test(JSON.stringify(p.remarque || '') + JSON.stringify(p.acces || '')) || undefined, source: lien(p.lien), genre: p.type.valeur, confort: confortRi(p) };
+      ...etatRi(p), ...signalement(p), tel: String(p.proprio?.valeur || '').match(/(?:\+|00)[\d .]{9,18}\d|\b0\d(?:[ .]?\d\d){4}\b/)?.[0] || null, site: lien(String(p.remarque?.valeur || '').match(/https?:\/\/[^\s<>"')]+/)?.[0]), hiver: p.type.id === 7 || /en hiver|refuge d.hiver|local d.hiver/i.test(JSON.stringify(p.remarque || '') + JSON.stringify(p.acces || '')) || undefined, source: lien(p.lien), genre: p.type.valeur, confort: confortRi(p) };
   });
 }
 export const lirePassages = json => (json.features || []).filter(f => f.properties?.type?.id === 3).map(f => ({ nom: f.properties.nom, type: 'passage délicat', source: lien(f.properties.lien), ligne: [f.geometry.coordinates.slice(0, 2).map(Number)] }));
@@ -212,7 +212,7 @@ const zones = new Map();
 // Zones gardées 30 jours sur l'appareil, pour ménager les serveurs publics.
 async function memoZone(cle, valeur) {
   try {
-    caches.delete('zones-v6'); const c = await caches.open('zones-v7'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
+    caches.delete('zones-v6'); caches.delete('zones-v7'); const c = await caches.open('zones-v8'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
     if (valeur) { await c.put(u, new Response(JSON.stringify({ le: Date.now(), valeur }))); return null; }
     const j = await (await c.match(u))?.json(); return j && Date.now() - j.le < 30 * 864e5 ? j.valeur : null;
   } catch { return null; }

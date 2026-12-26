@@ -44,7 +44,7 @@ export function noterSecteur(zone, c) {
   // Temps de marche depuis la route la plus proche. Près du bord du secteur, une route plus courte peut exister dehors : on ne donne alors aucun temps.
   const bouts = new Set(); for (const a of r.aretes) if (CARROSSABLE.test(r.voies[a.v].highway || '')) { bouts.add(a.de); bouts.add(a.a); }
   const marche = bouts.size ? r.depuis([...bouts], libre, 80).cout : null, acces = accesPossibles(zone, c).filter(a => !a.sansRoute).map(a => r.noeudDe.get(a.id)), joint = acces.length ? r.depuis(acces, brut, 200).cout : null;
-  const toits = nuitsPossibles(zone, c.mode === 'tente' ? 'mixte' : c.mode, c.jours, c.saison === 'hiver', c.personnes).filter(l => l.type !== 'camping' && r.noeudDe.has(l.id));
+  const toits = nuitsPossibles(zone, c.mode === 'tente' ? 'mixte' : c.mode, c.jours, c.saison === 'hiver', c.personnes, c.date).filter(l => l.type !== 'camping' && r.noeudDe.has(l.id));
   return toits.map(l => { const n = r.noeudDe.get(l.id), effort = marche ? marche[n] : Infinity, marge = zone.centre ? zone.rayonKm - distance(l.coord, zone.centre) / 1000 : Infinity, heures = effort <= Math.max(6, marge * 1.6) ? effort / c.rythme : NaN, notes = { qualite: noterQualite(l), cadre: noterCadre(l, zone, seuil), calme: noterCalme(l, zone, heures) }; notes.note = noteRefuge(notes); return { ...l, notes, atteignable: !!joint && joint[n] < Infinity, marche: Number.isFinite(heures) ? Math.round(heures * 4) / 4 : null, loin: zone.depart ? Math.round(distance(l.coord, zone.depart.coord) / 100) / 10 : null }; }).sort((a, b) => b.atteignable - a.atteignable || b.notes.note - a.notes.note);
 }
 // Accroche les notes aux nuits et aux refuges voisins de chaque proposition.
