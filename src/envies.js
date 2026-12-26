@@ -12,11 +12,15 @@ const VAGUES = liste("petit petits petite petites grand grands grande grandes be
 const NOMBRE = /(?:(moins de|sous(?: les)?|pas plus de|en dessous de|maximum|max)\s+)?(?<![\d.,])(\d{1,2})[ .]?(\d{3})(?![\d])\s*(m(?:[eè]tres?)?\b)?(\s*(?:de\s+)?(?:d\s?\+|d[ée]nivel[ée]\w*|mont[ée]e|positif|par jour))?/giu;
 
 // « Plateau d'Emparis, Goléon, 3000 m » → { alt: 3000, lieux: ['Plateau d'Emparis', 'Goléon'] }
+// « La Grave », « Le Chazelet » : l'article fait partie du nom quand il porte une majuscule.
+const avecArticle = (texte, nom) => { const a = texte.match(/(?:^|[\s:])(La|Le|Les)\s+(?=\p{Lu})/u); return a && !nom.startsWith(a[1] + ' ') ? `${a[1]} ${nom}` : nom; };
 export function comprendre(texte) {
-  const r = { alt: null, altMax: null, depart: null, lieux: [], refus: [], genres: [], calme: false, ignores: [] };
+  const r = { alt: null, altMax: null, depart: null, arrivee: null, lieux: [], refus: [], genres: [], calme: false, ignores: [] };
   let t = ` ${String(texte || '').slice(0, 600).replace(/[’`´]/g, "'").replace(/[\u00a0\u202f]/g, ' ')} `;
   t = t.replace(NOMBRE, (x, max, a, b, unite, montee) => { const v = +a * 1000 + +b; if (montee) return ' '; if (v < 1000 || v > 8848 || (!unite && v >= 2020 && v <= 2040)) return x; if (max) r.altMax = r.altMax ? Math.min(r.altMax, v) : v; else r.alt = Math.max(r.alt || 0, v); return ' , '; });
-  t = t.replace(/(?:^|[\s,;.])(?:au\s+)?(?:d[ée]part|partir|partant|on part|je pars)\s*(?:depuis |de la |de l'|des |de |du |d'|à la |à l'|à |au |:)\s*([^,;\n.→]+?)(?=[,;\n.→]|\s(?:puis|et|vers|jusqu|en passant|pour|par|avec)\b|\s*$)/iu, (x, nom) => { const n = epurer(nom); if (n) r.depart = n; return ' , '; });
+  t = t.replace(/(?:^|[\s,;.])(?:au\s+)?(?:d[ée]part|partir|partant|on part|je pars)\s*(?:depuis |de la |de l'|des |de |du |d'|à la |à l'|à |au |:)\s*([^,;\n.→]+?)(?=[,;\n.→]|\s(?:puis|et|vers|jusqu|en passant|pour|par|avec)\b|\s*$)/iu, (x, nom) => { const n = epurer(nom); if (n) r.depart = avecArticle(x, n); return ' , '; });
+  // « Arrivée à La Grave », « finir à Névache ». « Arriver au lac » reste un simple passage.
+  t = t.replace(/(?:^|[\s,;.])(?:l')?(?:arriv[ée]e|finir|terminer|on finit|on termine)\s*(?:à la |à l'|à |au |aux |en |sur |:)\s*([^,;\n.→]+?)(?=[,;\n.→]|\s(?:puis|et|en passant|pour|par|avec)\b|\s*$)/iu, (x, nom) => { const n = epurer(nom); if (n) r.arrivee = avecArticle(x, n); return ' , '; });
   for (const brut of t.split(/[,;\n•|+/→]|->|\.\s|\s(?:puis|et|ensuite|avec|ainsi que|en passant par)\s/iu)) {
     const refus = /^\s*(?:en\s+)?(?:[ée]vit\w*|sans|pas|hors|surtout pas|ne pas|je ne veux pas|on ne veut pas)\b/iu.test(brut), nuit = /\b(?:dormir|dors|nuits?|coucher)\b/iu.test(brut) && !/coucher de soleil/iu.test(brut), nom = epurer(refus ? brut.replace(/^\s*(?:en\s+)?(?:[ée]vit\w*|sans|surtout pas|ne pas|pas|hors|je ne veux pas|on ne veut pas)\s*/iu, '') : brut); if (!nom) continue;
     // « Col Perdu », « mont Perdu », « Désert de Platé » : des noms propres, pas une envie de calme.

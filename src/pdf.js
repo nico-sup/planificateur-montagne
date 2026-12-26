@@ -1,4 +1,5 @@
 // Le dossier complet du séjour en PDF, fabriqué sur l'appareil. Chargé à la demande, marche sans réseau.
+import { direLigne } from './ligne.js';
 import { jsPDF } from 'jspdf';
 import { activiteDe, ACTIVITES, LIMITES, sac } from './sac.js';
 import { contexteSac } from './fiche.js';
@@ -61,6 +62,7 @@ export async function dossierPdf(t, f, c, voyage) {
     tuiles([['Distance', `${km(e.km)} km`], ['Montée', `${nb(e.dplus)} m`], ['Descente', `${nb(e.dmoins)} m`], ['Marche', heures(e.heures)], ['Point haut', `${nb(e.max)} m`]]); doc.addImage(await dessinerCarte(t, i, 1300, 560), 'JPEG', M, y, W, W * 560 / 1300); y += W * 560 / 1300 + 3; profil(e);
     const cols = (t.cols || []).filter(x => x.jour === i + 1); if (cols.length) texte(`Cols : ${cols.map(x => `${x.nom} (${nb(x.alt)} m, km ${km(x.km)})`).join(', ')}.`); const g = f.etapes[i]; if (g) for (const [a, b] of [['Terrain', g.terrain], ['Pause', g.pause], ['Repli', g.repli]]) if (b) { sous(a); texte(b); }
     if (e.alertes.length) { sous('Points d’attention'); e.alertes.forEach(a => puce(a.texte, { coul: a.grave ? '#c42a3b' : '#d98a00' })); }
+    if (e.ligne) { sous(e.ligne.prise ? 'Ligne haute' : 'Pourquoi le chemin du bas'); texte(direLigne(e.ligne)); }
     const pb = t.planB?.[i] || []; sous('Plan B'); if (!pb.length) texte('Aucun plan B sûr trouvé sur la carte pour ce jour. En cas de doute, reviens par où tu es venu.'); pb.forEach(p => puce(`${TITRES[p.type]} : ${p.nom}${p.km > .15 ? `, ${km(p.km)} km, ${nb(p.dplus)} m de montée, ${nb(p.dmoins)} m de descente` : ', au bord du chemin'}${p.km0 ? `, à partir du km ${km(p.km0)}` : ''}${p.garde === false ? ' (non gardé)' : ''}.`, { coul: ENCRE }));
     if (i < n - 1) { const p = e.points.at(-1); sous(`Nuit ${i + 1} : ${p.nom}`); texte([p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`, p.type === 'cabane' && 'non gardé', p.tel, p.mail].filter(Boolean).join(', ') || 'Coordonnées absentes de la carte.', { coul: DOUX }); for (const r of reserver(p, { date: c.date, nuit: i, personnes: c.personnes, pays: t.pays }).slice(0, 4)) lien(r.texte, r.url, { t: 9.5, apres: .4 }); }
   }

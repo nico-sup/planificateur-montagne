@@ -11,13 +11,14 @@ export const ferrata = t => t.highway === 'via_ferrata' || !!t.via_ferrata_scale
 export const praticable = t => {
   if (t.foot ? PRIVE.test(t.foot) : PRIVE.test(t.access || '')) return false;
   if (t.motorroad === 'yes' || (/^(primary|secondary|tertiary)$/.test(t.highway) && t.tunnel === 'yes')) return false;
-  return t.trail_visibility !== 'no';
+  // Sans trace au sol : gardé seulement si le passage est coté T3 au plus. Les poids n'en laissent passer que de courts, et c'est signalé.
+  return t.trail_visibility !== 'no' || (SAC[t.sac_scale] || 9) <= 3;
 };
 // Ce qu'OpenStreetMap sait vraiment du chemin : 2 bien documenté, 1 partiel, 0 à vérifier.
 export function fiabilite(t, pente = 0) {
   if (/^(primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian)$/.test(t.highway)) return 2;
   const vu = t.trail_visibility || '';
-  let n = (t.sac_scale ? 2 : 0) + (/excellent|good/.test(vu) ? 2 : /intermediate/.test(vu) ? 1 : /bad|horrible/.test(vu) ? -3 : 0) + (t.grand ? 2 : 0) + (t.surface || t.tracktype ? 1 : 0) + (t.highway === 'track' ? 2 : 0) + (t.name || t.ref ? 1 : 0) - (t.informal === 'yes' ? 2 : 0);
+  let n = (t.sac_scale ? 2 : 0) + (/excellent|good/.test(vu) ? 2 : /intermediate/.test(vu) ? 1 : /bad|horrible|^no$/.test(vu) ? -3 : 0) + (t.grand ? 2 : 0) + (t.surface || t.tracktype ? 1 : 0) + (t.highway === 'track' ? 2 : 0) + (t.name || t.ref ? 1 : 0) - (t.informal === 'yes' ? 2 : 0);
   if (!t.sac_scale && t.highway !== 'track' && pente > 38) n -= 2; // versant raide et aucune cotation : prudence
   return n >= 3 ? 2 : n >= 1 ? 1 : 0;
 }
@@ -103,6 +104,7 @@ export class Reseau {
       if (a.glacier > 15 && c.eviterGlacier) k = Infinity;
       if (a.delicat) k *= 1.5;
       if (/bad|horrible/.test(t.trail_visibility || '')) k *= 1.6;
+      if (t.trail_visibility === 'no') k = hiver || !s || s > Math.min(3, c.sac) || a.m > 500 || a.delicat ? Infinity : k * 2.5;
       if (!s && !route && h !== 'track') k *= a.pmax > 38 ? 1.7 : 1.1;
       if (/^(primary|secondary)$/.test(h)) k *= 2.5; else if (route) k *= 1.5;
       if (t.grand) k *= 1.12;

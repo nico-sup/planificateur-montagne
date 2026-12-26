@@ -4,7 +4,7 @@ import { CouchePente, FIABLE, morceauxFiables, morceauxRaides, partFiable, PENTE
 import { couleur, gpxPlanB, nomFichier, reperes, telecharger } from './export.js';
 import { heures } from './geo.js';
 import { TITRES } from './planb.js';
-import { imagesEnLigne } from './spots.js';
+import { vueSpot } from './spot-vue.js';
 import { reserver } from './resa.js';
 import { $, ecrire, el, km, lireStock, nb, pc, picto, web } from './ui.js';
 
@@ -81,9 +81,13 @@ function montrerPlansB(t) {
     const fin = p.point?.coord || p.coords.at(-1); if (fin && p.type !== 'bas') L.marker(ll(fin), { icon: pastille('repli', picto(p.type === 'sortie' ? 'lieu' : 'refuge', 16), 28), title: `Plan B du J${p.jour} : ${p.nom}` }).bindPopup(bulle).addTo(gPlanB);
   }
 }
+const marqueurs = new Map();
+// Ouvre un spot sur la carte, avec ses photos.
+export function ouvrirSpot(s) { const m = marqueurs.get(s); if (!m) return; basculer('spots', true); carte.setView(ll(s.coord), Math.max(14, carte.getZoom()), { animate: false }); m.openPopup(); }
 export function montrerSpots(t) {
-  gSpots.clearLayers(); gPhotos.clearLayers(); gRefuges.clearLayers();
-  for (const s of t.spots || []) L.marker(ll(s.coord), { icon: pastille(s.type === 'eau' ? 'eau' : 'spot', picto(s.type, 17), 30), title: s.nom }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, s.nom), el('span', {}, [`${s.type[0].toUpperCase()}${s.type.slice(1)}`, s.alt && `${nb(s.alt)} m`, `à ${s.ecart} m du chemin, J${s.jour}`].filter(Boolean).join(', ')), s.type === 'eau' ? null : web(imagesEnLigne(s.nom), 'Voir des photos en ligne', 'fort'), maps(s))).addTo(gSpots);
+  marqueurs.clear(); gSpots.clearLayers(); gPhotos.clearLayers(); gRefuges.clearLayers();
+  // La bulle est construite une seule fois par ouverture : la redessiner ne relance pas la recherche de photos.
+  for (const s of t.spots || []) { let vue = null; const m = L.marker(ll(s.coord), { icon: pastille(s.type === 'eau' ? 'eau' : 'spot', picto(s.type, 17), 30), title: s.nom }).bindPopup(() => vue ??= vueSpot(s, () => m.getPopup()?.isOpen() && m.getPopup().update()), { minWidth: s.type === 'eau' ? 180 : 250, maxWidth: 290, autoPanPaddingTopLeft: [12, 74], autoPanPaddingBottomRight: [12, 24] }).on('popupclose', () => { vue = null; }).addTo(gSpots); marqueurs.set(s, m); }
   for (const f of (t.photos || []).flat().filter(Boolean)) L.marker(ll(f.coord), { icon: pastille('vignette', el('img', { src: f.vignette, alt: '', loading: 'lazy' }), 46), title: f.nom, zIndexOffset: 200 }).bindPopup(() => el('div', { class: 'bulle-carte photo' }, el('img', { src: f.vignette, alt: f.nom }), el('strong', {}, f.nom), el('span', {}, `${f.auteur}, ${f.licence}`), web(f.page, 'Voir la photo en grand', 'fort')), { minWidth: 230 }).addTo(gPhotos);
   for (const p of t.autour || []) L.marker(ll(p.coord), { icon: pastille('repli', picto('refuge', 16), 28), title: p.nom }).bindPopup(() => infos(p, { refuge: 'Refuge', cabane: 'Cabane non gardée', camping: 'Camping', gite: 'Gîte' }[p.type] || p.type, 0)).addTo(gRefuges);
 }

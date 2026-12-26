@@ -6,6 +6,13 @@ Site statique qui prépare un séjour de marche en montagne, l'été à pied ou 
 L'app charge une fois tous les sentiers et le relief du secteur, puis compare des milliers d'étapes sur l'appareil. Elle classe les itinéraires selon la part en altitude, le nombre de redescentes en vallée, la part sur de grands itinéraires balisés (GR, Alta Via) et les kilomètres parcourus deux fois.
 Les exclusions (câbles, via ferrata, glacier, cotation trop haute, accès privé, pentes d'avalanche en hiver) sont strictes : le tronçon est retiré du calcul, puis la trace est contrôlée une seconde fois par la géométrie.
 
+## Ligne haute ou chemin de vallée
+Quand une étape descend trop en vallée ou suit la route, l'app cherche une ligne plus haute entre les deux mêmes points. Elle la prend seulement si elle garde de la marge sur chaque critère : 90 % au plus de la distance maximale, la montée voulue sans la dépasser, deux heures de réserve sur la journée, rien au-dessus de la cotation choisie, aucun passage équipé, délicat ou sur glacier en plus. Sinon elle garde le chemin du bas et dit pourquoi.
+Un passage sans trace au sol (`trail_visibility=no`) n'est accepté que s'il est coté T3 au plus, dans le niveau choisi, sur 500 m au plus et hors hiver. Il est toujours signalé, et le chemin du bas reste en plan B.
+
+## Distance par jour et arrivée
+La distance est une fourchette de 0 à 100 km : les jours peuvent être inégaux. Elle ne fait jamais dépasser 12 h de marche l'été et 10 h l'hiver. Une arrivée différente du départ donne une traversée qui finit dans ce lieu.
+
 ## Description libre
 « Plateau d'Emparis, Goléon, 3000 m » est compris sans IA. Chaque lieu est situé par l'IGN, Nominatim et la carte des sentiers, puis relié aux tronçons qui y passent : col, lac ou refuge du même nom. Ces lieux deviennent des points de passage, jamais des allers-retours. « Éviter… » et « rester sous… » ferment vraiment les chemins. Si tout ne tient pas, l'app propose des variantes et dit quel critère elle a changé.
 

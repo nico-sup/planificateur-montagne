@@ -1,6 +1,6 @@
 // Affichage d'un séjour : aperçu, étapes, stats et Strava, période, budget, sac, sécurité.
 import { FIABLE, partFiable } from './calques.js';
-import { basculer, cadrer, carte, curseur, detailB, gpxB, montrerSpots, nomB, plein } from './carte.js';
+import { basculer, cadrer, carte, curseur, detailB, gpxB, montrerSpots, nomB, ouvrirSpot, plein } from './carte.js';
 import { couleur, gpx, kml, nomFichier, telecharger } from './export.js';
 import { contexteSac, total } from './fiche.js';
 import { activiteDe, ACTIVITES, LIMITES, sac } from './sac.js';
@@ -10,19 +10,24 @@ import { cumul, heures } from './geo.js';
 import { frequentation, lireClimat, meilleurs, prevision } from './moments.js';
 import { reserver } from './resa.js';
 import { bulletin, duréeJour, inter, saisonDe } from './saison.js';
-import { imagesEnLigne, photosJour } from './spots.js';
+import { direLigne } from './ligne.js';
+import { photosJour } from './spots.js';
+import { galerie, vueSpot } from './spot-vue.js';
 import { analyser, comparer, lireGpx, statsSejour } from './stats.js';
 import { $, dire, el, jourFr, km, nb, pc, periode, picto, svg, web } from './ui.js';
 
 const SOL = { sentier: ['#0b8a5b', 'Sentier'], piste: ['#c26a00', 'Piste'], route: ['#6b7280', 'Route'], autre: ['#c5cbe0', 'Non renseigné'] };
 const DIFF = { T1: ['#8fd0ae', 'T1'], T2: ['#1f9a63', 'T2'], T3: ['#e08a00', 'T3'], 'T4 et plus': ['#b3202f', 'T4 et plus'], 'non renseigné': ['#c5cbe0', 'Non renseigné'] };
 export const chiffres = b => el('dl', { class: 'chiffres quatre' }, [['Distance', `${km(b.km)} km`], ['Montée', `${nb(b.dplus)} m`], ['Marche', heures(b.heures)], ['Point haut', `${nb(b.max)} m`]].map(([t, d]) => el('div', {}, el('dt', {}, t), el('dd', {}, d))));
+const etendue = l => { const a = Math.round(Math.min(...l)), b = Math.round(Math.max(...l)); return a === b ? `Étapes de ${a} km` : `Étapes de ${a} à ${b} km`; };
 export function caractere(t) {
   const b = t.bilan, f = partFiable(t.etapes); if (b.partHaute == null) return null;
   return el('ul', { class: 'caractere' }, [
     [`${pc(b.partHaute)} au-dessus de ${nb(b.seuil)} m`, b.partHaute < .5 ? 'bof' : ''],
     [b.descentes ? `${b.descentes} redescente${b.descentes > 1 ? 's' : ''} en vallée` : b.partHaute ? 'Pas de redescente en vallée' : 'Reste en vallée', b.descentes || !b.partHaute ? 'bof' : ''],
     [`${pc(b.partBalisee)} sur de grands itinéraires`, b.partBalisee > .5 ? 'bof' : ''],
+    t.etapes.some(e => e.ligne?.prise) && [`Ligne haute ${t.etapes.flatMap((e, i) => (e.ligne?.prise ? [`J${i + 1}`] : [])).join(', ')}`, 'bon'],
+    t.etapes.length > 1 && [etendue(t.etapes.map(e => e.km))],
     f && [`Chemin bien décrit à ${pc(f.parts[2])}`, f.parts[0] > .15 ? 'bof' : f.parts[2] > .6 ? 'bon' : ''],
     b.nuitMoyenne && [`Nuits vers ${nb(Math.round(b.nuitMoyenne / 50) * 50)} m`, '']].filter(Boolean).map(([x, c]) => el('li', { class: c || null }, x)));
 }
@@ -44,7 +49,6 @@ const bloc = (titre, ...x) => el('section', { class: 'bloc' }, el('h2', {}, titr
 const source = (nom, ok, badge, texte, ...liens) => el('li', {}, el('strong', {}, nom), el('span', { class: ok ? 'badge' : 'badge doute' }, badge), el('small', {}, texte, ...liens.filter(Boolean).flatMap(l => [' ', l])));
 const lienBrut = (x, classe) => web(x.url, x.texte, classe) || (/^(tel|mailto):/.test(x.url) ? el('a', { href: x.url, class: classe }, x.texte) : null);
 const versCarte = f => { if (!matchMedia('(min-width:960px)').matches) plein(true); f(); };
-const galerie = l => el('div', { class: 'photos' }, l.map(f => el('a', { href: f.page, target: '_blank', rel: 'noopener noreferrer' }, el('img', { src: f.vignette, alt: f.nom, loading: 'lazy' }), el('span', {}, `${f.auteur}, ${f.licence}`))));
 
 export function afficherFiche({ t, f, c, s, sauver, relief, changerDate, iaEnCours }) {
   const nuits = t.etapes.slice(0, -1).map((e, i) => ({ p: e.points.at(-1), i })), n = t.etapes.length, st = statsSejour(t), hiver = c.saison === 'hiver', nom = nomFichier(t.nom);
@@ -55,9 +59,10 @@ export function afficherFiche({ t, f, c, s, sauver, relief, changerDate, iaEnCou
   const lat = debut.coord[1], jourA = i => { const d = new Date(`${c.date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); };
 
   // --- Aperçu
+  const detailSpot = el('div', { class: 'detail-spot', hidden: true }), montrerSpot = (x, b) => { const ouvert = b.getAttribute('aria-pressed') === 'true'; for (const o of b.closest('.spots').querySelectorAll('button')) o.setAttribute('aria-pressed', 'false'); detailSpot.hidden = ouvert; detailSpot.replaceChildren(); if (ouvert) return; b.setAttribute('aria-pressed', 'true'); detailSpot.append(vueSpot(x, undefined, el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => ouvrirSpot(x)) }, 'Voir sur la carte'))); detailSpot.scrollIntoView({ block: 'nearest' }); };
   const beaux = (t.spots || []).filter(x => x.type !== 'eau'), zonePhotos = el('div', { class: 'bloc' }), lum = duréeJour(c.date || `2027-${(lat > 0) === hiver ? '01' : '07'}-20`, lat);
   const apercu = [bloc('Profil', profil(t)), t.cols?.length ? bloc(t.cols.length > 1 ? `${t.cols.length} cols franchis` : 'Col franchi', el('ul', { class: 'cols' }, t.cols.map(x => el('li', {}, el('b', { style: `--c:${couleur(x.jour - 1)}` }, `J${x.jour}`), el('span', {}, x.nom), el('strong', {}, `${nb(x.alt)} m`))))) : null, zonePhotos,
-    beaux.length ? bloc('Beaux spots sur le chemin', el('ul', { class: 'spots' }, beaux.slice(0, 14).map(x => el('li', {}, el('a', { href: imagesEnLigne(x.nom), target: '_blank', rel: 'noopener noreferrer', title: 'Voir des photos en ligne' }, picto(x.type, 18), `J${x.jour} ${x.nom}`)))), el('p', { class: 'note' }, 'Touche un nom pour voir des photos en ligne. Ils sont aussi sur la carte.')) : null,
+    beaux.length ? bloc('Beaux spots sur le chemin', el('ul', { class: 'spots' }, beaux.slice(0, 14).map(x => el('li', {}, el('button', { type: 'button', 'aria-pressed': 'false', onclick: ev => montrerSpot(x, ev.currentTarget) }, picto(x.type, 18), `J${x.jour} ${x.nom}`)))), detailSpot, el('p', { class: 'note' }, 'Touche un nom pour voir les photos prises sur place. Ils sont aussi sur la carte.')) : null,
     bloc('Terrain', el('h3', {}, 'Sol'), repartition(t.bilan.sol, SOL), el('h3', {}, 'Difficulté'), repartition(t.bilan.difficulte, DIFF), fia ? el('h3', {}, 'Fiabilité du chemin') : null, fia ? repartition(Object.fromEntries(fia.km.map((v, i) => [i, v])), Object.fromEntries([2, 1, 0].map(k => [k, FIABLE[k]]))) : null,
       el('p', { class: 'note' }, `${km(t.bilan.repeteKm)} km parcourus deux fois. Échelle suisse de T1 (facile) à T6 (alpin). La fiabilité dit si le chemin est bien décrit sur OpenStreetMap, pas s’il est en bon état.`), fia ? el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => { basculer('fiable', true); cadrer(t); }) }, 'Voir la fiabilité sur la carte'), el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => { basculer('pente', true); cadrer(t); }) }, 'Voir les pentes')) : null),
     bloc(t.bilan.estBoucle ? 'Départ et arrivée' : 'Accès', el('p', {}, maps(debut)), t.bilan.estBoucle ? null : el('p', {}, maps(fin)))];
@@ -67,7 +72,7 @@ export function afficherFiche({ t, f, c, s, sauver, relief, changerDate, iaEnCou
   const nuitee = (p, i) => { const l = reserver(p, { date: c.date, nuit: i, personnes: c.personnes, pays: t.pays }); return el('div', { class: 'nuitee' }, el('strong', {}, `Nuit ${i + 1} : ${p.nom}`), el('span', { class: 'note' }, [c.date && jourFr(jourA(i)), p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`, p.type === 'cabane' && 'non gardé', p.etat, hiver && (p.hiver ? 'ouverture d’hiver signalée, à confirmer' : 'ouverture d’hiver non connue')].filter(Boolean).join(', ')), l.length ? el('div', { class: 'rang pleins' }, l.slice(0, 4).map((x, k) => lienBrut(x, k ? 'second' : 'principal'))) : null, l[0]?.note ? el('span', { class: 'note' }, l[0].note) : null); };
   // Plan B du jour : replié pour garder l'étape lisible, et toujours présent, même quand il n'y en a pas.
   const planB = i => { if (!t.planB) return null; const l = t.planB[i] || []; return l.length ? el('details', { class: 'planb' }, el('summary', {}, picto('planb', 20), `Plan B : ${l.length} possibilité${l.length > 1 ? 's' : ''}`), el('ul', {}, l.map(p => el('li', {}, el('strong', {}, TITRES[p.type]), el('span', {}, nomB(p)), el('small', {}, `${detailB(p)}.`), p.coords.length > 1 ? el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => { basculer('planb', true); cadrer(t, i, p.coords); }) }, 'Sur la carte'), el('button', { type: 'button', class: 'second', onclick: () => gpxB(t, p) }, 'GPX')) : null)))) : el('p', { class: 'note' }, 'Plan B : aucun itinéraire de repli sûr trouvé sur la carte ce jour-là. En cas de doute, reviens par où tu es venu.'); };
-  const etapes = t.etapes.map((e, i) => el('div', { class: 'jour', style: `--c:${couleur(i)}` }, el('h3', {}, el('b', {}, `J${i + 1}`), e.titre), el('p', {}, `${km(e.km)} km, ${nb(e.dplus)} m de montée, ${nb(e.dmoins)} m de descente, ${heures(e.heures)}. De ${nb(e.min)} à ${nb(e.max)} m.${hiver ? ` Lumière du jour : ${heures(lum)}.` : ''}`), alertes(e.alertes), photosJours[i],
+  const etapes = t.etapes.map((e, i) => el('div', { class: 'jour', style: `--c:${couleur(i)}` }, el('h3', {}, el('b', {}, `J${i + 1}`), e.titre), el('p', {}, `${km(e.km)} km, ${nb(e.dplus)} m de montée, ${nb(e.dmoins)} m de descente, ${heures(e.heures)}. De ${nb(e.min)} à ${nb(e.max)} m.${hiver ? ` Lumière du jour : ${heures(lum)}.` : ''}`), alertes(e.alertes), e.ligne ? el('p', { class: `note-ligne ${e.ligne.prise ? 'haute' : 'basse'}` }, picto(e.ligne.prise ? 'haut' : 'planb', 20), el('span', {}, direLigne(e.ligne))) : null, photosJours[i],
     el('dl', { class: 'detail' }, [['Terrain', f.etapes[i].terrain], ['Pause', f.etapes[i].pause], ['Repli', f.etapes[i].repli]].filter(x => x[1]).map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))), planB(i), i < n - 1 ? nuitee(e.points.at(-1), i) : null,
     el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => cadrer(t, i)) }, 'Voir sur la carte'), el('button', { type: 'button', class: 'second', onclick: () => relief(i) }, 'En relief'), el('button', { type: 'button', class: 'second', onclick: () => envoyerGpx(t, i) }, `GPX du J${i + 1}`))));
   function placerPhotos() { t.etapes.forEach((_, i) => { const l = t.photos?.[i]; photosJours[i].replaceChildren(...(l?.length ? [galerie(l)] : [])); }); const l = (t.photos || []).flatMap(x => (x || []).slice(0, 3)); zonePhotos.replaceChildren(...(l.length ? [el('h2', {}, 'En images'), galerie(l), el('p', { class: 'note' }, 'Photos libres de Wikimedia Commons, prises à moins de 700 m du chemin. Touche une image pour la voir en grand.')] : [])); zonePhotos.hidden = !l.length; }

@@ -1,6 +1,6 @@
 import { urgences } from './pays.js';
 import Anthropic from '@anthropic-ai/sdk';
-import { bilan, cadre, hauteur, nettoyer, nuitsPossibles, seuilVallee, tracerEtape } from './planner.js';
+import { allure, arriveesPossibles, bilan, cadre, departsPossibles, hauteur, nettoyer, nuitsPossibles, seuilVallee, tracerEtape } from './planner.js';
 import { distance, heures } from './geo.js';
 
 export const MODELES = { 'claude-opus-5-6': { nom: 'Opus 5.6, le plus fiable', e: 4, s: 20, c: .2 }, 'claude-sonnet-5-6': { nom: 'Sonnet 5.6, deux fois moins cher', e: 2, s: 10, c: .1 } };
@@ -32,13 +32,15 @@ const obj = properties => ({ type: 'object', additionalProperties: false, requir
 const nul = type => ({ type: [type, 'null'] }), S = { type: 'string' }, N = { type: 'number' }, B = { type: 'boolean' }, L = items => ({ type: 'array', items });
 const format = schema => ({ effort: 'medium', format: { type: 'json_schema', schema } });
 
-const SCHEMA_CHAT = obj({ message: S, complet: B, criteres: obj({ zone: nul('string'), jours: nul('integer'), personnes: nul('integer'), mode: { anyOf: [{ type: 'string', enum: ['refuge', 'tente', 'mixte'] }, { type: 'null' }] }, saison: { anyOf: [{ type: 'string', enum: ['ete', 'hiver'] }, { type: 'null' }] }, forme: { anyOf: [{ type: 'string', enum: ['boucle', 'traversee', 'libre'] }, { type: 'null' }] }, budget: nul('number'), date: nul('string'), depart: nul('string'), kmJour: nul('number'), dplusJour: nul('number'), rythme: nul('number'), sac: nul('integer'), eviterCables: nul('boolean'), eviterFerrata: nul('boolean'), eviterGlacier: nul('boolean'), rayonKm: nul('number'), notes: nul('string') }) });
+// Des paires clé et valeur plutôt qu'un objet plein de champs facultatifs : l'API refuse les schémas qui en ont trop.
+const CLES = ['zone', 'arrivee', 'jours', 'personnes', 'mode', 'saison', 'forme', 'budget', 'date', 'depart', 'kmMin', 'kmMax', 'dplusJour', 'rythme', 'sac', 'eviterCables', 'eviterFerrata', 'eviterGlacier', 'rayonKm', 'notes'];
+const SCHEMA_CHAT = obj({ message: S, complet: B, criteres: L(obj({ cle: { type: 'string', enum: CLES }, valeur: S })) });
 const SYS_CHAT = `Tu aides une personne à préparer un séjour de marche en montagne. Tu parles français, tu tutoies, tu écris court, sans tiret cadratin ni emoji.
-Tu remplis des critères en posant une seule question à la fois, sur ce qui manque le plus. Indispensables : zone, jours, budget par personne, refuge ou tente, boucle ou traversée. Utiles : niveau et refus (passages câblés, via ferrata, glacier), nombre de personnes, km et dénivelé par jour, date, ville de départ.
+Tu remplis des critères en posant une seule question à la fois, sur ce qui manque le plus. Indispensables : zone, jours, budget par personne, refuge ou tente, boucle ou traversée. Utiles : niveau et refus (passages câblés, via ferrata, glacier), nombre de personnes, fourchette de km par jour et montée, date, ville de départ, lieu d'arrivée.
 L'app cherche des séjours uniques : rester en altitude, loin des grands classiques. Si la personne ne sait pas où aller, propose deux ou trois secteurs hauts et peu courus, en une phrase chacun, et évite les tours célèbres. Si elle cite un tour célèbre, propose un massif voisin plus calme, sans insister.
 zone : un lieu unique qu'un moteur de carte trouve, au cœur du secteur (village, col ou sommet, avec le pays si utile), jamais un massif entier.
-budget en euros par personne. date au format AAAA-MM-JJ. eviterCables concerne les chaînes, câbles et échelles sur un sentier de randonnée. eviterFerrata concerne les vraies via ferrata, avec baudrier. Ce sont deux choix séparés : ne déduis jamais l'un de l'autre. sac : difficulté maximale de sentier de 1 (facile) à 5 (alpin) ; 3 pour un bon randonneur. rythme : (km + montée/100) par heure, 4 pour un bon marcheur, 5,5 pour un très rapide. rayonKm : null, sauf si la personne précise une étendue (5 à 35). saison : ete ou hiver, déduite de la date ou de l'activité (raquettes, neige) selon l'hémisphère ; en hiver l'app propose des itinéraires en raquettes qui évitent les pentes de 30° et plus. L'app marche partout dans le monde, de 1 à 21 jours : si elle demande plus long, propose de découper en plusieurs séjours.
-Renvoie dans criteres seulement ce que la personne a dit ou clairement impliqué, null pour le reste. Ne remets jamais en cause une valeur déjà choisie. notes : ses autres envies et refus, cumulés.
+budget en euros par personne. date au format AAAA-MM-JJ. eviterCables concerne les chaînes, câbles et échelles sur un sentier de randonnée. eviterFerrata concerne les vraies via ferrata, avec baudrier. Ce sont deux choix séparés : ne déduis jamais l'un de l'autre. sac : difficulté maximale de sentier de 1 (facile) à 5 (alpin) ; 3 pour un bon randonneur. rythme : (km + montée/100) par heure, 4 pour un bon marcheur, 5,5 pour un très rapide. rayonKm : null, sauf si la personne précise une étendue (5 à 35). mode : refuge, tente ou mixte. forme : boucle, traversee ou libre. arrivee : seulement si la personne veut finir à un endroit précis, différent du départ ; la forme est alors traversee. kmMin et kmMax : la fourchette de km par jour, de 0 à 100. Les jours peuvent être inégaux : si elle donne un seul chiffre, élargis-le d'environ un tiers de chaque côté, et remplis toujours les deux. saison : ete ou hiver, déduite de la date ou de l'activité (raquettes, neige) selon l'hémisphère ; en hiver l'app propose des itinéraires en raquettes qui évitent les pentes de 30° et plus. L'app marche partout dans le monde, de 1 à 21 jours : si elle demande plus long, propose de découper en plusieurs séjours.
+Renvoie dans criteres seulement ce que la personne a dit ou clairement impliqué, une entrée par critère : cle, et valeur en texte (nombre en chiffres, true ou false pour les refus). N'ajoute aucune entrée pour le reste. Ne remets jamais en cause une valeur déjà choisie. notes : ses autres envies et refus, cumulés.
 complet vaut true quand les cinq indispensables sont connus. Tu dis alors qu'elle peut lancer la recherche, sans inventer d'itinéraire : le tracé est calculé ensuite sur les vrais sentiers.`;
 export class Conversation {
   messages = [];
@@ -46,7 +48,7 @@ export class Conversation {
     const suite = [...this.messages, { role: 'user', content: `${texteUtilisateur}\n\n<formulaire>${JSON.stringify(criteres)}</formulaire>` }];
     const r = await demander({ system: SYS_CHAT, messages: suite, output_config: format(SCHEMA_CHAT), max_tokens: 8000 });
     this.messages = [...suite, { role: 'assistant', content: r.content }];
-    return JSON.parse(texte(r));
+    const o = JSON.parse(texte(r)); return { ...o, criteres: Object.fromEntries(o.criteres.filter(x => x.valeur.trim() && x.valeur !== 'null').map(x => [x.cle, x.valeur.trim()])) };
   }
 }
 
@@ -80,8 +82,8 @@ function tableau(zone, c) {
   const nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver');
   const lignes = zone.lieux.filter(l => l.id[0] === 'A' || l.type === 'col' || nuits.includes(l)).map(l => [l.id, l.type, l.nom, l.coord[1].toFixed(4), l.coord[0].toFixed(4), l.alt ?? '', l.places ?? '', c.saison === 'hiver' && l.hiver ? 'ouvert l’hiver, à confirmer' : ''].join('\t'));
   if (r) {
-    const w = zone.poids?.c === c ? zone.poids.w : r.poids(c, seuilVallee(zone)), cible = c.kmJour + c.dplusJour / 100, l = nuits.filter(n => r.noeudDe.has(n.id)).slice(0, 60).map(a => { const t = r.depuis(r.noeudDe.get(a.id), w, cible * 1.8); return `${a.id}: ${[...nuits, ...zone.lieux.filter(x => x.id[0] === 'A')].filter(b => b !== a && r.noeudDe.has(b.id)).map(b => [b.id, t.cout[r.noeudDe.get(b.id)]]).filter(x => x[1] < cible * 1.8).sort((x, y) => x[1] - y[1]).slice(0, 9).map(([i, k]) => `${i} ${k.toFixed(0)}`).join(', ')}`; });
-    return `id\ttype\tnom\tlat\tlon\talt\tplaces\n${lignes.join('\n')}\n\nEffort réel par les sentiers autorisés entre hébergements et accès (km + montée/100, majoré si le chemin est bas ou très fréquenté ; vise environ ${cible.toFixed(0)} par jour) :\n${l.join('\n')}`;
+    const w = zone.poids?.c === c ? zone.poids.w : r.poids(c, seuilVallee(zone)), { cible, haut } = allure(c), loin = Math.max(cible * 1.8, haut * 1.2), l = nuits.filter(n => r.noeudDe.has(n.id)).slice(0, 60).map(a => { const t = r.depuis(r.noeudDe.get(a.id), w, loin); return `${a.id}: ${[...nuits, ...zone.lieux.filter(x => x.id[0] === 'A')].filter(b => b !== a && r.noeudDe.has(b.id)).map(b => [b.id, t.cout[r.noeudDe.get(b.id)]]).filter(x => x[1] < loin).sort((x, y) => x[1] - y[1]).slice(0, 9).map(([i, k]) => `${i} ${k.toFixed(0)}`).join(', ')}`; });
+    return `id\ttype\tnom\tlat\tlon\talt\tplaces\n${lignes.join('\n')}\n\nEffort réel par les sentiers autorisés entre hébergements et accès (km + montée/100, majoré si le chemin est bas ou très fréquenté ; vise environ ${cible.toFixed(0)} par jour, avec ${c.kmMin} à ${c.kmMax} km de marche : les journées peuvent être inégales) :\n${l.join('\n')}`;
   }
   const proches = nuits.slice(0, 45).map(a => `${a.id}: ${nuits.filter(b => b !== a).map(b => [b.id, distance(a.coord, b.coord) / 1000]).filter(x => x[1] < 16).sort((x, y) => x[1] - y[1]).slice(0, 6).map(([i, d]) => `${i} ${d.toFixed(1)}`).join(', ')}`);
   return `id\ttype\tnom\tlat\tlon\talt\tplaces\n${lignes.join('\n')}\n\nDistances à vol d'oiseau entre hébergements, en km :\n${proches.join('\n')}`;
@@ -100,6 +102,9 @@ export function verifierSuite(it, zone, c) {
   if (a[0] !== 'A' || b[0] !== 'A') pb.push('départ et arrivée doivent être des accès A');
   if (c.forme === 'boucle' && a !== b) pb.push("la boucle ne revient pas au départ");
   if (c.forme === 'traversee' && a === b) pb.push('la traversée revient au départ');
+  const fins = zone.arrivee && !zone.arrivee.libre ? arriveesPossibles(zone, c).map(x => x.id) : null, debuts = zone.arrivee && zone.depart?.strict ? departsPossibles(zone, c).map(x => x.id) : null;
+  if (fins && !fins.includes(b)) pb.push(`l'arrivée voulue n'est pas respectée : finis à l'un de ces accès : ${fins.join(', ')}`);
+  if (debuts && !debuts.includes(a)) pb.push(`le départ voulu n'est pas respecté : pars de l'un de ces accès : ${debuts.join(', ')}`);
   return pb;
 }
 // Lieux et altitude demandés, reliés aux identifiants que l'IA peut utiliser.
@@ -108,7 +113,7 @@ function demandes(voeux, zone) {
     : { lieu: v.nom, ...(v.nuit ? { yDormir: true } : {}), possible: !v.raison, ...(v.raison ? { raison: v.raison } : { par: zone.lieux.filter(l => l.type !== 'parking' && v.points.some(p => distance(p.coord, l.coord) < 1500)).slice(0, 8).map(l => l.id) }) }));
 }
 export async function concevoir(zone, criteres, suivre, depart = [], envies = null) {
-  const c = zone.poids?.c === criteres ? criteres : nettoyer(criteres), { voeux, juger } = zone.reseau ? cadre(zone, c, envies) : { voeux: [], juger: p => p }, limite = zone.reseau ? 120 : Math.max(28, c.jours * 4), messages = [{ role: 'user', content: `<limite_traces>${limite}</limite_traces>\n<criteres>${JSON.stringify(c)}</criteres>\n<seuil_vallee>${seuilVallee(zone)} m</seuil_vallee>\n<lieux>\n${tableau(zone, c)}\n</lieux>\n<lignes_de_depart>${JSON.stringify(depart.map(p => ({ nom: p.nom, etapes: p.etapes.map(e => ({ points: e.points.map(x => x.id), ...resumeEtape(e, p.bilan.seuil) })) })))}</lignes_de_depart>${voeux.length ? `\n<lieux_demandes>${JSON.stringify(demandes(voeux, zone))}</lieux_demandes>` : ''}\nPropose les itinéraires.` }];
+  const c = zone.poids?.c === criteres ? criteres : nettoyer(criteres), { voeux, juger } = zone.reseau ? cadre(zone, c, envies) : { voeux: [], juger: p => p }, limite = zone.reseau ? 120 : Math.max(28, c.jours * 4), messages = [{ role: 'user', content: `<limite_traces>${limite}</limite_traces>\n<criteres>${JSON.stringify(c)}</criteres>\n<seuil_vallee>${seuilVallee(zone)} m</seuil_vallee>\n<lieux>\n${tableau(zone, c)}\n</lieux>\n<lignes_de_depart>${JSON.stringify(depart.map(p => ({ nom: p.nom, etapes: p.etapes.map(e => ({ points: e.points.map(x => x.id), ...resumeEtape(e, p.bilan.seuil) })) })))}</lignes_de_depart>${voeux.length ? `\n<lieux_demandes>${JSON.stringify(demandes(voeux, zone))}</lieux_demandes>` : ''}${zone.arrivee ? `\n<arrivee_voulue>${zone.arrivee.nom} : finis à l'un de ces accès : ${arriveesPossibles(zone, c).map(x => `${x.id} ${x.nom}`).join(', ')}</arrivee_voulue>` : ''}\nPropose les itinéraires.` }];
   let traces = 0, rejets = 0, exigence = false;
   for (let tour = 0; tour < 14 + c.jours; tour++) {
     suivre(tour ? 'L’IA compare les étapes' : 'L’IA étudie la carte');

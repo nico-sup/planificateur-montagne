@@ -2,17 +2,17 @@ import { chargerTout, chargerZone, chercherPartout, suggerer } from './services.
 import { etiqueter, TRIS } from './classement.js';
 import { comprendre } from './envies.js';
 import { plansB } from './planb.js';
-import { preparer } from './recherche.js';
+import { lirePoint, preparer } from './recherche.js';
 import { ACTIVITES, LIMITES } from './sac.js';
-import { cadre, chercherLocal, chercherSansIA, controler, DEFAUT, nettoyer, rayon } from './planner.js';
+import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
 import { carte, cadrer, choisirFond, cleIgn, curseur, dessiner, fondPays, plein } from './carte.js';
 import { afficherFiche, alertes, caractere, chiffres, envoyerGpx, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
-import { heures } from './geo.js';
+import { distance, duree, heures } from './geo.js';
 import { NOM } from './nom.js';
 import { saisonDe } from './saison.js';
-import { colsFranchis, refugesAutour, spotsSurTrace } from './spots.js';
+import { colsFranchis, refugesAutour, situerSpots, spotsSurTrace } from './spots.js';
 import { garder, lire as lireSejour, lister, oublier } from './stock.js';
 import { $, dire, ecrire, el, jourFr, km, lireStock, nb, pc, picto } from './ui.js';
 import L from 'leaflet';
@@ -32,18 +32,24 @@ function montrer(vue, historique = true) {
 const noter = () => ecrire(localStorage, 'pm-ou', JSON.stringify({ vue: etat.vue, id: etat.s?.id ?? null, i: etat.i }));
 addEventListener('popstate', ev => { if (document.body.classList.contains('avec-3d')) { module3d?.fermer3d(); return; } if (document.body.classList.contains('carte-pleine')) plein(false); etat.course++; const v = ev.state?.vue; aller((v === 'choix' && !etat.s) || (v === 'fiche' && !(etat.i >= 0)) || !v || v === 'attente' ? 'form' : v); });
 function aller(v) { montrer(v, false); if (v === 'choix') montrerChoix(false); if (v === 'fiche') montrerFiche(false); if (v === 'sejours') listerSejours(); if (v === 'form') { dessiner(null); marquer(); } }
-$('retour').append(picto('retour', 24)); $('ouvrir-reglages').append(picto('reglages')); $('ouvrir-sejours').prepend(picto('historique', 20)); $('sur-carte').append(picto('carte')); $('s-ete').prepend(picto('soleil', 28)); $('s-hiver').prepend(picto('neige', 28));
+$('retour').append(picto('retour', 24)); $('ouvrir-reglages').append(picto('reglages')); $('ouvrir-sejours').prepend(picto('historique', 20)); $('sur-carte').append(picto('carte')); $('arrivee-carte').append(picto('carte')); $('s-ete').prepend(picto('soleil', 28)); $('s-hiver').prepend(picto('neige', 28));
 $('retour').addEventListener('click', () => { const v = etat.vue === 'fiche' && etat.s.props.length > 1 ? 'choix' : 'form'; history.replaceState({ vue: v }, ''); aller(v); });
 $('accueil').addEventListener('click', ev => { ev.preventDefault(); etat.course++; montrer('form'); dessiner(null); marquer(); });
 
 // ---- Choix du secteur sur la carte ----
-const form = $('criteres'), repere = L.circleMarker([0, 0], { radius: 10, color: '#101a3c', weight: 3, fillColor: '#ffc42e', fillOpacity: 1, interactive: false });
-function marquer() { const m = form.elements.zone.value.match(/^(-?\d+\.\d+), (-?\d+\.\d+)$/); if (m && etat.vue === 'form') repere.setLatLng([m[1], m[2]]).addTo(carte); else repere.remove(); $('valider-point').hidden = !(m && etat.vue === 'form'); }
-carte.on('click', ev => { $('fonds').hidden = true; if (etat.vue !== 'form') return; form.elements.zone.value = `${ev.latlng.lat.toFixed(4)}, ${ev.latlng.wrap().lng.toFixed(4)}`; form.elements.point.value = ''; marquer(); brouillon(); $('aide-carte').textContent = 'Secteur choisi'; });
-$('sur-carte').addEventListener('click', () => plein(true)); $('valider-point').addEventListener('click', () => plein(false));
+const form = $('criteres'), repere = L.circleMarker([0, 0], { radius: 10, color: '#101a3c', weight: 3, fillColor: '#ffc42e', fillOpacity: 1, interactive: false }), repereFin = L.circleMarker([0, 0], { radius: 10, color: '#fff', weight: 3, fillColor: '#101a3c', fillOpacity: 1, interactive: false });
+// La carte remplit le champ touché en dernier : le départ, ou l'arrivée.
+let pointe = 'zone'; const coordDe = (champ, point) => { const m = form.elements[champ].value.match(/^(-?\d+\.\d+), (-?\d+\.\d+)$/); if (m) return [+m[1], +m[2]]; const p = lirePoint({ [champ]: form.elements[champ].value.trim(), [point]: form.elements[point].value }, champ, point); return p ? [p.coord[1], p.coord[0]] : null; };
+function pointer(champ) { pointe = champ; $('aide-carte').textContent = champ === 'arrivee' ? 'Touche la carte pour choisir l’arrivée' : 'Touche la carte pour choisir ton secteur'; marquer(); }
+function enTraversee() { if (form.elements.forme.value !== 'traversee') { form.elements.forme.value = 'traversee'; dire('Parcours réglé sur Traversée'); } }
+function marquer() { const v = etat.vue === 'form'; for (const [champ, point, r] of [['zone', 'point', repere], ['arrivee', 'pointArrivee', repereFin]]) { const p = v && coordDe(champ, point); if (p) r.setLatLng(p).addTo(carte); else r.remove(); }
+  $('valider-point').hidden = !(v && /^-?\d+\.\d+, /.test(form.elements[pointe].value)); }
+carte.on('click', ev => { $('fonds').hidden = true; if (etat.vue !== 'form') return; const fin = pointe === 'arrivee'; form.elements[pointe].value = `${ev.latlng.lat.toFixed(4)}, ${ev.latlng.wrap().lng.toFixed(4)}`; form.elements[fin ? 'pointArrivee' : 'point'].value = ''; if (fin) enTraversee(); marquer(); brouillon(); $('aide-carte').textContent = fin ? 'Arrivée choisie' : 'Secteur choisi'; });
+$('sur-carte').addEventListener('click', () => { pointer('zone'); plein(true); }); $('arrivee-carte').addEventListener('click', () => { pointer('arrivee'); plein(true); }); $('valider-point').addEventListener('click', () => plein(false));
 
 // ---- Formulaire ----
-const NIVEAUX = { balade: [['Très facile', 6, 250, '3.2'], ['Facile', 9, 450, '3.2'], ['Soutenue', 12, 650, '4']], trail: [['Découverte', 18, 1000, '5.5'], ['Sportif', 26, 1700, '7'], ['Très sportif', 36, 2500, '8.5']], ete: [['Tranquille', 11, 700, '3.2'], ['Sportif', 16, 1000, '4'], ['Très sportif', 21, 1500, '5.5']], hiver: [['Tranquille', 7, 400, '3.2'], ['Sportif', 11, 700, '4'], ['Très sportif', 15, 1000, '5.5']] };
+// Nom, km minimum et maximum par jour, montée, rythme : un point de départ, que les curseurs affinent.
+const NIVEAUX = { balade: [['Très facile', 3, 8, 250, '3.2'], ['Facile', 5, 12, 450, '3.2'], ['Soutenue', 7, 16, 650, '4']], trail: [['Découverte', 11, 24, 1000, '5.5'], ['Sportif', 16, 34, 1700, '7'], ['Très sportif', 22, 47, 2500, '8.5']], ete: [['Tranquille', 6, 14, 700, '3.2'], ['Sportif', 10, 21, 1000, '4'], ['Très sportif', 13, 28, 1500, '5.5']], hiver: [['Tranquille', 4, 9, 400, '3.2'], ['Sportif', 6, 14, 700, '4'], ['Très sportif', 9, 20, 1000, '5.5']] };
 const IDEES = { ete: ['Valgrisenche', 'Maljasset', 'Ceillac', 'Bonneval-sur-Arc'], hiver: ['Névache', 'Les Contamines-Montjoie', 'Saint-Véran', 'Autrans'] };
 const activite = () => form.elements.activite?.value, niveaux = () => NIVEAUX[activite()] || NIVEAUX[saison()];
 const saison = () => (form.elements.saison.value === 'hiver' ? 'hiver' : 'ete');
@@ -51,52 +57,80 @@ function habiller() {
   const s = saison(); document.body.dataset.saison = s; document.querySelector('meta[name=theme-color]').content = s === 'hiver' ? '#14307f' : '#ff7a4d';
   if (ACTIVITES[activite()]?.saison !== s) $('activites').replaceChildren(...Object.entries(ACTIVITES).filter(([, a]) => a.saison === s).map(([k, a], i) => el('label', {}, el('input', { type: 'radio', name: 'activite', value: k, checked: !i }), el('span', {}, a.nom))));
   $('limite').textContent = LIMITES[activite()] || ''; $('limite').hidden = !LIMITES[activite()];
-  $('niveaux').replaceChildren(...niveaux().map(([n, k, d], i) => el('label', {}, el('input', { type: 'radio', name: 'niveau', value: i }), el('span', {}, n, el('small', {}, `${k} km, ${nb(d)} m`)))));
+  $('niveaux').replaceChildren(...niveaux().map(([n, a, b, d], i) => el('label', {}, el('input', { type: 'radio', name: 'niveau', value: i }), el('span', {}, n, el('small', {}, `${a} à ${b} km, ${nb(d)} m`)))));
   $('idees').replaceChildren(...IDEES[s].map(z => el('button', { type: 'button', onclick: () => { form.elements.zone.value = z; form.elements.point.value = ''; marquer(); brouillon(); } }, z)));
 }
-function appliquerNiveau(i) { const [, k, d, r] = niveaux()[i]; form.elements.kmJour.value = k; form.elements.dplusJour.value = d; form.elements.rythme.value = r; }
-function majNiveau() { niveaux().forEach(([, k, d, r], i) => { form.elements.niveau[i].checked = +form.elements.kmJour.value === k && +form.elements.dplusJour.value === d && form.elements.rythme.value === r; }); $('budget-lu').textContent = `${nb(form.elements.budget.value)} €`; }
+function appliquerNiveau(i) { const [, a, b, d, r] = niveaux()[i]; form.elements.kmMin.value = a; form.elements.kmMax.value = b; form.elements.dplusJour.value = d; form.elements.rythme.value = r; }
+function majNiveau() { niveaux().forEach(([, a, b, d, r], i) => { form.elements.niveau[i].checked = +form.elements.kmMin.value === a && +form.elements.kmMax.value === b && +form.elements.dplusJour.value === d && form.elements.rythme.value === r; }); $('budget-lu').textContent = `${nb(form.elements.budget.value)} €`; majKm(); }
+
+// ---- Distance par jour : deux curseurs sur la même ligne, de 0 à 100 km ----
+const ligneKm = $('fourchette'), kmMin = form.elements.kmMin, kmMax = form.elements.kmMax;
+function majKm(qui) {
+  let a = +kmMin.value, b = +kmMax.value; if (b - a < ECART_KM) { if (qui === kmMax) { b = Math.max(ECART_KM, b); a = b - ECART_KM; } else { a = Math.min(100 - ECART_KM, a); b = a + ECART_KM; } kmMin.value = a; kmMax.value = b; }
+  ligneKm.style.setProperty('--a', a); ligneKm.style.setProperty('--b', b); $('km-lu').textContent = `${a} à ${b} km`; for (const x of [kmMin, kmMax]) x.setAttribute('aria-valuetext', `${x.value} kilomètres`);
+  // Ce que ça donne en heures de marche, montée comprise. Au-delà d'une journée, l'app ne suit pas : elle le dit ici plutôt qu'après la recherche.
+  const c = lire(), v = c.rythme * (c.saison === 'hiver' ? .65 : 1), court = duree(a, c.dplusJour * a / b, v), long = duree(b, c.dplusJour, v), limite = journee(c), trop = court > limite;
+  $('km-note').className = trop ? 'alerte' : 'note';
+  $('km-note').textContent = trop ? `À ton rythme, même ${a} km font ${heures(court)} de marche. Baisse le minimum, ou choisis un rythme plus rapide dans « Affiner ».` : long > limite ? `Compte ${heures(court)} de marche pour une petite journée. Les longues s’arrêtent à ${limite} h, vers ${Math.round(allure(c).max)} km à ton rythme. Pour aller plus loin, choisis un rythme plus rapide dans « Affiner ».` : `Compte ${heures(court)} à ${heures(long)} de marche par jour, sans les pauses. Les jours peuvent être inégaux.`;
+}
+{ // Au doigt : on prend le curseur le plus proche, et un défilement de la page ne change rien.
+  let g = null; const T = 30, val = x => { const r = ligneKm.getBoundingClientRect(); return (x - r.left - T / 2) / (r.width - T) * 100; };
+  const poser = (qui, v) => { qui.value = Math.round(Math.min(100, Math.max(0, v))); if (qui === kmMin) kmMin.value = Math.min(+kmMin.value, +kmMax.value - ECART_KM); else kmMax.value = Math.max(+kmMax.value, +kmMin.value + ECART_KM); qui.dispatchEvent(new Event('input', { bubbles: true })); };
+  const choisir = (v, sens) => { const da = Math.abs(v - kmMin.value), db = Math.abs(v - kmMax.value); return Math.abs(da - db) < 3 ? (sens < 0 ? kmMin : kmMax) : da < db ? kmMin : kmMax; };
+  ligneKm.addEventListener('pointerdown', ev => { if (ev.button) return; g = { x: ev.clientX, v: val(ev.clientX), qui: null }; ligneKm.setPointerCapture(ev.pointerId); });
+  ligneKm.addEventListener('pointermove', ev => { if (!g) return; const dx = ev.clientX - g.x; if (!g.qui) { if (Math.abs(dx) < 4) return; g.qui = choisir(g.v, dx); g.de = +g.qui.value; g.qui.focus({ preventScroll: true }); } poser(g.qui, g.de + val(ev.clientX) - g.v); });
+  ligneKm.addEventListener('pointerup', () => { if (g && !g.qui) { const q = choisir(g.v, g.v - (+kmMin.value + +kmMax.value) / 2); q.focus({ preventScroll: true }); if (Math.abs(g.v - q.value) > 3) poser(q, g.v); } g = null; });
+  ligneKm.addEventListener('pointercancel', () => { g = null; });
+}
 const brouillon = () => ecrire(localStorage, 'pm-criteres', JSON.stringify(lire()));
 form.addEventListener('input', ev => {
   const n = ev.target.name;
   if (n === 'saison') { const avant = [...form.elements.niveau].findIndex(x => x.checked), h = saison() === 'hiver'; habiller(); appliquerNiveau(avant < 0 ? 1 : avant); form.elements.sac.value = h ? 2 : 3; if (h && form.elements.mode.value === 'tente') form.elements.mode.value = 'refuge'; }
   if (n === 'activite') { const a = activite(); habiller(); appliquerNiveau(1); form.elements.sac.value = a === 'balade' || saison() === 'hiver' ? 2 : 3; form.elements.eviterFerrata.value = form.elements.eviterCables.value = String(a !== 'ferrata'); }
-  if (n === 'niveau') appliquerNiveau(ev.target.value); if (n === 'zone') { form.elements.point.value = ''; marquer(); proposer(); } if (n === 'notes') montrerCompris(); majNiveau(); brouillon();
+  if (n === 'niveau') appliquerNiveau(ev.target.value); if (n === 'zone') { form.elements.point.value = ''; marquer(); barreDepart.proposer(); }
+  if (n === 'arrivee') { form.elements.pointArrivee.value = ''; if (ev.target.value.trim()) enTraversee(); marquer(); barreArrivee.proposer(); }
+  if (n === 'forme' && ev.target.value !== 'traversee' && form.elements.arrivee.value) { const avant = [form.elements.arrivee.value, form.elements.pointArrivee.value]; form.elements.arrivee.value = form.elements.pointArrivee.value = ''; marquer(); dire('Arrivée retirée', 'Annuler', () => { [form.elements.arrivee.value, form.elements.pointArrivee.value] = avant; form.elements.forme.value = 'traversee'; marquer(); brouillon(); }); }
+  if (n === 'kmMin' || n === 'kmMax') majKm(ev.target); if (n === 'notes') montrerCompris(); majNiveau(); brouillon();
 });
 for (const b of form.querySelectorAll('[data-pas]')) b.addEventListener('click', () => { const i = b.parentElement.querySelector('input'); i.value = Math.min(+i.max, Math.max(+i.min, (+i.value || 0) + +b.dataset.pas)); brouillon(); });
 function remplir(c) { form.elements.saison.value = c.saison; habiller(); if (form.elements.activite) { form.elements.activite.value = c.activite; habiller(); } for (const [k, v] of Object.entries(c)) { const ch = form.elements[k]; if (!ch) continue; if (k === 'rythme') ch.value = [...ch.options].map(o => o.value).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0]; else ch.value = String(v); } majNiveau(); marquer(); montrerCompris(); }
 function lire() { const c = {}; for (const k of Object.keys(DEFAUT)) c[k] = form.elements[k].value.trim(); return nettoyer(c); }
 function erreur(e) { console.error(e); $('erreur').textContent = expliquer(e); $('erreur').hidden = false; $('erreur').scrollIntoView({ block: 'center' }); }
-form.addEventListener('submit', ev => { ev.preventDefault(); fermerSugg(); chercher(); });
+form.addEventListener('submit', ev => { ev.preventDefault(); barreDepart.fermer(); barreArrivee.fermer(); chercher(); });
 
-// ---- Barre de recherche : des lieux proposés pendant la frappe ----
-const sugg = $('suggestions'), champZone = $('zone'); let demande = null, attente = 0, choixSugg = [], vise = -1;
-function fermerSugg() { clearTimeout(attente); demande?.abort(); sugg.hidden = true; vise = -1; champZone.setAttribute('aria-expanded', 'false'); champZone.removeAttribute('aria-activedescendant'); }
-function prendreSugg(x) { if (x.partout) return partoutSugg(x.partout); champZone.value = x.nom; form.elements.point.value = JSON.stringify({ nom: x.nom, coord: x.coord.map(v => +v.toFixed(5)), pays: x.pays }); fermerSugg(); brouillon(); carte.setView([x.coord[1], x.coord[0]], 11, { animate: false }); }
-function montrerSugg(l, t, partout = false) {
-  const garde = choixSugg[vise]; choixSugg = [...l, ...(partout || t.length < 3 ? [] : [{ partout: t }])]; vise = garde ? choixSugg.findIndex(x => x.nom && x.nom === garde.nom && x.detail === garde.detail) : -1;
-  sugg.replaceChildren(...(l.length || !partout ? [] : [el('li', { class: 'vide-sugg' }, 'Aucun lieu trouvé. Écris le nom en entier, ou touche la carte.')]), ...choixSugg.map((x, i) => el('li', { role: 'option', id: `sg${i}`, class: x.partout ? 'partout' : null, 'aria-selected': String(i === vise), onpointerdown: ev => ev.preventDefault(), onclick: () => prendreSugg(x) }, picto(x.partout ? 'carte' : x.type === 'gare' ? 'lieu' : x.type, 20), x.partout ? el('span', {}, el('strong', {}, `Chercher « ${x.partout} » dans le monde entier`)) : el('span', {}, el('strong', {}, x.nom), el('small', {}, x.detail)))));
-  sugg.hidden = !sugg.children.length; champZone.setAttribute('aria-expanded', String(!!choixSugg.length));
+// ---- Barres de recherche, départ et arrivée : des lieux proposés pendant la frappe ----
+function barre(champ, sugg, point, choisi, pres = () => null) {
+  let demande = null, attente = 0, choix = [], vise = -1; const id = i => `${sugg.id}-${i}`;
+  const fermer = () => { clearTimeout(attente); demande?.abort(); sugg.hidden = true; vise = -1; champ.setAttribute('aria-expanded', 'false'); champ.removeAttribute('aria-activedescendant'); };
+  const prendre = x => { if (x.partout) return partout(x.partout); champ.value = x.nom; point.value = JSON.stringify({ nom: x.nom, coord: x.coord.map(v => +v.toFixed(5)), pays: x.pays }); fermer(); choisi(x); marquer(); brouillon(); };
+  function montrerListe(l, t, monde = false) {
+    const garde = choix[vise]; choix = [...l, ...(monde || t.length < 3 ? [] : [{ partout: t }])]; vise = garde ? choix.findIndex(x => x.nom && x.nom === garde.nom && x.detail === garde.detail) : -1;
+    sugg.replaceChildren(...(l.length || !monde ? [] : [el('li', { class: 'vide-sugg' }, 'Aucun lieu trouvé. Écris le nom en entier, ou touche la carte.')]), ...choix.map((x, i) => el('li', { role: 'option', id: id(i), class: x.partout ? 'partout' : null, 'aria-selected': String(i === vise), onpointerdown: ev => ev.preventDefault(), onclick: () => prendre(x) }, picto(x.partout ? 'carte' : x.type === 'gare' ? 'lieu' : x.type, 20), x.partout ? el('span', {}, el('strong', {}, `Chercher « ${x.partout} » dans le monde entier`)) : el('span', {}, el('strong', {}, x.nom), el('small', {}, x.detail)))));
+    sugg.hidden = !sugg.children.length; champ.setAttribute('aria-expanded', String(!!choix.length));
+  }
+  async function partout(t) {
+    demande?.abort(); demande = null; const li = sugg.querySelector('.partout strong'); if (li) li.textContent = 'Recherche dans le monde entier…'; let l = [];
+    try { l = await chercherPartout(t); } catch { if (li) li.textContent = 'Recherche impossible pour le moment. Réessaie.'; return; } if (champ.value.trim() === t) montrerListe(l, t, true);
+  }
+  const viser = i => { vise = (i + choix.length) % choix.length; [...sugg.children].forEach((li, j) => li.setAttribute('aria-selected', String(j === vise))); champ.setAttribute('aria-activedescendant', id(vise)); sugg.children[vise].scrollIntoView({ block: 'nearest' }); };
+  function proposer() {
+    clearTimeout(attente); demande?.abort(); const t = champ.value.trim(); if (t.length < 2 || /^-?\d/.test(t)) return fermer();
+    attente = setTimeout(async () => { const ici = demande = new AbortController(), actuel = () => ici === demande && champ.value.trim() === t && document.activeElement === champ; setTimeout(() => ici.abort(), 6000); let l = []; try { l = await suggerer(t, ici.signal, pres(), x => { if (actuel()) montrerListe(x, t); }); } catch { l = []; } if (actuel()) montrerListe(l, t); }, 220);
+  }
+  champ.addEventListener('keydown', ev => { if (sugg.hidden || !choix.length) return; if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); viser(vise + (ev.key === 'ArrowDown' ? 1 : vise < 0 ? 0 : -1)); } else if (ev.key === 'Enter' && vise >= 0) { ev.preventDefault(); prendre(choix[vise]); } else if (ev.key === 'Escape') { ev.preventDefault(); fermer(); } });
+  // Sur téléphone, le clavier cache le bas de l'écran : le champ remonte pour laisser voir les propositions.
+  champ.addEventListener('focus', () => { pointer(champ.name); if (matchMedia('(max-width:639px)').matches) setTimeout(() => champ.closest('.champ').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }), 60); });
+  champ.addEventListener('blur', () => setTimeout(fermer, 150));
+  return { fermer, proposer };
 }
-async function partoutSugg(t) {
-  demande?.abort(); demande = null; const li = sugg.querySelector('.partout strong'); if (li) li.textContent = 'Recherche dans le monde entier…'; let l = [];
-  try { l = await chercherPartout(t); } catch { if (li) li.textContent = 'Recherche impossible pour le moment. Réessaie.'; return; } if (champZone.value.trim() === t) montrerSugg(l, t, true);
-}
-function viser(i) { vise = (i + choixSugg.length) % choixSugg.length; [...sugg.children].forEach((li, j) => li.setAttribute('aria-selected', String(j === vise))); champZone.setAttribute('aria-activedescendant', `sg${vise}`); sugg.children[vise].scrollIntoView({ block: 'nearest' }); }
-function proposer() {
-  clearTimeout(attente); demande?.abort(); const t = champZone.value.trim(); if (t.length < 2 || /^-?\d/.test(t)) return fermerSugg();
-  attente = setTimeout(async () => { const ici = demande = new AbortController(), actuel = () => ici === demande && champZone.value.trim() === t && document.activeElement === champZone; setTimeout(() => ici.abort(), 6000); let l = []; try { l = await suggerer(t, ici.signal, null, x => { if (actuel()) montrerSugg(x, t); }); } catch { l = []; } if (actuel()) montrerSugg(l, t); }, 220);
-}
-champZone.addEventListener('keydown', ev => { if (sugg.hidden || !choixSugg.length) return; if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); viser(vise + (ev.key === 'ArrowDown' ? 1 : vise < 0 ? 0 : -1)); } else if (ev.key === 'Enter' && vise >= 0) { ev.preventDefault(); prendreSugg(choixSugg[vise]); } else if (ev.key === 'Escape') { ev.preventDefault(); fermerSugg(); } });
-// Sur téléphone, le clavier cache le bas de l'écran : le champ remonte pour laisser voir les propositions.
-champZone.addEventListener('focus', () => { if (matchMedia('(max-width:639px)').matches) setTimeout(() => champZone.closest('.champ').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }), 60); });
-champZone.addEventListener('blur', () => setTimeout(fermerSugg, 150));
+const barreDepart = barre($('zone'), $('suggestions'), form.elements.point, x => carte.setView([x.coord[1], x.coord[0]], 11, { animate: false }));
+const barreArrivee = barre($('arrivee'), $('suggestions-arrivee'), form.elements.pointArrivee, () => enTraversee(), () => lirePoint(lire())?.coord || null);
 // Ce que l'app a compris de la description, avant même de chercher.
-function montrerCompris() { const e = comprendre(form.elements.notes.value), l = [...e.lieux.map(x => (x.nuit ? `Dormir : ${x.nom}` : x.nom)), e.alt && `Passer à ${nb(e.alt)} m`, e.altMax && `Rester sous ${nb(e.altMax)} m`, e.depart && `Départ : ${e.depart}`, ...e.refus.map(x => `Éviter : ${x.nom}`), ...e.genres.map(g => ({ lac: 'Des lacs', cascade: 'Des cascades', 'point de vue': 'Des points de vue', sommet: 'Des sommets', col: 'Des cols' }[g] || g)), e.calme && 'Peu de monde'].filter(Boolean); $('compris').replaceChildren(...l.map(x => el('li', {}, x[0].toUpperCase() + x.slice(1)))); $('compris').hidden = !l.length; }
+function montrerCompris() { const e = comprendre(form.elements.notes.value), l = [...e.lieux.map(x => (x.nuit ? `Dormir : ${x.nom}` : x.nom)), e.alt && `Passer à ${nb(e.alt)} m`, e.altMax && `Rester sous ${nb(e.altMax)} m`, e.depart && `Départ : ${e.depart}`, e.arrivee && `Arrivée : ${e.arrivee}`, ...e.refus.map(x => `Éviter : ${x.nom}`), ...e.genres.map(g => ({ lac: 'Des lacs', cascade: 'Des cascades', 'point de vue': 'Des points de vue', sommet: 'Des sommets', col: 'Des cols' }[g] || g)), e.calme && 'Peu de monde'].filter(Boolean); $('compris').replaceChildren(...l.map(x => el('li', {}, x[0].toUpperCase() + x.slice(1)))); $('compris').hidden = !l.length; }
 
 // ---- Recherche ----
 function progres(phase, texte, part) { [...$('etapes-attente').children].forEach((li, i) => { li.className = i < phase ? 'fait' : i === phase ? 'encours' : ''; }); $('etat').textContent = texte; $('jauge').style.width = `${part}%`; }
-function enrichir(p, zone, pays) { p.pays = pays; p.lu = zone.lu; p.spots = spotsSurTrace(p.etapes, zone.spots || []); p.autour = refugesAutour(p, zone.lieux); p.cols = colsFranchis(p.etapes, zone.lieux); return p; }
+function enrichir(p, zone, pays) { p.pays = pays; p.lu = zone.lu; p.spots = spotsSurTrace(p.etapes, zone.spots || []); p.autour = refugesAutour(p, zone.lieux); p.cols = colsFranchis(p.etapes, zone.lieux); return situerSpots(p, zone.lieux); }
 // Un nom parlant : le plus haut col franchi, s'il n'est pas déjà pris par une autre proposition.
 function nommer(props) { const pris = new Set(); for (const p of props) { const c = [...p.cols].sort((a, b) => b.alt - a.alt).find(x => !pris.has(x.nom)); if (c) { pris.add(c.nom); p.nom = `${p.bilan.estBoucle ? 'Boucle' : 'Traversée'} ${/^(col|colle|passo|pas|pass)\b/i.test(c.nom) ? 'du' : 'par'} ${c.nom}`; } const n = [...new Set(p.etapes.slice(0, -1).map(e => e.points.at(-1).nom))]; if (n.length) p.accroche = `Nuit${n.length > 1 ? 's' : ''} : ${n.slice(0, 5).join(', ')}${n.length > 5 ? ` et ${n.length - 5} autres` : ''}.`; } }
 // Le réseau complet est chargé une fois, puis tout se calcule sur l'appareil. Sans lui, on repasse par le serveur BRouter, plus lent.
@@ -106,11 +140,11 @@ async function chercher() {
   if (!c.zone && !comprendre(c.notes).depart) { form.elements.zone.focus(); return erreur(new Error('Choisis d’abord un secteur : un nom, ou un point sur la carte.')); }
   const moi = ++etat.course, garde = () => { if (moi !== etat.course) throw new Annule(); }, t0 = performance.now();
   try {
-    dessiner(null); repere.remove(); montrer('attente'); $('duree').textContent = c.jours > 10 ? 'Séjour long : 1 à 2 minutes la première fois, quelques secondes ensuite.' : 'En général 10 à 40 secondes la première fois, quelques secondes ensuite sur le même secteur.';
+    dessiner(null); repere.remove(); repereFin.remove(); montrer('attente'); $('duree').textContent = c.jours > 10 ? 'Séjour long : 1 à 2 minutes la première fois, quelques secondes ensuite.' : 'En général 10 à 40 secondes la première fois, quelques secondes ensuite sur le même secteur.';
     progres(0, 'Recherche du lieu', 4); const pre = await preparer(c, t => { garde(); progres(0, t, 7); }), { lieu, envies } = pre; garde();
     const reel = c.date ? saisonDe(c.date, lieu.coord[1]) : c.saison; fondPays(lieu.pays); carte.setView([lieu.coord[1], lieu.coord[0]], 11, { animate: false });
-    let part = 12; const zone = await chargerSecteur(pre.secteur, t => { garde(); progres(0, t, part = Math.min(52, part + 9)); }); garde(); etat.zone = zone; zone.depart = pre.depart;
-    const avis = [...(zone.avertissements || [])]; if (reel !== c.saison) avis.push(`Ta date tombe ${reel === 'hiver' ? 'en hiver' : 'hors de l’hiver'} dans cette région, mais la recherche est en mode ${c.saison === 'hiver' ? 'hiver' : 'été'}.`);
+    let part = 12; const zone = await chargerSecteur(pre.secteur, t => { garde(); progres(0, t, part = Math.min(52, part + 9)); }); garde(); etat.zone = zone; zone.depart = pre.depart; zone.arrivee = pre.arrivee;
+    const avis = [...(zone.avertissements || [])]; if (pre.arrivee) { const l = arriveesPossibles(zone, c), d = Math.min(...l.map(a => distance(a.coord, pre.arrivee.coord))); if (l.length && d > 3000) avis.push(`Aucun accès par la route à moins de ${Math.floor(d / 1000)} km de « ${pre.arrivee.nom} » sur la carte : l’arrivée se fait au plus proche.`); } if (reel !== c.saison) avis.push(`Ta date tombe ${reel === 'hiver' ? 'en hiver' : 'hors de l’hiver'} dans cette région, mais la recherche est en mode ${c.saison === 'hiver' ? 'hiver' : 'été'}.`);
     let props, compris = null;
     if (zone.reseau) {
       props = await chercherLocal(zone, c, t => { garde(); const m = t.match(/(\d+) sur (\d+)/); progres(1, t, m ? 62 + m[1] / m[2] * 26 : 58); }, pre.voulu ? envies : null); garde(); compris = props.envies || null; for (const x of envies.refus) if (x.introuvable) avis.push(`« ${x.nom} » est introuvable sur la carte : l’app ne peut pas garantir de l’éviter. Vérifie le tracé.`);
@@ -118,9 +152,9 @@ async function chercher() {
       const l = []; for (let i = 0; i < props.length; i += 3) { l.push(...await Promise.all(props.slice(i, i + 3).map(p => controler(p, zone, c, lieu.pays === 'fr')))); garde(); } props = l; [props.mesurees, props.compares] = bilan;
       progres(2, 'Plans B, jour par jour', 96); await new Promise(r => setTimeout(r)); for (const p of props) p.planB = plansB(p, zone, c); etiqueter(props);
     } else { avis.push('Le réseau de sentiers complet n’a pas pu être chargé : calcul plus lent, par un serveur public, et fiabilité du chemin non mesurée.'); $('duree').textContent = 'Calcul par un serveur public : compte 2 à 5 minutes. Garde la page ouverte.'; if (pre.voulu) avis.push('Sans le réseau complet, la description n’est pas prise en compte.'); props = await chercherSansIA(zone, c, t => { garde(); const n = +(t.match(/(\d+) étape/)?.[1] || 0); progres(1, t, 55 + n * 40 / Math.max(24, c.jours * 4)); }); garde(); }
-    for (const p of props) enrichir(p, zone, lieu.pays); nommer(props);
+    if (zone.reseau) nommerLignes(props, zone); for (const p of props) enrichir(p, zone, lieu.pays); nommer(props);
     if (c.saison === 'hiver' && props.every(p => !(p.bilan.partHaute > .3))) avis.push('Ici, en hiver, les accès aux refuges traversent souvent des pentes de 30° et plus, que l’app écarte. Il ne reste que des lignes basses. Essaie un massif plus doux, comme le Queyras, la Clarée ou le Vercors.');
-    etat.s = { id: Date.now(), nom: /^-?\d+\./.test(c.zone) || !c.zone ? lieu.nom?.split(',')[0] || c.zone : c.zone, secteur: pre.secteur, depart: pre.depart, compris, ignores: envies.ignores || [], envies: pre.voulu ? { lieux: envies.lieux, refus: envies.refus, alt: envies.alt, altMax: envies.altMax, genres: envies.genres, calme: envies.calme } : null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis, mesurees: props.mesurees, compares: props.compares, secondes: Math.round((performance.now() - t0) / 1000), props: [...props], fiches: {} }; etat.i = -1;
+    etat.s = { id: Date.now(), nom: /^-?\d+\./.test(c.zone) || !c.zone ? lieu.nom?.split(',')[0] || c.zone : c.zone, versNom: pre.arrivee?.nom || null, secteur: pre.secteur, depart: pre.depart, arrivee: pre.arrivee, compris, ignores: envies.ignores || [], envies: pre.voulu ? { lieux: envies.lieux, refus: envies.refus, alt: envies.alt, altMax: envies.altMax, genres: envies.genres, calme: envies.calme } : null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis, mesurees: props.mesurees, compares: props.compares, secondes: Math.round((performance.now() - t0) / 1000), props: [...props], fiches: {} }; etat.i = -1;
     await sauver(); montrerChoix();
   } catch (e) { if (!(e instanceof Annule) && moi === etat.course) { montrer('form'); erreur(e); } }
 }
@@ -156,7 +190,7 @@ $('ouvrir-3d').addEventListener('click', () => relief());
 async function affiner(b) {
   const s = etat.s, moi = etat.course, nom = b.textContent, suivre = t => { if (moi !== etat.course) throw new Annule(); b.textContent = `${t}…`; }; b.disabled = true;
   try {
-    if (!etat.zone || etat.zone.pour !== s.id) { suivre('Chargement du secteur'); etat.zone = await chargerSecteur(s.secteur || { coord: s.coord, rayonKm: rayon(s.criteres) }, suivre); etat.zone.pour = s.id; etat.zone.depart = s.depart; }
+    if (!etat.zone || etat.zone.pour !== s.id) { suivre('Chargement du secteur'); etat.zone = await chargerSecteur(s.secteur || { coord: s.coord, rayonKm: rayon(s.criteres) }, suivre); etat.zone.pour = s.id; etat.zone.depart = s.depart; etat.zone.arrivee = s.arrivee || null; }
     const zone = etat.zone; if (zone.reseau) cadre(zone, s.criteres, s.envies); const l = await concevoir(zone, s.criteres, suivre, s.props.filter(p => !p.parIA), s.envies); if (moi !== etat.course) return;
     const neufs = []; for (const p of l) neufs.push({ ...enrichir(zone.reseau ? await controler(p, zone, s.criteres, s.pays === 'fr') : p, zone, s.pays), parIA: true });
     if (zone.reseau) for (const p of neufs) p.planB = plansB(p, zone, s.criteres); s.fiches = {}; s.props = [...neufs, ...s.props].slice(0, 10); etat.i = -1; await sauver(); if (etat.vue === 'choix') montrerChoix();
@@ -181,12 +215,12 @@ function montrerFiche(historique = true, surPlace = false) {
 // ---- Mes séjours ----
 async function compter() { const n = (await lister()).length; $('compte').textContent = n; $('compte').hidden = !n; }
 async function ouvrir(id, i, historique = true) {
-  const s = await lireSejour(id); if (!s?.props?.length) return false; etat.s = s; etat.zone = null; etat.criteres = nettoyer(s.criteres); remplir(etat.criteres); fondPays(s.pays); etat.i = s.props[i] ? i : i == null && s.props.length === 1 ? 0 : -1;
+  const s = await lireSejour(id); if (!s?.props?.length) return false; for (const p of s.props) situerSpots(p); etat.s = s; etat.zone = null; etat.criteres = nettoyer(s.criteres); remplir(etat.criteres); fondPays(s.pays); etat.i = s.props[i] ? i : i == null && s.props.length === 1 ? 0 : -1;
   if (etat.i >= 0) montrerFiche(historique); else montrerChoix(historique); return true;
 }
 async function listerSejours() {
   const l = await lister(), quand = s => new Date(s.id).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-  const ligne = s => { const p = s.props[0], c = s.criteres; return el('li', {}, el('button', { type: 'button', class: 'ouvrir', onclick: () => ouvrir(s.id) }, el('strong', {}, `${s.nom}, ${c.jours} jour${c.jours > 1 ? 's' : ''}`), el('span', { class: 'note' }, `${c.saison === 'hiver' ? 'Hiver' : 'Été'}, ${s.props.length} proposition${s.props.length > 1 ? 's' : ''}, à partir de ${km(Math.min(...s.props.map(x => x.bilan.km)))} km`), el('span', { class: 'note' }, `${c.date ? `Départ le ${jourFr(c.date)}. ` : ''}Cherché le ${quand(s)}${s.fait ? '. Réalisé' : ''}`)),
+  const ligne = s => { const p = s.props[0], c = s.criteres; return el('li', {}, el('button', { type: 'button', class: 'ouvrir', onclick: () => ouvrir(s.id) }, el('strong', {}, `${s.nom}${s.versNom ? ` vers ${s.versNom}` : ''}, ${c.jours} jour${c.jours > 1 ? 's' : ''}`), el('span', { class: 'note' }, `${c.saison === 'hiver' ? 'Hiver' : 'Été'}, ${s.props.length} proposition${s.props.length > 1 ? 's' : ''}, à partir de ${km(Math.min(...s.props.map(x => x.bilan.km)))} km`), el('span', { class: 'note' }, `${c.date ? `Départ le ${jourFr(c.date)}. ` : ''}Cherché le ${quand(s)}${s.fait ? '. Réalisé' : ''}`)),
     el('button', { type: 'button', class: 'rond etoile', 'aria-pressed': String(!!s.favori), 'aria-label': `Garder ${s.nom} en favori`, onclick: async () => { s.favori = !s.favori; await garder(s); if (etat.s?.id === s.id) etat.s.favori = s.favori; listerSejours(); } }, picto('etoile')),
     el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => ouvrir(s.id) }, 'Ouvrir'), el('button', { type: 'button', class: 'second', onclick: () => { etat.criteres = nettoyer(c); remplir(etat.criteres); montrer('form'); } }, 'Modifier la recherche'), el('button', { type: 'button', class: 'second', onclick: async () => { await oublier(s.id); compter(); listerSejours(); dire(`${s.nom} supprimé`, 'Annuler', async () => { await garder(s); compter(); listerSejours(); }); } }, 'Supprimer'))); };
   const groupe = (t, x) => (x.length ? [el('h2', {}, t), el('ul', { class: 'sejours' }, x.map(ligne))] : []);
