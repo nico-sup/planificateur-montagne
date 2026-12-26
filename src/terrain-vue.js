@@ -1,6 +1,7 @@
 // « Ma position » : à ouvrir sur le sentier. Marche sans réseau, et la position ne quitte jamais l'appareil tant que tu ne l'envoies pas toi-même.
 import { carte, montrerMoi, plein, souligner } from './carte.js';
 import { ouvrir } from './bis.js';
+import { etapeDuJour } from './calendrier.js';
 import { distance, heures as enHeures } from './geo.js';
 import { altitudeDe } from './relief.js';
 import { numeroSecours } from './pays.js';
@@ -18,7 +19,7 @@ const age = ms => { const s = Math.round(ms / 1000); return s < 90 ? `${s} secon
 export function arreterTerrain() { if (!vie) return; navigator.geolocation?.clearWatch(vie.id); clearInterval(vie.tic); vie = null; $('terrain').hidden = true; document.body.classList.remove('sur-terrain'); montrerMoi(null); }
 export function suivre(t, { date } = {}) {
   if (vie) { if (vie.fix) centrer(vie.fix.p); return; }
-  const j0 = date ? Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(date)) / 864e5) : null, jour = j0 != null && t.etapes[j0] ? j0 : null, num = numeroSecours(t.pays), v = vie = { fix: null, ici: null, hors: [], alerte: false };
+  const j0 = date ? Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(date)) / 864e5) : null, jx = j0 != null && j0 >= 0 ? etapeDuJour(t, j0) : -1, jour = jx >= 0 ? jx : null, num = numeroSecours(t.pays), v = vie = { fix: null, ici: null, hors: [], alerte: false };
   const etat = el('p', { class: 'etat', role: 'status' }, 'Recherche de ta position…'), detail = el('p'), suite = el('p', { hidden: true }), niveau = el('span'), abri = el('p', { hidden: true }), vieux = el('p', { class: 'alerte', hidden: true }), coord = el('p', { class: 'coord' }, 'Position pas encore connue'), dicte = el('p', { class: 'note' }), haut = el('p', { class: 'note' });
   const bis = el('button', { type: 'button', class: 'second', hidden: true, onclick: () => { const x = bisIci(v.ici); if (!x) return; const e = t.etapes[v.ici.j], a = x.s.km0 * 1000, b = a + x.s.km * 1000; let d = 0; const bout = e.coords.filter((c, i) => { if (i) d += distance(e.coords[i - 1], c); return d >= a - 20 && d <= b + 20; }); souligner([{ coords: bout, couleur: '#c92a2a', tirets: '2 11', texte: 'Passage à éviter', croix: true }, { coords: ouvrir(x.b.voie.trace), couleur: '#101a3c', texte: 'Chemin bis' }]); } }, 'Chemin bis');
   const message = () => messageSecours(v.fix.p, { alt: v.fix.alt, precision: v.fix.precision, etape: v.ici ? `${t.etapes[v.ici.j].titre}, jour ${v.ici.j + 1}` : null }), envoyer = el('button', { type: 'button', class: 'second', disabled: true, onclick: async () => { const texte = message(); try { if (navigator.share) await navigator.share({ text: texte }); else { await navigator.clipboard.writeText(texte); dire('Message copié'); } } catch (e) { if (e.name !== 'AbortError') dire('Lis la position affichée : l’envoi n’a pas marché'); } } }, navigator.share ? 'Envoyer ma position' : 'Copier ma position');

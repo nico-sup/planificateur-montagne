@@ -2,6 +2,7 @@
 import L from 'leaflet';
 import { CouchePente, FIABLE, morceauxFiables, morceauxRaides, NIVEAU_TRAIT, partFiable, PENTES, RAIDEUR } from './calques.js';
 import { morceauxNiveaux, NIVEAUX, partNiveaux } from './sections.js';
+import { jourDe } from './calendrier.js';
 import { CoucheRelief } from './couche-relief.js';
 import { couleur, gpxPlanB, nomFichier, reperes, telecharger } from './export.js';
 import { heures } from './geo.js';
@@ -79,7 +80,7 @@ function tracer() {
     if (!m) L.polyline(e.coords.map(ll), { color: couleur(i), weight: 5 }).bindTooltip(nom, { sticky: true }).addTo(dessin);
     else for (const x of m) { const [c, tirets, texte] = F[1](x); L.polyline(x.coords.map(ll), { color: c, weight: 5.5, dashArray: tirets }).bindTooltip(el('span', {}, `J${i + 1}, ${texte.toLowerCase()}`), { sticky: true }).addTo(dessin); }
   }
-  for (const { p, role } of reperes(sejour)) { const n = role.match(/^Nuit (\d+)/)?.[1], bout = /Départ|Arrivée/.test(role); L.marker(ll(p.coord), { icon: n ? pastille('nuit', n, 32) : bout ? pastille('bout', role === 'Arrivée' ? 'A' : 'D', 32) : pastille('col', p.type === 'col' ? picto('col', 16) : '', 24), title: `${role} : ${p.nom}`, zIndexOffset: n || bout ? 500 : 0 }).bindPopup(() => infos(p, role, n ? n - 1 : 0)).addTo(dessin); }
+  for (const { p, role } of reperes(sejour)) { const n = role.match(/^Nuit (\d+)/)?.[1], bout = /Départ|Arrivée/.test(role); L.marker(ll(p.coord), { icon: n ? pastille('nuit', n, 32) : bout ? pastille('bout', role === 'Arrivée' ? 'A' : 'D', 32) : pastille('col', p.type === 'col' ? picto('col', 16) : '', 24), title: `${role} : ${p.nom}`, zIndexOffset: n || bout ? 500 : 0 }).bindPopup(() => infos(p, role, n ? jourDe(sejour, n - 1) : 0)).addTo(dessin); }
 }
 // Plans B : ce qu'on fait si l'orage, la neige ou la fatigue s'en mêlent.
 export const detailB = p => [p.km > .15 ? `${km(p.km)} km, ${nb(p.dplus)} m de montée, ${nb(p.dmoins)} m de descente, ${heures(p.heures)}` : 'Au bord du chemin', p.km0 > .1 && `à partir du km ${km(p.km0)}`].filter(Boolean).join(', ');
