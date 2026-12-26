@@ -146,7 +146,7 @@ export function nuitsPossibles(zone, mode, jours = 2, hiver = false) {
 const paire = (a, b) => (a < b ? a + b : b + a);
 // Sans IA : enchaîne des nuits à bonne distance, à partir des distances à vol d'oiseau.
 // En hiver : seulement des villages et gares, les routes d'altitude et les parkings de départ étant souvent fermés.
-export const accesPossibles = (zone, c) => zone.lieux.filter(l => l.id[0] === 'A' && (!zone.reseau || zone.reseau.noeudDe.has(l.id)) && (c.saison !== 'hiver' || (l.type !== 'parking' && !(l.alt > 2100))));
+export const accesPossibles = (zone, c) => zone.lieux.filter(l => l.id[0] === 'A' && !(l.type === 'gare' && !zone.reseau && l.alt > 1900) && (!zone.reseau || zone.reseau.noeudDe.has(l.id)) && (c.saison !== 'hiver' || (l.type !== 'parking' && !(l.alt > 2100))));
 export function enchainements(zone, c, combien = 3, connus = new Map(), exclus = [], partage = .5) {
   const nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver').filter(l => !zone.reseau || zone.reseau.noeudDe.has(l.id)), acces = accesPossibles(zone, c);
   if (!acces.length) throw new Error(c.saison === 'hiver' ? "En hiver, l'app part d'un village ou d'une gare, car les parkings d'altitude sont souvent enneigés. Il n'y en a pas ici : agrandis le rayon." : 'Aucun village, gare ou parking trouvé dans la zone. Agrandis le rayon.');

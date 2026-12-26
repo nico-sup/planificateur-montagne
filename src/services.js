@@ -1,5 +1,5 @@
 import { Relief } from './relief.js'; import { Reseau, requeteReseau } from './reseau.js';
-import { boite, distance, joindreAnneaux } from './geo.js';
+import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js';
 
 export class ErreurService extends Error {
   constructor(service, detail) { super(`${service} : ${detail}`); this.service = service; }
@@ -80,7 +80,7 @@ export function lireOverpass(json) {
     else if (/^(guest_house|hostel|hotel)$/.test(t.tourism || '')) type = 'gite';
     else if (t.tourism === 'camp_site') type = 'camping';
     else if (t.natural === 'saddle' || t.mountain_pass === 'yes') type = 'col';
-    else if (t.railway === 'station') type = 'gare';
+    else if (t.railway === 'station') { if (/funicular|subway|monorail|light_rail/.test(t.station || '')) continue; type = 'gare'; }
     else if (t.aeroway) type = 'aéroport';
     else if (t.amenity === 'parking' || t.highway === 'trailhead') type = 'parking';
     else if (t.place) type = 'village';
@@ -158,6 +158,9 @@ export async function chargerTout(coord, rayonKm, suivre = () => {}, decoder) {
   const [rel] = await Promise.all([relief, sentiers]); suivre('Analyse du terrain'); await pause(0);
   for (const l of zone.lieux) { const z = rel.alt(...l.coord); if (l.alt == null && Number.isFinite(z)) l.alt = Math.round(z); }
   r.construire(zone.lieux, rel, zone.glaciers, zone.equipes);
+  // Une gare sans vraie route à moins de 300 m est une station d'altitude (funiculaire, crémaillère) : ce n'est pas un départ.
+  const routes = r.aretes.filter(a => /^(primary|secondary|tertiary|unclassified|residential|living_street)$/.test(r.voies[a.v].highway || ''));
+  zone.lieux = zone.lieux.filter(l => l.type !== 'gare' || routes.some(a => Math.abs(a.c[0][1] - l.coord[1]) < .05 && distanceLigne(l.coord, a.c) < 300));
   Object.defineProperties(zone, { reseau: { value: r, configurable: true }, relief: { value: rel, configurable: true } }); // hors sauvegarde
   return zone;
 }
