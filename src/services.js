@@ -162,10 +162,10 @@ export function fusionner(osm, ri, centre, large = 1) {
 // Deux serveurs publics : le second est sollicité si le premier refuse ou traîne plus de 6 secondes.
 // `recevoir` : pour les gros fichiers de sentiers, chaque lot est transmis dès qu'il arrive. Un lot reçu deux fois est sans effet.
 export async function overpass(requete, suivre, recevoir = null) {
-  let erreur, encore = 5; const attentes = [0, 4000, 9000, 15000];
+  let erreur, encore = 5; const attentes = [0, 4000, 9000, 15000, 30000, 60000]; // on insiste de plus en plus doucement, sans abandonner la recherche au premier refus
   for (let k = 0; k < attentes.length; k++) {
     const attente = attentes[k], debut = Date.now();
-    if (attente) { suivre?.('Serveurs de cartes chargés, on patiente'); await pause(attente); }
+    if (attente > 15000) for (let s = attente / 1000; s > 0; s -= 5) { suivre?.(`Serveurs de cartes saturés : nouvel essai dans ${s} s`); await pause(5000); } else if (attente) { suivre?.('Serveurs de cartes chargés, on patiente'); await pause(attente); }
     let fini = false, commence = false; const corps = new URLSearchParams({ data: requete }), stop = new AbortController();
     const essai = async (u, retard) => {
       if (retard) { await Promise.race([pause(retard), echec]); if (commence && !fini) await echec; } if (fini) throw new Error('inutile'); // le second serveur n'est dérangé que si le premier refuse ou se tait
@@ -178,7 +178,7 @@ export async function overpass(requete, suivre, recevoir = null) {
     let rate; const echec = new Promise(s => { rate = s; }), premier = essai(OVERPASS[0], 0); premier.catch(rate);
     try { const j = await Promise.any([premier, essai(OVERPASS[1], 6000)]); fini = true; stop.abort(); return j; } catch (e) { erreur = e.errors?.find(x => x.message !== 'inutile') || e; if (encore-- > 0 && await revenue(debut)) k = -1; }
   }
-  throw /400/.test(erreur?.message) ? erreur : new ErreurService('OpenStreetMap', 'les serveurs publics de cartes sont saturés. Réessaie dans quelques minutes, ou réduis le rayon.');
+  throw /400/.test(erreur?.message) ? erreur : new ErreurService('OpenStreetMap', 'les serveurs publics de cartes sont saturés. Réessaie dans quelques minutes : ce qui est déjà chargé est gardé.');
 }
 // Lieux, sentiers et relief demandés en même temps, par carrés d'environ 30 km, gardés 30 jours sur l'appareil.
 export async function chargerTout(coord, rayonKm, suivre = () => {}, decoder) {
