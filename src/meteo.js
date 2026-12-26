@@ -2,6 +2,7 @@
 // Règle : une donnée absente ne vaut jamais « favorable », et on quitte les hauteurs une heure avant le premier risque.
 import { jourDe } from './calendrier.js';
 import { cumul } from './geo.js';
+import { fermeLe } from './toit.js';
 export const PAUSES = 1.2, MARGE = 1, JOURS = 7;
 const JOUR = 864e5, HORAIRES = { weather_code: 'code', temperature_2m: 't', precipitation: 'pluie', precipitation_probability: 'prob', cape: 'cape', wind_gusts_10m: 'raf', freezing_level_height: 'iso', snowfall: 'neige', visibility: 'vis' };
 export const VERDICTS = [{ nom: 'Favorable', signe: '✓' }, { nom: 'À adapter', signe: '!' }, { nom: 'Déconseillé', signe: '×' }];
@@ -77,6 +78,7 @@ export function solutions(t, j, m, jour, v, o = {}) {
   const limite = Math.min(premier ? premier.a - .5 : Infinity, v.coucher - 1), // avant l'orage, et une heure avant la nuit
      depuis = duree => { const d = Math.floor(Math.min(8, limite - duree) * 4) / 4; return d >= v.premiere ? d : null; };
   for (const b of (t.planB?.[j] || []).filter(b => (v.partout ? b.type === 'sortie' : grave || v.regle || b.type === 'bas'))) {
+    if (b.type === 'refuge' && fermeLe(b.point, dateDe(m, jour))) continue; // un refuge fermé ce jour-là n'est pas une solution
     const duree = (b.type === 'bas' ? b.heures : tempsA(e, b.km0) + b.heures) * PAUSES, d = depuis(duree); if (d == null || (v.partout && duree > 4)) continue; const arrive = heure(d + duree), lampe = d < v.lever ? ' Prends la frontale.' : '';
     if (b.type === 'bas') l.push({ type: 'bas', planB: b, titre: 'Passe par le bas', texte: `${b.nom}. En partant à ${heure(d)}, tu arrives vers ${arrive}${premier ? ', avant l’orage' : ''}.${lampe}` });
     if (b.type === 'refuge') l.push({ type: 'refuge', planB: b, titre: `Arrête-toi plus tôt : ${b.nom}`, texte: `En partant à ${heure(d)}, tu es à l’abri vers ${arrive}. ${b.petit ? `Pour laisser passer l’orage, pas pour dormir : ${b.petit}.` : b.garde === false ? 'Non gardé : vérifie qu’il est ouvert.' : 'Appelle avant pour une place.'}${lampe}` });

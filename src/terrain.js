@@ -2,7 +2,7 @@
 import { cumul, distance } from './geo.js';
 import { ouvrir } from './bis.js';
 import { PAUSES, tempsA } from './meteo.js';
-import { abrite } from './toit.js';
+import { abrite, fermeLe } from './toit.js';
 const RAD = Math.PI / 180;
 // Point le plus proche sur une ligne : écart en mètres et distance déjà parcourue.
 export function projeter(p, ligne, d = cumul(ligne)) {
@@ -25,8 +25,8 @@ const POINTS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest
 export function direction(a, b) { const y = Math.sin((b[0] - a[0]) * RAD) * Math.cos(b[1] * RAD), x = Math.cos(a[1] * RAD) * Math.sin(b[1] * RAD) - Math.sin(a[1] * RAD) * Math.cos(b[1] * RAD) * Math.cos((b[0] - a[0]) * RAD); return POINTS[Math.round(((Math.atan2(y, x) / RAD + 360) % 360) / 45) % 8]; }
 // Les abris connus du séjour : refuges et villages de la trace et des plans B. Un parking ou une gare n'abrite de rien : ils comptent à part, comme route la plus proche (type « route »).
 // Distance à vol d'oiseau, et le long de la trace quand le lieu est dessus.
-export function abris(t, p, ici) {
-  const l = new Map(), ajoute = (nom, coord, type, { garde, petit, doute } = {}) => { if (!coord || [...l.values()].some(x => (x.type === 'route') === (type === 'route') && distance(x.coord, coord) < 150)) return; l.set(`${type}|${nom}|${coord}`, { nom, coord, type, garde, ...(petit ? { petit } : {}), ...(doute ? { doute } : {}), vol: distance(p, coord), vers: direction(p, coord) }); };
+export function abris(t, p, ici, date = '') {
+  const l = new Map(), ajoute = (nom, coord, type, { garde, petit, doute, ...x } = {}) => { const ferme = fermeLe(x.point || x, date); if (!coord || [...l.values()].some(x => (x.type === 'route') === (type === 'route') && distance(x.coord, coord) < 150)) return; l.set(`${type}|${nom}|${coord}`, { nom, coord, type, garde, ...(petit ? { petit } : {}), ...(doute || ferme ? { doute: true } : {}), ...(ferme ? { ferme } : {}), vol: distance(p, coord), vers: direction(p, coord) }); };
   t.etapes.forEach((e, j) => { for (const q of e.points) if (/refuge|cabane|gite|abri|hotel/.test(q.type || '') && abrite(q)) ajoute(q.nom, q.coord, 'refuge', q); else if (q.type === 'village') ajoute(q.nom, q.coord, 'village'); else if (/parking|gare|a[ée]roport/.test(q.type || '')) ajoute(q.nom, q.coord, 'route'); for (const b of t.planB?.[j] || []) if (b.type !== 'bas') ajoute(b.nom, b.point?.coord || b.coords?.at(-1), b.type !== 'sortie' ? 'refuge' : b.point?.type === 'village' ? 'village' : 'route', b); });
   for (const x of l.values()) if (ici && ici.ecart < 150) { const e = t.etapes[ici.j], q = projeter(x.coord, e.coords); if (q.ecart < 120) { const k = q.m / 1000; x.marche = Math.abs(k - ici.km); x.sens = k >= ici.km ? 'devant' : 'derrière'; x.heures = Math.abs(tempsA(e, k) - tempsA(e, ici.km)) * PAUSES; } }
   return [...l.values()].sort((a, b) => (a.marche != null ? a.marche * 1000 : a.vol * 1.6) - (b.marche != null ? b.marche * 1000 : b.vol * 1.6));

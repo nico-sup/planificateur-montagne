@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { abris, bisIci, confirme, deuxAbris, dicter, direction, horsTrace, messageSecours, position, projeter, routeProche, situerSurTrace } from '../src/terrain.js'; import { serrer } from '../src/bis.js';
+import { abris, bisIci, confirme, deuxAbris, dicter, direction, horsTrace, messageSecours, position, projeter, routeProche, situerSurTrace } from '../src/terrain.js'; import { serrer } from '../src/bis.js'; import { daterPlansB } from '../src/planb.js'; import { precision } from '../src/toit.js';
 const x = km => 6 + km / 78.6266, ligne = (a, b, z0, z1) => Array.from({ length: 51 }, (_, i) => [x(a + (b - a) * i / 50), 45, z0 + (z1 - z0) * i / 50]);
 const etape = (a, b, z0, z1, noms) => ({ titre: noms.join(' → '), km: Math.abs(b - a), heures: 4, coords: ligne(a, b, z0, z1), points: [{ nom: noms[0], coord: [x(a), 45], type: 'refuge' }, { nom: noms[1], coord: [x(b), 45], type: 'refuge' }], sections: [{ km0: 0, km: 5, debut: 0, heures: 2.5, type: 'montee', points: [{ n: 2, km0: 3, km1: 3.5 }], bis: { voie: { trace: serrer([[6, 45, 1], [6.01, 45, 1]]) } } }, { km0: 5, km: 5, debut: 2.5, heures: 1.5, type: 'montee', points: [] }] });
 const t = { etapes: [etape(0, 10, 1000, 2000, ['A', 'B']), etape(10, 0, 2000, 1000, ['B', 'A'])], planB: [[{ type: 'refuge', nom: 'Cabane', garde: false, coord: null, coords: [[x(4), 45.02]], point: { coord: [x(4), 45.02] } }], []] };
@@ -21,4 +21,9 @@ test('un parking n’est jamais annoncé comme un abri, même tout près', () =>
   const sortie = (nom, type, km) => ({ type: 'sortie', nom, coords: [[x(km), 45]], point: { type, coord: [x(km), 45] } }), l = b => abris({ etapes: [e], planB: [b] }, p, situerSurTrace({ etapes: [e] }, p));
   const a = l([sortie('Aire de stationnement', 'parking', 5.04), { type: 'refuge', nom: 'Cabane', coords: [[x(5.1), 45]], point: { coord: [x(5.1), 45] } }]); assert.deepEqual(deuxAbris(a).map(q => q.nom), ['Cabane', 'Refuge'], 'la cabane voisine du parking reste annoncée'); assert.equal(routeProche(a).nom, 'Aire de stationnement');
   const v = l([sortie('Village', 'village', 6)]); assert.deepEqual(deuxAbris(v).map(q => q.nom), ['Village', 'Refuge']); assert.equal(routeProche(v).nom, 'Village'); assert.equal(routeProche(l([])).nom, 'Parking du départ'); assert.equal(routeProche([]), null);
+});
+test('sur le terrain et dans les plans B : un refuge fermé à cette date est signalé', () => {
+  const b = { type: 'refuge', nom: 'Haut', coords: [[x(5), 45.02]], point: { coord: [x(5), 45.02], ouverture: 'Jun 15-Sep 20' } }, s = { etapes: [t.etapes[0]], planB: [[b]] }, vu = d => abris(s, [x(5), 45], null, d).find(a => a.nom === 'Haut');
+  assert.equal(vu('2027-10-10').doute, true); assert.equal(vu('2027-07-10').doute, undefined); assert.equal(vu('').doute, undefined); assert.equal(deuxAbris(abris(s, [x(5), 45], null, '2027-10-10')).some(a => !a.doute), true);
+  daterPlansB(s, '2027-10-10'); assert.match(precision(b), /fermé à cette date/); daterPlansB(s, '2027-07-10'); assert.equal(precision(b), ''); daterPlansB(s, ''); assert.equal(b.ferme, undefined); daterPlansB({ etapes: [] }, '2027-07-10');
 });

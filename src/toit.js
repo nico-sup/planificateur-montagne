@@ -47,6 +47,8 @@ export function fusionToit(m, r) {
   m.etat = r.etat; if (r.signale) Object.assign(m, { signale: r.signale, signaleAn: r.signaleAn, doute: r.doute }); if (r.mur) m.mur = true; if (r.cle) m.cle = true;
 }
 export const places = (l, n = 1) => (l.places == null ? '' : l.places === 0 ? 'aucune place prévue pour dormir' : `${l.places} place${l.places > 1 ? 's' : ''}${l.places < n ? `, vous êtes ${n}` : ''}`);
+// Fermé ce jour-là d'après ses dates publiées. Sans date connue : on ne dit rien.
+export const fermeLe = (l, date) => !!l && !!date && ouvertLe(l.ouverture, date) === false;
 // Ce qu'il faut savoir avant de compter sur cette nuit.
 // `date` : la nuit prévue, si elle est connue.
 export function avisNuit(l, n = 1, an = new Date().getFullYear(), date = '') {
@@ -59,4 +61,4 @@ export function avisNuit(l, n = 1, an = new Date().getFullYear(), date = '') {
   return a;
 }
 // Ce qui accompagne le nom d'un repli : « non gardé, 2 places, vous êtes 6 ».
-export const precision = p => { const l = [p.garde === false && 'non gardé', p.petit, p.doute && 'peut être fermé'].filter(Boolean); return l.length ? ` (${l.join(', ')})` : ''; };
+export const precision = p => { const l = [p.garde === false && 'non gardé', p.petit, p.ferme ? 'fermé à cette date' : p.doute && 'peut être fermé'].filter(Boolean); return l.length ? ` (${l.join(', ')})` : ''; };

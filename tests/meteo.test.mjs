@@ -38,3 +38,8 @@ test('orage juste avant la nuit : la descente conseillée arrive avant les deux'
   const nuit = 17, p = calme({ raf: 60 }); p.code = p.code.map((x, i) => (i === 17 ? 95 : 1)); p.coucher = Array(7).fill(nuit); const tt = sejour(3, 7.4), v = jugerJour(tt.etapes[0], p, 0), l = solutions(tt, 0, { ...m, points: [p, p, p] }, 0, v).filter(x => /^(bas|refuge|sortie)$/.test(x.type)); assert.ok(l.length);
   for (const x of l) { const h = [...x.texte.matchAll(/(\d+)\u00a0h(?:\u00a0(\d\d))?/g)].at(-1); assert.ok(+h[1] + (+h[2] || 0) / 60 <= nuit - .85, x.texte); }
 });
+test('orage : un refuge fermé ce jour-là n’est jamais proposé comme repli', () => {
+  const v = jugerJour(t.etapes[0], m.points[0], 1), jour = new Date(Date.parse(m.debut) + 864e5), mois = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], M = d => `${mois[(jour.getUTCMonth() + d) % 12]} 01-${mois[(jour.getUTCMonth() + d) % 12]} 28`;
+  const avec = ouverture => solutions({ ...t, planB: t.planB.map(l => l.map(b => (b.type === 'refuge' ? { ...b, point: { ouverture } } : b))) }, 0, m, 1, v).some(x => x.type === 'refuge');
+  assert.equal(avec(undefined), true); assert.equal(avec(M(6)), false); assert.equal(avec('24/7'), true); assert.equal(avec('sur demande'), true, 'écriture inconnue : on garde, avec le rappel d’appeler');
+});

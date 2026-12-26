@@ -5,7 +5,7 @@ import { basculer, cadrer, carte, curseur, detailB, gpxB, montrerSpots, nomB, ou
 import { couleur, gpx, kml, nomFichier, telecharger } from './export.js';
 import { contexteSac, total } from './fiche.js';
 import { activiteDe, ACTIVITES, LIMITES, sac } from './sac.js';
-import { TITRES } from './planb.js';
+import { daterPlansB, TITRES } from './planb.js';
 import { coutRoute, voyager } from './trajet.js';
 import { cumul, heures } from './geo.js';
 import { badge, listeSections } from './sections-vue.js';
@@ -60,6 +60,7 @@ const lienBrut = (x, classe) => web(x.url, x.texte, classe) || (/^(tel|mailto):/
 const versCarte = f => { if (!matchMedia('(min-width:960px)').matches) plein(true); f(); };
 
 export function afficherFiche({ t, f, c, s, sauver, relief, suivreIci, redessiner, changerDate, iaEnCours }) {
+  daterPlansB(t, c.date);
   const nuits = t.etapes.slice(0, -1).map((e, i) => ({ p: e.points.at(-1), i })), n = t.etapes.length, st = statsSejour(t), hiver = c.saison === 'hiver', nom = nomFichier(t.nom);
   // Cases cochées gardées avec le séjour : la liste du sac et les réservations se retrouvent telles quelles.
   const coches = (s.coches ||= {}), coche = x => { const k = `${t.nom}|${String(x).slice(0, 80)}`; return el('input', { type: 'checkbox', checked: !!coches[k], onchange: ev => { if (ev.target.checked) coches[k] = 1; else delete coches[k]; sauver(); } }); };
