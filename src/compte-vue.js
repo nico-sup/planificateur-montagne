@@ -1,11 +1,11 @@
 // Le compte : la session, et la feuille « Mon compte » (profil, conseils, déconnexion). L'inscription et la connexion se font à la porte d'entrée (porte.js).
 import { lireLien } from './groupe.js';
-import { jeter, noterProfil, profilGarde, ranger, reprendre, uidGarde } from './mien.js';
+import { estInvite, jeter, noterInvite, noterProfil, profilGarde, ranger, reprendre, uidGarde } from './mien.js';
 import { dispo, enClair, serveur } from './nuage.js';
 import { cacher, partage } from './partage.js';
 import { conseils, GENRES, niveauConseille, SPORTS, VIDE } from './profil.js';
 import { enCours } from './sejour.js';
-import { adopter, lister, oublier } from './stock.js';
+import { adopter, lister, oublier, rendre } from './stock.js';
 import { ecrire } from './stockage.js';
 import { $, dire, el, picto } from './ui.js';
 let moi = null, profil = dispo ? profilGarde() : null, pret = null, depart = false, liens = {};
@@ -14,12 +14,14 @@ export const monProfil = () => profil, quiSuisJe = () => moi;
 export const dedans = () => !dispo || !!profil || !!enCours();
 export const noter = p => { profil = p; noterProfil(p); $('ouvrir-moi').setAttribute('aria-label', p ? `Mon compte, ${p.prenom}` : 'Mon compte'); };
 // Quelqu'un est là : il retrouve ses réglages et ses séjours, et eux seuls.
-export async function accueillir(u) { moi = u; if (reprendre(u.uid)) await adopter(u.uid); }
+export async function accueillir(u) { moi = u; noterInvite(u.invite); if (reprendre(u.uid)) await adopter(u.uid); }
 // On referme derrière soi : la page repart de zéro, rien de l'app ne reste à l'écran ni en mémoire.
 function sortir(mot, tout = false) { depart = true; liens.efface(); if (tout) jeter(); else ranger(); ecrire(sessionStorage, 'pm-mot', mot); location.replace(location.pathname + location.search); }
+// L'invité n'a rien pour se reconnecter : ses séjours sont rendus au téléphone au lieu d'être rangés à un nom perdu.
+async function sortirInvite(mot) { depart = true; await rendre(uidGarde()); sortir(mot, true); }
 // La session est relue chez Firebase au premier besoin. Fermée là-bas (compte effacé, mot de passe changé), elle se ferme ici, sauf pendant un séjour.
 export const session = () => pret ??= serveur().then(s => new Promise(ok => { s.compte.suivre(async u => {
-  if (depart) return; if (!u) { moi = null; if (profil && !enCours()) sortir('Ta connexion a expiré. Reconnecte-toi : tes séjours t’attendent.'); else ok(null); return; }
+  if (depart) return; if (!u) { moi = null; if (profil && !enCours() && estInvite()) await sortirInvite('Ton passage en invité est terminé. Tes séjours sont encore sur ce téléphone.'); else if (profil && !enCours()) sortir('Ta connexion a expiré. Reconnecte-toi : tes séjours t’attendent.'); else ok(null); return; }
   await accueillir(u); try { const p = await s.compte.lireProfil(); if (p) noter(p); } catch { /* sans réseau : le profil gardé suffit */ } s.groupe.menage().catch(() => {}); ok(u);
 }); })).catch(e => { pret = null; throw e; });
 export const relireProfil = async () => { const p = await (await serveur()).compte.lireProfil(); if (p) noter(p); return p; };
@@ -49,16 +51,22 @@ function adresse() {
   const b = el('button', { type: 'button', class: 'lien', onclick: async () => { b.disabled = true; try { const c = (await serveur()).compte; if (await c.confirmee()) { moi = { ...moi, sur: true }; montrerCompte(); return dire('Adresse confirmée'); } await c.confirmer(); dire('E-mail envoyé. Regarde aussi dans les indésirables'); } catch (e) { dire(enClair(e)); } b.disabled = false; } }, 'Renvoyer l’e-mail');
   boite.append(el('p', { class: 'note' }, 'Adresse pas encore confirmée. Touche le lien de l’e-mail reçu : sans elle, impossible de changer un mot de passe oublié. ', b)); return boite;
 }
+// L'invité : ce qu'il a, ce qu'il risque de perdre, et comment le garder.
+function blocsInvite(marche) {
+  const garder = el('div', { class: 'bloc', id: 'garder-invite' }, el('h3', {}, 'Créer mon compte'), el('p', {}, 'Tu gardes tes séjours et tes groupes, et tu les retrouves si tu changes de téléphone ou si tu réinstalles l’app.'), formulaire([champ('email', { type: 'email', autocomplete: 'email', inputmode: 'email', spellcheck: 'false', autocapitalize: 'none' }, 'Adresse e-mail'), champPasse(true, el('small', {}, '10 caractères au moins. Trois mots sans rapport font un bon mot de passe.'))], 'Créer mon compte', async f => {
+    const email = f.elements.email.value.trim(); if (!email) throw Object.assign(new Error('Il manque ton adresse e-mail.'), { clair: true }); const c = (await serveur()).compte; await accueillir(await c.garderInvite(email, f.elements.passe.value)); c.confirmer().catch(() => {}); montrerCompte(); dire('Compte créé, tout est gardé'); }));
+  return [garder, marche ? null : el('details', { class: 'plus', id: 'quitter-invite' }, el('summary', {}, 'Quitter le mode invité'), el('p', {}, 'Tu sors de tes groupes, ceux que tu as créés s’arrêtent pour tout le monde, et ta position s’efface. Tes séjours restent sur ce téléphone.'), formulaire([], 'Quitter', async () => { depart = true; try { await (await serveur()).compte.supprimer(); } catch (e) { depart = false; throw e; } $('moi').close(); await sortirInvite('À bientôt. Tes séjours restent sur ce téléphone.'); }, 'danger'))];
+}
 function montrerCompte() {
-  const d = $('moi'), p = profil || VIDE, l = conseils(p), n = niveauConseille(p.sport), marche = !!enCours();
+  const d = $('moi'), p = profil || VIDE, l = conseils(p), n = niveauConseille(p.sport), marche = !!enCours(), invite = !!moi?.invite;
   const effacer = el('details', { class: 'plus' }, el('summary', {}, 'Effacer mon compte'), el('p', {}, 'Tout disparaît : ton profil, tes positions, les groupes que tu as créés, et tes séjours sur ce téléphone. Pour garder tes séjours, télécharge-les d’abord dans Réglages, « Mes données ».'), formulaire([champPasse()], 'Tout effacer', async f => { depart = true; try { await (await serveur()).compte.supprimer(f.elements.passe.value); } catch (e) { depart = false; throw e; } for (const s of await lister()) await oublier(s.id); d.close(); sortir('Ton compte est effacé.', true); }, 'danger'));
   const partir = el('button', { type: 'button', class: 'second', id: 'me-deconnecter', onclick: async ev => { ev.currentTarget.disabled = true; await quitterCompte(); sortir('À bientôt. Tes séjours restent rangés ici, pour ta prochaine connexion.'); } }, 'Me déconnecter');
-  cadre(d, p.prenom || 'Mon compte', adresse(), formulaire(champsProfil(p), 'Enregistrer', async f => { noter(await (await serveur()).compte.ecrireProfil({ ...lireChamps(f), groupes: (await relireProfil())?.groupes || [] })); montrerCompte(); dire('Profil enregistré'); }),
+  cadre(d, p.prenom || 'Mon compte', invite ? el('p', { class: 'note' }, 'Tu es en invité : tout marche, mais seulement sur ce téléphone.') : adresse(), formulaire(champsProfil(p), 'Enregistrer', async f => { noter(await (await serveur()).compte.ecrireProfil({ ...lireChamps(f), groupes: (await relireProfil())?.groupes || [] })); montrerCompte(); dire('Profil enregistré'); }),
     l.length ? el('div', { class: 'bloc' }, el('h3', {}, 'Pour ton sac'), el('ul', {}, l.map(x => el('li', {}, x)))) : null,
     n != null ? el('div', { class: 'bloc' }, el('h3', {}, 'Ton allure de départ'), el('p', {}, 'Un réglage prudent d’après ta fréquence de sport. Ta forme en montagne peut être différente : corrige-le après une première sortie.'), el('button', { type: 'button', class: 'second', id: 'regler-allure', onclick: () => { liens.regler(n); d.close(); } }, 'Régler ma recherche')) : null,
-    collerLien(),
+    collerLien(), ...(invite ? blocsInvite(marche) : []),
     // Règle : pendant un séjour, on ne se déconnecte pas. Se reconnecter demande du réseau, et là-haut il n'y en a pas.
-    ...(marche ? [el('div', { class: 'avis', id: 'compte-en-marche' }, el('strong', {}, 'Séjour en cours : tu restes connecté'), el('p', {}, 'Se reconnecter demande du réseau. Pour te déconnecter ou effacer ton compte, termine d’abord ton séjour.'))] : [effacer, partir])); if (!d.open) d.showModal();
+    ...(marche ? [el('div', { class: 'avis', id: 'compte-en-marche' }, el('strong', {}, 'Séjour en cours : tu restes connecté'), el('p', {}, 'Se reconnecter demande du réseau. Pour te déconnecter ou effacer ton compte, termine d’abord ton séjour.'))] : invite ? [] : [effacer, partir])); if (!d.open) d.showModal();
 }
 // Ma position disparaît du serveur, puis la session se ferme. Sans réseau, on n'attend pas.
 export const quitterCompte = () => { depart = true; return dispo && (profil || moi) ? Promise.race([(partage() ? cacher().catch(() => {}) : Promise.resolve()).then(serveur).then(s => s.compte.deconnecter()), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}) : Promise.resolve(); };

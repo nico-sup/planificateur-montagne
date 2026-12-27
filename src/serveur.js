@@ -1,7 +1,7 @@
 // Comptes, groupes et positions, chez Firebase. Chargé seulement quand on s'en sert. Les droits sont dans firestore.rules, jamais ici.
 // Séjour, prénoms, allures et positions partent chiffrés (coffre.js) : le serveur ne sait que qui est dans quel groupe, et quand on écrit.
 import { deleteApp, initializeApp } from 'firebase/app';
-import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, reauthenticateWithCredential, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, linkWithCredential, onAuthStateChanged, reauthenticateWithCredential, sendEmailVerification, sendPasswordResetEmail, signInAnonymously, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, initializeFirestore, onSnapshot, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { finPrevue, nouveauCode, nouvelId, nouvelleCle, positionSaine, resumer } from './groupe.js';
 import { estCle, fermer, fermerJson, ouvrir, ouvrirJson, trousseau, vers64 } from './coffre.js';
@@ -9,7 +9,8 @@ import { faiblesse } from './profil.js';
 import { jourDe } from './calendrier.js';
 import { profilPropre, rythmeConseille, VIDE } from './profil.js';
 
-const MESSAGES = { 'auth/email-already-in-use': 'Un compte existe déjà avec cette adresse. Connecte-toi.', 'auth/invalid-email': 'Cette adresse e-mail n’est pas valable.', 'auth/weak-password': 'Mot de passe trop court : 10 caractères au moins.', 'auth/password-does-not-meet-requirements': 'Mot de passe trop simple. Allonge-le.', 'auth/invalid-credential': 'Adresse ou mot de passe incorrect.', 'auth/wrong-password': 'Adresse ou mot de passe incorrect.', 'auth/user-not-found': 'Adresse ou mot de passe incorrect.', 'auth/too-many-requests': 'Trop d’essais. Attends quelques minutes.', 'auth/network-request-failed': 'Pas de réseau. Réessaie plus tard.', unavailable: 'Pas de réseau. Réessaie plus tard.', 'permission-denied': 'Accès refusé : le lien a peut-être expiré, ou le partage est coupé.', 'resource-exhausted': 'Le service gratuit a atteint sa limite du jour. Le partage reprendra demain.' };
+const FERME = 'Le mode invité n’est pas encore ouvert sur le serveur. Crée un compte pour entrer.';
+const MESSAGES = { 'auth/admin-restricted-operation': FERME, 'auth/operation-not-allowed': FERME, 'auth/credential-already-in-use': 'Un compte existe déjà avec cette adresse.', 'auth/email-already-in-use': 'Un compte existe déjà avec cette adresse. Connecte-toi.', 'auth/invalid-email': 'Cette adresse e-mail n’est pas valable.', 'auth/weak-password': 'Mot de passe trop court : 10 caractères au moins.', 'auth/password-does-not-meet-requirements': 'Mot de passe trop simple. Allonge-le.', 'auth/invalid-credential': 'Adresse ou mot de passe incorrect.', 'auth/wrong-password': 'Adresse ou mot de passe incorrect.', 'auth/user-not-found': 'Adresse ou mot de passe incorrect.', 'auth/too-many-requests': 'Trop d’essais. Attends quelques minutes.', 'auth/network-request-failed': 'Pas de réseau. Réessaie plus tard.', unavailable: 'Pas de réseau. Réessaie plus tard.', 'permission-denied': 'Accès refusé : le lien a peut-être expiré, ou le partage est coupé.', 'resource-exhausted': 'Le service gratuit a atteint sa limite du jour. Le partage reprendra demain.' };
 export const enClair = e => MESSAGES[e?.code] || (e?.clair ? e.message : 'Le service ne répond pas. Réessaie plus tard.');
 const clair = texte => Object.assign(new Error(texte), { clair: true });
 
@@ -36,12 +37,17 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const lireProfil = async () => { const d = await getDoc(doc(db, 'profils', moi())); return d.exists() ? profilPropre(d.data()) : null; };
   const ecrireProfil = async p => { const x = profilPropre(p); if (!x.prenom) throw clair('Il manque ton prénom.'); await setDoc(doc(db, 'profils', moi()), { ...x, maj: serverTimestamp() }); return x; };
   const noterGroupe = async (id, dedans) => { const p = await lireProfil(); if (!p) return; await ecrireProfil({ ...p, groupes: dedans ? [...p.groupes, id] : p.groupes.filter(g => g !== id) }); };
-  const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified } : null);
+  const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified, invite: u.isAnonymous } : null);
   const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
   const compte = {
     inscrire: async (email, passe, profil) => { const p = profilPropre(profil); if (!p.prenom) throw clair('Il manque ton prénom.'); const f = faiblesse(passe, email, p.prenom); if (f) throw clair(f); await createUserWithEmailAndPassword(auth, email.trim(), passe); return ecrireProfil({ ...VIDE, ...p }); },
+    // Invité : une identité au hasard, sans adresse ni mot de passe. Elle a les mêmes droits dans un groupe, et ne vit que sur ce téléphone.
+    entrerInvite: async profil => { const p = profilPropre(profil); if (!p.prenom) throw clair('Il manque ton prénom.'); await auth.authStateReady(); if (auth.currentUser && !auth.currentUser.isAnonymous) await signOut(auth); if (!auth.currentUser) await signInAnonymously(auth); return ecrireProfil({ ...VIDE, ...p, groupes: (await lireProfil())?.groupes || [] }); },
+    // L'invité prend un compte : même identité, donc mêmes groupes et mêmes séjours.
+    garderInvite: async (email, passe) => { moi(); const f = faiblesse(passe, email, (await lireProfil())?.prenom); if (f) throw clair(f); await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email.trim(), passe)); jeton = null; await auth.currentUser.getIdToken(true); return qui(auth.currentUser); },
     connecter: (email, passe) => signInWithEmailAndPassword(auth, email.trim(), passe),
-    deconnecter: () => signOut(auth),
+    // Un invité qui part ne pourra jamais revenir : ce qu'il a laissé sur le serveur part avec lui, si le réseau le permet.
+    deconnecter: async () => { await auth.authStateReady(); if (auth.currentUser?.isAnonymous) await Promise.race([compte.supprimer(), new Promise(ok => setTimeout(ok, 4000))]).catch(() => {}); if (auth.currentUser) await signOut(auth); },
     // Même réponse, que l'adresse soit connue ou non : on ne révèle pas qui a un compte.
     oublie: async email => { try { await sendPasswordResetEmail(auth, email.trim()); } catch (e) { if (e.code !== 'auth/user-not-found') throw e; } },
     lireProfil, ecrireProfil, qui: () => qui(auth.currentUser),
@@ -50,9 +56,10 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     confirmee: async () => { moi(); await auth.currentUser.reload(); return auth.currentUser.emailVerified; },
     // Tout part : groupes créés, présence dans les autres, positions, profil, puis le compte.
     supprimer: async passe => {
-      const u = auth.currentUser; moi(); await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, passe)); const p = await lireProfil();
+      const u = auth.currentUser; moi(); if (!u.isAnonymous) await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, passe)); const p = await lireProfil();
       for (const id of p?.groupes || []) { const g = await getDoc(G(id)).catch(() => null); if (!g?.exists()) continue; await (g.data().chef === u.uid ? groupe.terminer(id, false) : groupe.quitter(id, false)); }
-      await deleteDoc(doc(db, 'profils', u.uid)); await deleteUser(u);
+      await deleteDoc(doc(db, 'profils', u.uid)); // Un invité n'a pas de mot de passe à redonner : si son identité est trop ancienne pour être effacée, on la quitte, vide.
+      try { await deleteUser(u); } catch (e) { if (!u.isAnonymous || e.code !== 'auth/requires-recent-login') throw e; await signOut(auth); }
     },
   };
 

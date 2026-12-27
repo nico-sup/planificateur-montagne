@@ -26,7 +26,7 @@ const bouton = (texte, classe, faire, id) => { const b = el('button', { type: 'b
 
 // ---- La feuille du groupe ----
 export async function ouvrirGroupe(s, i) {
-  if (!quiSuisJe() || !monProfil()) return ouvrirCompte(() => ouvrirGroupe(s, i), 'Pour marcher en groupe, chacun a son compte. Tes proches, eux, n’en ont pas besoin pour te suivre.');
+  if (!quiSuisJe() || !monProfil()) return ouvrirCompte(() => ouvrirGroupe(s, i), 'Pour marcher en groupe, chacun entre avec son compte ou en invité. Tes proches, eux, te suivent avec un simple lien.');
   const d = $('groupe'); if (!s.groupe || s.groupe.i !== i) return creer(d, s, i); cadre(d, s.groupe.nom, el('p', { role: 'status' }, 'Lecture du groupe…')); if (!d.open) d.showModal(); suivreGroupe(s);
 }
 function creer(d, s, i) {
@@ -54,7 +54,7 @@ function dessinerGroupe(s, e) {
 // Le séjour vient d'une autre personne : on vérifie sa forme avant de l'enregistrer.
 const nombre = Number.isFinite, sain = s => { const t = s?.props?.[0]; return t && typeof t.nom === 'string' && Array.isArray(t.etapes) && t.etapes.length > 0 && t.etapes.length <= 21 && t.etapes.every(e => Array.isArray(e.coords) && e.coords.length > 1 && e.coords.every(c => Array.isArray(c) && nombre(c[0]) && nombre(c[1])) && Array.isArray(e.points) && e.points.length > 1 && nombre(e.km)) && t.bilan && s.criteres; };
 export async function rejoindre(l) {
-  if (!quiSuisJe() || !monProfil()) return ouvrirCompte(() => rejoindre(l), 'On t’invite à rejoindre un groupe. Crée ton compte, puis le séjour s’ouvre.');
+  if (!quiSuisJe() || !monProfil()) return ouvrirCompte(() => rejoindre(l), 'On t’invite à rejoindre un groupe. Entre en invité ou avec ton compte, et le séjour s’ouvre.');
   const d = $('groupe'); cadre(d, 'Rejoindre le groupe', el('p', { role: 'status' }, 'Un instant…')); if (!d.open) d.showModal();
   try { const S = (await serveur()).groupe, deja = await liens.trouver(l.id); if (deja) return ouvert(deja); const g = await S.rejoindre(l.id, l.code, l.cle), s = await S.sejour(l.id); if (!sain(s)) throw clair('Ce séjour est illisible. Demande un nouveau lien.'); await relireProfil(); const { fait, favori, compte, ...x } = s, neuf = { ...x, id: Date.now(), props: [s.props[0]], fiches: s.fiches?.[0] ? { 0: s.fiches[0] } : {}, groupe: { id: l.id, i: 0, nom: g.nom, chef: false } }; await liens.sauver(neuf); await ouvert(neuf); }
   catch (e) { if (e.code === 'permission-denied') ecrire(sessionStorage, 'pm-invitation', null); cadre(d, 'Rejoindre le groupe', el('p', { class: 'alerte' }, enClair(e)), el('p', {}, 'Le lien a peut-être changé. Demande-en un nouveau à la personne qui a créé le groupe.')); }

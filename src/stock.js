@@ -13,6 +13,8 @@ export const alleger = p => ({ ...p, ...(p.planB ? { planB: p.planB.map(j => j.m
 const aMoi = s => !s?.compte || s.compte === uidGarde(), tous = async () => { try { return await faire('readonly', o => o.getAll()); } catch { return [...memoire.values()]; } };
 export const sansCompte = async () => (await tous()).filter(s => !s.compte).length;
 export async function adopter(uid) { for (const s of await tous()) if (!s.compte) { const x = { ...s, compte: uid }; memoire.set(s.id, x); try { await faire('readwrite', o => o.put(x)); } catch { /* gardé en mémoire */ } } }
+// Un invité s'en va : ses séjours restent sur le téléphone sans propriétaire, détachés de leur groupe. Le prochain compte ouvert ici les reprend.
+export async function rendre(uid) { if (!uid) return; for (const s of await tous()) if (s.compte === uid) { const { compte, groupe, ...x } = s; memoire.set(s.id, x); try { await faire('readwrite', o => o.put(x)); } catch { /* gardé en mémoire */ } } }
 export async function garder(s) { const x = { ...s, compte: uidGarde(), props: s.props.map(alleger) }; memoire.set(s.id, x); try { await faire('readwrite', o => o.put(x)); } catch { return false; } menage(); return true; }
 export async function lister() { return (await tous()).filter(aMoi).sort((a, b) => b.id - a.id); }
 export async function lire(id) { let s; try { s = await faire('readonly', o => o.get(id)); } catch { /* mémoire seule */ } s ||= memoire.get(id); return s && aMoi(s) ? s : null; }

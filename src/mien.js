@@ -1,13 +1,15 @@
 // À qui sont les données de ce téléphone. Chaque compte a les siennes : en partant on range, en revenant on retrouve, et la personne d'après ne voit rien.
 import { ecrire, lireStock } from './stockage.js';
-const MOI = 'pm-moi', PROFIL = 'pm-profil', RANGE = 'pm-range';
+const MOI = 'pm-moi', INVITE = 'pm-invite', PROFIL = 'pm-profil', RANGE = 'pm-range';
 // Réglages de l'appareil, communs à tous : ils habillent aussi l'écran d'entrée.
 const APPAREIL = [RANGE, 'pm-univers', 'pm-mode', 'pm-carte-vraie', 'pm-aide'];
 // Jamais rangé : la connexion elle-même, la clé payante de l'assistant, la dernière position et ce qui était en train de se faire.
-const JETES = [MOI, PROFIL, 'pm-cle', 'pm-fix', 'pm-partage', 'pm-ou', 'pm-reprise', 'pm-guide'];
+const JETES = [MOI, INVITE, PROFIL, 'pm-cle', 'pm-fix', 'pm-partage', 'pm-ou', 'pm-reprise', 'pm-guide'];
 const cles = s => { try { return Object.keys(s).filter(k => k.startsWith('pm-')); } catch { return []; } }, json = k => { try { return JSON.parse(lireStock(localStorage, k)); } catch { return null; } };
 // Un navigateur qui refuse tout stockage n'a rien à ranger.
 export const uidGarde = () => { try { return lireStock(localStorage, MOI); } catch { return null; } }, profilGarde = () => { const p = json(PROFIL); return p?.prenom ? p : null; };
+// Entré sans compte : son identité ne vit que sur ce téléphone, il ne pourra pas la retrouver ailleurs.
+export const estInvite = () => lireStock(localStorage, INVITE) === '1', noterInvite = oui => ecrire(localStorage, INVITE, oui ? '1' : null);
 export const noterProfil = p => ecrire(localStorage, PROFIL, p ? JSON.stringify(p) : null);
 function partir(garder) {
   const uid = uidGarde(), a = {}; for (const k of cles(localStorage)) { if (APPAREIL.includes(k)) continue; if (garder && !JETES.includes(k)) a[k] = lireStock(localStorage, k); ecrire(localStorage, k, null); } for (const k of cles(sessionStorage)) ecrire(sessionStorage, k, null);

@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 const stockage = () => { const o = {}; return new Proxy(o, { get: (_, k) => (k === 'getItem' ? n => o[n] ?? null : k === 'setItem' ? (n, v) => { o[n] = String(v); } : k === 'removeItem' ? n => { delete o[n]; } : o[k]), ownKeys: () => Object.keys(o), getOwnPropertyDescriptor: (_, k) => (k in o ? { value: o[k], enumerable: true, configurable: true } : undefined) }); };
 globalThis.localStorage = stockage(); globalThis.sessionStorage = stockage();
-const { jeter, noterProfil, profilGarde, ranger, reprendre, uidGarde } = await import('../src/mien.js'), { adopter, garder, lire, lister, sansCompte } = await import('../src/stock.js');
+const { estInvite, jeter, noterInvite, noterProfil, profilGarde, ranger, reprendre, uidGarde } = await import('../src/mien.js'), { adopter, garder, lire, lister, rendre, sansCompte } = await import('../src/stock.js');
 const L = globalThis.localStorage, s = id => ({ id, nom: `S${id}`, criteres: {}, props: [{ etapes: [] }] });
 test('ce qui existait avant la connexion revient au premier compte, et à lui seul', async () => {
   L.setItem('pm-criteres', '{"zone":"Ceillac"}'); await garder(s(1)); assert.equal(await sansCompte(), 1);
@@ -17,3 +17,7 @@ test('la personne suivante a les siens, puis chacun retrouve les siens', async (
   reprendre('lea'); assert.deepEqual((await lister()).map(x => x.id), [1]); assert.equal(L.getItem('pm-criteres'), '{"zone":"Ceillac"}'); assert.equal(L.getItem('pm-cles'), '{"g":"K"}'); assert.equal(await lire(2), null);
 });
 test('compte effacé : ses réglages ne sont pas rangés, ceux des autres restent', () => { jeter(); assert.deepEqual(Object.keys(JSON.parse(L.getItem('pm-range'))), ['tom']); assert.equal(uidGarde(), null); });
+test('invité qui part : ses séjours restent, sans groupe, et le compte suivant les reprend', async () => {
+  reprendre('invite-1'); noterInvite(true); assert.equal(estInvite(), true); await garder({ ...s(9), groupe: { id: 'g', i: 0 } }); await rendre(uidGarde()); jeter(); assert.equal(estInvite(), false); assert.equal(uidGarde(), null); assert.equal(await sansCompte(), 1);
+  reprendre('eva'); await adopter('eva'); assert.deepEqual((await lister()).map(x => [x.id, x.groupe]), [[9, undefined]]); jeter();
+});
