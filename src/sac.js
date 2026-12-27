@@ -6,14 +6,22 @@ export const ACTIVITES = {
 };
 export const activiteDe = c => (ACTIVITES[c.activite] && ACTIVITES[c.activite].saison === (c.saison === 'hiver' ? 'hiver' : 'ete') ? c.activite : c.saison === 'hiver' ? 'raquettes' : 'rando');
 // Ce que chaque activité accepte sur le chemin. Tout le reste garde les réglages de la rando.
-const RANDO = { sac: 3, eviterCables: true, eviterFerrata: true, ferrataDure: false, eviterGlacier: true };
+const RANDO = { sac: 3, eviterCables: true, eviterFerrata: true, ferrataDure: false, eviterGlacier: true, technique: false };
 export const REGLAGES = { rando: RANDO, trail: RANDO, balade: { ...RANDO, sac: 2 }, raquettes: { ...RANDO, sac: 2 }, skirando: { ...RANDO, sac: 2 }, ferrata: { ...RANDO, eviterCables: false, eviterFerrata: false }, alpi: { ...RANDO, sac: 5, eviterCables: false, eviterFerrata: true, eviterGlacier: false } };
 // Ce que l'app sait et ne sait pas faire pour chaque activité. Dit partout où l'activité compte.
 export const CONSEIL_PRO = 'Avant de partir, renseigne-toi auprès d’un guide, du bureau des guides ou du refuge';
-// Via ferrata difficile, choisie exprès : sentiers d'accès jusqu'à T4, passages cotés 3 ou 4 sur 6, ou sans cotation.
-export const FERRATA_DURE = { ...REGLAGES.ferrata, sac: 4, ferrataDure: true };
-export const ALERTE_DURE = `Itinéraire difficile, pour personnes expérimentées ou avec un guide. Passages cotés 3 ou 4 sur 6, ou de difficulté inconnue. ${CONSEIL_PRO} : état des câbles, neige, météo et retraite possible. L’app ne sait pas si la voie est ouverte, et ses horaires ne comptent pas le temps en plus dans les câbles.`;
-export const limiteDe = c => (c.ferrataDure ? ALERTE_DURE : LIMITES[activiteDe(c)]);
+// Le niveau technique, toujours choisi exprès. Aucun sentier au-dessus de la limite, même court.
+// Rando : jusqu'à T4. Trail : T3 et T4. Alpinisme : T5. Via ferrata : passages cotés 3 ou 4 sur 6, ou sans cotation.
+export const TECHNIQUE = { rando: { ...RANDO, sac: 4, eviterCables: false, technique: true }, trail: { ...RANDO, sac: 4, technique: true }, ferrata: { ...REGLAGES.ferrata, sac: 4, ferrataDure: true, technique: true }, alpi: { ...REGLAGES.alpi, technique: true } };
+export const ALERTES = {
+  rando: `Itinéraire technique, pour personnes expérimentées ou avec un guide. Sentiers jusqu’à T4 : on s’aide des mains, et une chute peut être grave. ${CONSEIL_PRO} : état du chemin, neige et météo.`,
+  trail: `Parcours technique, pour personnes à l’aise en terrain de montagne. Sentiers T3 et T4, raides et exposés par endroits, où l’on ne court pas partout. ${CONSEIL_PRO} : état du chemin, neige et météo. Compte plus de temps que l’app sur ces passages.`,
+  ferrata: `Itinéraire difficile, pour personnes expérimentées ou avec un guide. Passages cotés 3 ou 4 sur 6, ou de difficulté inconnue. ${CONSEIL_PRO} : état des câbles, neige, météo et retraite possible. L’app ne sait pas si la voie est ouverte, et ses horaires ne comptent pas le temps en plus dans les câbles.`,
+  alpi: `Itinéraire alpin difficile, pour alpinistes autonomes ou avec un guide. Sentiers jusqu’à T5 : escalade facile, terrain exposé, souvent sans balisage. Ce n’est pas un topo de course. ${CONSEIL_PRO} : conditions du jour, neige, glacier et matériel.`,
+};
+// L'alerte du séjour, ou null si rien de difficile n'a été demandé.
+export const alerteDe = c => (c.technique ? ALERTES[activiteDe(c)] || null : c.ferrataDure ? ALERTES.ferrata : null);
+export const limiteDe = c => alerteDe(c) || LIMITES[activiteDe(c)];
 export const LIMITES = {
   ferrata: 'Une via ferrata n’entre dans le tracé que si elle est reliée aux sentiers et cotée facile. Vérifie qu’elle est ouverte.',
   alpi: 'Le tracé reste sur les sentiers connus de la carte. Il ne valide ni une course, ni l’état d’un glacier : prépare-la avec un topo, et avec un guide si tu n’es pas autonome.',

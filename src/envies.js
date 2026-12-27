@@ -74,17 +74,21 @@ export function groupe(candidats, centre, precis = false) {
 // Relie chaque envie aux tronçons qui la satisfont. Le calcul d'itinéraire n'a plus qu'à passer par l'un d'eux, sans aller-retour.
 // L'activité est une envie comme une autre : une sortie via ferrata passe par une via ferrata, une sortie d'alpinisme par du terrain alpin. Sinon, ce serait une rando avec une étiquette.
 // Via ferrata : celles que la carte cote facile (2 au plus). Au niveau difficile, choisi exprès : celles cotées 3 ou 4, ou sans cotation, et c'est écrit. Alpinisme : sentiers alpins (T4, T5) et passages sur glacier.
-export const QUOI = { ferrata: 'Via ferrata', alpi: 'Terrain alpin' };
+// Niveau technique : T4 en rando, T3 et T4 en trail, T5 en alpinisme.
+// `minimum` : mètres à parcourir vraiment pour que l'envie soit tenue. Cent mètres de T4 ne font pas une sortie d'alpinisme.
+const VOULU = {
+  ferrata: { nom: 'Via ferrata', minimum: 150 }, alpi: { nom: 'Terrain alpin', de: 4, a: 9, glacier: true, court: 150, minimum: 1500, dit: n => `Sentier alpin T${n}`, manque: 'aucun terrain alpin' },
+  alpiTechnique: { nom: 'Terrain alpin T5', de: 5, a: 5, court: 60, minimum: 600, dit: n => `Sentier alpin T${n}`, manque: 'aucun sentier T5' }, randoTechnique: { nom: 'Terrain technique', de: 4, a: 4, court: 60, minimum: 600, dit: n => `Sentier T${n}, avec les mains`, manque: 'aucun sentier T4' }, trailTechnique: { nom: 'Terrain technique', de: 3, a: 4, court: 60, minimum: 4000, dit: n => `Sentier technique T${n}`, manque: 'aucun sentier T3 ou T4' },
+};
 function envieActivite(zone, c, poids) {
-  if (!QUOI[c.activite]) return null; const r = zone.reseau, alpi = c.activite === 'alpi', par = new Map(), longs = new Map(); let connus = 0;
+  const vf = c.activite === 'ferrata', q = VOULU[vf || !c.technique ? c.activite : `${c.activite}Technique`]; if (!q) return null; const r = zone.reseau, par = new Map(), longs = new Map(); let connus = 0;
   r.aretes.forEach((a, i) => {
-    const t = r.voies[a.v], n = SAC[t.sac_scale] || 0, oui = alpi ? n >= 4 || a.glacier > 100 : ferrata(t) && ferrataPermise(t, { ...c, eviterFerrata: false }) && (!c.ferrataDure || cote(t) == null || cote(t) > FACILE_MAX); if (!oui) return; connus++;
-    if (poids.dir[i] === Infinity || poids.inv[i] === Infinity || (alpi && a.m < 150)) return;
-    const brut = t.name || '', nom = alpi ? (a.glacier > 100 ? 'Passage sur glacier' : `Sentier alpin T${n}`) : !brut ? 'Via ferrata' : /ferrata|klettersteig|ferrada/i.test(brut) ? brut : `Via ferrata ${brut}`, plein = alpi ? nom : `${nom}, ${direCote(cote(t))}`; par.set(i, { d: 0, p: { nom: plein, type: 'chemin', coord: a.point(0) } }); longs.set(plein, (longs.get(plein) || 0) + a.m);
+    const t = r.voies[a.v], n = SAC[t.sac_scale] || 0, glace = q.glacier && a.glacier > 100, oui = !vf ? (n >= q.de && n <= q.a) || glace : ferrata(t) && ferrataPermise(t, { ...c, eviterFerrata: false }) && (!c.ferrataDure || cote(t) == null || cote(t) > FACILE_MAX); if (!oui) return; connus++;
+    if (poids.dir[i] === Infinity || poids.inv[i] === Infinity || (!vf && a.m < q.court)) return;
+    const brut = t.name || '', nom = !vf ? (glace ? 'Passage sur glacier' : q.dit(n)) : `${!brut ? 'Via ferrata' : /ferrata|klettersteig|ferrada/i.test(brut) ? brut : `Via ferrata ${brut}`}, ${direCote(cote(t))}`; par.set(i, { d: 0, p: { nom, type: 'chemin', coord: a.point(0) } }); longs.set(nom, (longs.get(nom) || 0) + a.m);
   });
-  if (!alpi) for (const [i, x] of par) if (longs.get(x.p.nom) < 150) par.delete(i); // un bout d'échelle n'est pas une via ferrata
-  // `minimum` : mètres à parcourir vraiment pour que l'envie soit tenue. Cent mètres de T4 ne font pas une sortie d'alpinisme.
-  return { nom: QUOI[c.activite], type: 'activite', minimum: alpi ? 1500 : 150, points: [], nuits: [], aretes: new Set(par.keys()), par, raison: !connus ? (alpi ? 'la carte ne connaît aucun terrain alpin dans ce secteur' : `la carte ne connaît aucune via ferrata ${c.ferrataDure ? 'de ce niveau' : 'facile'} dans ce secteur`) : !par.size ? 'aucun passage n’est relié à des sentiers conformes à tes critères' : null };
+  if (vf) for (const [i, x] of par) if (longs.get(x.p.nom) < 150) par.delete(i); // un bout d'échelle n'est pas une via ferrata
+  return { nom: q.nom, type: 'activite', minimum: q.minimum, points: [], nuits: [], aretes: new Set(par.keys()), par, raison: !connus ? `la carte ne connaît ${vf ? `aucune via ferrata ${c.ferrataDure ? 'de ce niveau' : 'facile'}` : q.manque} dans ce secteur` : !par.size ? 'aucun passage n’est relié à des sentiers conformes à tes critères' : null };
 }
 // Toutes les envies d'une recherche : la description, les points choisis, et l'activité.
 export function voeuxDe(zone, c, envies, poids) { const l = envies ? placer(zone, envies, poids) : [], a = envieActivite(zone, c, poids); if (a) l.push({ ...a, bit: 1 << l.length }); return l; }

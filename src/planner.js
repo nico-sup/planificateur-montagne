@@ -3,14 +3,14 @@ import { ecrirePassages, lirePassages } from './passages.js';
 import { cadreDe, cumul, dansAnneau, denivele, distance, distanceLigne, duree, echantillon, heures, presDe } from './geo.js';
 import { altitudesIGN, itineraire } from './services.js';
 import { placer, ressemble, voeuxDe } from './envies.js';
-import { CONSEIL_PRO, activiteDe } from './sac.js'; import { DURE_MAX, FACILE_MAX, cote, direCote } from './reseau.js';
+import { CONSEIL_PRO, TECHNIQUE, activiteDe } from './sac.js'; import { DURE_MAX, FACILE_MAX, cote, direCote } from './reseau.js';
 import { beaute, calme, preparerDecor, semblables } from './classement.js';
 import { departager, enBas, examiner, poidsHauts, SANS_TRACE_MAX, tropBas } from './ligne.js';
 import { ecrireNuits, lireNuits, reserveSur, situerNuits } from './nuits.js';
 import { ANCIEN, propres, redites, REPASSER, surSesPas } from './redites.js';
 import { autresLignes, differe, distinguer, nomsSur } from './variantes.js';
 
-export const DEFAUT = { zone: '', arrivee: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', voiture: 'arrivee', budget: 400, date: '', depart: '', kmMin: 10, kmMax: 21, kmTotal: '', denivele: false, dplusMin: 300, dplusMax: 1300, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, ferrataDure: false, eviterGlacier: true, rayonKm: '', notes: '', saison: 'ete', point: '', pointArrivee: '', activite: '', passages: '', nuits: '' };
+export const DEFAUT = { zone: '', arrivee: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', voiture: 'arrivee', budget: 400, date: '', depart: '', kmMin: 10, kmMax: 21, kmTotal: '', denivele: false, dplusMin: 300, dplusMax: 1300, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, ferrataDure: false, eviterGlacier: true, technique: false, rayonKm: '', notes: '', saison: 'ete', point: '', pointArrivee: '', activite: '', passages: '', nuits: '' };
 const BORNES = { jours: [1, 21], personnes: [1, 20], budget: [0, 10000], kmMin: [0, 97], kmMax: [3, 100], kmTotal: [3, 600], dplusMin: [0, 2800], dplusMax: [200, 3500], rythme: [2.5, 10], sac: [1, 5], rayonKm: [5, 35] };
 export const ECART_DPLUS = 200, ECART_KM = 3; // écart minimum entre les deux bouts de la fourchette
 // Ce que la fourchette de distance veut dire pour le calcul. Dedans, une étape courte et une longue se valent presque : les jours peuvent varier.
@@ -52,7 +52,7 @@ export function nettoyer(c) {
   if (o.arrivee && o.arrivee.trim().toLowerCase() === o.zone.trim().toLowerCase()) { o.arrivee = o.pointArrivee = ''; o.forme = 'boucle'; } else if (o.arrivee) o.forme = 'traversee'; else o.pointArrivee = '';
   // Montée maximale d'une étape. Option éteinte : seule compte la journée de marche raisonnable.
   o.dplusJour = o.denivele ? o.dplusMax : Math.round(o.rythme * (o.saison === 'hiver' ? .65 : 1) * journee(o) * 50);
-  o.activite = activiteDe(o);
+  o.activite = activiteDe(o); if (o.activite === 'ferrata') o.technique = o.ferrataDure; else if (!TECHNIQUE[o.activite]) o.technique = false;
   return o;
 }
 const SAC = { hiking: 1, mountain_hiking: 2, demanding_mountain_hiking: 3, alpine_hiking: 4, demanding_alpine_hiking: 5, difficult_alpine_hiking: 6 };
@@ -100,6 +100,7 @@ export function mesurer(points, trace, zone, criteres) {
     if (somme(vf)) { const l = segments.filter(s => vf(s.tags)).map(s => cote(s.tags)), n = l.includes(null) && !(Math.max(...l) > FACILE_MAX) ? null : Math.max(...l), dure = n == null || n > FACILE_MAX; alertes.push({ grave: criteres.eviterFerrata, code: 'ferrata', ...(dure ? { dure: true } : {}), texte: `Via ferrata${noms(vf)} sur la trace, ${direCote(n)}${dure ? `. ${CONSEIL_PRO}` : ''}` }); }
     if (somme(cab)) alertes.push({ grave: criteres.eviterCables, code: 'cables', texte: `Passage câblé ou échelles${noms(cab)} sur la trace` });
     if (somme(dur) > 20) alertes.push({ grave: somme(dur) > 300, code: 'difficulte', texte: `Environ ${Math.max(10, Math.round(somme(dur) / 10) * 10)} m plus difficiles que ton niveau maximal (T${criteres.sac})` });
+    if (criteres.technique && criteres.activite !== 'ferrata') { const n = criteres.activite === 'trail' ? 3 : criteres.activite === 'alpi' ? 5 : 4, m = somme(t => (SAC[t.sac_scale] || 0) >= n && (SAC[t.sac_scale] || 0) <= criteres.sac); if (m > 50) alertes.push({ grave: false, code: 'technique', texte: `Environ ${m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 50) * 50} m`} de terrain technique (${n === 3 ? 'T3 et T4' : `T${n}`}). ${CONSEIL_PRO}` }); }
     const st = somme(t => t.trail_visibility === 'no'); if (st > 20) alertes.push({ grave: st > SANS_TRACE_MAX, code: 'sanstrace', texte: `Environ ${Math.max(10, Math.round(st / 10) * 10)} m sans trace au sol : par temps clair seulement, avec la trace GPX. Dans le brouillard, reste sur le chemin du bas (plan B)` });
     const g = trace.qualite.reduce((a, q) => a + (q.glacier || 0), 0); if (g > 15) alertes.push({ grave: criteres.eviterGlacier, code: 'glacier', texte: `Environ ${Math.max(10, Math.round(g / 10) * 10)} m sur un glacier d'après la carte` });
     const k = cadreDe(coords); for (const e of zone.equipes) if (e.type === 'passage délicat' && presDe(e.ligne[0], coords, 40, k)) alertes.push({ grave: false, code: 'delicat', texte: `Passage délicat signalé « ${e.nom} » sur la trace` });
@@ -403,7 +404,7 @@ export async function chercherLocal(zone, c, suivre, envies = null, combien = 8)
   const demesure = p => Math.max(...p.etapes.map(e => Math.max(e.km / A.max * 1.3, e.dplus / c.dplusJour)));
   // En hauteur, oui, mais accessible : à beauté égale, la journée sans passage délicat ou difficile passe devant.
   // Refuges choisis : ce sont eux qui fixent la longueur des journées. Quelques kilomètres de plus en hauteur pèsent alors peu face à une ligne de vallée.
-  const genres = envies?.genres || [], ete = c.saison !== 'hiver', fixe = ete && choisies.size > 0, rang = p => (ete ? .7 : .55) * p.bilan.caractere - (ete ? Math.min(60, (5 * p.bilan.basKm + 3 * (p.bilan.sol.route || 0) / 1000) / p.etapes.length) + 20 * p.etapes.filter(e => e.declasse).length : 0) + (ete ? .45 : .3) * p.beaute + (envies?.calme ? .5 : .15) * p.calme - surSesPas(p.bilan) + (c.activite === 'alpi' ? 40 * Math.min(1, partAlpine(p.bilan) / .25) : 0) - 160 * ecartTotal(p.bilan.km, c.kmTotal) - (fixe ? 8 : 25) * p.etapes.reduce((a, e) => a + A.ecart(e.km, e.dplus), 0) / p.etapes.length - 15 * p.bilan.graves.length - (ete ? 14 * p.etapes.filter(e => e.alertes.some(x => /^(delicat|difficulte)$/.test(x.code))).length / p.etapes.length : 0) - (fixe ? 10 : 40) * Math.max(0, demesure(p) - 1.4) - (p.bilan.graves.some(a => a.code === 'altitude') ? 60 : 0) - p.etapes.reduce((a, e) => a + (e.qualite || []).reduce((x, q) => x + (q.fiable ? 0 : q.m), 0) / 1000, 0) * 2;
+  const genres = envies?.genres || [], ete = c.saison !== 'hiver', fixe = ete && choisies.size > 0, rang = p => (ete ? .7 : .55) * p.bilan.caractere - (ete ? Math.min(60, (5 * p.bilan.basKm + 3 * (p.bilan.sol.route || 0) / 1000) / p.etapes.length) + 20 * p.etapes.filter(e => e.declasse).length : 0) + (ete ? .45 : .3) * p.beaute + (envies?.calme ? .5 : .15) * p.calme - surSesPas(p.bilan) + (c.activite === 'alpi' || (c.technique && c.activite === 'rando') ? 40 * Math.min(1, partAlpine(p.bilan) / .25) : 0) - 160 * ecartTotal(p.bilan.km, c.kmTotal) - (fixe ? 8 : 25) * p.etapes.reduce((a, e) => a + A.ecart(e.km, e.dplus), 0) / p.etapes.length - 15 * p.bilan.graves.length - (ete ? 14 * p.etapes.filter(e => e.alertes.some(x => /^(delicat|difficulte)$/.test(x.code))).length / p.etapes.length : 0) - (fixe ? 10 : 40) * Math.max(0, demesure(p) - 1.4) - (p.bilan.graves.some(a => a.code === 'altitude') ? 60 : 0) - p.etapes.reduce((a, e) => a + (e.qualite || []).reduce((x, q) => x + (q.fiable ? 0 : q.m), 0) / 1000, 0) * 2;
   const former = etapes => {
     const b = bilan(etapes, c, zone), v = etapes.length > 1 ? etapes.slice(0, -1).map(e => e.points.at(-1).nom).slice(0, 2).join(' et ') : etapes[0].points.at(-1).nom, p = { nom: `${b.estBoucle ? 'Boucle' : 'Traversée'} par ${v}`, accroche: '', atouts: [], limites: [], etapes, bilan: b };
     p.beaute = beaute(p, zone, genres); p.calme = calme(p, zone); if (voeux.length) p.envies = voeux.map(x => repondre(p, x, r, c)); p.note = rang(p) + 60 * (p.envies || []).filter(x => x.ok).length;

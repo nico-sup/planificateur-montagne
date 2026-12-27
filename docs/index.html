@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=1acbd2454b"></script>
-<link rel="modulepreload" href="chunk-6DIVVUZB.js"><link rel="modulepreload" href="chunk-EEQNRGBT.js"><link rel="modulepreload" href="chunk-TZAHBRT7.js"><link rel="modulepreload" href="chunk-6MR6H7IX.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-UV4YV3TO.js"><link rel="modulepreload" href="chunk-IVJP75JE.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-DMALDUIN.js"><link rel="modulepreload" href="chunk-EIR45EOE.js"><link rel="stylesheet" href="app.css?v=1acbd2454b">
+<script src="avant.js?v=83eb0ebd5d"></script>
+<link rel="modulepreload" href="chunk-3JOG5SKT.js"><link rel="modulepreload" href="chunk-EEQNRGBT.js"><link rel="modulepreload" href="chunk-TZAHBRT7.js"><link rel="modulepreload" href="chunk-6MR6H7IX.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-MGAYAC57.js"><link rel="modulepreload" href="chunk-MJ6CNH63.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-SHLWVJ4K.js"><link rel="modulepreload" href="chunk-EIR45EOE.js"><link rel="stylesheet" href="app.css?v=83eb0ebd5d">
 </head>
 <body data-vue="form" data-saison="ete">
 <div id="porte">
@@ -97,6 +97,7 @@
       </div></details>
       <details class="option" data-groupe="passages"><summary><span><strong>Passages difficiles</strong><small></small></span></summary><div class="contenu">
         <label>Difficulté maximale<select name="sac"><option value="1">Facile (T1) : chemins larges</option><option value="2">Montagne (T2) : parfois raide</option><option value="3">Exigeant (T3) : passages à pic</option><option value="4">Alpin (T4) : avec les mains</option><option value="5">Alpin difficile (T5) : escalade</option></select></label>
+        <fieldset class="champ passages ete" id="champ-technique"><legend>Tu cherches</legend><div class="ligne"><div><strong id="l-technique">Du terrain technique</strong><small id="technique-dit"></small></div><div class="segments" role="group" aria-labelledby="l-technique"><label><input type="radio" name="technique" value="false"><span>Non</span></label><label><input type="radio" name="technique" value="true"><span>Oui</span></label></div></div></fieldset>
         <fieldset class="champ passages ete"><legend>Tu acceptes</legend>
         <div class="ligne"><div><strong id="l-cables">Câbles et échelles</strong><small>Chaîne, main courante ou barreaux sur un sentier</small></div><div class="segments" role="group" aria-labelledby="l-cables"><label><input type="radio" name="eviterCables" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterCables" value="false"><span>D’accord</span></label></div></div>
         <div class="ligne"><div><strong id="l-ferrata">Via ferrata facile</strong><small>Avec baudrier, longe et casque</small></div><div class="segments" role="group" aria-labelledby="l-ferrata"><label><input type="radio" name="eviterFerrata" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterFerrata" value="false"><span>D’accord</span></label></div></div>
@@ -126,9 +127,10 @@
     <header class="titre"><h1>L’app choisit pour toi</h1><p class="note">Un pays, des jours : elle compare les massifs, t’en propose deux ou trois, puis trace le séjour.</p></header>
     <form id="form-surprise" novalidate>
       <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites-surprise"></div><p class="note" id="limite-surprise" hidden></p></fieldset>
-      <fieldset class="champ" id="dure-surprise" hidden><legend>Quelle difficulté ?</legend><div class="segments"><label><input type="radio" name="dure" value="" checked><span>Facile</span></label><label><input type="radio" name="dure" value="oui"><span>Difficile</span></label></div><p class="avis" id="alerte-surprise" hidden></p></fieldset>
+      <fieldset class="champ" id="dure-surprise" hidden><legend>Quelle difficulté ?</legend><div class="segments"><label><input type="radio" name="dure" value="" checked><span id="dure-non">Classique</span></label><label><input type="radio" name="dure" value="oui"><span id="dure-oui">Technique</span></label></div><p class="avis" id="alerte-surprise" hidden></p></fieldset>
       <label>Dans quel pays ?<select name="pays"></select></label>
       <label>Quand ?<select name="periode"></select></label>
+      <fieldset class="champ" id="forme-surprise"><legend>Boucle ou traversée ?</legend><div class="segments"><label><input type="radio" name="forme" value="libre" checked><span>Peu importe</span></label><label><input type="radio" name="forme" value="boucle"><span>Boucle</span></label><label><input type="radio" name="forme" value="traversee"><span>Traversée</span></label></div><p class="note">Boucle : retour au départ. Traversée : arrivée ailleurs, l’app cherche comment revenir.</p></fieldset>
       <div class="duo">
         <div class="champ"><label for="jours-surprise">Jours</label><div class="pas"><button type="button" data-pas="-1" aria-label="Un jour de moins">−</button><input id="jours-surprise" name="jours" type="number" inputmode="numeric" min="1" max="21"><button type="button" data-pas="1" aria-label="Un jour de plus">+</button></div></div>
         <div class="champ"><label for="personnes-surprise">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes-surprise" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
@@ -187,6 +189,6 @@
 <dialog id="moi" class="feuille" aria-labelledby="t-moi"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=1acbd2454b" type="module"></script>
+<script src="app.js?v=83eb0ebd5d" type="module"></script>
 </body>
 </html>

@@ -136,7 +136,7 @@ export class Reseau {
     const n = this.aretes.length, dir = new Float64Array(n), inv = new Float64Array(n), hiver = c.saison === 'hiver';
     this.aretes.forEach((a, i) => {
       const t = this.voies[a.v], s = SAC[t.sac_scale] || 0, h = t.highway || '', route = /^(primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian)$/.test(h); let k = 1;
-      if (s > Math.min(6, c.sac + 1) || (!h && !hiver)) k = Infinity; else if (s > c.sac) k *= 12; // un cran au-dessus : seulement si c'est court, et signalé
+      if (s > Math.min(6, c.sac + (c.technique ? 0 : 1)) || (!h && !hiver)) k = Infinity; else if (s > c.sac) k *= 12; // un cran au-dessus : seulement si c'est court, et signalé
       if (ferrata(t) && (hiver || !ferrataPermise(t, c))) k = Infinity;
       if (cables(t) && c.eviterCables) k = Infinity;
       if (a.glacier > 15 && c.eviterGlacier) k = Infinity;
@@ -145,7 +145,8 @@ export class Reseau {
       if (t.trail_visibility === 'no') k = hiver || !s || s > Math.min(3, c.sac) || a.m > 500 || a.delicat ? Infinity : k * 2.5;
       if (!s && !route && h !== 'track') k *= a.pmax > 38 ? 1.7 : 1.1;
       if (/^(primary|secondary)$/.test(h)) k *= 2.5; else if (route) k *= 1.5;
-      if (c.activite === 'alpi' && s >= 4 && s <= c.sac) k *= .5; // en alpinisme, le terrain alpin attire
+      // Le terrain qu'on est venu chercher attire : alpin en alpinisme, technique quand on l'a demandé.
+      if (s <= c.sac && s >= (c.activite === 'alpi' ? 4 : c.technique ? (c.activite === 'trail' ? 3 : 4) : 9)) k *= c.technique && c.activite === 'alpi' && s < 5 ? .8 : .5;
       if (t.grand) k *= 1.12;
       if (a.z < seuil) k *= 1.12;
       if (hiver) { if (a.raide > 20) k = Infinity; else if (a.expose > 60) k *= 1 + 5 * a.expose / a.m; if (/hike|skitour/.test(t['piste:type'] || '')) k *= .7; if (s > 2) k *= 4; }

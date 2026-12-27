@@ -11,7 +11,7 @@ import { nomFichier, telecharger } from './export.js';
 import { vuePortion } from './doutes-vue.js';
 import { decouper, traits } from './sections.js';
 import { lirePoint, preparer } from './recherche.js';
-import { ACTIVITES, ALERTE_DURE, LIMITES, REGLAGES } from './sac.js';
+import { ACTIVITES, alerteDe, LIMITES, REGLAGES, TECHNIQUE } from './sac.js';
 import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ecarterInterdits, ECART_DPLUS, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
 import { choisirNuits } from './nuits-vue.js';
@@ -114,6 +114,7 @@ const saison = () => (form.elements.saison.value === 'hiver' ? 'hiver' : 'ete');
 function habiller() {
   const s = saison(); document.body.dataset.saison = s; couleurBarre();
   if (ACTIVITES[activite()]?.saison !== s) $('activites').replaceChildren(...Object.entries(ACTIVITES).filter(([, a]) => a.saison === s).map(([k, a], i) => el('label', {}, el('input', { type: 'radio', name: 'activite', value: k, checked: !i }), el('span', {}, a.nom))));
+  $('champ-technique').hidden = !TECHNIQUE[activite()] || activite() === 'ferrata'; $('technique-dit').textContent = { rando: 'Sentiers T4, avec les mains par endroits', trail: 'Sentiers T3 et T4', alpi: 'Sentiers T5, escalade facile' }[activite()] || ''; if ($('champ-technique').hidden) form.elements.technique.value = 'false';
   $('limite').textContent = LIMITES[activite()] || ''; $('limite').hidden = !LIMITES[activite()];
   $('niveaux').replaceChildren(...niveaux().map(([n, a, b], i) => el('label', {}, el('input', { type: 'radio', name: 'niveau', value: i }), el('span', {}, n, el('small', {}, `${a} à ${b} km`)))));
   $('idees').replaceChildren(...(gpsPossible() ? [el('button', { type: 'button', id: 'pres-de-moi', onclick: presDeMoi }, picto('position', 18), 'Près de moi')] : []), ...IDEES[s].map(z => el('button', { type: 'button', onclick: () => { form.elements.zone.value = z; form.elements.point.value = ''; marquer(); brouillon(); } }, z)));
@@ -170,6 +171,8 @@ form.addEventListener('input', ev => {
   const n = ev.target.name;
   if (n === 'saison') { const avant = [...form.elements.niveau].findIndex(x => x.checked), h = saison() === 'hiver'; habiller(); appliquerNiveau(avant < 0 ? 1 : avant); form.elements.sac.value = h ? 2 : 3; if (h && form.elements.mode.value === 'tente') form.elements.mode.value = 'refuge'; }
   if (n === 'activite') { const a = activite(); habiller(); appliquerNiveau(1); for (const [k, v] of Object.entries(REGLAGES[a])) form.elements[k].value = String(v); }
+  if (n === 'technique') for (const [k, v] of Object.entries((ev.target.value === 'true' ? TECHNIQUE : REGLAGES)[activite()] || {})) form.elements[k].value = String(v);
+  if (n === 'sac' && form.elements.technique.value === 'true' && +ev.target.value < 4) form.elements.technique.value = 'false';
   if (n === 'ferrataDure' && ev.target.value === 'true') form.elements.eviterFerrata.value = 'false'; if (n === 'eviterFerrata' && ev.target.value === 'true') form.elements.ferrataDure.value = 'false';
   if (n === 'niveau') appliquerNiveau(ev.target.value); if (n === 'zone') { form.elements.point.value = ''; marquer(); barreDepart.proposer(); }
   if (n === 'passage') barrePassage.proposer();
@@ -250,7 +253,7 @@ async function chercher(reprise, choisi = null) {
     progres(0, 'Recherche du lieu', 4); const pre = await preparer(c, t => { garde(); progres(0, t, 7); }), { lieu, envies } = pre; garde();
     const reel = c.date ? saisonDe(c.date, lieu.coord[1]) : c.saison; fondPays(lieu.pays); carte.setView([lieu.coord[1], lieu.coord[0]], 11, { animate: false });
     let part = 12, zone = await chargerSecteur(pre.secteur, t => { garde(); progres(0, t, part = Math.min(52, part + 9)); }); garde(); etat.zone = zone; zone.depart = pre.depart; zone.arrivee = pre.arrivee;
-    const avis = [...(c.ferrataDure ? [ALERTE_DURE] : []), ...(zone.avertissements || [])]; if (pre.arrivee) { const l = arriveesPossibles(zone, c), d = Math.min(...l.map(a => distance(a.coord, pre.arrivee.coord))); if (l.length && d > 3000) avis.push(`Aucun accès par la route à moins de ${Math.floor(d / 1000)} km de « ${pre.arrivee.nom} » sur la carte : l’arrivée se fait au plus proche.`); } if (reel !== c.saison) avis.push(`Ta date tombe ${reel === 'hiver' ? 'en hiver' : 'hors de l’hiver'} dans cette région, mais la recherche est en mode ${c.saison === 'hiver' ? 'hiver' : 'été'}.`);
+    const avis = [...(alerteDe(c) ? [alerteDe(c)] : []), ...(zone.avertissements || [])]; if (pre.arrivee) { const l = arriveesPossibles(zone, c), d = Math.min(...l.map(a => distance(a.coord, pre.arrivee.coord))); if (l.length && d > 3000) avis.push(`Aucun accès par la route à moins de ${Math.floor(d / 1000)} km de « ${pre.arrivee.nom} » sur la carte : l’arrivée se fait au plus proche.`); } if (reel !== c.saison) avis.push(`Ta date tombe ${reel === 'hiver' ? 'en hiver' : 'hors de l’hiver'} dans cette région, mais la recherche est en mode ${c.saison === 'hiver' ? 'hiver' : 'été'}.`);
     let props, compris = null;
     if (zone.reseau) {
       const calculer = z => chercherLocal(z, c, t => { garde(); const m = t.match(/(\d+) sur (\d+)/); progres(1, t, m ? 62 + m[1] / m[2] * 26 : 58); }, pre.voulu ? envies : null); let rate = null;
@@ -263,7 +266,7 @@ async function chercher(reprise, choisi = null) {
       if (rate) throw rate; if (props.envies?.some(x => x.type === 'activite')) {
         const x = props.envies.find(v => v.type === 'activite'), tient = p => p.envies?.some(v => v.type === 'activite' && v.ok), l = props.filter(tient);
         // Choisi par l'app : un séjour sans via ferrata ni terrain alpin n'est pas montré sous ce nom. Choisi à la main : il reste, et c'est dit.
-        if (choisi && !l.length) throw new Error('Aucun séjour ne tient cette activité avec tes critères'); if (choisi) props = Object.assign(l, { envies: props.envies, mesurees: props.mesurees, compares: props.compares }); else if (!l.length) avis.push(`${x.nom} : ${x.raison || 'aucun passage ne tient dans tes jours et tes distances'}. Ces séjours sont donc des randonnées.`);
+        if (choisi && !l.length) throw new Error('Aucun séjour ne tient cette activité avec tes critères'); if (choisi) props = Object.assign(l, { envies: props.envies, mesurees: props.mesurees, compares: props.compares }); else if (!l.length) avis.push(`${x.nom} : ${x.raison || 'aucun passage ne tient dans tes jours et tes distances'}. ${c.technique ? 'Ces séjours restent donc plus faciles que demandé' : 'Ces séjours sont donc des randonnées'}.`);
       }
       compris = props.envies?.filter(x => x.type !== 'activite') || null; if (compris && !compris.length) compris = null; for (const x of envies.refus) if (x.introuvable) avis.push(`« ${x.nom} » est introuvable sur la carte : l’app ne peut pas garantir de l’éviter. Vérifie le tracé.`);
       const bilan = [props.mesurees, props.compares]; progres(2, 'Second contrôle des passages équipés, glaciers et altitudes', 92); await new Promise(r => setTimeout(r));
@@ -328,7 +331,7 @@ function montrerChoix(historique = true) {
     el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'principal', onclick: () => choisir(i) }, 'Voir ce séjour'), el('button', { type: 'button', class: 'second', onclick: () => { voir(i); if (!matchMedia('(min-width:960px)').matches) plein(true); cadrer(p); } }, 'Sur la carte')));
   const tels = ordre.filter(([p]) => !p.variante), autres = ordre.filter(([p]) => p.variante), dabord = tri === 'toi' && !s.surprise && plusHauts(props), seul = s.surprise && tri === 'toi' && !props[0].variante;
   const exacts = tels.map(fiche), changes = autres.map(fiche), titre = (...x) => el('h2', { class: 'separe' }, ...x);
-  $('liste').replaceChildren(...[s.surprise ? vueNotreChoix(s, () => { montrer('massifs'); surpriseVue.lister(); }) : null, volets(), ...avis.map(a => el('p', { class: a === ALERTE_DURE ? 'avis' : 'note' }, a)), compris, n > 2 ? el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Classer les propositions' }, Object.entries(TRIS).map(([k, [t]]) => el('button', { type: 'button', 'aria-pressed': String(k === tri), onclick: () => { s.tri = k; sauver(); montrerChoix(false); } }, t))) : null,
+  $('liste').replaceChildren(...[s.surprise ? vueNotreChoix(s, () => { montrer('massifs'); surpriseVue.lister(); }) : null, volets(), ...avis.map(a => el('p', { class: a === alerteDe(s.criteres) ? 'avis' : 'note' }, a)), compris, n > 2 ? el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Classer les propositions' }, Object.entries(TRIS).map(([k, [t]]) => el('button', { type: 'button', 'aria-pressed': String(k === tri), onclick: () => { s.tri = k; sauver(); montrerChoix(false); } }, t))) : null,
     ...(dabord ? [titre('Bien plus en hauteur, en changeant un critère ou deux'), ...changes, titre('Avec tes critères exacts, mais plus près des vallées'), ...exacts] : [...(seul && exacts.length > 1 ? [exacts[0], titre('D’autres séjours dans ce massif'), ...exacts.slice(1)] : exacts), autres.length ? titre(tels.length ? 'En changeant un critère ou deux' : 'Rien ne tient avec tes critères exacts. En changeant un peu :') : null, ...changes]),
     mesurees ? el('p', { class: 'note' }, `${nb(mesurees)} étapes mesurées et ${nb(compares)} itinéraires comparés en ${secondes} s.`) : null,
     pret() ? el('div', { class: 'carton' }, el('h2', {}, 'Chercher encore plus original'), el('p', { class: 'note' }, 'L’IA repart de ces lignes, tient compte de tes envies et en trace d’autres. Compte quelques minutes et un peu de crédit.'), el('button', { type: 'button', class: 'second', id: 'affiner', onclick: ev => affiner(ev.currentTarget) }, 'Demander à l’IA')) : null].filter(Boolean));
