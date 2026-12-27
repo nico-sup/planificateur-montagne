@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=1ad9d4027e"></script>
-<link rel="modulepreload" href="chunk-FXJSAW5T.js"><link rel="modulepreload" href="chunk-JCOQ3J7M.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="stylesheet" href="app.css?v=1ad9d4027e">
+<script src="avant.js?v=a0f0b3752e"></script>
+<link rel="modulepreload" href="chunk-VWSEQRWK.js"><link rel="modulepreload" href="chunk-BBB7Q6IP.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="stylesheet" href="app.css?v=a0f0b3752e">
 </head>
 <body data-vue="form" data-saison="ete">
 <header class="haut">
@@ -23,6 +23,7 @@
   <button type="button" class="pilule" id="ouvrir-sejours"><span><span class="long">Mes </span><span class="court">séjours</span></span><b id="compte" hidden></b></button>
   <button type="button" class="rond" id="ouvrir-moi" aria-label="Mon compte" hidden></button>
   <button type="button" class="rond" id="ouvrir-reglages" aria-label="Réglages"></button>
+  <button type="button" class="sos" id="ouvrir-urgence" aria-label="Urgence : appeler les secours">SOS</button>
 </header>
 <div class="cadre-carte" role="region" aria-label="Carte">
   <div id="carte" aria-label="Carte"></div>
@@ -128,7 +129,7 @@
   <details class="plus" id="mes-donnees"><summary>Mes données</summary>
     <p class="note">Tes recherches et tes séjours sont gardés sur cet appareil. Rien n’est revendu, et l’app ne mesure pas ce que tu fais.</p>
     <div class="rang pleins"><button type="button" class="second" id="exporter-donnees">Télécharger mes données</button><button type="button" class="second" id="effacer-donnees">Tout effacer de cet appareil</button></div>
-    <div class="avis" id="confirmer-effacer" hidden><strong>Tout effacer ?</strong><p>Tes séjours, tes favoris, tes cartes hors réseau et tes réglages disparaissent de cet appareil. Tu ne pourras pas revenir en arrière.</p><p id="effacer-compte" hidden>Tu seras aussi déconnecté. Ton compte reste : il s’efface dans « Mon compte ». Pour rouvrir un groupe, il te faudra son lien.</p><div class="rang"><button type="button" class="danger" id="effacer-oui">Oui, tout effacer</button><button type="button" class="second" id="effacer-non">Garder</button></div></div>
+    <div class="avis" id="confirmer-effacer" hidden><strong>Tout effacer ?</strong><p>Tes séjours, tes favoris, tes cartes hors réseau et tes réglages disparaissent de cet appareil. Tu ne pourras pas revenir en arrière.</p><p id="effacer-sejour" hidden><strong>Un séjour est en cours.</strong> Tu perdrais la trace, la carte et le guidage sur place.</p><p id="effacer-compte" hidden>Tu seras aussi déconnecté. Ton compte reste : il s’efface dans « Mon compte ». Pour rouvrir un groupe, il te faudra son lien.</p><div class="rang"><button type="button" class="danger" id="effacer-oui">Oui, tout effacer</button><button type="button" class="second" id="effacer-non">Garder</button></div></div>
   </details>
   <details class="plus" id="avance"><summary>Avancé : assistant IA et carte IGN</summary>
     <p class="note">L’app marche entière sans ces réglages.</p>
@@ -142,12 +143,13 @@
     <div class="rang"><button type="submit" class="principal" value="ok">Enregistrer</button><button type="button" class="second" id="effacer">Effacer les clés</button></div>
   </details>
 </form></dialog>
+<dialog id="urgence" aria-labelledby="t-urgence"></dialog>
 <dialog id="aide" class="feuille" aria-labelledby="t-aide"></dialog>
 <dialog id="univers" class="feuille" aria-labelledby="t-univers"></dialog>
 <dialog id="dortoir" class="feuille" aria-labelledby="t-dortoir"></dialog>
 <dialog id="moi" class="feuille" aria-labelledby="t-moi"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=1ad9d4027e" type="module"></script>
+<script src="app.js?v=a0f0b3752e" type="module"></script>
 </body>
 </html>

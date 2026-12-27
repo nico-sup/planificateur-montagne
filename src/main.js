@@ -1,4 +1,4 @@
-import { arreterTerrain, suivre } from './terrain-vue.js';
+import { arreterTerrain, suivre, surBoutonUrgence } from './terrain-vue.js';
 import { chargerTout, chargerZone, chercherPartout, suggerer, suggererPres } from './services.js';
 import { ajouter as ajouterA, ecrirePassages, lieuTouche, lirePassages, trouverDans } from './passages.js';
 import { altitudeDe } from './relief.js';
@@ -23,6 +23,8 @@ import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
 import { gpsPossible, natif, suivreGps } from './natif.js';
 import { surveiller } from './version.js';
+import { aCommencer, commencer, enCours as sejourEnCours, guidait, guider } from './sejour.js';
+import { ouvrirUrgence, urgenceEnCours } from './urgence-vue.js';
 import { NOM } from './nom.js';
 import { saisonDe } from './saison.js';
 import { colsFranchis, refugesAutour, situerSpots, spotsSurTrace } from './spots.js';
@@ -309,7 +311,11 @@ async function relief(jour = null) {
   catch (e) { if (document.body.classList.contains('avec-3d')) module3d.fermer3d(); erreur(/import|fetch|module/i.test(e.message) ? new Error('La carte en relief n’a pas pu se charger. Réessaie avec du réseau.') : e); } finally { b.disabled = false; }
 }
 $('ouvrir-3d').addEventListener('click', () => relief(jourSeul() ?? undefined));
-const suivreIci = () => { const t = etat.vue === 'fiche' && etat.s?.props[etat.i]; if (t) suivre(t, { date: etat.s.criteres.date, groupe: etat.s.groupe?.i === etat.i ? etat.s.groupe.id : null }); };
+const suivreIci = () => { const t = etat.vue === 'fiche' && etat.s?.props[etat.i]; if (t && sejourEnCours()?.id === etat.s.id) guider(true); if (t) suivre(t, { date: etat.s.criteres.date, groupe: etat.s.groupe?.i === etat.i ? etat.s.groupe.id : null }); };
+// Le bouton rouge : avec le séjour affiché, sinon celui en cours, sinon le dernier ouvert. Sans séjour, il marche aussi.
+let sejourGarde = null; const memoSejour = async () => { const x = sejourEnCours(), s = x && await lireSejour(x.id); sejourGarde = s ? { t: s.props[x.i], c: s.criteres } : null; };
+const sos = avant => { const s = etat.s, t = (etat.vue === 'fiche' || etat.vue === 'choix') && s?.props[etat.i]; ouvrirUrgence(t ? { t, c: s.criteres } : sejourGarde || (s?.props[etat.i] ? { t: s.props[etat.i], c: s.criteres } : { c: etat.criteres }), avant); };
+$('ouvrir-urgence').addEventListener('click', () => sos()); surBoutonUrgence(() => sos());
 $('ma-position').append(picto('position')); $('ma-position').addEventListener('click', suivreIci);
 // La carte d'un séjour, rechargée si on l'a rouvert depuis l'historique.
 async function zoneDe(s, suivre) {
@@ -361,7 +367,7 @@ async function choisir(i) {
 }
 function montrerFiche(historique = true, surPlace = false) {
   const s = etat.s, t = s.props[etat.i], f = s.fiches[etat.i] ??= ficheBase(t, s.criteres);
-  afficherFiche({ t, f, c: s.criteres, s, sauver, relief, suivreIci, autres, groupe: dispo ? () => ouvrirGroupe(s, etat.i) : null, detours: surDetours, redessiner: m => { afficherFiche.garde = true; montrerFiche(false, true); dire(m); }, iaEnCours: enCours === t, changerDate: d => { s.criteres = { ...s.criteres, date: d }; etat.criteres = s.criteres; remplir(s.criteres); brouillon(); sauver(); afficherFiche.garde = true; montrerFiche(false, true); dire(`Départ le ${jourFr(d)}`); } });
+  afficherFiche({ t, f, c: s.criteres, s, sauver, relief, suivreIci, autres, groupe: dispo ? () => ouvrirGroupe(s, etat.i) : null, detours: surDetours, urgence: () => sos(), redessiner: m => { afficherFiche.garde = true; montrerFiche(false, true); dire(m); }, iaEnCours: enCours === t, changerDate: d => { s.criteres = { ...s.criteres, date: d }; etat.criteres = s.criteres; remplir(s.criteres); brouillon(); sauver(); afficherFiche.garde = true; montrerFiche(false, true); dire(`Départ le ${jourFr(d)}`); } });
   if (!surPlace) montrer('fiche', historique); dessiner(t, contexte(), !surPlace); if (s.groupe?.i === etat.i) reprendreGroupe(s);
 }
 
@@ -375,7 +381,7 @@ async function listerSejours() {
   const l = await lister(), quand = s => new Date(s.id).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
   const ligne = s => { const p = s.props[0], c = s.criteres; return el('li', {}, el('button', { type: 'button', class: 'ouvrir', onclick: () => ouvrir(s.id) }, el('strong', {}, `${s.nom}${s.versNom ? ` vers ${s.versNom}` : ''}, ${c.jours} jour${c.jours > 1 ? 's' : ''}`), el('span', { class: 'note' }, `${c.saison === 'hiver' ? 'Hiver' : 'Été'}, ${s.props.length} proposition${s.props.length > 1 ? 's' : ''}, à partir de ${km(Math.min(...s.props.map(x => x.bilan.km)))} km`), el('span', { class: 'note' }, `${c.date ? `Départ le ${jourFr(c.date)}. ` : ''}Cherché le ${quand(s)}${s.fait ? '. Réalisé' : ''}`)),
     el('button', { type: 'button', class: 'rond etoile', 'aria-pressed': String(!!s.favori), 'aria-label': `Garder ${s.nom} en favori`, onclick: async () => { s.favori = !s.favori; await garder(s); if (etat.s?.id === s.id) etat.s.favori = s.favori; listerSejours(); } }, picto('etoile')),
-    el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => ouvrir(s.id) }, 'Ouvrir'), el('button', { type: 'button', class: 'second', onclick: () => { etat.criteres = nettoyer(c); remplir(etat.criteres); montrer('form'); } }, 'Modifier la recherche'), el('button', { type: 'button', class: 'second', onclick: async () => { await oublier(s.id); compter(); listerSejours(); dire(`${s.nom} supprimé`, 'Annuler', async () => { await garder(s); compter(); listerSejours(); }); } }, 'Supprimer'))); };
+    el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => ouvrir(s.id) }, 'Ouvrir'), el('button', { type: 'button', class: 'second', onclick: () => { etat.criteres = nettoyer(c); remplir(etat.criteres); montrer('form'); } }, 'Modifier la recherche'), el('button', { type: 'button', class: 'second', onclick: async () => { if (sejourEnCours()?.id === s.id) return dire('Ce séjour est en cours : termine-le avant de le supprimer', 'L’ouvrir', () => ouvrir(s.id, sejourEnCours().i)); await oublier(s.id); compter(); listerSejours(); dire(`${s.nom} supprimé`, 'Annuler', async () => { await garder(s); compter(); listerSejours(); }); } }, 'Supprimer'))); };
   const groupe = (t, x) => (x.length ? [el('h2', {}, t), el('ul', { class: 'sejours' }, x.map(ligne))] : []);
   $('vue-sejours').replaceChildren(el('header', { class: 'titre' }, el('h1', {}, 'Mes séjours'), el('p', { class: 'note' }, 'Chaque recherche est enregistrée sur cet appareil, et reste lisible sans réseau.')),
     ...(l.length ? [...groupe('Favoris', l.filter(s => s.favori)), ...groupe('Recherches', l.filter(s => !s.favori))] : [el('div', { class: 'vide' }, el('h2', {}, 'Rien pour l’instant'), el('p', {}, 'Lance une recherche : elle s’enregistrera ici toute seule.'), el('button', { type: 'button', class: 'principal', onclick: () => montrer('form') }, 'Chercher un séjour'))]),
@@ -404,7 +410,7 @@ function appliquer() {
 $('ouvrir-reglages').addEventListener('click', () => $('reglages').showModal()); $('ajouter-cle').addEventListener('click', () => { $('avance').open = true; $('reglages').showModal(); }); $('fermer-reglages').append(picto('fermer')); $('fermer-reglages').addEventListener('click', () => $('reglages').close()); $('reglages').addEventListener('close', () => { $('confirmer-effacer').hidden = true; }); $('reglages').addEventListener('click', ev => { if (ev.target === $('reglages')) $('reglages').close(); });
 $('ouvrir-aide').hidden = lireStock(localStorage, 'pm-aide') === '1'; $('ouvrir-aide').addEventListener('click', ouvrirAide); $('reglages-aide').addEventListener('click', () => { $('reglages').close(); ouvrirAide(); }); $('aide').addEventListener('click', ev => { if (ev.target === $('aide')) $('aide').close(); });
 $('exporter-donnees').addEventListener('click', async () => telecharger(`mes_donnees_${new Date().toISOString().slice(0, 10)}.json`, await mesDonnees(), 'application/json'));
-$('effacer-donnees').addEventListener('click', () => { $('effacer-compte').hidden = !monProfil(); $('confirmer-effacer').hidden = false; $('effacer-non').focus(); }); $('effacer-non').addEventListener('click', () => { $('confirmer-effacer').hidden = true; });
+$('effacer-donnees').addEventListener('click', () => { $('effacer-compte').hidden = !monProfil(); $('effacer-sejour').hidden = !sejourEnCours(); $('confirmer-effacer').hidden = false; $('effacer-non').focus(); }); $('effacer-non').addEventListener('click', () => { $('confirmer-effacer').hidden = true; });
 $('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = true; etat.course++; if (partage()) await Promise.race([cacher(), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}); oublierPartage(); arreterTerrain(); quitterDirect(); await quitterCompte(); await toutEffacer(); location.replace(location.pathname); });
 $('form-reglages').addEventListener('submit', () => { const cle = $('cle').value.trim() || null, g = $('garder').checked; ecrire(sessionStorage, 'pm-cle', cle); ecrire(localStorage, 'pm-cle', g ? cle : null); ecrire(localStorage, 'pm-modele', $('modele').value); ecrire(localStorage, 'pm-ign', $('cle-ign').value.trim() || null); appliquer(); if (etat.vue === 'choix') montrerChoix(false); });
 $('effacer').addEventListener('click', () => { for (const s of [sessionStorage, localStorage]) for (const k of ['pm-cle', 'pm-ign']) ecrire(s, k, null); appliquer(); $('reglages').close(); });
@@ -425,10 +431,14 @@ async function demarrer() {
   etat.criteres = nettoyer(c || {}); remplir(etat.criteres); appliquer();
   // Dernière fiche de l'ancienne version : elle rejoint l'historique.
   try { const v = JSON.parse(lireStock(localStorage, 'pm-fiche')); if (v?.t) { await garder({ id: Date.now(), nom: v.c?.zone || v.t.nom, criteres: nettoyer(v.c || {}), pays: v.t.pays, avis: ['Séjour créé avec une ancienne version : relance la recherche pour profiter des nouveaux contrôles.'], props: [v.t], fiches: { 0: v.f } }); ecrire(localStorage, 'pm-fiche', null); } } catch { ecrire(localStorage, 'pm-fiche', null); }
-  compter(); const recu = dispo && lireLien(location.hash); if (recu?.type === 'suivre') { lireLienRecu(recu); return; } const invite = recu || (dispo && lireLien(lireStock(sessionStorage, 'pm-invitation'))); if (invite) { lireLienRecu(invite); return; } if (ou?.id && ['choix', 'fiche'].includes(ou.vue)) { if (await ouvrir(ou.id, ou.vue === 'fiche' ? ou.i : -1)) return; }
+  compter(); const recu = dispo && lireLien(location.hash); if (recu?.type === 'suivre') { lireLienRecu(recu); return; } const invite = recu || (dispo && lireLien(lireStock(sessionStorage, 'pm-invitation'))); if (invite) { lireLienRecu(invite); return; } 
+  // Un séjour en cours passe avant tout le reste : c'est lui qui s'ouvre, avec le guidage là où il en était.
+  let ec = sejourEnCours(); if (!ec) { const x = aCommencer(await lister()); if (x) { ec = commencer(x.s, x.i); setTimeout(() => dire('Ton séjour commence : l’app reste dessus jusqu’au retour'), 400); } } await memoSejour();
+  if (ec && await ouvrir(ec.id, ec.i)) { if (guidait()) suivreIci(); return; }
+  if (ou?.id && ['choix', 'fiche'].includes(ou.vue)) { if (await ouvrir(ou.id, ou.vue === 'fiche' ? ou.i : -1)) return; }
   if (ou?.vue === 'attente' && (etat.criteres.zone || etat.criteres.notes)) { const n = (+lireStock(localStorage, 'pm-reprise') || 0) + 1; if (n <= 2) { dire('La page s’est rechargée : je reprends ta recherche'); chercher(n); } else erreur(new Error('Ton téléphone a fermé la page trois fois pendant le calcul, sans doute par manque de mémoire. Ferme tes autres onglets, ou réduis le rayon à 12 km dans « Date, budget et route », puis relance.')); } if (ou?.vue === 'sejours') { montrer('sejours'); listerSejours(); }
 }
-demarrer(); navigator.storage?.persist?.().catch(() => {});
+demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); }); navigator.storage?.persist?.().catch(() => {});
 // L'application embarque ses fichiers et se met à jour par l'App Store ou un nouvel APK : ni relais hors réseau, ni recherche de nouvelle version.
 if (!natif && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (!natif) surveiller(() => dire('Une nouvelle version de l’app est prête', 'Recharger', () => location.reload()), () => etat.vue !== 'attente');
+if (!natif) surveiller(() => dire('Une nouvelle version de l’app est prête', 'Recharger', () => location.reload()), () => etat.vue !== 'attente' && !sejourEnCours());

@@ -1,0 +1,24 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { CAS, casDe, entre, lienSms, lienTel, messageUrgence, ordonner, refugesAppelables, reperes, texteAppel } from '../src/urgence.js';
+import { numeros, numeroSecours, PAYS_CONNUS, urgences } from '../src/pays.js';
+const T0 = 1.8e12, ligne = Array.from({ length: 101 }, (_, i) => [6.3 + i * .001, 45.1, 2000 + i * 5]);
+const t = { pays: 'fr', etapes: [{ coords: ligne, points: [{ nom: 'Refuge A', tel: '04 76 00 00 01', coord: ligne[0] }, { nom: 'Refuge B', tel: '+33 4 92 00 00 02; 06 00', coord: ligne[100] }], sections: [{ km0: 0, km: 3, nom: 'Col du Test', z1: 2190 }, { km0: 3, km: 4.8, nom: null, z1: 2500 }] }], planB: [[{ point: { nom: 'Refuge C', tel: 'aucun', coord: ligne[50] } }]] };
+test('urgence : chaque cas a de quoi parler et agir, dans les deux langues', () => { for (const c of CAS) { assert.ok(c.dit && c.en && c.faire.length >= 2 && c.faire.length <= 3, c.cle); } assert.equal(new Set(CAS.map(c => c.cle)).size, CAS.length); });
+test('urgence : rien n’est caché, l’ordre suit la sortie', () => { for (const x of [{}, { hiver: true }, { activite: 'alpi' }]) assert.equal(new Set(ordonner(x)).size, CAS.length); assert.equal(ordonner({ hiver: true })[0].cle, 'avalanche'); assert.equal(ordonner({ activite: 'alpi' })[0].cle, 'coince'); });
+test('urgence : le texte à lire dit le lieu, le problème et le nombre', () => {
+  const l = texteAppel({ cas: 'coince', combien: 2, ciel: 'bouche', ou: { p: [6.33, 45.1], alt: 2153, precision: 12, quand: T0 }, ici: { j: 0, km: 2.4 }, t, maintenant: T0 + 5000 }).join(' ');
+  assert.match(l, /secours en montagne/); assert.match(l, /Position : 45\.10000/); assert.match(l, /à 12 m près/); assert.match(l, /environ 2150 m/); assert.match(l, /entre Refuge A et Col du Test/); assert.match(l, /Blocage en paroi/); assert.match(l, /Deux personnes/); assert.match(l, /brouillard/); assert.ok(!/consciente/.test(l));
+});
+test('urgence : une vieille position est dite vieille, une position devinée est dite devinée', () => {
+  assert.match(texteAppel({ ou: { p: [6.33, 45.1], quand: T0 }, maintenant: T0 + 40 * 6e4 }).join(' '), /Dernière position connue, il y a 40 min/); assert.match(texteAppel({ ou: { p: [6.33, 45.1], quand: T0 }, maintenant: T0 + 3 * 36e5 }).join(' '), /il y a environ 3 h/);
+  const l = texteAppel({ ou: { repere: { ...reperes(t, 0)[1], j: 0 } }, t }).join(' '); assert.match(l, /estimée d’après l’itinéraire, pas mesurée/); assert.match(l, /Col du Test/); assert.match(texteAppel({}).join(' '), /Je n’ai pas ma position exacte/); assert.ok(!/maps/.test(messageUrgence({})));
+});
+test('urgence : l’état de la personne n’est dit que s’il a été répondu', () => { const x = { cas: 'chute', combien: 1 }; assert.match(texteAppel({ ...x, repond: false }).join(' '), /ne répond pas/); assert.match(texteAppel({ ...x, repond: true }).join(' '), /consciente/); assert.ok(!/consciente|répond/.test(texteAppel(x).join(' '))); });
+test('urgence : le texte anglais ne laisse pas de français', () => { const l = texteAppel({ cas: 'chute', combien: 3, repond: false, ciel: 'vent', ou: { p: [6.33, 45.1], alt: 2100, precision: 9, quand: T0 }, maintenant: T0 }, true).join(' '); assert.ok(!/[éèàê]|personne|météo/i.test(l), l); assert.match(l, /not responding/); });
+test('urgence : repères dans l’ordre du chemin', () => { const l = reperes(t, 0); assert.deepEqual(l.map(x => x.nom).slice(0, 2), ['Refuge A', 'Col du Test']); assert.equal(l.at(-1).nom, 'Refuge B'); assert.deepEqual(entre(t, 0, 1), { avant: 'Refuge A', apres: 'Col du Test' }); assert.deepEqual(reperes(null, 0), []); });
+test('urgence : liens d’appel et de SMS propres', () => { assert.equal(lienTel('04 92 22 22 22'), 'tel:0492222222'); assert.equal(lienTel('112'), 'tel:112'); assert.equal(lienSms('114', 'à l’aide', true), `sms:114&body=${encodeURIComponent('à l’aide')}`); assert.match(lienSms('114', 'x'), /^sms:114\?body=x$/); });
+test('urgence : seuls les refuges joignables, du plus proche au plus loin', () => { const l = refugesAppelables(t, ligne[95]); assert.deepEqual(l.map(x => x.nom), ['Refuge B', 'Refuge A']); assert.equal(l[0].num, '+33 4 92 00 00 02'); assert.deepEqual(refugesAppelables(null), []); });
+test('urgence : le bon numéro selon le pays', () => {
+  for (const [p, n] of [['fr', '112'], ['it', '112'], ['ch', '1414'], ['at', '140'], ['gb', '999'], ['us', '911'], ['nz', '111'], ['au', '000'], ['jp', '119']]) assert.equal(numeroSecours(p), n);
+  assert.equal(numeros('np').sur, false); assert.equal(numeros('np').secours[0].num, '112'); assert.equal(numeroSecours('np'), null); assert.match(urgences('ch'), /1414.*144/); assert.equal(numeros('fr').sms.num, '114'); for (const p of PAYS_CONNUS) assert.ok(numeros(p).sur && numeros(p).secours.length && numeros(p).mot, p);
+});

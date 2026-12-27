@@ -2,7 +2,8 @@
 import { $, dire, el, picto } from './ui.js';
 import { NOM } from './nom.js';
 import { natif } from './natif.js';
-const ua = navigator.userAgent, ipad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1, ios = /iPhone|iPad|iPod/.test(ua) || ipad, android = /Android/.test(ua);
+const ua = navigator.userAgent, ipad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1, android = /Android/.test(ua);
+export const ios = /iPhone|iPad|iPod/.test(ua) || ipad;
 // Fenêtre intégrée à une autre app (Instagram, messagerie…) : l'ajout n'y est pas possible.
 const integre = (ios && !/Safari\//.test(ua)) || /FBAN|FBAV|Instagram|Snapchat|Line\/|; wv\)/.test(ua);
 export const installee = () => natif || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;

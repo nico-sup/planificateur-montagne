@@ -12,7 +12,7 @@ export function ouvrirAide() {
     el('ol', { class: 'pas-aide' }, ETAPES.map(([t, x]) => el('li', {}, el('strong', {}, t), el('span', {}, x)))),
     el('h3', {}, 'Les couleurs du chemin'), el('ul', { class: 'liste-aide' }, NIVEAUX.map(n => el('li', {}, el('b', { class: 'trait-aide', style: `--c:${n.couleur}` }), el('span', {}, el('strong', {}, n.nom), el('small', {}, n.aide[0].toUpperCase() + n.aide.slice(1)))))),
     el('details', { class: 'plus' }, el('summary', {}, 'Les boutons de la carte'), liste(BOUTONS, true)), el('details', { class: 'plus' }, el('summary', {}, 'Les mots de la montagne'), liste(MOTS)),
-    el('div', { class: 'avis' }, el('strong', {}, 'En cas de problème'), el('p', {}, 'Le 112 marche dans toute l’Europe, même sans réseau de ton opérateur. Donne ta position : l’app l’affiche dans « Ma position ». L’app prépare et guide, mais une carte peut se tromper : sur place, c’est le terrain et la météo qui décident.')),
+    el('div', { class: 'avis' }, el('strong', {}, 'En cas de problème'), el('p', {}, 'Touche SOS, en haut à droite. Tu choisis ce qui se passe, l’app te donne le numéro et le texte à lire, avec ta position. L’écran marche sans internet. En Europe, le 112 passe par n’importe quel opérateur qui capte. L’app prépare et guide, mais une carte peut se tromper : sur place, c’est le terrain et la météo qui décident.')),
     el('button', { type: 'button', class: 'principal', onclick: () => d.close() }, 'J’ai compris'));
   if (!d.open) d.showModal(); d.scrollTop = 0;
 }

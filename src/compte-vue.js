@@ -2,6 +2,7 @@
 import { lireLien } from './groupe.js';
 import { dispo, enClair, serveur } from './nuage.js';
 import { conseils, GENRES, niveauConseille, SPORTS, VIDE } from './profil.js';
+import { enCours } from './sejour.js';
 import { ecrire, lireStock } from './stockage.js';
 import { $, dire, el, picto } from './ui.js';
 const CLE = 'pm-profil'; let moi = null, profil = null, suite = null, pret = null, liens = {}; try { profil = JSON.parse(lireStock(localStorage, CLE)); } catch { /* premier passage */ }
@@ -42,7 +43,7 @@ function montrerCompte() {
   cadre(d, p.prenom || 'Mon compte', el('p', { class: 'note' }, moi?.email || ''), formulaire(champsProfil(p), 'Enregistrer', async f => { noter(await (await serveur()).compte.ecrireProfil({ ...lireChamps(f), groupes: (await relireProfil())?.groupes || [] })); montrerCompte(); dire('Profil enregistré'); }),
     l.length ? el('div', { class: 'bloc' }, el('h3', {}, 'Pour ton sac'), el('ul', {}, l.map(x => el('li', {}, x)))) : null,
     n != null ? el('div', { class: 'bloc' }, el('h3', {}, 'Ton allure de départ'), el('p', {}, 'Un réglage prudent d’après ta fréquence de sport. Ta forme en montagne peut être différente : corrige-le après une première sortie.'), el('button', { type: 'button', class: 'second', id: 'regler-allure', onclick: () => { liens.regler(n); d.close(); } }, 'Régler ma recherche')) : null,
-    rejoindre(), effacer, el('button', { type: 'button', class: 'second', onclick: async () => { await (await serveur()).compte.deconnecter(); noter(null); liens.efface(); d.close(); dire('Déconnecté'); } }, 'Me déconnecter')); if (!d.open) d.showModal();
+    rejoindre(), effacer, el('button', { type: 'button', class: 'second', onclick: async ev => { if (enCours() && !ev.currentTarget.dataset.sur) { ev.currentTarget.dataset.sur = '1'; ev.currentTarget.textContent = 'Séjour en cours : me déconnecter quand même'; return; } await (await serveur()).compte.deconnecter(); noter(null); liens.efface(); d.close(); dire('Déconnecté'); } }, 'Me déconnecter')); if (!d.open) d.showModal();
 }
 // Avant d'effacer l'appareil : ma position disparaît du serveur, puis la session se ferme. Sans réseau, on n'attend pas.
 export const quitterCompte = () => (dispo && (profil || moi) ? Promise.race([serveur().then(async s => { await s.compte.deconnecter(); }), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}) : Promise.resolve());

@@ -70,9 +70,17 @@ Prévision heure par heure au point haut de chaque étape (Open-Meteo), croisée
 
 ## Sur le sentier
 - **Ma position** : place sur la trace, ce qui reste, prochain passage, abris les plus proches, alerte si l'on s'écarte. Le suivi s'arrête quand l'écran s'éteint.
-- **Secours** : numéro du pays, position à dicter ou à envoyer. La position ne quitte pas l'appareil tant qu'on ne l'envoie pas.
-- **Carte sans réseau** : le relief est dessiné sur l'appareil. « Préparer la carte sans réseau » garde aussi le Plan IGN en France, en couloir autour du parcours (700 images au plus).
+- **Garder hors ligne** : un seul bouton en haut du séjour. L'app, la trace, les plans B et détours calculés, le relief, le Plan IGN en France (couloir autour du parcours, 700 images au plus), la météo, les trajets et les numéros. Chaque morceau est vérifié, « Prêt sans réseau » ne s'affiche que si l'app et la carte sont complètes.
+- **Séjour en cours** : lancé par le bouton, ou tout seul le jour du départ si le séjour est gardé hors ligne. Il dure jusqu'au lendemain de l'arrivée prévue, ou jusqu'à « Terminer ». Pendant ce temps l'app s'ouvre sur l'étape du jour depuis l'appareil, sans attendre le réseau, reprend le guidage si le téléphone l'a fermée, ne se met pas à jour, et demande confirmation avant une déconnexion ou un effacement (`src/sejour.js`, `src/sw.js`).
 - **Prévenir quelqu'un** : message avec dates, refuges, heure d'arrivée et consigne sans nouvelles.
+
+## Urgence
+Le bouton rouge SOS est dans l'en-tête de tous les écrans, et dans « Ma position ». L'appel est visible dès l'ouverture : les questions servent seulement à savoir quoi dire.
+- **Problème** : dix cas (coincé en paroi, chute, malaise, avalanche, crevasse, perdu, froid, foudre, personne disparue, autre), avec deux ou trois gestes immédiats.
+- **À lire au téléphone** : position, précision, altitude, place sur l'itinéraire, problème, nombre de personnes, ciel. En français ou en anglais.
+- **Position** : mesurée ; sinon la dernière connue, avec son âge (oubliée après 48 h) ; sinon le dernier endroit reconnu sur la trace, annoncé comme une estimation.
+- **Numéros** : `src/pays.js`, seulement ceux que deux sources confirment. Pays absent de la liste : le 112 est proposé, avec la consigne de vérifier le numéro local.
+- L'app ouvre l'appel, elle ne prévient personne toute seule. C'est l'opérateur qui décide d'envoyer un hélicoptère.
 
 ## Plans B
 Pour chaque jour : un passage plus bas, un refuge plus proche ou une sortie vers la vallée. Ils suivent les mêmes exclusions que la trace.
@@ -161,7 +169,7 @@ Un site sans serveur ne peut pas écrire sur Strava. Le GPX s'importe dans **Mes
 
 ## Développer
 `npm install`, `npm test`, `npm run build` (génère `docs/`). Le nom de l'app est dans `src/nom.js`.
-Tests navigateur, avec Playwright et sans réseau : `node tests/navigateur.mjs tel captures/`, puis `tablette`, `bureau`, `ia`, `horsligne`, `description` et `relief`.
+Tests navigateur, avec Playwright et sans réseau : `node tests/navigateur.mjs tel captures/`, puis `tablette`, `bureau`, `ia`, `horsligne`, `encours`, `urgence`, `description` et `relief`.
 
 ## Limite
 Une trace calculée n'est pas une trace vérifiée. Fermetures, neige, câbles absents de la carte et places en refuge restent à contrôler auprès des refuges et des offices locaux.

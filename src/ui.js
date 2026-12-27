@@ -10,6 +10,8 @@ export function el(nom, attrs = {}, ...enfants) {
 export const svg = (n, a = {}, ...x) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...x.filter(y => y != null)); return e; };
 // Pictogrammes au trait, dessinés sur une grille de 24.
 const TRAITS = {
+  paroi: 'M3 20h18M5 20V6l4-2 2 5 3 1 1 5 4 1v4', plaie: 'M8.500 3.800l11.700 11.700a3.300 3.300 0 0 1-4.700 4.700L3.800 8.500a3.300 3.300 0 0 1 4.700-4.700zM9.500 14.200l4.700-4.700M11 11.100h.1M12.900 13h.1', coeur: 'M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.300 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z', crevasse: 'M3 5h6l2 5-2 4 3 6M21 5h-5l-2 4 2 5-2 6', froid: 'M10 14V5.500a2 2 0 0 1 4 0V14a4 4 0 1 1-4 0zM12 9v7', foudre: 'M13 3L6 13h5l-1 8 8-11h-5.500L13 3z',
+  telephone: 'M6.500 3.500h3l1.500 4.500-2 1.500a12 12 0 0 0 5.500 5.500l1.500-2 4.500 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4.500 5.500a2 2 0 0 1 2-2z',
   aide: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM9.700 9.600a2.400 2.400 0 1 1 3.500 2.300c-.8.400-1.200.900-1.200 1.800M12 16.700v.1',
   car: 'M5 17V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10zM5 12h14M8 17v2M16 17v2M8 14.6h.01M16 14.6h.01',
   retour: 'M15 5l-7 7 7 7', fermer: 'M6 6l12 12M18 6L6 18', reglages: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', historique: 'M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4M12 8v4.4l3 1.8', carte: 'M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4zM9 4v13.5M15 6.5V20',
