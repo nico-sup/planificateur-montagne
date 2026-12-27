@@ -72,7 +72,8 @@ Le site et l'application partagent le même code : Capacitor met `docs/` dans un
 - **Suivi écran éteint** : une mesure tous les 10 m, et une notification si l'on quitte la trace.
 - **Fichiers** : GPX, KML et PDF passent par la feuille de partage du téléphone.
 - **Fabriquer** : `npm run app` (Node 24), puis Xcode ou Android Studio. GitHub fabrique aussi les deux à chaque changement, et les essaie dans des téléphones simulés (`tests/app/`).
-- **Installer sur un iPhone** : il faut un compte développeur Apple et une signature. La version Android fabriquée est une version de test.
+- **Installer sur un iPhone avec un Mac** : `scripts/projet-xcode.sh` prépare un projet à ouvrir dans Xcode, avec le mode d'emploi. Un compte Apple gratuit suffit, mais l'application s'arrête au bout de 7 jours. Pour la partager à un groupe (TestFlight), il faut un compte développeur payant.
+- **Android** : la version fabriquée est une version de test, à installer directement.
 
 ## Clés
 Aucune clé dans ce dépôt, et il ne faut jamais en ajouter. La clé de l'IA se colle dans **Réglages**, dans l'app. Elle reste dans le navigateur et n'est envoyée qu'à Anthropic. Sans clé, tout marche sauf la discussion, la recherche par l'IA et la fiche enrichie.

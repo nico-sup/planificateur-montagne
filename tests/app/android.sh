@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Essai dans un téléphone Android simulé, écran vraiment éteint.
 set -uo pipefail
+dire() { echo "$(date +%T) $*"; }
 APK="$1"; ID=io.github.nicosup.altisente; OUT=captures; mkdir -p $OUT; IMG="system-images;android-35;google_apis;x86_64"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-sudo chmod 666 /dev/kvm; yes | sdkmanager --install "$IMG" emulator platform-tools >/dev/null 2>&1; echo no | avdmanager create avd -n essai -k "$IMG" -d pixel_7 --force >/dev/null
+dire "téléchargement du téléphone simulé"; sudo chmod 666 /dev/kvm; yes | sdkmanager --install "$IMG" emulator platform-tools >/dev/null 2>&1; echo no | avdmanager create avd -n essai -k "$IMG" -d pixel_7 --force >/dev/null
 (emulator -avd essai -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 >$OUT/android-emulateur.txt 2>&1 &)
-adb wait-for-device; timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { echo "émulateur jamais prêt"; exit 1; }
+dire "démarrage"; timeout 120 adb wait-for-device; timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { echo "émulateur jamais prêt"; exit 1; }
 adb shell input keyevent 82; adb shell settings put global window_animation_scale 0; adb install -g "$APK"
 ici() { adb emu geo fix "${1#*,}" "${1%,*}" 1890 >/dev/null; }; P1=$(node tests/app/points.mjs trace | head -1); ici "$P1"
-adb shell am start -W -n $ID/.MainActivity; sleep 9; adb exec-out screencap -p > $OUT/android-1-accueil.png
+dire "ouverture"; adb shell am start -W -n $ID/.MainActivity; sleep 9; adb exec-out screencap -p > $OUT/android-1-accueil.png
 for i in 1 2 3 4 5 6 7; do ici "$P1"; sleep 3; done; adb exec-out screencap -p > $OUT/android-2-suivi.png
 for p in $(node tests/app/points.mjs trace); do ici "$p"; sleep 3; done; adb exec-out screencap -p > $OUT/android-3-trace.png
-adb shell input keyevent 223; sleep 4; adb shell dumpsys power | grep -m1 mWakefulness=
+dire "écran éteint"; adb shell input keyevent 223; sleep 4; adb shell dumpsys power | grep -m1 mWakefulness=
 for p in $(node tests/app/points.mjs ecart) $(node tests/app/points.mjs ecart); do ici "$p"; sleep 3; done
 adb shell dumpsys notification --noredact | grep -E "android.title=|android.text=" | sort -u | tee $OUT/android-notifications.txt
 adb shell input keyevent 224; sleep 2; adb exec-out screencap -p > $OUT/android-4-ecran-verrouille.png
