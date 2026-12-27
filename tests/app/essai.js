@@ -7,7 +7,8 @@ const ecrire = () => Filesystem.writeFile({ path: 'essai.json', data: JSON.strin
 addEventListener('error', e => { vu.erreurs.push(`${e.message} ${e.filename || ''}`); }); addEventListener('unhandledrejection', e => { vu.erreurs.push(`promesse : ${e.reason?.message || e.reason}`); });
 addEventListener('securitypolicyviolation', e => { vu.erreurs.push(`règle de sécurité : ${e.violatedDirective} ${e.blockedURI}`); });
 // Images de carte reçues ou ratées.
-addEventListener('error', e => { if (e.target.tagName === 'IMG') { vu.cartes.ratees++; vu.cartes.exemple ||= e.target.src; } }, true); addEventListener('load', e => { if (e.target.tagName === 'IMG' && /^https:.*\.(png|jpe?g)|wmts/.test(e.target.src)) vu.cartes.recues++; }, true);
+addEventListener('error', e => { if (e.target.tagName === 'IMG') { vu.cartes.ratees++; vu.cartes.exemple ||= e.target.src; } }, true); // « load » s'arrête au document, il n'atteint jamais la fenêtre.
+document.addEventListener('load', e => { if (e.target.tagName === 'IMG' && /opentopomap|geopf|geo\.admin/.test(e.target.src)) vu.cartes.recues++; }, true);
 // Ce que le téléphone affiche vraiment, pas ce que l'app croit avoir envoyé.
 const releverAlertes = async () => { const { notifications } = await LocalNotifications.getDeliveredNotifications(); for (const n of notifications) if (/éloignes/.test(n.title || '') && !vu.alertes.length) { vu.alertes.push({ h: new Date().toISOString().slice(11, 19), cache: document.hidden, titre: n.title, texte: n.body }); await ecrire(); } };
 const attendre = ms => new Promise(ok => setTimeout(ok, ms));
@@ -16,7 +17,7 @@ async function reserve() { // La réserve hors réseau marche-t-elle dans l'appl
 }
 const garder = () => new Promise((ok, non) => { const r = indexedDB.open('sejours', 1); r.onupgradeneeded = () => r.result.createObjectStore('sejours', { keyPath: 'id' }); r.onerror = () => non(r.error); r.onsuccess = () => { const t = r.result.transaction('sejours', 'readwrite'); t.objectStore('sejours').put(sejour); t.oncomplete = ok; t.onerror = () => non(t.error); }; });
 async function aller() {
-  await reserve(); await document.fonts.ready; vu.police = document.fonts.check('16px "Mona Sans Variable"'); vu.titre = document.querySelector('h1')?.textContent; await ecrire();
+  await reserve(); await document.fonts.ready; vu.police = [...document.fonts].some(f => /Mona Sans/.test(f.family) && f.status === 'loaded'); vu.titre = document.querySelector('h1')?.textContent; await ecrire();
   if (!localStorage.getItem('essai')) { await attendre(9000); await garder(); localStorage.setItem('essai', '1'); localStorage.setItem('pm-criteres', JSON.stringify(sejour.criteres)); localStorage.setItem('pm-ou', JSON.stringify({ vue: 'fiche', id: sejour.id, i: 0 })); location.reload(); return; }
   await attendre(5000); document.querySelector('#ma-position').click(); let avant = '';
   // Chaque changement affiché est noté, avec l'état de l'écran à ce moment-là : c'est la preuve que le suivi continue en arrière-plan.
