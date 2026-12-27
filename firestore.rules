@@ -3,6 +3,7 @@ rules_version = '2';
 // - Un profil n'est lu que par son propriétaire.
 // - Un groupe se lit avec son identifiant secret : ses membres toujours, les proches seulement si le partage est ouvert et pas expiré.
 // - Une position n'est écrite que par la personne concernée, et montrée aux proches seulement si elle l'a accepté.
+// - « corps » et « donnees » sont chiffrés sur le téléphone. La clé est dans les liens d'invitation, jamais ici.
 service cloud.firestore {
   match /databases/{base}/documents {
     function moi() { return request.auth != null ? request.auth.uid : ''; }
@@ -25,11 +26,9 @@ service cloud.firestore {
       function chemin() { return /databases/$(base)/documents/groupes/$(g); }
       function membre() { return moi() != '' && exists(/databases/$(base)/documents/groupes/$(g)/membres/$(moi())); }
       function groupe(d) {
-        return d.keys().hasOnly(['nom', 'chef', 'proches', 'debut', 'fin', 'jours', 'trace', 'cree'])
-          && court(d.nom, 80) && d.proches is bool
-          && d.fin is timestamp && d.fin < request.time + duration.value(400, 'd')
-          && d.jours is list && d.jours.size() <= 21
-          && d.trace is string && d.trace.size() <= 200000;
+        return d.keys().hasOnly(['corps', 'chef', 'proches', 'fin', 'cree'])
+          && d.corps is bytes && d.corps.size() <= 300000 && d.proches is bool
+          && d.fin is timestamp && d.fin < request.time + duration.value(400, 'd');
       }
       allow list: if false;
       allow get: if membre() || (resource.data.proches && resource.data.fin > request.time);
@@ -45,7 +44,7 @@ service cloud.firestore {
       }
 
       match /membres/{uid} {
-        function fiche(d) { return d.keys().hasOnly(['prenom', 'rythme', 'code', 'depuis']) && court(d.prenom, 30) && d.rythme is number && d.rythme >= 2 && d.rythme <= 12; }
+        function fiche(d) { return d.keys().hasOnly(['corps', 'code', 'depuis']) && d.corps is bytes && d.corps.size() <= 400; }
         allow get, list: if membre();
         allow create: if moi() == uid && fiche(request.resource.data)
           && getAfter(chemin()).data.fin > request.time
@@ -56,11 +55,8 @@ service cloud.firestore {
 
       match /positions/{uid} {
         function point(d) {
-          return d.keys().hasOnly(['prenom', 'lat', 'lon', 'alt', 'precision', 'quand', 'recu', 'proches', 'jour', 'km', 'hors', 'fil', 'etat'])
-            && court(d.prenom, 30)
-            && d.lat is number && d.lat >= -90 && d.lat <= 90 && d.lon is number && d.lon >= -180 && d.lon <= 180
-            && d.quand is timestamp && d.recu == request.time && d.proches is bool
-            && d.fil is string && d.fil.size() <= 3000 && d.etat in ['marche', 'arrive'];
+          return d.keys().hasOnly(['corps', 'recu', 'proches'])
+            && d.corps is bytes && d.corps.size() <= 4000 && d.recu == request.time && d.proches is bool;
         }
         allow get, list: if membre() || (resource.data.proches && get(chemin()).data.proches && get(chemin()).data.fin > request.time);
         allow create, update: if moi() == uid && membre() && get(chemin()).data.fin > request.time && point(request.resource.data);

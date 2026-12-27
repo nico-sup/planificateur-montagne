@@ -14,14 +14,16 @@ export function etatRi(p) {
     places: p.type?.id === 7 && n !== '' && n != null && Number(n) === 0 ? 0 : Number(n) || null };
 }
 // Ce que les randonneurs ont écrit sur une fermeture ou un usage réservé : cité tel quel, avec l'année. On ne devine rien à leur place.
-const FERME = /(?<!\p{L})(ferm(é|ée|és|ées|eture)|cadenas\p{L}*|verrouill\p{L}*|réservée?s? (au|aux|pour le|pour les|à un) (berger|éleveur|alpagiste)s?|(détruite?|démolie?) par|en travaux|occupée? par (le|les|un) bergers?)(?!\p{L})/iu;
+const FERME = /(?<!\p{L})(ferm(é|ée|és|ées|eture)|cadenas\p{L}*|verrouill\p{L}*|réservée?s? (au|aux|pour le|pour les|à un) (berger|éleveur|alpagiste)s?|(détruite?|démolie?) par|en travaux|occupée? par (le|les|un) bergers?|n.est plus (gardé|gardienné)e?|aucun (accueil|hébergement)|n.existe plus|reconstruction (prévue|en cours))(?!\p{L})/iu;
+// Écrit noir sur blanc : personne n'accueille plus, ou il n'y a plus de bâtiment. Ce refuge n'est alors jamais proposé.
+const PLUS = /(?<!\p{L})(aucun (accueil|hébergement)|n.est plus (gardé|gardienné)e? jusqu.à nouvel ordre)(?!\p{L})/iu, DISPARU = /(?<!\p{L})(est (détruite?|démolie?) et n.existe plus|(refuge|gîte|cabane|chalet) n.existe plus)(?!\p{L})/iu;
 const HORS = /(portes?|fenêtres?|volets?|cheminée|poêle|robinet|eau|fontaine|source|captage|route|piste|parking|télé\p{L}+|local ski|camping|cuisine|échelles?)[^,;:]{0,40}ferm|ferm(é|ée|és|ées|eture|er)[^,;:]{0,25}(portes?|échelles?|route|piste|parking)|bien (re)?fermer|sans cadenas|(non|pas|plus) (verrouill|cadenass|ferm|occup|réserv)|remplace|extension|modération|ancien(ne)? (refuge|bâtiment|cabane)|chalets? des? /iu;
 const DOUTE = /trouvée? fermée?|fermée? à clé|cadenas|verrouill|réservée?s? (au|aux|pour)|occupée? par|toujours fermée?|toute l.année|jusqu.à nouvel ordre|indiquée? comme fermée?|suite à|statut|(détruite?|démolie?) par|en travaux/iu;
 export function signalement(p) {
-  const texte = [p.remarque?.valeur, p.proprio?.valeur].filter(x => typeof x === 'string').join('\n').replace(/\[[^\]]{1,40}\]/g, '').replace(/\*/g, '').replace(/https?:\/\/\S+/g, '');
+  const texte = [p.remarque?.valeur, p.proprio?.valeur, p.acces?.valeur].filter(x => typeof x === 'string').join('\n').replace(/\[[^\]]{1,40}\]/g, '').replace(/\*/g, '').replace(/https?:\/\/\S+/g, '');
   const l = texte.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(x => FERME.test(x) && !HORS.test(x)); if (!l.length) return {};
   const x = l.sort((a, b) => DOUTE.test(b) - DOUTE.test(a))[0], an = +String(p.date?.derniere_modif || '').slice(0, 4);
-  return { signale: x.length > 190 ? `${x.slice(0, 187).replace(/\s+\S*$/, '')}…` : x, ...(an > 2000 ? { signaleAn: an } : {}), ...(DOUTE.test(x) ? { doute: true } : {}) };
+  return { signale: x.length > 190 ? `${x.slice(0, 187).replace(/\s+\S*$/, '')}…` : x, ...(an > 2000 ? { signaleAn: an } : {}), ...(DOUTE.test(x) ? { doute: true } : {}), ...(l.some(y => DISPARU.test(y)) ? { etat: 'Détruit' } : l.some(y => PLUS.test(y)) ? { etat: 'Fermé' } : {}) };
 }
 // « Jun 15-Sep 20 » d'OpenStreetMap : ouvert ce jour-là ? null quand l'écriture n'est pas claire.
 const MOIS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };

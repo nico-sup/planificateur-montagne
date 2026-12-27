@@ -11,5 +11,6 @@ export async function garder(s) { const x = { ...s, props: s.props.map(alleger) 
 export async function lister() { let l; try { l = await faire('readonly', o => o.getAll()); } catch { l = [...memoire.values()]; } return l.sort((a, b) => b.id - a.id); }
 export async function lire(id) { try { return await faire('readonly', o => o.get(id)) || memoire.get(id) || null; } catch { return memoire.get(id) || null; } }
 export async function oublier(id) { memoire.delete(id); oublierCarte(id); try { await faire('readwrite', o => o.delete(id)); } catch { /* déjà absent */ } }
+export async function vider() { memoire.clear(); try { await faire('readwrite', o => o.clear()); } catch { /* rien à effacer */ } }
 // Au-delà de 40 recherches, les plus anciennes s'effacent, jamais les favoris ni les séjours réalisés.
 async function menage() { const l = (await lister()).filter(s => !s.favori && !s.fait); for (const s of l.slice(40)) await oublier(s.id); }

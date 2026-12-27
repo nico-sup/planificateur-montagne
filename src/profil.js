@@ -13,3 +13,9 @@ export function conseils(p) {
   if (p.genre === 'femme') l.push('Sac de couchage : fie-toi à la température « confort ».'); if (p.genre === 'homme') l.push('Sac de couchage : regarde la température « limite de confort », et garde de la marge.');
   return l;
 }
+// Un mot de passe se devine surtout quand il est court, banal, ou tiré de l'adresse. Le reste est affaire de goût.
+const BANALS = ['motdepasse', 'password', 'azertyuiop', 'qwertyuiop', 'montagne', 'altisente', '1234567890', '0123456789', 'chamonix', 'jetaime', 'doudou', 'bonjour', 'soleil', 'loulou', 'iloveyou'];
+export function faiblesse(passe, email = '', prenom = '') {
+  const p = String(passe || ''); if (p.length < 10) return 'Mot de passe trop court : 10 caractères au moins.'; const n = p.toLowerCase().replace(/[^a-z0-9]/g, ''), moi = [email.split('@')[0], prenom].map(x => x.toLowerCase().replace(/[^a-z0-9]/g, '')).filter(x => x.length > 2);
+  if (new Set(p.toLowerCase()).size < 5) return 'Mot de passe trop répétitif : varie les caractères.'; let r = n; for (const x of [...BANALS, ...moi]) r = r.replaceAll(x, ''); return r.replace(/^\d{1,4}$/, '').length < 3 && r.length < n.length ? 'Mot de passe trop facile à deviner. Ajoute deux ou trois mots sans rapport.' : null;
+}

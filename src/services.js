@@ -150,7 +150,7 @@ export function fusionner(osm, ri, centre, large = 1) {
   for (const r of ri) for (const m of osmToits) { const d = distance(m.coord, r.coord); if (d < 200) { const a = mots(r.nom), b = mots(m.nom), n = [...a].filter(w => b.has(w)).length; paires.push([d - 200 * n / Math.max(1, Math.min(a.size, b.size)), r, m]); } }
   for (const [, r, m] of paires.sort((x, y) => x[0] - y[0])) {
     if (pris.has(m) || lies.has(r)) continue; pris.add(m); lies.add(r);
-    fusionToit(m, r); m.alt ??= r.alt; m.fiche = r.source; m.recoupe = true; m.tel ??= r.tel; m.site ??= r.site; if (r.hiver) m.hiver = true; m.confort = { ...r.confort, ...m.confort, ...(r.confort?.garde != null ? { garde: r.confort.garde } : {}) };
+    fusionToit(m, r); m.alt ??= r.alt; m.fiche = r.source; m.recoupe = true; m.tel ??= r.tel; m.site ??= r.site; if (r.hiver) m.hiver = true; m.confort = { ...r.confort, ...m.confort, ...(r.confort?.garde != null ? { garde: r.confort.garde } : {}) }; if (r.confort?.garde === false) delete m.confort.tenu;
   }
   for (const r of ri) if (!lies.has(r)) lieux.push({ ...r, fiche: r.source });
   const vus = new Set(), n = {}, gites = [];
@@ -215,7 +215,7 @@ const zones = new Map();
 // Zones gardées 30 jours sur l'appareil, pour ménager les serveurs publics.
 async function memoZone(cle, valeur) {
   try {
-    caches.delete('zones-v7'); caches.delete('zones-v8'); const c = await caches.open('zones-v9'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
+    caches.delete('zones-v7'); caches.delete('zones-v8'); caches.delete('zones-v9'); const c = await caches.open('zones-v10'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
     if (valeur) { await c.put(u, new Response(JSON.stringify({ le: Date.now(), valeur }))); return null; }
     const j = await (await c.match(u))?.json(); return j && Date.now() - j.le < 30 * 864e5 ? j.valeur : null;
   } catch { return null; }

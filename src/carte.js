@@ -17,7 +17,7 @@ import { $, dire, ecrire, el, km, lireStock, nb, pc, picto, web } from './ui.js'
 
 const large = matchMedia('(min-width:960px)');
 export const carte = L.map('carte', { zoomControl: false, zoomSnap: .5, attributionControl: true }).setView([45.6, 7.0], 8);
-carte.attributionControl.setPrefix(false); L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
+carte.attributionControl.setPrefix(false); { const c = carte.attributionControl.getContainer(); c.addEventListener('click', e => { if (!e.target.closest('a')) c.classList.toggle('ouverte'); }); } L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
 // Dans l'application, une image IGN préparée pour le séjour est lue sur le téléphone, même sans réseau.
 const CoucheGardee = L.TileLayer.extend({ createTile(c, fait) {
   const i = document.createElement('img'), u = this.getTileUrl(c); i.alt = ''; let local = null;
@@ -159,7 +159,7 @@ export const proposerPassage = p => L.popup({ minWidth: 200 }).setLatLng(ll(p.co
 // Les refuges du secteur, avec leur note écrite sur la carte.
 const gNotes = L.layerGroup().addTo(carte);
 export function montrerNotes(liste, choisi = null, ouvrir = () => {}) {
-  gNotes.clearLayers(); const m = liste.map((p, i) => L.marker(ll(p.coord), { icon: L.divIcon({ className: '', html: el('span', { class: `pastille chiffre${p.atteignable ? '' : ' hors'}` }, virgule(p.notes.note)), iconSize: [42, 28], iconAnchor: [21, 14], popupAnchor: [0, -14] }), title: `${p.nom}, ${virgule(p.notes.note)} sur 10`, zIndexOffset: 400 - i * 10 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), jauges(p.notes), el('button', { type: 'button', class: 'second', onclick: () => ouvrir(i) }, 'Voir le détail')), { minWidth: 220 }).addTo(gNotes));
+  gNotes.clearLayers(); const m = liste.map((p, i) => L.marker(ll(p.coord), { icon: L.divIcon({ className: '', html: el('span', { class: `pastille chiffre${p.atteignable ? '' : ' hors'}` }, p.notes.note == null ? '?' : virgule(p.notes.note)), iconSize: [42, 28], iconAnchor: [21, 14], popupAnchor: [0, -14] }), title: p.notes.note == null ? `${p.nom}, pas assez d’informations pour noter` : `${p.nom}, ${virgule(p.notes.note)} sur 10`, zIndexOffset: 400 - i * 10 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), jauges(p.notes), el('button', { type: 'button', class: 'second', onclick: () => ouvrir(i) }, 'Voir le détail')), { minWidth: 220 }).addTo(gNotes));
   if (!liste.length) return; carte.invalidateSize(); if (choisi == null) carte.fitBounds(liste.map(p => ll(p.coord)), { padding: [40, 40], maxZoom: 13, animate: false }); else { carte.setView(ll(liste[choisi].coord), 14, { animate: false }); setTimeout(() => m[choisi].openPopup(), 60); }
 }
 // L'univers change : les repères sont redessinés, y compris ceux des calques masqués.

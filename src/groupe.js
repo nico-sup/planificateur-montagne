@@ -3,15 +3,15 @@ import { jourDe } from './calendrier.js';
 import { distance, distanceSegment } from './geo.js';
 
 // ---- Liens ----
-// L'identifiant est tiré au hasard sur 128 bits : le connaître, c'est avoir le droit de regarder. Après le « # », il n'est jamais envoyé au site qui héberge la page.
+// L'identifiant et la clé sont tirés au hasard sur 128 bits. L'identifiant donne le droit de demander, la clé celui de lire. Après le « # », rien n'est envoyé au site qui héberge la page.
 const base64url = octets => btoa(String.fromCharCode(...octets)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const secret = n => base64url(crypto.getRandomValues(new Uint8Array(n)));
-export const nouvelId = () => secret(16), nouveauCode = () => secret(9);
+export const nouvelId = () => secret(16), nouveauCode = () => secret(9), nouvelleCle = () => secret(16);
 export const SITE = 'https://nico-sup.github.io/planificateur-montagne/';
-export const lienProches = (id, site = SITE) => `${site}#suivre=${id}`, lienMembre = (id, code, site = SITE) => `${site}#rejoindre=${id}.${code}`;
+export const lienProches = (id, cle, site = SITE) => `${site}#suivre=${id}.${cle}`, lienMembre = (id, code, cle, site = SITE) => `${site}#rejoindre=${id}.${code}.${cle}`;
 export function lireLien(texte) {
-  const m = String(texte || '').match(/#?(suivre|rejoindre)=([\w-]{22})(?:\.([\w-]{12}))?(?![\w-])/); if (!m || (m[1] === 'rejoindre' && !m[3])) return null;
-  return m[1] === 'suivre' ? { type: 'suivre', id: m[2] } : { type: 'rejoindre', id: m[2], code: m[3] };
+  const m = String(texte || '').match(/#?(suivre|rejoindre)=([\w-]{22})(?:\.([\w-]{12}))?\.([\w-]{22})(?![\w.-]*[\w-])/); if (!m || (m[1] === 'rejoindre') !== !!m[3]) return null;
+  return m[1] === 'suivre' ? { type: 'suivre', id: m[2], cle: m[4] } : { type: 'rejoindre', id: m[2], code: m[3], cle: m[4] };
 }
 
 // ---- Tracé résumé ----
@@ -45,3 +45,6 @@ export function ajouterFil(fil, [lon, lat], quand, max = 40) { const l = fil ? f
 export const lireFil = fil => (fil ? fil.split(';') : []).map(x => x.split(',').map(Number)).filter(x => x.length === 3 && x.every(Number.isFinite)).map(([lat, lon, m]) => ({ p: [lon, lat], quand: m * 6e4 }));
 // Le groupe marche à l'allure du plus lent.
 export const allureGroupe = membres => { const l = membres.map(m => m.rythme).filter(Number.isFinite); return l.length ? Math.min(...l) : null; };
+// Une position se vérifie à l'envoi, et encore à la réception : le serveur, qui ne la lit pas, ne peut pas le faire.
+const borne = (x, a, b) => Number.isFinite(x) && x >= a && x <= b, peut = (x, a, b) => x == null || borne(x, a, b);
+export const positionSaine = x => !!x && typeof x.prenom === 'string' && x.prenom.trim().length > 0 && x.prenom.length <= 30 && borne(x.lat, -90, 90) && borne(x.lon, -180, 180) && peut(x.alt, -500, 9000) && borne(x.precision, 0, 1e6) && borne(x.quand, 1.5e12, Date.now() + 864e5) && peut(x.jour, 0, 60) && peut(x.km, 0, 1000) && typeof x.fil === 'string' && x.fil.length <= 3000 && ['marche', 'arrive'].includes(x.etat);

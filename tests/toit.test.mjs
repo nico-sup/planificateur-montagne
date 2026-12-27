@@ -54,3 +54,8 @@ test('refuge fermé aux dates du séjour : écarté des nuits, et signalé si on
   assert.match(avisNuit(L('refuge', 'Y', { signale: 'Fermé pour travaux jusqu’à 2029.', signaleAn: 2026 }), 2).join(), /Signalé sur refuges\.info, fiche de 2026 : « Fermé pour travaux jusqu’à 2029\. »/);
   assert.equal(precision({ garde: false, petit: '2 places, vous êtes 6', doute: true }), ' (non gardé, 2 places, vous êtes 6, peut être fermé)'); assert.equal(precision({ garde: true }), '');
 });
+test('refuge qui n’accueille plus ou qui n’existe plus : jamais proposé', () => {
+  const f = (remarque, acces = '') => { const { etat } = { etat: '', ...signalement({ remarque: { valeur: remarque }, acces: { valeur: acces }, date: { derniere_modif: '2025-08-01' } }) }; return etat; };
+  assert.equal(f('Beau refuge', 'Le refuge n\'est plus gardé jusqu\'à nouvel ordre. Il n\'y a donc aucun accueil, aucun service de restauration.'), 'Fermé'); assert.equal(f('est détruit et n\'existe plus'), 'Détruit');
+  assert.equal(f('La cabane n’est plus gardiennée depuis le 8 août et jusqu’à la fin de la saison 2026'), ''); assert.equal(f('L\'ancien refuge n\'existe plus, le nouveau est ouvert'), ''); assert.equal(f('En dehors de ces périodes le refuge n\'est pas gardé'), '');
+});
