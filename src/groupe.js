@@ -1,0 +1,47 @@
+// Ce qui ne dépend ni du serveur ni de l'écran : liens d'invitation, tracé résumé pour les proches, fraîcheur d'une position, rythme des envois.
+import { jourDe } from './calendrier.js';
+import { distance, distanceSegment } from './geo.js';
+
+// ---- Liens ----
+// L'identifiant est tiré au hasard sur 128 bits : le connaître, c'est avoir le droit de regarder. Après le « # », il n'est jamais envoyé au site qui héberge la page.
+const base64url = octets => btoa(String.fromCharCode(...octets)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const secret = n => base64url(crypto.getRandomValues(new Uint8Array(n)));
+export const nouvelId = () => secret(16), nouveauCode = () => secret(9);
+export const SITE = 'https://nico-sup.github.io/planificateur-montagne/';
+export const lienProches = (id, site = SITE) => `${site}#suivre=${id}`, lienMembre = (id, code, site = SITE) => `${site}#rejoindre=${id}.${code}`;
+export function lireLien(texte) {
+  const m = String(texte || '').match(/#?(suivre|rejoindre)=([\w-]{22})(?:\.([\w-]{12}))?(?![\w-])/); if (!m || (m[1] === 'rejoindre' && !m[3])) return null;
+  return m[1] === 'suivre' ? { type: 'suivre', id: m[2] } : { type: 'rejoindre', id: m[2], code: m[3] };
+}
+
+// ---- Tracé résumé ----
+// Douglas-Peucker sans récursion : le tracé garde sa forme à `tolerance` mètres près.
+export function simplifier(l, tolerance = 12) {
+  if (l.length < 3) return l; const garde = new Uint8Array(l.length); garde[0] = garde[l.length - 1] = 1; const pile = [[0, l.length - 1]];
+  while (pile.length) { const [a, b] = pile.pop(); let pire = 0, k = -1; for (let i = a + 1; i < b; i++) { const d = distanceSegment(l[i], l[a], l[b]); if (d > pire) { pire = d; k = i; } } if (pire > tolerance) { garde[k] = 1; pile.push([a, k], [k, b]); } }
+  return l.filter((_, i) => garde[i]);
+}
+const nombre = v => { let n = v < 0 ? ~(v << 1) : v << 1, s = ''; while (n >= 32) { s += String.fromCharCode((32 | (n & 31)) + 63); n >>= 5; } return s + String.fromCharCode(n + 63); };
+export function coder(l) { let x = 0, y = 0, s = ''; for (const [lon, lat] of l) { const a = Math.round(lat * 1e5), b = Math.round(lon * 1e5); s += nombre(a - y) + nombre(b - x); y = a; x = b; } return s; }
+export function decoder(s) { const l = []; let i = 0, x = 0, y = 0; const lire = () => { let r = 0, d = 0, c; do { c = s.charCodeAt(i++) - 63; if (!(c >= 0)) throw new Error('Tracé illisible'); r |= (c & 31) << d; d += 5; } while (c >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { y += lire(); x += lire(); l.push([x / 1e5, y / 1e5]); } return l; }
+const plusJours = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+// Les proches voient le tracé, les étapes et les dates. Ni budget, ni description, ni profil.
+export function resumer(t, date) {
+  return { trace: t.etapes.map(e => coder(simplifier(e.coords))).join(' '), jours: t.etapes.map((e, i) => ({ de: e.points[0].nom, a: e.points.at(-1).nom, km: Math.round(e.km * 10) / 10, dplus: Math.round(e.dplus), date: date ? plusJours(date, jourDe(t, i)) : '' })) };
+}
+export const lireTrace = s => s.split(' ').filter(Boolean).map(decoder);
+// Fin du partage : le lendemain soir du dernier jour. Sans date, le nombre de jours plus une semaine de marge.
+export function finPrevue(date, jours, maintenant = Date.now()) { const d = date ? Date.parse(`${plusJours(date, jours)}T22:00:00Z`) : 0; return new Date(d > maintenant + 36e5 ? d : maintenant + (jours + 7) * 864e5); }
+
+// ---- Position ----
+export const initiales = nom => (nom.trim().match(/\p{L}/gu) || ['?']).slice(0, 2).join('').replace(/^./u, c => c.toUpperCase());
+export function age(ms) { const m = Math.floor(ms / 6e4); return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m / 60)} h${m % 60 && m < 600 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `il y a ${Math.floor(m / 1440)} jour${m >= 2880 ? 's' : ''}`; }
+// Une position vieille n'est jamais montrée comme si elle était en direct.
+export function fraicheur(quand, maintenant = Date.now()) { const d = Math.max(0, maintenant - quand); return { etat: d < 6e5 ? 'direct' : d < 36e5 ? 'recent' : 'ancien', texte: age(d) }; }
+// On envoie quand on a bougé de 150 m, sinon toutes les 8 minutes pour dire que le téléphone répond, jamais plus d'une fois par minute : la batterie et le service gratuit tiennent la journée.
+export const doitEnvoyer = (dernier, p, maintenant = Date.now()) => !dernier || (maintenant - dernier.t >= 6e4 && (maintenant - dernier.t >= 48e4 || distance(dernier.p, p) >= 150));
+// Fil des derniers points : pour les secours, le sens de marche compte autant que le dernier point.
+export function ajouterFil(fil, [lon, lat], quand, max = 40) { const l = fil ? fil.split(';') : [], d = l.at(-1)?.split(','); if (d && distance([+d[1], +d[0]], [lon, lat]) < 80) return fil; return [...l, `${lat.toFixed(5)},${lon.toFixed(5)},${Math.round(quand / 6e4)}`].slice(-max).join(';'); }
+export const lireFil = fil => (fil ? fil.split(';') : []).map(x => x.split(',').map(Number)).filter(x => x.length === 3 && x.every(Number.isFinite)).map(([lat, lon, m]) => ({ p: [lon, lat], quand: m * 6e4 }));
+// Le groupe marche à l'allure du plus lent.
+export const allureGroupe = membres => { const l = membres.map(m => m.rythme).filter(Number.isFinite); return l.length ? Math.min(...l) : null; };

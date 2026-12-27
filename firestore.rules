@@ -1,0 +1,71 @@
+rules_version = '2';
+// Qui peut voir quoi. Tout ce qui n'est pas écrit ici est refusé.
+// - Un profil n'est lu que par son propriétaire.
+// - Un groupe se lit avec son identifiant secret : ses membres toujours, les proches seulement si le partage est ouvert et pas expiré.
+// - Une position n'est écrite que par la personne concernée, et montrée aux proches seulement si elle l'a accepté.
+service cloud.firestore {
+  match /databases/{base}/documents {
+    function moi() { return request.auth != null ? request.auth.uid : ''; }
+    function court(t, n) { return t is string && t.size() > 0 && t.size() <= n; }
+
+    match /profils/{uid} {
+      allow read, delete: if moi() == uid;
+      allow create, update: if moi() == uid && profil(request.resource.data);
+      function profil(d) {
+        return d.keys().hasOnly(['prenom', 'taille', 'genre', 'sport', 'groupes', 'maj'])
+          && court(d.prenom, 30)
+          && (d.taille == null || (d.taille is int && d.taille >= 100 && d.taille <= 230))
+          && d.genre in ['', 'femme', 'homme', 'autre']
+          && d.sport in ['', 'rare', 'hebdo', 'souvent', 'intense']
+          && d.groupes is list && d.groupes.size() <= 50;
+      }
+    }
+
+    match /groupes/{g} {
+      function chemin() { return /databases/$(base)/documents/groupes/$(g); }
+      function membre() { return moi() != '' && exists(/databases/$(base)/documents/groupes/$(g)/membres/$(moi())); }
+      function groupe(d) {
+        return d.keys().hasOnly(['nom', 'chef', 'proches', 'debut', 'fin', 'jours', 'trace', 'cree'])
+          && court(d.nom, 80) && d.proches is bool
+          && d.fin is timestamp && d.fin < request.time + duration.value(400, 'd')
+          && d.jours is list && d.jours.size() <= 21
+          && d.trace is string && d.trace.size() <= 200000;
+      }
+      allow list: if false;
+      allow get: if membre() || (resource.data.proches && resource.data.fin > request.time);
+      allow create: if moi() != '' && request.resource.data.chef == moi() && groupe(request.resource.data);
+      allow update: if resource.data.chef == moi() && request.resource.data.chef == moi() && groupe(request.resource.data);
+      allow delete: if resource.data.chef == moi();
+
+      // Le code d'invitation et le séjour complet : jamais pour les proches.
+      match /prive/{piece} {
+        allow get: if membre();
+        allow create, update: if piece in ['acces', 'sejour'] && getAfter(chemin()).data.chef == moi();
+        allow delete: if get(chemin()).data.chef == moi();
+      }
+
+      match /membres/{uid} {
+        function fiche(d) { return d.keys().hasOnly(['prenom', 'rythme', 'code', 'depuis']) && court(d.prenom, 30) && d.rythme is number && d.rythme >= 2 && d.rythme <= 12; }
+        allow get, list: if membre();
+        allow create: if moi() == uid && fiche(request.resource.data)
+          && getAfter(chemin()).data.fin > request.time
+          && (getAfter(chemin()).data.chef == uid || request.resource.data.code == get(/databases/$(base)/documents/groupes/$(g)/prive/acces).data.code);
+        allow update: if moi() == uid && fiche(request.resource.data) && request.resource.data.code == resource.data.code;
+        allow delete: if moi() == uid || get(chemin()).data.chef == moi();
+      }
+
+      match /positions/{uid} {
+        function point(d) {
+          return d.keys().hasOnly(['prenom', 'lat', 'lon', 'alt', 'precision', 'quand', 'recu', 'proches', 'jour', 'km', 'hors', 'fil'])
+            && court(d.prenom, 30)
+            && d.lat is number && d.lat >= -90 && d.lat <= 90 && d.lon is number && d.lon >= -180 && d.lon <= 180
+            && d.quand is timestamp && d.recu == request.time && d.proches is bool
+            && d.fil is string && d.fil.size() <= 3000;
+        }
+        allow get, list: if membre() || (resource.data.proches && get(chemin()).data.proches && get(chemin()).data.fin > request.time);
+        allow create, update: if moi() == uid && membre() && get(chemin()).data.fin > request.time && point(request.resource.data);
+        allow delete: if moi() == uid || get(chemin()).data.chef == moi();
+      }
+    }
+  }
+}
