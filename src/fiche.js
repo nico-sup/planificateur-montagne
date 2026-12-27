@@ -1,10 +1,17 @@
 // Fiche de base, sans IA. L'IA complète ensuite ces mêmes champs.
 import { enEurope, urgences } from './pays.js';
-import { bulletin, duréeJour } from './saison.js';
+import { bulletin, duréeJour, finSaison, inter } from './saison.js';
+import { jourDe } from './calendrier.js';
 import { heures } from './geo.js';
 import { activiteDe, LIMITES, sac } from './sac.js';
 const repli = (t, i) => { const l = (t.autour || []).filter(p => p.jour === i + 1).slice(0, 3); return l.length ? `Au plus près du chemin : ${l.map(p => `${p.nom} (${p.ecart < 60 ? 'sur le chemin' : p.ecart < 950 ? `${Math.round(p.ecart / 50) * 50} m` : `${(p.ecart / 1000).toFixed(1).replace('.', ',')} km`}${p.type === 'cabane' ? ', non gardé' : ''})`).join(', ')}. Distance à vol d'oiseau, accès à vérifier sur la carte.` : "Aucun refuge à moins de 2,5 km du chemin : repère les descentes vers la vallée avant de partir."; };
-export const contexteSac = (t, c) => { const code = k => t.etapes.some(e => e.alertes.some(a => a.code === k)); return { hiver: c.saison === 'hiver', haut: t.bilan.max > 2500, tente: c.mode !== 'refuge', refuge: c.mode !== 'tente', nuits: t.etapes.length - 1, ferrata: code('ferrata'), cables: code('cables'), loin: enEurope(t.pays) === false }; };
+// Ce que le tracé, la date et les nuits disent au sac. Le mois est ramené à l'hémisphère nord.
+export function contexteSac(t, c) {
+  const code = k => t.etapes.some(e => e.alertes.some(a => a.code === k)), lat = t.etapes[0].coords[0][1], n = t.etapes.length, soirs = t.etapes.slice(0, -1).map(e => ({ p: e.points.at(-1), alt: e.points.at(-1).alt ?? e.coords.at(-1)[2] })), hiver = c.saison === 'hiver', refuge = c.mode !== 'tente';
+  const m = c.date ? +c.date.slice(5, 7) : null, mois = m && (lat < 0 ? (m + 5) % 12 + 1 : m), nuits = n > 1 ? jourDe(t, n - 1) : 0, max = t.bilan.max, ferme = !hiver && c.date && refuge && finSaison(c.date, lat);
+  return { hiver, haut: max > 2500, tente: c.mode !== 'refuge', refuge, nuits, ferrata: code('ferrata'), cables: code('cables'), loin: enEurope(t.pays) === false, max, lat, mois, pays: t.pays, personnes: c.personnes, nuitAlt: Math.max(0, ...soirs.map(x => x.alt || 0)),
+    demi: !hiver && c.date ? inter(c.date, lat) : null, neves: !hiver && !!mois && mois >= 4 && mois <= 6 && max > 2300 && Math.abs(lat) >= 30, sansGardien: c.mode === 'refuge' ? (ferme ? nuits : soirs.filter(x => x.p.type === 'cabane').length) : 0 };
+}
 export function ficheBase(t, c) {
   const hiver = c.saison === 'hiver', lat = t.etapes[0].coords[0][1], jourRef = c.date || `2027-${lat > 0 ? '01' : '07'}-20`, lumiere = duréeJour(jourRef, lat), [bra, lienBra] = bulletin(t.pays);
   const loin = enEurope(t.pays) === false, long = t.etapes.length > 5, altitude = t.bilan.max > 3500 || t.etapes.slice(0, -1).some(e => e.coords.at(-1)[2] > 2800);

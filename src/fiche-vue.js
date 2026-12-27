@@ -4,8 +4,8 @@ import { avisNuit } from './toit.js';
 import { FIABLE, partFiable } from './calques.js';
 import { basculer, cadrer, carte, curseur, detailB, gpxB, montrerSpots, nomB, ouvrirSpot, plein, isoler } from './carte.js';
 import { couleur, gpx, kml, nomFichier, telecharger } from './export.js';
-import { contexteSac, total } from './fiche.js';
-import { activiteDe, ACTIVITES, LIMITES, sac } from './sac.js';
+import { total } from './fiche.js';
+import { ongletSac } from './sac-vue.js';
 import { daterPlansB, TITRES } from './planb.js';
 import { completerVoyage, coutRoute, voyager } from './trajet.js';
 import { ongletTrajets } from './trajet-vue.js';
@@ -18,8 +18,6 @@ import { messageProche } from './proche.js';
 import { carteGarde } from './garde-vue.js';
 import { installer } from './installer.js';
 import { niveauJour, NIVEAUX } from './sections.js';
-import { monProfil } from './compte-vue.js';
-import { conseils } from './profil.js';
 import { frequentation, lireClimat, meilleurs, prevision } from './moments.js';
 import { reserver } from './resa.js';
 import { COMMENT, jauges, notesCourtes, pastilleNote } from './refuge-vue.js';
@@ -140,10 +138,7 @@ export function afficherFiche({ t, f, c, s, sauver, relief, suivreIci, redessine
   } });
   const dossier = async ev => { const b = ev.currentTarget, nomB2 = [...b.childNodes]; b.disabled = true; b.textContent = 'Un instant…'; try { await detours?.pret(); const [v, { dossierPdf }] = await Promise.all([completerVoyage(t, c).then(r => r.voyage).catch(() => voyager(t, c)), import('./pdf.js')]); await telecharger(`${nom}.pdf`, await dossierPdf(t, f, c, v), 'application/pdf'); } catch (e) { console.error(e); dire(/import|fetch|module/i.test(e.message) ? 'Le PDF n’a pas pu se préparer. Réessaie avec du réseau.' : e.message); } finally { b.disabled = false; b.replaceChildren(...nomB2); } };
 
-  // --- Sac : la liste suit l'activité, et on peut en regarder une autre
-  const pourMoi = conseils(monProfil() || {}), listeSac = el('div', { class: 'listes' }), mien = activiteDe(c), noteSac = el('p', { class: 'note' }), puceSac = Object.entries(ACTIVITES).filter(([, a]) => a.saison === (hiver ? 'hiver' : 'ete')).map(([k, a]) => el('button', { type: 'button', 'data-activite': k, onclick: () => { f.sac = k; sauver(); voirSac(k); } }, a.nom));
-  function voirSac(k) { puceSac.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.activite === k))); noteSac.textContent = LIMITES[k] || ''; noteSac.hidden = !LIMITES[k]; listeSac.replaceChildren(...(k === mien ? f.materiel : sac(k, contexteSac(t, c))).map(m => el('div', {}, el('h3', {}, m.nom), el('ul', { class: 'coches' }, m.objets.map(o => el('li', {}, el('label', {}, coche(o), o))))))); }
-  voirSac(ACTIVITES[f.sac] ? f.sac : mien);
+  const panSac = ongletSac({ t, f, c, s, sauver, groupe });
 
   // --- Quand partir
   const quand = el('div', { class: 'pan dedans-pan' }), etatQuand = { lu: false };
@@ -170,7 +165,7 @@ export function afficherFiche({ t, f, c, s, sauver, relief, suivreIci, redessine
   const [bra, lienBra] = bulletin(t.pays), souci = c.date ? (saisonDe(c.date, lat) !== c.saison ? `La date choisie (${jourFr(c.date)}) tombe ${hiver ? 'hors de l’hiver' : 'en hiver'} : relance la recherche dans l’autre saison.` : !hiver && inter(c.date, lat) === 'printemps' ? 'À cette date, les cols sont souvent encore enneigés et beaucoup de refuges fermés.' : !hiver && finSaison(c.date, lat) ? 'À cette date, beaucoup de refuges ne sont plus gardés : ni repas, ni réservation, et parfois porte close. Appelle chacun avant de partir. Les jours raccourcissent, et la neige peut déjà tenir en altitude.' : null) : null;
   const actif = garde.boite.classList.contains('encours'), pans = [['Aperçu', actif ? null : garde.boite, ...apercu], ['Étapes', el('h2', { class: 'cache' }, 'Étape par étape'), ...etapes], ['Trajets', trajets.boite], ['Météo et dates', met.boite, quand], ['Stats et Strava', ...stats],
     ['Budget', el('div', { class: 'bloc' }, el('h2', {}, 'Par personne'), tot, ecart), lignesBudget = el('table', {}, el('thead', { class: 'cache' }, el('tr', {}, el('th', {}, 'Poste'), el('th', {}, 'Montant'))), el('tbody', {}, f.budget.map(l => el('tr', {}, el('td', {}, l.poste, el('small', {}, `${l.estime ? 'Estimé. ' : ''}${l.base} `, web(l.url, 'Source'))), el('td', { class: 'n' }, el('input', { type: 'number', min: 0, inputmode: 'numeric', value: l.montant, 'aria-label': `Montant en euros : ${l.poste}`, oninput: ev => { l.montant = Math.max(0, Number(ev.target.value) || 0); maj(); sauver(); } }), ' €')))))],
-    ['Sac', el('h2', { class: 'cache' }, 'Le sac'), el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Activité' }, puceSac), noteSac, pourMoi.length ? bloc('Pour toi', el('ul', {}, pourMoi.map(x => el('li', {}, x)))) : null, listeSac],
+    ['Sac', panSac],
     ['Sécurité', bloc('Sur le sentier', el('p', {}, 'Vois où tu es sur la trace, ce qui t’attend, l’abri le plus proche, et la position à donner aux secours. Marche sans réseau.'), el('div', { class: 'rang' }, el('button', { type: 'button', class: 'principal', id: 'sur-place', onclick: () => suivreIci() }, 'Voir ma position'), urgence ? el('button', { type: 'button', class: 'urgence', id: 'urgence-fiche', onclick: urgence }, 'Urgence et numéros utiles') : null)), bloc('Prévenir quelqu’un', el('p', {}, 'Laisse ton itinéraire à un proche : dates, refuges, et quoi faire sans nouvelles de toi.'), el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', id: 'prevenir', onclick: prevenir }, 'Envoyer à un proche'), groupe ? el('button', { type: 'button', class: 'second', onclick: groupe }, 'Me faire suivre en direct') : null)), hiver ? el('div', { class: 'avis' }, el('strong', {}, 'Risque d’avalanche'), el('p', {}, 'Cette trace évite les pentes de 30° et plus sur une maille de 25 m. Elle ne dit rien de la neige du jour.'), web(lienBra, `Lire le bulletin : ${bra}`)) : null, bloc('À confirmer avant de partir', el('ul', { class: 'coches' }, f.verifier.map(r => el('li', {}, el('label', {}, coche(r), r))))), bloc('Sécurité', el('ul', {}, f.risques.map(r => el('li', {}, r)))),
       nuits.length ? bloc('Hébergements', el('ul', { class: 'sources' }, [...new Map(nuits.map(x => [x.p.id, x.p])).values()].map(p => source(p.nom, p.recoupe, p.recoupe ? '2 sources' : 'À confirmer', [p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`, p.tel, p.etat].filter(Boolean).join(', '), web(p.site, 'Site'), web(p.fiche, 'refuges.info'))))) : null,
       bloc('Fiabilité des données', el('ul', { class: 'sources' },

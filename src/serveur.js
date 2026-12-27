@@ -6,6 +6,7 @@ import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, ge
 import { finPrevue, nouveauCode, nouvelId, nouvelleCle, positionSaine, resumer } from './groupe.js';
 import { estCle, fermer, fermerJson, ouvrir, ouvrirJson, trousseau, vers64, depuis64url } from './coffre.js';
 import { faiblesse } from './profil.js';
+import { ecrirePrises, lirePrises } from './sac.js';
 import { jourDe } from './calendrier.js';
 import { profilPropre, rythmeConseille, VIDE } from './profil.js';
 
@@ -23,7 +24,7 @@ const LIMITE = 950000;
 // Hors réseau, Firebase garde l'écriture et n'en dit rien : au bout de 15 s on le dit.
 const presser = (p, delai = 15000) => { let m; return Promise.race([p, new Promise((_, non) => { m = setTimeout(() => non(Object.assign(new Error('hors réseau'), { code: 'unavailable' })), delai); })]).finally(() => clearTimeout(m)); };
 // Envoyer ou recevoir un séjour entier prend du temps en montagne : ces trois-là ont leur propre patience.
-const LONGS = { creer: 9e4, rejoindre: 12e4, sejour: 2e5 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
+const LONGS = { creer: 9e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
 // Safari garde parfois pour lui ce que Firebase envoie au fil de l'eau : là, on lui demande des réponses entières.
 const safari = () => { const n = globalThis.navigator?.userAgent || ''; return /AppleWebKit/.test(n) && !/Chrome|Chromium|Android/.test(n); };
 const poster1 = async (url, corps, entetes) => { const q = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) }); return { status: q.status, data: await q.json().catch(() => null) }; };
@@ -71,7 +72,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const cleDe = id => { const c = cles.lire(id); if (!estCle(c)) throw clair('Ce téléphone n’a pas la clé de ce groupe. Rouvre le lien d’invitation ici.'); return c; }, lieuDe = { groupe: id => `${id}|groupe`, sejour: id => `${id}|sejour`, membre: (id, uid) => `${id}|membre|${uid}`, position: (id, uid) => `${id}|position|${uid}` }, boite = async (id, ou, x) => Bytes.fromUint8Array(await fermerJson(cleDe(id), ou, x)), lireBoite = (id, ou, b) => ouvrirJson(cleDe(id), ou, b.toUint8Array());
   // Illisible ou bancale : la position est ignorée, elle ne casse pas la carte des autres.
   const lirePosition = async (id, d) => { try { const b = d.data({ serverTimestamps: 'estimate' }), x = await lireBoite(id, lieuDe.position(id, d.id), b.corps), recu = date(b.recu); if (!positionSaine(x)) return null; return { uid: d.id, prenom: x.prenom, p: [x.lon, x.lat], alt: x.alt, precision: x.precision, quand: Math.min(x.quand, recu), recu, jour: x.jour, km: x.km, hors: !!x.hors, proches: b.proches, fil: x.fil, etat: x.etat }; } catch { return null; } };
-  const lireMembre = async (id, d) => { try { const x = await lireBoite(id, lieuDe.membre(id, d.id), d.data().corps); return { uid: d.id, prenom: String(x.prenom || '?').slice(0, 30), rythme: x.rythme >= 2 && x.rythme <= 12 ? x.rythme : 4 }; } catch { return { uid: d.id, prenom: 'Inconnu', rythme: NaN }; } };
+  const lireMembre = async (id, d) => { try { const x = await lireBoite(id, lieuDe.membre(id, d.id), d.data().corps); return { uid: d.id, prenom: String(x.prenom || '?').slice(0, 30), rythme: x.rythme >= 2 && x.rythme <= 12 ? x.rythme : 4, sac: ecrirePrises(lirePrises(x.sac)) }; } catch { return { uid: d.id, prenom: 'Inconnu', rythme: NaN }; } };
   const lireGroupe = async d => { const b = d.data(), x = await lireBoite(d.id, lieuDe.groupe(d.id), b.corps); return { id: d.id, nom: String(x.nom), chef: b.chef, proches: b.proches, debut: x.debut, fin: date(b.fin), jours: x.jours, trace: x.trace }; };
   const fiche = async (id, uid, p, code) => ({ corps: await boite(id, lieuDe.membre(id, uid), { prenom: p.prenom, rythme: rythmeConseille(p.sport) || 4 }), code, depuis: serverTimestamp() });
   const groupe = {
@@ -90,6 +91,8 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
       if (!deja?.exists()) { const { corps } = await fiche(id, uid, p, code); await ecrireSimple(`groupes/${id}/membres/${uid}`, { corps: corps.toUint8Array(), code }, 'depuis').catch(x => { if (x.code === 'permission-denied') cles.oublier(id); throw x; }); }
       const g = await lireGroupe(await lireSimple(`groupes/${id}`)); noterGroupe(id, true).catch(() => {}); return g; // la note au profil peut attendre : elle ne sert qu'au ménage
     },
+    // Ce que je porte pour tous, dans ma propre fiche chiffrée. Écrit d'un coup, sans file d'attente : on sait si c'est parti.
+    porter: async (id, sac) => { const uid = moi(), chemin = `groupes/${id}/membres/${uid}`, d = await lireSimple(chemin); if (!d.exists()) throw Object.assign(new Error('parti'), { code: 'permission-denied' }); const x = await lireBoite(id, lieuDe.membre(id, uid), d.data().corps), corps = await fermerJson(cleDe(id), lieuDe.membre(id, uid), { ...x, sac: ecrirePrises(lirePrises(sac)) }); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [{ update: { name: `${RACINE}/${chemin}`, fields: { corps: v(corps) } }, updateMask: { fieldPaths: ['corps'] }, currentDocument: { exists: true } }] }); },
     lire: async id => lireGroupe(await getDoc(G(id))),
     code: async id => (await getDoc(G(id, 'prive', 'acces'))).data().code,
     cle: async id => cleDe(id),

@@ -53,3 +53,8 @@ test('rejoindre avec un réseau qui tousse : l’app insiste, et ne perd ni la c
   assert.equal((await s.groupe.rejoindre(g.id, g.code, g.cle)).jours.length, 3); assert.equal((await s.groupe.sejour(g.id)).props[0].etapes.length, 3); assert.ok(rates > 6); await attendre(lea, g.id, x => x.membres.length === 2);
   mort = true; await assert.rejects(s.groupe.sejour(g.id), e => e.code === 'unavailable'); assert.equal(cles.lire(g.id), g.cle, 'la clé reste pour réessayer'); mort = false; assert.ok(await s.groupe.sejour(g.id));
 });
+test('sac du groupe : chacun écrit ce qu’il porte, tout le monde le voit, personne ne parle pour un autre', async () => {
+  const lea = await personne('Léa5'), inv = appareil('sac'), eva = await personne('Eva5'), g = await lea.groupe.creer(sejour); await inv.compte.entrerInvite({ prenom: 'M'.repeat(30) }); await inv.groupe.rejoindre(g.id, g.code, g.cle);
+  await lea.groupe.porter(g.id, 'te1'); await inv.groupe.porter(g.id, 'te1ph1ca1bo1co1ki1to1ba1re1po1fi1'); const x = await attendre(lea, g.id, v => v.membres.filter(m => m.sac).length === 2), max = x.membres.find(m => m.prenom.startsWith('MMM')); assert.equal(max.sac, 'te1ph1ca1bo1co1ki1to1ba1re1po1fi1'); assert.equal(x.membres.find(m => m.prenom === 'Léa5').sac, 'te1'); assert.equal(x.membres.find(m => m.prenom === 'Léa5').rythme, 4);
+  assert.doesNotMatch((await brut(`groupes/${g.id}/membres`)), /te1ph1/); eva.cles.noter(g.id, g.cle); await assert.rejects(eva.groupe.porter(g.id, 'te1')); await inv.groupe.porter(g.id, ''); await attendre(lea, g.id, v => v.membres.find(m => m.uid === max.uid)?.sac === ''); await lea.groupe.retirer(g.id, max.uid); await assert.rejects(inv.groupe.porter(g.id, 'te1'));
+});

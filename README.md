@@ -36,6 +36,12 @@ Un aller-retour, une boucle en « raquette » ou un sentier repris un autre jour
 ## Description libre
 « Plateau d'Emparis, Goléon, 3000 m » est compris sans IA. Chaque lieu est situé par l'IGN, Nominatim et la carte des sentiers, puis relié aux tronçons qui y passent : col, lac ou refuge du même nom. Ces lieux deviennent des points de passage, jamais des allers-retours. « Éviter… » et « rester sous… » ferment vraiment les chemins. Si tout ne tient pas, l'app propose des variantes et dit quel critère elle a changé.
 
+## Le sac
+La liste (`src/sac.js`, écran dans `src/sac-vue.js`) dépend de l'activité, du point haut, du mois, du pays, des nuits et de ce que le tracé traverse (`contexteSac` dans `src/fiche.js`). Une nuit en cabane non gardée ajoute un couchage et un réchaud.
+- **Poids** : chaque activité a une cible, eau et nourriture comprises (rando course en refuge : 5 kg, rando : 8 kg). L'app part du niveau de matériel de l'activité, puis allège d'abord ce qui fait gagner le plus, jusqu'à tenir la cible. Les objets marqués `fixe` (veste, habits chauds, lampe, pharmacie, matériel technique) ne sont jamais allégés dans ce but. Les poids et les cibles sont des estimations.
+- **En groupe** : tente, réchaud, pharmacie, corde ou carte se répartissent. Chacun note ce qu'il porte dans sa propre fiche de membre, chiffrée ; les règles du serveur ne changent pas. Pelle, sonde et DVA ne se partagent jamais. Les cases cochées restent sur le téléphone de chacun.
+- **Sans réseau** : la dernière répartition connue reste lisible, avec son âge.
+
 ## Refuges nuit par nuit
 
 Choisis le départ, l'arrivée et le refuge de chaque nuit (liste, carte ou description : « nuit 1 au refuge du Goléon »). L'app relie le tout par plusieurs lignes, et « Prendre une autre ligne ce jour-là » change une seule journée.
