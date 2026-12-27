@@ -58,7 +58,7 @@ Une portion rouge ou incertaine se touche sur la carte : l'app propose un contou
 
 ## Voiture et transports
 Pour une traversée, on choisit : voiture au départ, voiture à l'arrivée, deux voitures ou sans voiture. L'app cherche alors le trajet à faire en bus, train, navette ou taxi, dans le bon sens et au bon moment.
-Les horaires viennent de [Transitous](https://transitous.org/sources/), service associatif : usage non commercial, projet au code ouvert, peu de requêtes. Les lignes proches viennent d'OpenStreetMap. Sans horaire connu, l'app le dit et donne un lien : elle n'invente pas de bus.
+Les horaires viennent de [Transitous](https://transitous.org/sources/), service associatif : usage non commercial, peu de requêtes, projet au code ouvert. Ce dernier point demande une licence libre dans ce dépôt, qui n'est pas encore choisie. Les lignes proches viennent d'OpenStreetMap. Sans horaire connu, l'app le dit et donne un lien : elle n'invente pas de bus.
 
 ## Météo des 7 jours
 Prévision heure par heure au point haut de chaque étape (Open-Meteo), croisée avec l'horaire de marche.
