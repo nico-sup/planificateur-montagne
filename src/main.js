@@ -2,7 +2,7 @@ import { arreterTerrain, suivre } from './terrain-vue.js';
 import { chargerTout, chargerZone, chercherPartout, suggerer, suggererPres } from './services.js';
 import { ajouter as ajouterA, ecrirePassages, lieuTouche, lirePassages, trouverDans } from './passages.js';
 import { altitudeDe } from './relief.js';
-import { beaute, calme, etiqueter, TRIS } from './classement.js';
+import { beaute, calme, etiqueter, plusHauts, TRIS } from './classement.js';
 import { comprendre } from './envies.js';
 import { plansB } from './planb.js';
 import { cheminsBis } from './bis.js';
@@ -292,12 +292,13 @@ function montrerChoix(historique = true) {
   const fiche = ([p, i]) => el('div', { class: 'proposition', id: `p${i}`, onclick: ev => ev.target.closest('button,summary') || voir(i) }, p.variante ? el('p', { class: 'variante' }, p.variante) : null, el('h2', {}, p.nom), p.accroche && !/^Nuits? ?:/.test(p.accroche) && el('p', {}, p.accroche), resumeTrajet(p, s.depart?.coord || s.coord), lignesDuJour(p), badges(p), enBref(p), chiffres(p.bilan), profil(p, false), p.atouts.length ? el('ul', {}, p.atouts.map(a => el('li', {}, a))) : null, p.limites.length ? el('p', { class: 'note' }, 'Limites : ' + p.limites.join(' ')) : null, alertes(p.bilan.graves),
     el('details', { class: 'plus' }, el('summary', {}, 'Tous les détails'), caractere(p), p.beaute != null ? el('p', { class: 'note' }, `Beauté ${p.beaute} sur 100, calme ${p.calme} sur 100${p.refuges ? `, refuges ${virgule(p.refuges)} sur 10` : ''}. Estimations d’après la carte.`) : null, el('button', { type: 'button', class: 'second', onclick: () => { voir(i); envoyerGpx(p); } }, 'Télécharger la trace GPX')),
     el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'principal', onclick: () => choisir(i) }, 'Voir ce séjour'), el('button', { type: 'button', class: 'second', onclick: () => { voir(i); if (!matchMedia('(min-width:960px)').matches) plein(true); cadrer(p); } }, 'Sur la carte')));
-  const tels = ordre.filter(([p]) => !p.variante), autres = ordre.filter(([p]) => p.variante);
+  const tels = ordre.filter(([p]) => !p.variante), autres = ordre.filter(([p]) => p.variante), dabord = tri === 'toi' && plusHauts(props);
+  const exacts = tels.map(fiche), changes = autres.map(fiche), titre = (...x) => el('h2', { class: 'separe' }, ...x);
   $('liste').replaceChildren(...[volets(), ...avis.map(a => el('p', { class: 'note' }, a)), compris, n > 2 ? el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Classer les propositions' }, Object.entries(TRIS).map(([k, [t]]) => el('button', { type: 'button', 'aria-pressed': String(k === tri), onclick: () => { s.tri = k; sauver(); montrerChoix(false); } }, t))) : null,
-    ...tels.map(fiche), autres.length ? el('h2', { class: 'separe' }, tels.length ? 'En changeant un critère ou deux' : 'Rien ne tient avec tes critères exacts. En changeant un peu :') : null, ...autres.map(fiche),
+    ...(dabord ? [titre('Bien plus en hauteur, en changeant un critère ou deux'), ...changes, titre('Avec tes critères exacts, mais plus près des vallées'), ...exacts] : [...exacts, autres.length ? titre(tels.length ? 'En changeant un critère ou deux' : 'Rien ne tient avec tes critères exacts. En changeant un peu :') : null, ...changes]),
     mesurees ? el('p', { class: 'note' }, `${nb(mesurees)} étapes mesurées et ${nb(compares)} itinéraires comparés en ${secondes} s.`) : null,
     pret() ? el('div', { class: 'carton' }, el('h2', {}, 'Chercher encore plus original'), el('p', { class: 'note' }, 'L’IA repart de ces lignes, tient compte de tes envies et en trace d’autres. Compte quelques minutes et un peu de crédit.'), el('button', { type: 'button', class: 'second', id: 'affiner', onclick: ev => affiner(ev.currentTarget) }, 'Demander à l’IA')) : null].filter(Boolean));
-  voir(!historique && props[etat.vu] ? etat.vu : Math.max(0, etat.i));
+  voir(!historique && props[etat.vu] ? etat.vu : etat.i >= 0 ? etat.i : dabord ? autres[0][1] : 0);
 }
 function voir(i) { etat.vu = i; etat.s.props.forEach((_, j) => $(`p${j}`)?.setAttribute('aria-current', String(i === j))); dessiner(etat.s.props[i], contexte()); }
 let module3d = null;

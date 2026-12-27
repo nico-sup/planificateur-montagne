@@ -20,6 +20,7 @@ export function beaute(p, zone, genres = []) {
   for (const s of troncons(p)) for (const k of d.beaux.get(Math.abs(s) - 1) || []) { const x = d.spots[k], nom = `${x.type}|${x.nom}|${x.type === 'cascade' || x.type === 'point de vue' ? k : ''}`; if (!vus.has(nom)) vus.set(nom, x.type); }
   const n = {}; for (const t of vus.values()) { n[t] = (n[t] || 0) + 1; points += POIDS[t] * (genres.includes(t) ? 2 : 1) / (n[t] > 6 ? 2 : 1); }
   const cols = zone.lieux.filter(l => l.type === 'col' && r.noeudDe.has(l.id)), noeuds = new Set(troncons(p).flatMap(s => { const a = r.aretes[Math.abs(s) - 1]; return [a.de, a.a]; })), franchis = cols.filter(l => noeuds.has(r.noeudDe.get(l.id))).length; points += Math.min(8, franchis) * POIDS.col * (genres.includes('col') ? 2 : 1);
+  points *= 1 + .06 * Math.max(0, Object.keys(n).length + (franchis > 0) - 1); // lacs, cols, cascades, sommets : un séjour varié vaut plus qu'une série de lieux semblables
   return Math.round(65 * (1 - Math.exp(-points / (4.5 * p.etapes.length))) + 35 * p.bilan.partHaute);
 }
 // 0 à 100 : estimation, pas un comptage. Grands itinéraires, routes, abords des parkings et très grands refuges attirent du monde.
@@ -41,3 +42,8 @@ export function etiqueter(props) {
   return props;
 }
 export const TRIS = { toi: ['Pour toi', null], beaute: ['Plus beaux', (a, b) => (b.beaute ?? 0) - (a.beaute ?? 0)], calme: ['Moins de monde', (a, b) => (b.calme ?? 0) - (a.calme ?? 0)], refuges: ['Meilleurs refuges', (a, b) => (b.refuges ?? 0) - (a.refuges ?? 0)], haut: ['Plus hauts', (a, b) => b.bilan.max - a.bilan.max], doux: ['Moins de montée', (a, b) => a.bilan.dplus - b.bilan.dplus] };
+// Tes critères exacts ne donnent que des séjours près des vallées, alors qu'en changer un ou deux emmène bien plus haut, sans perdre un lieu demandé : ces séjours-là passent devant.
+export function plusHauts(props) {
+  const haut = p => p.bilan?.partHaute ?? 0, tenus = p => (p.envies || []).filter(x => x.ok).length, tels = props.filter(p => !p.variante), autres = props.filter(p => p.variante); if (!tels.length || !autres.length || props[0].hiver) return false;
+  const max = Math.max(...tels.map(haut)); return max < .6 && haut(autres[0]) >= max + .2 && tenus(autres[0]) >= Math.max(...tels.map(tenus));
+}

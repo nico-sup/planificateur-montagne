@@ -9,7 +9,9 @@ L'app charge une fois tous les sentiers et le relief du secteur, puis compare de
 Les exclusions (câbles, via ferrata, glacier, cotation trop haute, accès privé, pentes d'avalanche en hiver) sont strictes : le tronçon est retiré du calcul, puis la trace est contrôlée une seconde fois par la géométrie.
 
 ## Ligne haute ou chemin de vallée
-Quand une étape descend trop en vallée ou suit la route, l'app cherche une ligne plus haute entre les deux mêmes points. Elle la prend seulement si elle garde de la marge sur chaque critère : 90 % au plus de la distance maximale, la montée voulue sans la dépasser, deux heures de réserve sur la journée, rien au-dessus de la cotation choisie, aucun passage équipé, délicat ou sur glacier en plus. Sinon elle garde le chemin du bas et dit pourquoi.
+Rester en hauteur est la priorité. Quand une étape descend en vallée, traverse des villages ou suit la route, l'app cherche une ligne plus haute entre les deux mêmes points.
+La difficulté ne se négocie pas : rien au-dessus de la cotation choisie, aucun passage équipé, délicat ou sur glacier en plus. L'effort, un peu : la ligne haute est prise si elle garde de la marge, ou si elle ajoute 15 % au plus à la journée sans dépasser le maximum de plus de 5 %. Entre deux refuges choisis, quand le chemin du bas dépasse déjà le maximum, ces 15 % suffisent, et l'étape dit de combien elle dépasse. L'hiver, la marge reste obligatoire. Sinon l'app garde le chemin du bas et dit pourquoi.
+La hauteur compte de façon progressive : un village 100 m au-dessus du fond de vallée ne vaut pas une crête. Entre deux mêmes refuges, une ligne haute qui tient passe toujours devant la ligne de vallée. Si tes critères exacts ne donnent que des séjours près des vallées, ceux qui montent bien plus haut en changeant un critère sont montrés en premier.
 Un passage sans trace au sol (`trail_visibility=no`) n'est accepté que s'il est coté T3 au plus, dans le niveau choisi, sur 500 m au plus et hors hiver. Il est toujours signalé, et le chemin du bas reste en plan B.
 
 ## Distance par jour et arrivée

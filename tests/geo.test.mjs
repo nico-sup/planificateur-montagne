@@ -33,7 +33,7 @@ test('sans IA : une étape réelle trop longue fait changer de refuge', async ()
 import { hauteur, seuilVallee } from '../src/planner.js';
 const ligne = (...z) => [{ coords: z.map((a, i) => [7 + i * .02, 45, a]) }];
 test('hauteur : la montée et la descente finales ne sont pas des redescentes', () => { assert.equal(hauteur(ligne(1500, 2300, 2600, 2300, 1400), 2000).descentes, 0); assert.equal(hauteur(ligne(1500, 2300, 1700, 2300, 1600, 2500, 1400), 2000).descentes, 2); });
-test('hauteur : frôler le seuil ne compte pas, tout en bas donne zéro', () => { assert.equal(hauteur([{ coords: [[7, 45, 2100], [7.005, 45, 1980], [7.01, 45, 2100]] }], 2000).descentes, 0); assert.deepEqual(hauteur(ligne(900, 1000, 900), 2000), { partHaute: 0, descentes: 0 }); });
+test('hauteur : frôler le seuil ne compte pas, tout en bas donne zéro', () => { assert.equal(hauteur([{ coords: [[7, 45, 2100], [7.005, 45, 1980], [7.01, 45, 2100]] }], 2000).descentes, 0); assert.deepEqual(hauteur(ligne(900, 1000, 900), 2000), { partHaute: 0, descentes: 0, basKm: 0 }); });
 test('seuil de vallée : adapté au massif', () => { const z = a => ({ lieux: a.map(alt => ({ type: 'refuge', alt })) }); assert.equal(seuilVallee(z([2200, 2300, 2700])), 2000); assert.equal(seuilVallee(z([1100, 1200, 1300])), 900); });
 test('grands itinéraires balisés mesurés', () => assert.equal(terrain([{ m: 500, tags: { highway: 'path', route_hiking_nwn: 'yes' } }, { m: 700, tags: { highway: 'path', route_hiking_lwn: 'yes' } }]).balise, 500));
 import { aContourner } from '../src/planner.js'; import { altitudesIGN, lirePassages, requeteOverpass } from '../src/services.js';
