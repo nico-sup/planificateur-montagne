@@ -3,7 +3,11 @@ import zlib from 'node:zlib';
 export const CENTRE = [7.1, 45.55];
 const KX = 111.32 * Math.cos(CENTRE[1] * Math.PI / 180), KY = 110.57;
 export const geo = (x, y) => [CENTRE[0] + x / KX, CENTRE[1] + y / KY];
-export const altitude = (lon, lat) => { const x = (lon - CENTRE[0]) * KX, y = (lat - CENTRE[1]) * KY; return 1750 + 75 * Math.min(9, Math.hypot(x, y)) + 130 * Math.cos(x * 1.5) + 130 * Math.cos(y * 1.2); };
+// Des pics tous différents, posés par un essai qui a besoin d'une vraie crête à reconnaître : [x, y, hauteur, largeur] en km et en mètres.
+export const PICS = [];
+export const altitude = (lon, lat) => { const x = (lon - CENTRE[0]) * KX, y = (lat - CENTRE[1]) * KY; let h = 1750 + 75 * Math.min(9, Math.hypot(x, y)) + 130 * Math.cos(x * 1.5) + 130 * Math.cos(y * 1.2); for (const [a, b, haut, l] of PICS) { const d = Math.hypot(x - a, y - b) / l; if (d < 4) h += haut * Math.exp(-1.6 * d); } return h; };
+// Un tour d'horizon crédible, toujours le même : une quarantaine de pics entre 5 et 16 km.
+export function poserPics() { let g = 23; const al = () => (g = g * 16807 % 2147483647) / 2147483647; PICS.length = 0; for (let k = 0; k < 40; k++) { const a = (k * 9 + 7 * al()) * Math.PI / 180, d = 5 + 11 * al(); PICS.push([Math.sin(a) * d, Math.cos(a) * d, 350 + 1300 * al() ** 1.5, .5 + 1.1 * al()]); } }
 const crc = b => { let c = ~0; for (const o of b) { c ^= o; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; } return ~c >>> 0; };
 const bloc = (t, d) => { const l = Buffer.alloc(4), x = Buffer.concat([Buffer.from(t), d]), c = Buffer.alloc(4); l.writeUInt32BE(d.length); c.writeUInt32BE(crc(x)); return Buffer.concat([l, x, c]); };
 const tuiles = new Map();
@@ -72,6 +76,6 @@ export function repondre(u, corps = '') {
   if (/nominatim/.test(u)) return j([{ name: 'Le Hameau', category: 'place', type: 'village', display_name: 'Le Hameau, Italie', lon: String(CENTRE[0]), lat: String(CENTRE[1]), address: { country_code: 'it' } }]);
   if (/api\.open-meteo\.com.*hourly/.test(decodeURIComponent(u))) return j(previsions(new URL(u).searchParams));
   if (/refuges\.info/.test(u)) return j({ features: [] }); if (/archive-api/.test(u)) return j(archive());
-  if (/commons\.wikimedia/.test(u)) return j({ query: { pages: { 1: { pageid: 1, title: 'File:Lac Bleu.jpg', coordinates: [{ lat: geo(3, .7)[1], lon: geo(3, .7)[0] }], imageinfo: [{ thumburl: 'https://upload.wikimedia.org/x/320px-lac.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Lac_Bleu.jpg', url: 'https://upload.wikimedia.org/x/lac.jpg', mime: 'image/jpeg', width: 2000, height: 1300, extmetadata: { Artist: { value: '<a href="#">Ana</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } });
+  if (/commons\.wikimedia/.test(u)) return j({ query: { pages: { 1: { pageid: 1, title: 'File:Lac Bleu.jpg', coordinates: [{ lat: geo(3, .7)[1], lon: geo(3, .7)[0] }], imageinfo: [{ thumburl: 'https://thumb.wikimedia.org/x/320px-lac.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Lac_Bleu.jpg', url: 'https://upload.wikimedia.org/x/lac.jpg', mime: 'image/jpeg', width: 2000, height: 1300, extmetadata: { Artist: { value: '<a href="#">Ana</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } });
   return null;
 }

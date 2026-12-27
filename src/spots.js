@@ -28,7 +28,7 @@ export function spotsSurTrace(etapes, spots) {
 const texte = h => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
 export function lirePhotos(json) {
   return Object.values(json.query?.pages || {}).map(p => { const i = p.imageinfo?.[0], m = i?.extmetadata || {}, c = p.coordinates?.[0]; if (!c || !i || !/jpe?g|webp/.test(i.mime || '') || i.width < 800) return null;
-    const ok = u => (/^https:\/\/(upload|commons)\.wikimedia\.org\//.test(u || '') ? u : null);
+    const ok = u => (/^https:\/\/(upload|thumb|commons)\.wikimedia\.org\//.test(u || '') ? u : null);
     return ok(i.thumburl) && ok(i.descriptionurl) ? { nom: p.title.replace(/^File:/, '').replace(/\.\w+$/, '').replace(/_/g, ' '), coord: [c.lon, c.lat], vignette: i.thumburl, page: i.descriptionurl, auteur: texte(m.Artist?.value).slice(0, 60) || 'Auteur sur la page', licence: texte(m.LicenseShortName?.value) || 'voir la page' } : null; }).filter(Boolean);
 }
 const demanderPhotos = async (p, rayon, limite) => {

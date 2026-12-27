@@ -76,11 +76,13 @@ Prévision heure par heure au point haut de chaque étape (Open-Meteo), croisée
 
 ## Le nom des sommets
 « Sommets autour de moi » à l'accueil, l'icône de montagne sur la carte en plein écran, ou « Sommets » dans « Ma position ». La caméra montre le paysage, l'app écrit le nom des sommets, des cols et des refuges par-dessus. Toucher un nom ouvre sa fiche : altitude, distance, direction, écart de hauteur, place sur l'itinéraire, photos prises sur place, article s'il existe.
-- **Seulement ce qui se voit** : la ligne de vue est calculée sur le relief (Mapzen, carreaux de 26 m à 5 km, puis plus larges), avec la courbure de la Terre. Un sommet caché par une crête n'est pas nommé. La forêt et les bâtiments ne sont pas connus.
+- **Seulement ce qui se voit** : la ligne de vue est calculée sur le relief (Mapzen, carreaux de 26 m à 5 km, 54 m à 18 km, puis plus larges), avec la courbure de la Terre. Un sommet caché par une crête n'est pas nommé. La forêt et les bâtiments ne sont pas connus.
 - **Noms** : OpenStreetMap. Tout ce qui est nommé dans les environs, puis les grands sommets plus lointains quand le service répond.
-- **Direction** : la boussole du téléphone, corrigée de la déclinaison magnétique du lieu. Elle peut se tromper de plusieurs degrés près d'un objet en métal : une ligne jaune dessine la crête attendue, il suffit de glisser pour la poser sur la vraie.
+- **Pour que les noms ne glissent pas** (`src/ancrage.js`, `src/suivi.js`, `src/vision.js`) : le gyroscope donne le mouvement, la boussole seulement la direction de départ, corrigée de la déclinaison magnétique du lieu. L'image et les noms sont peints ensemble, avec l'orientation de l'instant où l'image a été prise ; le retard de la caméra et l'angle de l'objectif sont mesurés sur place, puis gardés sur l'appareil.
+- **Calage sur la crête** : en balayant l'horizon, l'app reconnaît la ligne de crête dans l'image et y pose celle du relief. Le message « Calés sur la crête » apparaît. Elle ne se cale que si les deux se recouvrent, sur au moins trois regards différents. Dans la brume, en forêt ou de nuit, elle ne se cale pas : il suffit de glisser la ligne jaune sur la vraie crête, et le doigt a toujours le dernier mot.
+- **Mesuré** : sur téléphones simulés, les noms glissaient de 32 à 57 points d'écran, ils bougent maintenant de 1 à 8 une fois calés. Sur 5 vraies photos (Meije, Eiger, Cervin), aucun calage au mauvais endroit en 405 essais. Un mauvais calage reste possible : la ligne jaune sert à vérifier.
 - **Sans caméra ou sans boussole** : une vue dessinée du relief, à tourner au doigt, depuis sa position ou depuis n'importe quel lieu du séjour. La même chose existe en liste.
-- **Vie privée** : l'image n'est ni enregistrée ni envoyée. La caméra s'éteint en fermant ou en quittant l'app.
+- **Vie privée** : l'image est lue sur le téléphone, elle n'est ni enregistrée ni envoyée. La caméra s'éteint en fermant ou en quittant l'app.
 - **Sans réseau** : « Garder hors ligne » garde aussi les noms et le relief autour du séjour.
 - Ce n'est pas un outil d'orientation : pour savoir où aller, la carte et « Ma position ».
 

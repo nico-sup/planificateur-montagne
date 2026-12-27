@@ -29,7 +29,7 @@ export async function lieuxAutour(p, suivre, ajouter = null) {
   const l = await lire('pres', 8, 20); if (ajouter) lire('loin', 25, 50).then(ajouter, () => {}); return l;
 }
 async function lot(l, faire) { const q = [...l]; await Promise.all(Array.from({ length: 8 }, async () => { for (let x; (x = q.shift());) await faire(x); })); }
-export async function terrainAutour(p, progres = () => {}, decoder) { const l = tuilesAutour({ ouest: p[0], est: p[0], sud: p[1], nord: p[1] }), t = new Map(); let n = 0; await lot(l, async ([z, x, y]) => { try { t.set(`${z}/${x}/${y}`, await tuile(z, x, y, decoder)); } catch { /* le palier suivant prend le relais */ } progres(++n / l.length); }); return { sol: new Terrain(t), complet: t.size >= l.length * .8 }; }
+export async function terrainAutour(p, progres = () => {}, decoder) { const l = tuilesAutour({ ouest: p[0], est: p[0], sud: p[1], nord: p[1] }), t = new Map(); let n = 0; await lot(l, async ([z, x, y]) => { try { t.set(`${z}/${x}/${y}`, await tuile(z, x, y, decoder)); } catch { /* le palier suivant prend le relais */ } progres(++n / l.length); }); return { sol: new Terrain(t), complet: t.size >= l.filter(q => q[0] !== 11).length * .8 }; }
 // Pour tout un séjour, avant de partir : les noms et le relief lointain. Le relief fin est déjà gardé avec la carte. Les sommets lointains sont un plus : leur absence ne compte pas comme un manque.
 export async function garderPanorama(t, id) {
   const b = zoneDe(t.etapes.flatMap(e => e.coords)); let rates = 0; const loin = Promise.race([chercher('loin', b, nomCache(id)).catch(() => null), new Promise(ok => setTimeout(ok, 45000, null))]);

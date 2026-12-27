@@ -10,7 +10,7 @@ export const ROSE = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', '
 // Un rayon part de `p` : tout ce qui ne dépend que de sa direction est calculé une fois.
 function rayon(p, az) { const s = Math.sin(p[1] * RAD), c = Math.cos(p[1] * RAD), sa = Math.sin(az * RAD), ca = Math.cos(az * RAD); return d => { const q = d / R, sq = Math.sin(q), cq = Math.cos(q), sl = s * cq + c * sq * ca; return [p[0] + Math.atan2(sa * sq * c, cq - s * sl) / RAD, Math.asin(sl) / RAD]; }; }
 // Le relief par paliers : fin près de soi, plus grossier au loin. `tuiles` : Map « z/x/y » vers altitudes. Un palier absent laisse la place au suivant.
-export const PALIERS = [[12, 5000], [10, 32000], [8, 95000]];
+export const PALIERS = [[12, 5000], [11, 18000], [10, 32000], [8, 95000]];
 export class Terrain {
   constructor(tuiles) { this.t = tuiles; }
   a(lon, lat, z) {
@@ -24,12 +24,12 @@ export class Terrain {
 export function tuilesAutour(b, paliers = PALIERS) {
   const l = []; for (const [z, m] of paliers) { const n = 2 ** z, dLat = m / 111320, dLon = m / (111320 * Math.cos((b.sud + b.nord) / 2 * RAD)), X = lon => Math.floor((lon + 180) / 360 * n), Y = lat => { const s = Math.sin(lat * RAD); return Math.floor((.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n); }; for (let x = X(b.ouest - dLon); x <= X(b.est + dLon); x++) for (let y = Y(b.nord + dLat); y <= Y(b.sud - dLat); y++) l.push([z, x, y]); } return l;
 }
-const pas = d => Math.max(35, d * .014);
+const pas = d => Math.max(35, d * .008);
 // Bandes de distance : chacune a sa crête, pour dessiner les plans l'un derrière l'autre.
-export const BANDES = [1500, 5000, 14000, 35000, 90000], PAS_CAP = .5;
+export const BANDES = [1500, 5000, 14000, 35000, 90000], PAS_CAP = .25;
 export async function horizon(sol, p, h0, souffle = () => {}) {
   const n = 360 / PAS_CAP, bandes = BANDES.map(() => new Float32Array(n).fill(-90)), haut = new Float32Array(n).fill(-90);
-  for (let k = 0; k < n; k++) { const f = rayon(p, k * PAS_CAP); for (let d = 40, b = 0; d < BANDES.at(-1); d += pas(d)) { while (d > BANDES[b]) b++; const q = f(d), h = sol.alt(q[0], q[1], d); if (h !== h) continue; const a = angle(d, h, h0); if (a > bandes[b][k]) bandes[b][k] = a; if (a > haut[k]) haut[k] = a; } if (k % 60 === 59) await souffle(); }
+  for (let k = 0; k < n; k++) { const f = rayon(p, k * PAS_CAP); for (let d = 40, b = 0; d < BANDES.at(-1); d += pas(d)) { while (d > BANDES[b]) b++; const q = f(d), h = sol.alt(q[0], q[1], d); if (h !== h) continue; const a = angle(d, h, h0); if (a > bandes[b][k]) bandes[b][k] = a; if (a > haut[k]) haut[k] = a; } if (k % 90 === 89) await souffle(); }
   return { bandes, haut };
 }
 export const crete = (haut, az) => { const x = ((az % 360) + 360) % 360 / PAS_CAP, i = Math.floor(x), u = x - i; return haut[i % haut.length] * (1 - u) + haut[(i + 1) % haut.length] * u; };
@@ -55,15 +55,17 @@ export const capDe = v => (Math.atan2(v[0], v[1]) / RAD + 360) % 360, hauteurDe 
 // iPhone : la boussole donne le cap du haut du téléphone, l'orientation part d'un cap quelconque. Leur écart recale tout.
 // Presque à plat ou penché en arrière, ces deux caps ne disent plus la même chose : on n'apprend qu'entre les deux.
 export function recalage(o, boussole) { const y = repere(o).haut, axe = repere(o).axe, plat = Math.hypot(y[0], y[1]); if (!Number.isFinite(boussole)) return null; return { q: ecartCap(boussole, capDe(plat > .15 && axe[2] < .1 ? y : axe)), sur: o.beta > 15 && o.beta < 80 && Math.abs(o.gamma) < 40 }; }
-export const lisserCap = (a, b, f) => a + ecartCap(b, a) * f;
-export function lisser(a, b, f) { if (!a) return b; const m = (u, v) => { const w = u.map((x, i) => x + (v[i] - x) * f), n = Math.hypot(...w) || 1; return w.map(x => x / n); }; return { droite: m(a.droite, b.droite), haut: m(a.haut, b.haut), axe: m(a.axe, b.axe) }; }
 export function projeter(v, f, L, H, az, el) { const k = Math.cos(el * RAD), d = [Math.sin(az * RAD) * k, Math.cos(az * RAD) * k, Math.sin(el * RAD)], p = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], z = p(d, v.axe); return z < .08 ? null : [L / 2 + f * p(d, v.droite) / z, H / 2 - f * p(d, v.haut) / z]; }
-// Longueur focale en pixels d'écran. Grand angle principal d'un téléphone en vidéo : environ 65° sur le grand côté. `video` : taille de l'image reçue, recadrée pour remplir l'écran.
-export const CHAMP = 65;
+// Longueur focale en pixels d'écran. Grand angle principal d'un téléphone en vidéo : environ 66° sur le grand côté, en attendant la vraie mesure (suivi.js). `video` : taille de l'image reçue, recadrée pour remplir l'écran.
+export const CHAMP = 66;
 export function focale(L, H, video = null, champ = CHAMP) { if (!video?.[0]) return Math.min(L, H * 1.3) / 2 / Math.tan((L > H ? 34 : 28) * RAD); const k = Math.max(L / video[0], H / video[1]); return Math.max(...video) * k / 2 / Math.tan(champ / 2 * RAD); }
-// Étiquettes sans chevauchement : les plus importantes d'abord, sur quelques rangées en haut de l'écran.
-export function placer(points, L, { rangees = 4, y0 = 96, pasY = 46, max = 14 } = {}) {
-  const pris = Array.from({ length: rangees }, () => []), out = [];
-  for (const p of [...points].sort((a, b) => b.poids - a.poids)) { if (out.length >= max) break; const w = p.w ?? 34 + p.nom.length * 7.6, x = Math.max(6, Math.min(L - w - 6, p.x - w / 2)); for (let r = 0; r < rangees; r++) { const y = y0 + r * pasY; if (y + 40 > p.y && r) break; if (pris[r].some(([a, b]) => x < b + 6 && x + w > a - 6)) continue; pris[r].push([x, x + w]); out.push({ ...p, gauche: x, y1: y, large: w }); break; } }
+// Étiquettes accrochées au paysage : chacune flotte juste au-dessus de la crête, à la verticale de son sommet, et bouge avec lui.
+// `avant` : les rangées de l'image précédente, gardées tant que c'est possible pour que rien ne saute. `yc` : hauteur de la crête à cet endroit.
+export function accrocher(points, L, avant = new Map(), { rangees = 4, y0 = 74, pasY = 46, haut = 40, max = 14, serrer = false } = {}) {
+  const pris = [], out = [], note = p => p.poids + (avant.has(p.l) ? 1.2 : 0);
+  for (const p of [...points].sort((a, b) => note(b) - note(a))) {
+    if (out.length >= max) break; const w = p.w, x = serrer ? Math.max(6, Math.min(L - w - 6, p.x - w / 2)) : p.x - w / 2, sol = Math.min(p.y, p.yc ?? p.y) - 58, deja = avant.get(p.l), ordre = Array.from({ length: rangees }, (_, r) => r); if (deja != null && deja < rangees) ordre.unshift(deja);
+    for (const r of ordre) { const y = Math.max(y0, sol - r * pasY); if (y + haut > p.y - 4) continue; if (pris.some(q => x < q[1] + 5 && x + w > q[0] - 5 && y < q[3] + 4 && y + haut > q[2] - 4)) continue; pris.push([x, x + w, y, y + haut]); out.push({ ...p, gauche: x, y1: y, large: w, r }); break; }
+  }
   return out;
 }
