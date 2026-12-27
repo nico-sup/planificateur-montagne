@@ -1,6 +1,7 @@
 // L'écran « L'app choisit pour toi », et l'encart qui explique son choix en tête des propositions.
 import { classerMassifs, enHiver, horsGarde, paysProposes, periodes, pourquoiRien, raisons } from './surprise.js';
-import { $, ecrire, el, jourFr, lireStock } from './ui.js';
+import { DEFAUT } from './planner.js';
+import { $, dire, ecrire, el, jourFr, lireStock, picto } from './ui.js';
 const CLE = 'pm-surprise', lireGarde = () => { try { return JSON.parse(lireStock(localStorage, CLE)) || {}; } catch { return {}; } }, garder = x => ecrire(localStorage, CLE, JSON.stringify({ ...lireGarde(), ...x }));
 // La recherche en cours vient-elle d'un choix de l'app ? Gardé, pour reprendre après une page rechargée.
 export const encours = () => lireGarde().encours || null, noterEncours = choisi => garder({ encours: choisi });
@@ -30,6 +31,10 @@ export function ecranSurprise({ niveaux, lire, niveau, ouvrir, tracer, erreur })
   choix.addEventListener('change', ev => { if (ev.target.name === 'periode') maj(); garder(lireChoix()); });
   for (const b of choix.querySelectorAll('[data-pas]')) b.addEventListener('click', () => { const i = b.parentElement.querySelector('input'); i.value = Math.min(+i.max, Math.max(+i.min, (+i.value || 0) + +b.dataset.pas)); garder(lireChoix()); });
   choix.addEventListener('submit', ev => { ev.preventDefault(); garder(lireChoix()); surprendre(lireChoix()); });
+  $('vider-surprise').prepend(picto('vider', 22)); $('vider-surprise').addEventListener('click', () => {
+    const avant = lireChoix(), { jours, personnes, mode } = DEFAUT; garder({ pays: undefined, periode: undefined, jours, personnes, mode, niveau: 1 }); f.pays.selectedIndex = 0; preparer(); f.periode.selectedIndex = 0; maj();
+    dire('Choix réinitialisés', 'Annuler', () => { garder(avant); preparer(); });
+  });
   $('ouvrir-surprise')?.addEventListener('click', montrer);
   return { ouvrir: montrer, preparer, surprendre };
 }

@@ -5,4 +5,4 @@
 .notre-choix .raisons li::before{content:"✓";position:absolute;left:0;font-weight:800;color:var(--p2)}
 @media(max-width:959px){body[data-vue=surprise] .cadre-carte{display:none}}
 /* Petit téléphone : le champ du lieu reste visible au-dessus du bouton. */
-@media(max-width:639px) and (max-height:700px){#vue-form .affiche .raccourcis{flex-wrap:nowrap}#vue-form .affiche .raccourcis button{font-size:.85rem;padding-inline:.55rem .65rem;white-space:nowrap}#volet0{gap:.7rem}}
+@media(max-width:639px) and (max-height:700px){#vue-form .affiche .raccourcis{flex-wrap:nowrap}#vue-form .affiche .raccourcis button{font-size:.85rem;padding-inline:.55rem .65rem;white-space:nowrap}}

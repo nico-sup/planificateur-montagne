@@ -56,8 +56,6 @@
   <section id="vue-form" class="vue">
     <div class="affiche"><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES__</svg><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">Un séjour de col en col, en altitude, à l’écart des grands classiques.</p><div class="raccourcis"><button type="button" id="sommets-accueil">Sommets autour de moi</button><button type="button" id="ouvrir-aide" aria-label="Aide : comment ça marche">Aide</button></div></div>
     <form id="criteres" novalidate>
-      <div class="onglets-form" id="onglets-form" role="tablist" aria-label="Ta recherche"><button type="button" role="tab" id="of0" aria-controls="volet0" aria-selected="true">Où et quand</button><button type="button" role="tab" id="of1" aria-controls="volet1" aria-selected="false" tabindex="-1">Activité et niveau</button><button type="button" role="tab" id="of2" aria-controls="volet2" aria-selected="false" tabindex="-1">Préciser</button></div>
-      <div class="volet" role="tabpanel" id="volet0" aria-labelledby="of0">
       <div class="segments boutons" id="modes" role="group" aria-label="Qui choisit le lieu ?"><button type="button" aria-pressed="true">Je sais où</button><button type="button" aria-pressed="false" id="ouvrir-surprise">Propose-moi</button></div>
       <div class="champ ou"><label for="zone">Où veux-tu partir ?</label><div class="recherche"><input id="zone" name="zone" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Chamonix, un refuge, un col" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list"><button type="button" class="rond" id="sur-carte" aria-label="Choisir sur la carte"></button><ul id="suggestions" class="suggestions" role="listbox" aria-label="Lieux proposés" hidden></ul></div><p class="alerte" id="zone-manque" role="alert" hidden></p><input type="hidden" name="point"><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
       <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando, course, via ferrata</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes, ski de rando</small></span></label></fieldset>
@@ -65,28 +63,14 @@
         <div class="champ"><label for="jours">Jours</label><div class="pas"><button type="button" data-pas="-1" aria-label="Un jour de moins">−</button><input id="jours" name="jours" type="number" inputmode="numeric" min="1" max="21"><button type="button" data-pas="1" aria-label="Un jour de plus">+</button></div></div>
         <div class="champ"><label for="personnes">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
       </div>
-      </div>
-      <div class="volet" role="tabpanel" id="volet1" aria-labelledby="of1" hidden>
-      <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites"></div><p class="note" id="limite" hidden></p></fieldset>
-      <fieldset class="champ"><legend>Où veux-tu dormir ?</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label class="ete"><input type="radio" name="mode" value="tente"><span>Camping</span></label><label><input type="radio" name="mode" value="mixte"><span>Les deux</span></label></div></fieldset>
-      <fieldset class="champ"><legend>Ton niveau</legend><div class="niveaux" id="niveaux"></div><p id="km-note" class="note" aria-live="polite"></p></fieldset>
       <div class="avis hiver"><strong>En hiver, l’app écarte d’office</strong><p>les pentes de 30° et plus, les câbles, les via ferrata et les glaciers. Elle ne lit pas le bulletin d’avalanche : c’est à toi de le consulter le matin même.</p></div>
-      </div>
-      <div class="volet" role="tabpanel" id="volet2" aria-labelledby="of2" hidden>
-      <div class="options"><div class="titre-options"><h2>Envie de préciser ?</h2><p class="note">Facultatif. Sinon, l’app choisit pour toi.</p></div>
-      <details class="option" data-groupe="lieux"><summary><span><strong>Lieux à voir</strong><small></small></span></summary><div class="contenu">
-        <div class="champ" id="champ-passage"><label for="passage-form">Points de passage <small>facultatif</small></label><div class="recherche"><input id="passage-form" name="passage" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Un col, un lac, un refuge" role="combobox" aria-expanded="false" aria-controls="suggestions-passage" aria-autocomplete="list"><button type="button" class="rond" id="passage-sur-carte" aria-label="Choisir les points de passage sur la carte"></button><ul id="suggestions-passage" class="suggestions" role="listbox" aria-label="Lieux proches proposés" hidden></ul></div><input type="hidden" name="passages"><ol class="passages-choisis" id="liste-passages" aria-label="Points de passage choisis" hidden></ol><p class="note" id="note-passages" hidden>L’itinéraire passe par chacun, dans l’ordre le plus logique.</p></div>
-        <div class="champ"><label for="notes">Ce que tu veux voir <small>facultatif</small></label><textarea id="notes" name="notes" rows="2" placeholder="Plateau d’Emparis, Goléon, 3 000 m"></textarea><ul class="compris" id="compris" aria-live="polite" hidden></ul></div>
+      <section class="options" id="ton-trajet" aria-labelledby="t-ton-trajet"><div class="titre-options"><h2 id="t-ton-trajet">Ton trajet</h2><p class="note">Déjà réglé pour toi. Touche une ligne pour changer.</p></div>
+      <details class="option" data-groupe="activite"><summary><span><strong>Activité</strong><small></small></span></summary><div class="contenu">
+      <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites"></div><p class="note" id="limite" hidden></p></fieldset>
       </div></details>
-      <details class="option" data-groupe="refuges"><summary><span><strong>Refuges, nuit par nuit</strong><small></small></span></summary><div class="contenu">
-        <div class="champ" id="champ-nuits"><div class="titre-champ"><span id="t-nuits">Où tu dors <small>facultatif</small></span></div><ol class="nuits-choisies" id="liste-nuits" aria-labelledby="t-nuits"></ol><input type="hidden" name="nuits"><p class="note" id="note-nuits"></p></div>
-      </div></details>
-      <details class="option" data-groupe="parcours"><summary><span><strong>Boucle ou traversée</strong><small></small></span></summary><div class="contenu">
-        <fieldset class="champ"><legend>Parcours</legend><div class="segments"><label><input type="radio" name="forme" value="boucle"><span>Boucle</span></label><label><input type="radio" name="forme" value="traversee"><span>Traversée</span></label><label><input type="radio" name="forme" value="libre"><span>Les deux</span></label></div></fieldset>
-        <div class="champ"><label for="arrivee">Arrivée <small>facultatif</small></label><div class="recherche"><input id="arrivee" name="arrivee" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Vide : l’app choisit" role="combobox" aria-expanded="false" aria-controls="suggestions-arrivee" aria-autocomplete="list"><button type="button" class="rond" id="arrivee-carte" aria-label="Choisir l’arrivée sur la carte"></button><ul id="suggestions-arrivee" class="suggestions" role="listbox" aria-label="Arrivées proposées" hidden></ul></div><input type="hidden" name="pointArrivee"></div>
-        <fieldset class="champ traverse"><legend>Où sera ta voiture ?</legend><div class="segments"><label><input type="radio" name="voiture" value="arrivee"><span>À l’arrivée</span></label><label><input type="radio" name="voiture" value="depart"><span>Au départ</span></label><label><input type="radio" name="voiture" value="sans"><span>Sans voiture</span></label></div></fieldset>
-      </div></details>
-      <details class="option" data-groupe="distance"><summary><span><strong>Distance et montée</strong><small></small></span></summary><div class="contenu">
+      <details class="option" data-groupe="distance"><summary><span><strong>Niveau et distance</strong><small></small></span></summary><div class="contenu">
+      <fieldset class="champ"><legend>Ton niveau</legend><div class="niveaux" id="niveaux"></div><p id="km-note" class="note" aria-live="polite"></p></fieldset>
+      <!-- Place du nombre de km souhaité pour tout le séjour. -->
         <div class="champ" role="group" aria-labelledby="t-km"><div class="titre-champ"><span id="t-km">Distance par jour</span><output id="km-lu"></output></div>
         <div class="fourchette" id="fourchette"><i class="rail"></i><input type="range" name="kmMin" min="0" max="100" step="1" aria-label="Distance minimum par jour"><input type="range" name="kmMax" min="0" max="100" step="1" aria-label="Distance maximum par jour"></div>
         <div class="graduations" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100 km</span></div></div>
@@ -95,6 +79,21 @@
         <div id="dplus-reglage" hidden><div class="fourchette" id="fourchette-dplus"><i class="rail"></i><input type="range" name="dplusMin" min="0" max="3000" step="50" aria-label="Montée minimum par jour"><input type="range" name="dplusMax" min="0" max="3000" step="50" aria-label="Montée maximum par jour"></div>
         <div class="graduations" aria-hidden="true"><span>0</span><span>750</span><span>1 500</span><span>2 250</span><span>3 000 m</span></div></div></div>
         <label>Vitesse de marche<select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option><option value="7">Rando course</option><option value="8.5">Course rapide</option></select></label>
+      </div></details>
+      <details class="option" data-groupe="refuges"><summary><span><strong>Où dormir</strong><small></small></span></summary><div class="contenu">
+      <fieldset class="champ"><legend>Où veux-tu dormir ?</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label class="ete"><input type="radio" name="mode" value="tente"><span>Camping</span></label><label><input type="radio" name="mode" value="mixte"><span>Les deux</span></label></div></fieldset>
+        <div class="champ" id="champ-nuits"><div class="titre-champ"><span id="t-nuits">Nuit par nuit <small>facultatif</small></span></div><ol class="nuits-choisies" id="liste-nuits" aria-labelledby="t-nuits"></ol><input type="hidden" name="nuits"><p class="note" id="note-nuits"></p></div>
+      </div></details>
+      </section>
+      <section class="options" id="plus-loin" aria-labelledby="t-plus-loin"><div class="titre-options"><h2 id="t-plus-loin">Pour aller plus loin</h2><p class="note">Facultatif.</p></div>
+      <details class="option" data-groupe="lieux"><summary><span><strong>Lieux à voir</strong><small></small></span></summary><div class="contenu">
+        <div class="champ" id="champ-passage"><label for="passage-form">Points de passage <small>facultatif</small></label><div class="recherche"><input id="passage-form" name="passage" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Un col, un lac, un refuge" role="combobox" aria-expanded="false" aria-controls="suggestions-passage" aria-autocomplete="list"><button type="button" class="rond" id="passage-sur-carte" aria-label="Choisir les points de passage sur la carte"></button><ul id="suggestions-passage" class="suggestions" role="listbox" aria-label="Lieux proches proposés" hidden></ul></div><input type="hidden" name="passages"><ol class="passages-choisis" id="liste-passages" aria-label="Points de passage choisis" hidden></ol><p class="note" id="note-passages" hidden>L’itinéraire passe par chacun, dans l’ordre le plus logique.</p></div>
+        <div class="champ"><label for="notes">Ce que tu veux voir <small>facultatif</small></label><textarea id="notes" name="notes" rows="2" placeholder="Plateau d’Emparis, Goléon, 3 000 m"></textarea><ul class="compris" id="compris" aria-live="polite" hidden></ul></div>
+      </div></details>
+      <details class="option" data-groupe="parcours"><summary><span><strong>Boucle ou traversée</strong><small></small></span></summary><div class="contenu">
+        <fieldset class="champ"><legend>Parcours</legend><div class="segments"><label><input type="radio" name="forme" value="boucle"><span>Boucle</span></label><label><input type="radio" name="forme" value="traversee"><span>Traversée</span></label><label><input type="radio" name="forme" value="libre"><span>Les deux</span></label></div></fieldset>
+        <div class="champ"><label for="arrivee">Arrivée <small>facultatif</small></label><div class="recherche"><input id="arrivee" name="arrivee" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Vide : l’app choisit" role="combobox" aria-expanded="false" aria-controls="suggestions-arrivee" aria-autocomplete="list"><button type="button" class="rond" id="arrivee-carte" aria-label="Choisir l’arrivée sur la carte"></button><ul id="suggestions-arrivee" class="suggestions" role="listbox" aria-label="Arrivées proposées" hidden></ul></div><input type="hidden" name="pointArrivee"></div>
+        <fieldset class="champ traverse"><legend>Où sera ta voiture ?</legend><div class="segments"><label><input type="radio" name="voiture" value="arrivee"><span>À l’arrivée</span></label><label><input type="radio" name="voiture" value="depart"><span>Au départ</span></label><label><input type="radio" name="voiture" value="sans"><span>Sans voiture</span></label></div></fieldset>
       </div></details>
       <details class="option" data-groupe="passages"><summary><span><strong>Passages difficiles</strong><small></small></span></summary><div class="contenu">
         <label>Difficulté maximale<select name="sac"><option value="1">Facile (T1) : chemins larges</option><option value="2">Montagne (T2) : parfois raide</option><option value="3">Exigeant (T3) : passages à pic</option><option value="4">Alpin (T4) : avec les mains</option><option value="5">Alpin difficile (T5) : escalade</option></select></label>
@@ -110,10 +109,9 @@
         <label>Tu viens d’où ?<input name="depart" autocomplete="off" placeholder="Ta ville, pour estimer la route"></label>
         <label>Rayon de recherche en km<input name="rayonKm" type="number" inputmode="numeric" min="5" max="35" placeholder="Auto"></label>
       </div></details>
-      </div>
-      <div class="raccourcis bas"><button type="button" id="ouvrir-univers"><span id="nom-univers">Univers</span></button><button type="button" id="mettre-accueil" hidden>Écran d’accueil</button><button type="button" class="vider" id="vider"><span>Tout remettre à zéro</span></button></div>
-      </div>
-      <div class="action"><button type="submit" class="principal" id="chercher">Trouver mes itinéraires</button></div>
+      </section>
+      <div class="raccourcis bas"><button type="button" id="ouvrir-univers"><span id="nom-univers">Univers</span></button><button type="button" id="mettre-accueil" hidden>Écran d’accueil</button></div>
+      <div class="action"><button type="button" class="vider" id="vider">Réinitialiser</button><button type="submit" class="principal" id="chercher">Trouver mes itinéraires</button></div>
     </form>
     <div id="chat" class="carton" hidden>
       <h2>Ou décris ton projet</h2>
@@ -134,7 +132,7 @@
       </div>
       <fieldset class="champ"><legend>Ton niveau</legend><div class="niveaux" id="niveaux-surprise"></div></fieldset>
       <fieldset class="champ"><legend>Où veux-tu dormir ?</legend><div class="segments"><label><input type="radio" name="mode" value="refuge" checked><span>Refuge</span></label><label id="tente-surprise"><input type="radio" name="mode" value="tente"><span>Camping</span></label><label><input type="radio" name="mode" value="mixte"><span>Les deux</span></label></div></fieldset>
-      <div class="action"><button type="submit" class="principal" id="surprendre">Trouve-moi le séjour</button></div>
+      <div class="action"><button type="button" class="vider" id="vider-surprise">Réinitialiser</button><button type="submit" class="principal" id="surprendre">Trouve-moi le séjour</button></div>
     </form>
   </section>
   <section id="vue-attente" class="vue" hidden>
