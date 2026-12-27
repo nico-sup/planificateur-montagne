@@ -33,6 +33,8 @@ export const LIEUX = { elements: [lieu(P.D, 'Le Hameau', { amenity: 'parking' })
   ...['C1', 'C2', 'C3'].map((k, i) => lieu(P[k], ['Col des Marmottes', 'Col du Vent', 'Col Perdu'][i], { natural: 'saddle' })),
   lieu([3, .7], 'Lac Bleu', { natural: 'water' }), lieu([5.4, 9.8], 'Cascade <b>Blanche</b>', { waterway: 'waterfall' }), lieu([-3, 7.6], 'Le Belvédère', { tourism: 'viewpoint' }), lieu([4, .5], 'Fontaine', { amenity: 'drinking_water' }), lieu([2, 5], 'Appartamento Rosa', { tourism: 'guest_house' }),
   { type: 'way', id: cable.id, geometry: cable.geometry, tags: cable.tags }] };
+// En option : une seconde route au Col du Vent, pour les essais de traversée.
+export function secondeRoute() { LIEUX.elements.push(lieu(P.C2, 'Parking du Vent', { amenity: 'parking' })); }
 export const SENTIERS = { elements: ways };
 // Dix ans de météo inventée : sec en septembre, pluvieux en juillet.
 export function archive() { const d = { time: [], precipitation_sum: [], snowfall_sum: [], temperature_2m_min: [], temperature_2m_max: [], wind_gusts_10m_max: [] }; for (let t = Date.UTC(2016, 0, 1), i = 0; t < Date.UTC(2026, 0, 1); t += 864e5, i++) { const j = new Date(t), m = j.getUTCMonth() + 1; d.time.push(j.toISOString().slice(0, 10)); d.precipitation_sum.push(i % 10 < (m === 9 ? 1 : m === 7 ? 6 : 4) ? 8 : 0); d.snowfall_sum.push(m < 5 || m > 10 ? 3 : 0); d.temperature_2m_min.push(m > 5 && m < 10 ? 4 : -9); d.temperature_2m_max.push(m > 5 && m < 10 ? 14 : -1); d.wind_gusts_10m_max.push(i % 10 === 9 ? 80 : 30); } return { daily: d }; }
@@ -41,6 +43,13 @@ export function archive() { const d = { time: [], precipitation_sum: [], snowfal
 export function previsions(q) {
   const debut = new Date(new Date().toISOString().slice(0, 10)), jours = Array.from({ length: 7 }, (_, i) => new Date(+debut + i * 864e5).toISOString().slice(0, 10)), h = jours.flatMap((d, j) => Array.from({ length: 24 }, (_, x) => ({ d, j, x }))), l = f => h.map(f), cape = ({ j, x }) => (j === 6 ? null : j === 1 && x >= 14 && x < 19 ? 1500 : j === 4 && x > 3 && x < 23 ? 1200 : 20), un = z => ({ utc_offset_seconds: 0, elevation: z, daily: { time: jours, sunrise: jours.map(d => `${d}T06:00`), sunset: jours.map(d => `${d}T21:00`) }, hourly: { time: l(({ d, x }) => `${d}T${String(x).padStart(2, '0')}:00`), weather_code: l(({ j, x }) => (j === 1 && x >= 15 && x < 18 ? 95 : j === 2 ? 61 : 1)), temperature_2m: l(({ x }) => 6 + 6 * Math.sin((x - 8) / 24 * 6.28)), precipitation: l(({ j }) => (j === 2 ? 3 : 0)), precipitation_probability: l(o => (o.j === 6 ? null : cape(o) > 500 ? 70 : o.j === 2 ? 95 : 5)), cape: l(cape), wind_gusts_10m: l(({ j }) => (j === 2 ? 90 : 20)), freezing_level_height: l(() => 4000), snowfall: l(() => 0), visibility: l(() => 30000) } });
   const zs = q.get('elevation').split(',').map(Number); return zs.length > 1 ? zs.map(un) : un(zs[0]);
+}
+// Un car régional relie les deux bouts, une navette de village et un car scolaire doivent être ignorés.
+const large = { minlon: 5.5, minlat: 45.2, maxlon: 6.4, maxlat: 45.9 }, car = (id, tags, bounds = large) => ({ type: 'relation', id, bounds, tags: { route: 'bus', ...tags } });
+export const BUS = { elements: [{ type: 'count' }, car(1, { ref: '55', network: 'Cars Région', from: 'Aval', to: 'Ville', website: 'https://cars.example.org' }), car(2, { ref: 'M', name: 'Navette', from: 'Bas', to: 'Haut' }, { minlon: 5.9, minlat: 45.6, maxlon: 5.91, maxlat: 45.61 }), car(3, { ref: 'S26', from: 'Collège', to: 'Aval' }), { type: 'count' }, car(4, { ref: '55', network: 'Cars Région', from: 'Ville', to: 'Aval' }), car(5, { ref: 'T76', network: 'Cars Région', from: 'Hameau', to: 'Ville' }), { type: 'count' }, { type: 'node', id: 6, lat: 45.55, lon: 7.1, tags: { amenity: 'taxi', name: 'Taxi des Cimes', phone: '+33 4 76 00 00 00' } }, { type: 'node', id: 7, lat: 45.6, lon: 5.9, tags: { amenity: 'taxi' } }] };
+export function horairesFabriques(q) {
+  const t = Date.parse(q.get('time')), avant = q.get('arriveBy') === 'true', lieu = name => ({ name, tz: 'Europe/Paris' }), h = m => new Date(t + m * 6e4).toISOString().replace('.000', ''), un = (a, b) => ({ startTime: h(a), endTime: h(b), duration: (b - a) * 60, transfers: 0, legs: [{ mode: 'WALK', duration: 480, from: lieu('START'), to: lieu('Aval, mairie'), startTime: h(a), endTime: h(a + 8) }, { mode: 'BUS', displayName: '55', headsign: 'Ville', agencyName: 'Cars Région', agencyUrl: 'https://cars.example.org', from: lieu('Aval, mairie'), to: lieu('Le Hameau'), startTime: h(a + 8), endTime: h(b), duration: (b - a - 8) * 60 }] });
+  return { itineraries: avant ? [un(-150, -80), un(-90, -20), un(-60, 30)] : [un(20, 95), un(80, 155), { startTime: h(5), endTime: h(400), legs: [{ mode: 'WALK', duration: 23700, from: lieu('START'), to: lieu('END'), startTime: h(5), endTime: h(400) }] }] };
 }
 export function repondre(u, corps = '') {
   const m = u.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/); if (m) return { type: 'image/png', corps: tuileRelief(+m[1], +m[2], +m[3]) };
@@ -51,6 +60,8 @@ export function repondre(u, corps = '') {
   if (/navigation\/itineraire/.test(u)) return j({ distance: 337, duration: 263 });
   if (/geocodage\/search.*autocomplete=1/.test(u)) return j({ features: /perd/i.test(decodeURIComponent(u)) ? [{ geometry: { coordinates: geo(...P.C3) }, properties: { name: ['Col Perdu'], category: ['col', 'détail orographique'] } }] : [] });
   if (/geocodage\/search/.test(u)) return j({ features: [] });
+  if (/overpass/.test(u) && /share_taxi/.test(q)) return j(BUS);
+  if (/api\.transitous\.org/.test(u)) return j(horairesFabriques(new URL(u).searchParams));
   if (/overpass/.test(u)) return j(/piste:type/.test(q) ? SENTIERS : LIEUX);
   if (/nominatim.*Clermont/.test(u)) return j([{ display_name: 'Clermont-Ferrand, France', lon: '3.0870', lat: '45.7772', address: { country_code: 'fr' } }]);
   if (/nominatim/.test(u)) return j([{ name: 'Le Hameau', category: 'place', type: 'village', display_name: 'Le Hameau, Italie', lon: String(CENTRE[0]), lat: String(CENTRE[1]), address: { country_code: 'it' } }]);

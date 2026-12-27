@@ -10,6 +10,7 @@ export function el(nom, attrs = {}, ...enfants) {
 export const svg = (n, a = {}, ...x) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...x.filter(y => y != null)); return e; };
 // Pictogrammes au trait, dessinés sur une grille de 24.
 const TRAITS = {
+  car: 'M5 17V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10zM5 12h14M8 17v2M16 17v2M8 14.6h.01M16 14.6h.01',
   retour: 'M15 5l-7 7 7 7', fermer: 'M6 6l12 12M18 6L6 18', reglages: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', historique: 'M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4M12 8v4.4l3 1.8', carte: 'M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4zM9 4v13.5M15 6.5V20',
   soleil: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4', neige: 'M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2L3.8 16.8M9.5 4l2.5 2.5L14.5 4M9.5 20l2.5-2.5 2.5 2.5',
   pente: 'M3 19h18L14 5l-4 7-2.5-2L3 19z', fiable: 'M12 3l7.5 3v5.5c0 4.6-3.2 8-7.5 9.5-4.3-1.5-7.5-4.9-7.5-9.500V6L12 3zM8.7 11.900l2.4 2.4 4.3-4.6', raideur: 'M3 19L21 6v13H3zM9 14.700V19M15 10.300V19', spot: 'M12 3.500l2.6 5.4 5.9.8-4.3 4.1 1.1 5.900L12 16.800l-5.3 2.9 1.1-5.900L3.5 9.700l5.9-.8L12 3.500z', photo: 'M4 8h3.500L9 5.500h6L16.5 8H20v11H4V8zM12 10a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.600z',

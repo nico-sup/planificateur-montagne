@@ -322,6 +322,11 @@ export async function altitudesIGN(coords) {
   return z.length === coords.length ? coords.map((c, i) => [c[0], c[1], z[i]]) : null;
 }
 
+// Petite question à la carte, sans insister : une chance par serveur.
+export async function overpassLeger(requete) {
+  let erreur; for (const u of ordre) try { const r = await fetch(u, { method: 'POST', body: new URLSearchParams({ data: requete }), signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`erreur ${r.status}`); const j = await r.json(); if (/error|timed out|out of memory/i.test(j.remark || '')) throw new Error('calcul coupé'); return j; } catch (e) { erreur = e; }
+  throw erreur;
+}
 // Trajet en voiture entre deux points proches (navette), sur les routes d'OpenStreetMap.
 const trajetsVus = new Map();
 export async function routeVoiture(a, b) {

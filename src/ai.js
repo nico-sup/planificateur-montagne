@@ -33,7 +33,7 @@ const nul = type => ({ type: [type, 'null'] }), S = { type: 'string' }, N = { ty
 const format = schema => ({ effort: 'medium', format: { type: 'json_schema', schema } });
 
 // Des paires clé et valeur plutôt qu'un objet plein de champs facultatifs : l'API refuse les schémas qui en ont trop.
-const CLES = ['zone', 'arrivee', 'jours', 'personnes', 'mode', 'saison', 'forme', 'budget', 'date', 'depart', 'kmMin', 'kmMax', 'denivele', 'dplusMin', 'dplusMax', 'rythme', 'sac', 'eviterCables', 'eviterFerrata', 'eviterGlacier', 'rayonKm', 'notes'];
+const CLES = ['zone', 'arrivee', 'jours', 'personnes', 'mode', 'saison', 'forme', 'voiture', 'budget', 'date', 'depart', 'kmMin', 'kmMax', 'denivele', 'dplusMin', 'dplusMax', 'rythme', 'sac', 'eviterCables', 'eviterFerrata', 'eviterGlacier', 'rayonKm', 'notes'];
 const SCHEMA_CHAT = obj({ message: S, complet: B, criteres: L(obj({ cle: { type: 'string', enum: CLES }, valeur: S })) });
 const SYS_CHAT = `Tu aides une personne à préparer un séjour de marche en montagne. Tu parles français, tu tutoies, tu écris court, sans tiret cadratin ni emoji.
 Tu remplis des critères en posant une seule question à la fois, sur ce qui manque le plus. Indispensables : zone, jours, budget par personne, refuge ou tente, boucle ou traversée. Utiles : niveau et refus (passages câblés, via ferrata, glacier), nombre de personnes, fourchette de km par jour et montée, date, ville de départ, lieu d'arrivée.

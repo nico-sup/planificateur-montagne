@@ -9,7 +9,7 @@ import { departager, poidsHauts, SANS_TRACE_MAX } from './ligne.js';
 import { ecrireNuits, lireNuits, reserveSur, situerNuits } from './nuits.js';
 import { autresLignes, differe, distinguer, nomsSur } from './variantes.js';
 
-export const DEFAUT = { zone: '', arrivee: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', budget: 400, date: '', depart: '', kmMin: 10, kmMax: 21, denivele: false, dplusMin: 300, dplusMax: 1300, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, eviterGlacier: true, rayonKm: '', notes: '', saison: 'ete', point: '', pointArrivee: '', activite: '', passages: '', nuits: '' };
+export const DEFAUT = { zone: '', arrivee: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', voiture: 'arrivee', budget: 400, date: '', depart: '', kmMin: 10, kmMax: 21, denivele: false, dplusMin: 300, dplusMax: 1300, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, eviterGlacier: true, rayonKm: '', notes: '', saison: 'ete', point: '', pointArrivee: '', activite: '', passages: '', nuits: '' };
 const BORNES = { jours: [1, 21], personnes: [1, 20], budget: [0, 10000], kmMin: [0, 97], kmMax: [3, 100], dplusMin: [0, 2800], dplusMax: [200, 3500], rythme: [2.5, 10], sac: [1, 5], rayonKm: [5, 35] };
 export const ECART_DPLUS = 200, ECART_KM = 3; // écart minimum entre les deux bouts de la fourchette
 // Ce que la fourchette de distance veut dire pour le calcul. Dedans, une étape courte et une longue se valent presque : les jours peuvent varier.
@@ -40,7 +40,7 @@ export function nettoyer(c) {
   if (!['refuge', 'tente', 'mixte'].includes(o.mode)) o.mode = 'refuge';
   if (!['ete', 'hiver'].includes(o.saison)) o.saison = 'ete';
   if (o.saison === 'hiver') { if (o.mode === 'tente') o.mode = 'refuge'; o.eviterCables = o.eviterFerrata = o.eviterGlacier = true; }
-  if (!['boucle', 'traversee', 'libre'].includes(o.forme)) o.forme = 'boucle';
+  if (!['boucle', 'traversee', 'libre'].includes(o.forme)) o.forme = 'boucle'; if (!['arrivee', 'depart', 'sans'].includes(o.voiture)) o.voiture = 'arrivee';
   // Une arrivée différente du départ, c'est une traversée. La même, c'est une boucle.
   if (o.arrivee && o.arrivee.trim().toLowerCase() === o.zone.trim().toLowerCase()) { o.arrivee = o.pointArrivee = ''; o.forme = 'boucle'; } else if (o.arrivee) o.forme = 'traversee'; else o.pointArrivee = '';
   // Montée maximale d'une étape. Option éteinte : seule compte la journée de marche raisonnable.

@@ -30,6 +30,9 @@ test('aucun chemin plus sûr : c’est dit, jamais inventé', async () => {
   assert.equal((await aller({ sentier: null })).e.doutes[0].detour, null); assert.equal((await aller({ sentier: { trail_visibility: 'no' } })).e.doutes[0].detour, null);
   assert.equal((await aller({ sentier: { sac_scale: 'difficult_alpine_hiking' } })).e.doutes[0].detour, null);
 });
+test('jamais présenté comme une solution : un détour plus difficile que la portion évitée', async () => {
+  const { e } = await aller({ sentier: { sac_scale: 'demanding_mountain_hiking' } }, { sac: 4 }), d = e.doutes.find(x => x.flou > 1900).detour; assert.ok(d.plusDur); assert.equal(d.n, 2);
+});
 test('chemin bien décrit partout : aucune portion', async () => { const { e } = await aller({ vire: { sac_scale: 'mountain_hiking', trail_visibility: 'good' } }); assert.deepEqual(e.doutes, []); });
 test('découpage : trous comblés, coupé au col', () => {
   const b = v => ({ q: { fiable: v ? 0 : 2 }, j: { n: 1 } }), m = [0, 500, 600, 1100, 1600, 2600]; assert.deepEqual(portions([1, 0, 1, 1, 0].map(b), m), [{ i0: 0, i1: 3 }]); assert.deepEqual(portions([1, 0, 1, 1, 0].map(b), m, [1100]), [{ i0: 0, i1: 2 }, { i0: 3, i1: 3 }]);
