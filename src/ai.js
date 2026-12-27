@@ -1,14 +1,19 @@
 import { urgences } from './pays.js';
-import Anthropic from '@anthropic-ai/sdk';
 import { allure, arriveesPossibles, bilan, cadre, departsPossibles, hauteur, nettoyer, nuitsPossibles, seuilVallee, tracerEtape } from './planner.js';
 import { distance, heures } from './geo.js';
 
 export const MODELES = { 'claude-opus-5-6': { nom: 'Opus 5.6, le plus fiable', e: 4, s: 20, c: .2 }, 'claude-sonnet-5-6': { nom: 'Sonnet 5.6, deux fois moins cher', e: 2, s: 10, c: .1 } };
 export const conso = { dollars: 0, recherches: 0 };
-let client = null, modele = 'claude-opus-5-6';
-export function configurer(cle, m) { modele = MODELES[m] ? m : 'claude-opus-5-6'; client = cle ? new Anthropic({ apiKey: cle, dangerouslyAllowBrowser: true }) : null; }
-export const pret = () => !!client;
+// Le module de l'IA pèse les deux tiers du code de démarrage : il n'est chargé que pour une demande à l'IA, donc jamais sans clé.
+let cleIa = null, client = null, Anthropic = null, modele = 'claude-opus-5-6';
+async function ouvrirIa() {
+  try { Anthropic ??= (await import('@anthropic-ai/sdk')).default; } catch { throw new Error('Le module de l’IA ne s’est pas chargé. Vérifie ta connexion et réessaie.'); }
+  return client ??= new Anthropic({ apiKey: cleIa, dangerouslyAllowBrowser: true });
+}
+export function configurer(cle, m) { modele = MODELES[m] ? m : 'claude-opus-5-6'; cleIa = cle || null; client = null; }
+export const pret = () => !!cleIa;
 export function expliquer(e) {
+  if (!Anthropic) return e.message || String(e);
   if (e instanceof Anthropic.AuthenticationError) return 'Clé refusée par Anthropic. Vérifie-la dans les réglages.';
   if (e instanceof Anthropic.PermissionDeniedError) return "Cette clé n'a pas accès à ce modèle.";
   if (e instanceof Anthropic.RateLimitError) return 'Trop de demandes à la fois. Réessaie dans une minute.';
@@ -18,7 +23,7 @@ export function expliquer(e) {
   return e.message || String(e);
 }
 async function demander(params) {
-  const flux = client.beta.messages.stream({ model: modele, max_tokens: 32000, thinking: { type: 'adaptive' }, cache_control: { type: 'ephemeral' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', ...params });
+  const flux = (await ouvrirIa()).beta.messages.stream({ model: modele, max_tokens: 32000, thinking: { type: 'adaptive' }, cache_control: { type: 'ephemeral' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', ...params });
   const r = await flux.finalMessage(), p = MODELES[modele], u = r.usage;
   conso.dollars += ((u.input_tokens || 0) * p.e + (u.cache_creation_input_tokens || 0) * p.e * 1.25 + (u.cache_read_input_tokens || 0) * p.c + (u.output_tokens || 0) * p.s) / 1e6;
   conso.recherches += u.server_tool_use?.web_search_requests || 0;

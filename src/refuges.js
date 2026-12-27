@@ -45,8 +45,9 @@ export function noterCalme(l, zone, heures) {
   if (l.confort?.connu) p += .6; if (lac && heures < 2.5) { p += 1; r.push('lac facile d’accès'); }
   const risque = sur10(p); return { n: sur10(10 - risque), risque: risque >= 5.5 ? 'fort' : risque >= 3 ? 'moyen' : 'faible', pourquoi: r };
 }
+// Un beau coin tranquille ne rattrape pas un abri où l'on dort mal : la note d'ensemble ne dépasse jamais la qualité de plus de 3,5.
 // Sans savoir si on y dort bien, ni même si on y dort, pas de note d'ensemble : ce refuge passe après les autres.
-export const noteRefuge = n => (n.qualite.n == null ? null : sur10(.35 * n.qualite.n + .35 * n.cadre.n + .3 * n.calme.n));
+export const noteRefuge = n => (n.qualite.n == null ? null : sur10(Math.min(n.qualite.n + 3.5, .35 * n.qualite.n + .35 * n.cadre.n + .3 * n.calme.n)));
 // Tous les refuges utilisables du secteur, notés. `atteignable` suit tes critères : sans câble, sans glacier, dans ton niveau.
 export function noterSecteur(zone, c) {
   const r = zone.reseau; if (!r) return []; const seuil = seuilVallee(zone), w = zone.poids?.c === c ? zone.poids.w : r.poids(c, seuil), libre = { dir: Float64Array.from(r.aretes, a => a.m / 1000 + a.haut / 100), inv: Float64Array.from(r.aretes, a => a.m / 1000 + a.bas / 100) }, brut = { dir: Float64Array.from(r.aretes, (a, i) => (w.dir[i] < Infinity ? a.m / 1000 + a.haut / 100 : Infinity)), inv: Float64Array.from(r.aretes, (a, i) => (w.inv[i] < Infinity ? a.m / 1000 + a.bas / 100 : Infinity)) };

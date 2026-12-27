@@ -4,7 +4,7 @@ import { NOM } from './src/nom.js'; import { CONFIG } from './src/serveur-config
 const { ESSAI = '', SORTIE = 'docs' } = process.env, serveur = !!(CONFIG || ESSAI); if (ESSAI && SORTIE === 'docs') throw new Error('Une version de test ne va pas dans docs');
 rmSync(SORTIE, { recursive: true, force: true }); mkdirSync(SORTIE, { recursive: true });
 // La carte 3D et le PDF sont des morceaux à part, chargés à la demande : l'app s'ouvre aussi vite qu'avant.
-await build({ entryPoints: { app: 'src/main.js' }, bundle: true, splitting: true, chunkNames: '[name]-[hash]', minify: true, format: 'esm', target: 'safari16', outdir: SORTIE, legalComments: 'linked', external: ['html2canvas', 'dompurify', 'canvg'], define: { __ESSAI__: JSON.stringify(ESSAI), __SERVEUR__: String(serveur) } });
+const { metafile } = await build({ entryPoints: { app: 'src/main.js' }, metafile: true, bundle: true, splitting: true, chunkNames: '[name]-[hash]', minify: true, format: 'esm', target: 'safari16', outdir: SORTIE, legalComments: 'linked', external: ['html2canvas', 'dompurify', 'canvg'], define: { __ESSAI__: JSON.stringify(ESSAI), __SERVEUR__: String(serveur) } });
 // Petit script lu avant la page : l'univers choisi est là dès le premier affichage.
 await build({ entryPoints: { avant: 'src/avant.js' }, bundle: true, minify: true, format: 'iife', target: 'safari16', outdir: SORTIE });
 await build({ entryPoints: { '3d': 'src/carte3d.css' }, bundle: true, minify: true, outdir: SORTIE });
@@ -20,7 +20,10 @@ writeFileSync(`${SORTIE}/.nojekyll`, '');
 writeFileSync(`${SORTIE}/polices-licences.txt`, ['almendra', 'fondamento', 'chakra-petch'].map(f => `${f}\n\n${readFileSync(`node_modules/@fontsource/${f}/LICENSE`, 'utf8')}`).join('\n\n----\n\n'));
 // Tout ce qu'il faut pour marcher sans réseau, morceaux à la demande compris.
 const hors = readdirSync(SORTIE).filter(f => /\.(js|css|ttf|woff2)$/.test(f) && f !== 'app.js' && f !== 'app.css');
+// Les morceaux dont l'app a besoin tout de suite sont demandés avec la page, pas l'un après l'autre.
+const besoin = new Set(), suivre = o => { for (const i of metafile.outputs[o]?.imports || []) if (i.kind === 'import-statement' && !i.external && !besoin.has(i.path)) { besoin.add(i.path); suivre(i.path); } }; suivre(Object.keys(metafile.outputs).find(o => o.endsWith('/app.js')));
+const avance = [...besoin].map(o => `<link rel="modulepreload" href="${o.split('/').pop()}">`).join('');
 // Une marque par version, portée par la page et ses fichiers : jamais l'ancienne page avec le nouveau code.
-const page = readFileSync('src/index.html', 'utf8').replaceAll('__NOM__', NOM).replace('__CRETES__', cretes).replace('https://upload.wikimedia.org; connect-src', `https://upload.wikimedia.org${serveur ? ' https://www.google.com/images/cleardot.gif' : ''}; connect-src`).replace('__SERVEUR_CSP__', serveur ? ' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com' + (ESSAI ? ` http://${ESSAI}:9099 http://${ESSAI}:8085` : '') : ''), marque = createHash('sha1').update([...hors, page, ...['app.js', 'app.css', 'avant.js'].map(f => readFileSync(`${SORTIE}/${f}`, 'utf8'))].join()).digest('hex').slice(0, 10);
+const page = readFileSync('src/index.html', 'utf8').replace('<link rel="stylesheet"', `${avance}<link rel="stylesheet"`).replaceAll('__NOM__', NOM).replace('__CRETES__', cretes).replace('https://upload.wikimedia.org; connect-src', `https://upload.wikimedia.org${serveur ? ' https://www.google.com/images/cleardot.gif' : ''}; connect-src`).replace('__SERVEUR_CSP__', serveur ? ' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com' + (ESSAI ? ` http://${ESSAI}:9099 http://${ESSAI}:8085` : '') : ''), marque = createHash('sha1').update([...hors, page, ...['app.js', 'app.css', 'avant.js'].map(f => readFileSync(`${SORTIE}/${f}`, 'utf8'))].join()).digest('hex').slice(0, 10);
 writeFileSync(`${SORTIE}/index.html`, page.replaceAll('__MARQUE__', marque));
 writeFileSync(`${SORTIE}/sw.js`, readFileSync('src/sw.js', 'utf8').replace("'__FICHIERS__'", JSON.stringify(hors).slice(1, -1)).replace('__MARQUE__', marque));

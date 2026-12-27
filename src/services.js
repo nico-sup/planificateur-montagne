@@ -143,11 +143,13 @@ export function lireRefugesInfo(json) {
 export const lirePassages = json => (json.features || []).filter(f => f.properties?.type?.id === 3).map(f => ({ nom: f.properties.nom, type: 'passage délicat', source: lien(f.properties.lien), ligne: [f.geometry.coordinates.slice(0, 2).map(Number)] }));
 const PREFIXE = { refuge: 'R', cabane: 'K', camping: 'T', gite: 'G', col: 'C', gare: 'A', 'aéroport': 'A', parking: 'A', village: 'A' };
 const PLAFOND = { R: 70, K: 40, T: 30, G: 50, C: 130, A: 120 };
+// Le local d'hiver est souvent à côté du refuge gardé, avec presque le même nom : chacun garde sa propre fiche.
+const LOCAL = /hiver|hivernal|hors[- ]gardiennage|non[- ]gard|winterraum|invernale/i;
 export function fusionner(osm, ri, centre, large = 1) {
   const lieux = osm.map(l => ({ ...l }));
   // Chaque fiche va à son vrai jumeau, une seule fois : même nom d'abord, puis le plus proche. Une casemate voisine ne prend pas la place du bivouac.
   const mots = x => new Set(String(x).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/bivacco/g, 'bivouac').replace(/rifugio/g, 'refuge').split(/[^\p{L}\d]+/u).filter(w => w.length > 2)), paires = [], pris = new Set(), lies = new Set(), osmToits = lieux.filter(l => l.type === 'refuge' || l.type === 'cabane');
-  for (const r of ri) for (const m of osmToits) { const d = distance(m.coord, r.coord); if (d < 200) { const a = mots(r.nom), b = mots(m.nom), n = [...a].filter(w => b.has(w)).length; paires.push([d - 200 * n / Math.max(1, Math.min(a.size, b.size)), r, m]); } }
+  for (const r of ri) for (const m of osmToits) { const d = distance(m.coord, r.coord); if (d < 200) { const a = mots(r.nom), b = mots(m.nom), n = [...a].filter(w => b.has(w)).length; paires.push([d - 200 * n / Math.max(1, Math.min(a.size, b.size)) - 60 * n / Math.max(1, a.size, b.size) + (LOCAL.test(r.nom) === LOCAL.test(m.nom) ? 0 : 250), r, m]); } }
   for (const [, r, m] of paires.sort((x, y) => x[0] - y[0])) {
     if (pris.has(m) || lies.has(r)) continue; pris.add(m); lies.add(r);
     fusionToit(m, r); m.alt ??= r.alt; m.fiche = r.source; m.recoupe = true; m.tel ??= r.tel; m.site ??= r.site; if (r.hiver) m.hiver = true; m.confort = { ...r.confort, ...m.confort, ...(r.confort?.garde != null ? { garde: r.confort.garde } : {}) }; if (r.confort?.garde === false) delete m.confort.tenu;

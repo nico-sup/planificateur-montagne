@@ -2,6 +2,8 @@
 
 Site statique qui prépare un séjour de marche en montagne, l'été à pied ou l'hiver en raquettes : itinéraires calculés sur les vrais sentiers, fiche technique, meilleures dates, trajets, budget, matériel par activité, plans B, carte en relief, export GPX, KML (Google Earth) et dossier PDF.
 
+L'accueil demande l'essentiel : où, combien de jours, combien de personnes, quel niveau. Tout le reste est dans « Envie de préciser ? », replié, avec un résumé de ce qui est choisi. « Comment ça marche » explique les couleurs, les boutons de la carte et les mots de la montagne.
+
 ## Principe
 L'app charge une fois tous les sentiers et le relief du secteur, puis compare des milliers d'étapes sur l'appareil. Elle classe les itinéraires selon la part en altitude, le nombre de redescentes en vallée, la part sur de grands itinéraires balisés (GR, Alta Via) et les kilomètres parcourus deux fois.
 Les exclusions (câbles, via ferrata, glacier, cotation trop haute, accès privé, pentes d'avalanche en hiver) sont strictes : le tronçon est retiré du calcul, puis la trace est contrôlée une seconde fois par la géométrie.
@@ -22,16 +24,19 @@ Choisis le départ, l'arrivée et le refuge de chaque nuit (liste, carte ou desc
 
 ## Refuges notés
 L'onglet « Refuges notés » classe les refuges du secteur. Trois notes sur 10, avec leurs raisons :
-- **Qualité** : équipements connus dans OpenStreetMap et refuges.info (gardien, eau, toilettes, douche, repas, taille). Pas assez d'informations : « non noté ».
+- **Qualité** : le confort, d'après OpenStreetMap et refuges.info, cases cochées et texte des fiches (gardien, repas, eau, toilettes, douche, chambres, taille, état du bâtiment). « Pas de douche » compte comme une absence, et ce qui concerne le local d'hiver est ignoré. Une cabane suit un barème plus bas qu'un refuge tenu.
+  - Fiche pauvre : la note est marquée « estimée » ou « en partie estimée », avec ce qui est probable et ce qu'il faut demander.
+  - Rien ne dit que le lieu reçoit du monde (ni gardien, ni téléphone, ni site) : « inconnue », et il passe en dernier.
 - **Beauté du lieu** : altitude, lacs, glaciers, parois, vue dégagée d'après le relief, route proche.
 - **Tranquillité** : temps de marche depuis la route, grands itinéraires, nombre de places. C'est une déduction, pas un comptage.
+La note d'ensemble ne dépasse jamais la qualité de plus de 3,5 points : un abri sommaire dans un beau coin ne passe pas devant un bon refuge.
 « Dormir ici » ajoute le refuge à la description et relance la recherche. Quand il y a moins de 5 séjours, le secteur s'élargit seul à 20 km.
 
 ## Où l'app accepte de dormir
 Règle unique dans `src/toit.js`, pour les nuits, les plans B et les abris proches.
 - Écartés : ruine, bâtiment fermé, détruit, privé ou sans mur, abri plus petit que le groupe, refuge fermé aux dates du séjour quand OpenStreetMap les donne.
 - Une cabane signalée fermée ou réservée au berger n'est jamais choisie pour dormir. Elle reste un repli, avec la mention « peut être fermé ».
-- Les fermetures écrites sur refuges.info sont citées telles quelles, avec l'année de la fiche.
+- Les fermetures écrites sur refuges.info sont citées telles quelles, avec l'année de la fiche. « Aucun accueil », « plus gardé jusqu'à nouvel ordre » ou « n'existe plus » : le refuge n'est plus proposé.
 - Un plan B ou une solution d'orage n'envoie jamais vers un refuge fermé ce jour-là. Un parking ou une gare n'est jamais annoncé comme un abri : c'est la « route la plus proche ».
 - La plupart des refuges ne publient pas leurs dates dans ces bases : il faut les appeler.
 
@@ -45,6 +50,15 @@ Une recherche sur la carte, ou un appui sur un spot, ajoute un point de passage.
 ## Passages, difficulté et chemins bis
 Chaque journée est découpée en montées, descentes et traversées, avec une couleur et un symbole : facile, moyen, difficile, très difficile. La cotation vient d'OpenStreetMap ; sans cotation, elle est estimée d'après la pente et marquée comme telle.
 Pour chaque passage, l'app cherche un autre chemin au cas où il serait fermé : soit connu avant de partir, soit découvert devant la barrière, demi-tour compris. Elle ne sait pas si un sentier vient de fermer : il faut appeler le refuge.
+
+Une portion rouge ou incertaine se touche sur la carte : l'app propose un contournement local, avec l'endroit où faire demi-tour, le refuge ou le sentier par lequel repasser, et ce que ça coûte en kilomètres, en montée et en temps.
+
+## Carte
+« Trace » masque le parcours pour lire le vrai sentier sur la topo. Les boutons J1, J2, J3 isolent une journée, à plat comme en relief.
+
+## Voiture et transports
+Pour une traversée, on choisit : voiture au départ, voiture à l'arrivée, deux voitures ou sans voiture. L'app cherche alors le trajet à faire en bus, train, navette ou taxi, dans le bon sens et au bon moment.
+Les horaires viennent de [Transitous](https://transitous.org/sources/), service associatif : usage non commercial, projet au code ouvert, peu de requêtes. Les lignes proches viennent d'OpenStreetMap. Sans horaire connu, l'app le dit et donne un lien : elle n'invente pas de bus.
 
 ## Météo des 7 jours
 Prévision heure par heure au point haut de chaque étape (Open-Meteo), croisée avec l'horaire de marche.
@@ -72,6 +86,8 @@ Facultatif : sans réglage, l'app marche comme avant et n'affiche rien de cette 
 - **Compte** (e-mail et mot de passe) : prénom, taille, sexe, fréquence de sport. Seul le propriétaire lit son profil ; il règle l'allure de départ, les bâtons et le sac. Le groupe ne voit que le prénom et l'allure.
 - **Groupe** : un lien d'invitation donne le séjour complet et montre chacun sur la carte.
 - **Proches** : un second lien, sans compte, en lecture seule. Il est fermé au départ, se coupe à tout moment et s'éteint le lendemain du retour. On n'y voit que ceux qui l'ont accepté.
+- **Chiffrement** : séjour, prénoms et positions sont chiffrés sur le téléphone (AES-GCM). La clé voyage dans le lien, après le `#`, et n'arrive jamais au serveur. Qui a le lien peut lire : on ne l'envoie qu'aux bonnes personnes.
+- **Mot de passe** : 10 caractères au moins, ni courant, ni tiré du prénom ou de l'adresse.
 - **Position** : envoyée seulement pendant le suivi, si la personne l'a partagée. Tous les 150 m, au plus une fois par minute. L'heure est toujours affichée : sans réseau, c'est la dernière position connue, jamais un direct.
 
 ### Brancher le serveur
@@ -112,6 +128,7 @@ La clé IGN ne sert qu'à la carte SCAN 25. Le Plan IGN est libre.
 | Relief et pentes | Terrain Tiles (AWS Open Data) | voir le service |
 | Altitudes en France | IGN RGE ALTI | Licence ouverte |
 | Météo passée et prévision | Open-Meteo | CC BY 4.0, usage non commercial |
+| Horaires de bus et de train | Transitous (données publiques et OpenStreetMap) | voir ses sources |
 | Photos | Wikimedia Commons | affichée sur chaque photo |
 | Cartes | IGN Géoplateforme, OpenTopoMap, swisstopo | voir chaque service |
 | Secours si le réseau de sentiers ne se charge pas | BRouter | MIT |
@@ -123,6 +140,7 @@ Ce sont des serveurs publics partagés : usage personnel et modéré.
 
 ## Ce que l'app garde
 Les 40 dernières recherches, les favoris et les activités importées restent dans le navigateur (IndexedDB). Rien n'est envoyé. Safari peut effacer ces données après 7 jours sans visite, sauf si l'app est ajoutée à l'écran d'accueil.
+Dans **Réglages > Mes données** : « Exporter » donne un fichier lisible, sans aucune clé, et « Tout effacer » vide l'appareil.
 
 ## Ce que les mesures veulent dire
 - **Fiabilité du chemin** : qualité de la description dans OpenStreetMap (cotation, visibilité, revêtement), pas l'état du sentier.

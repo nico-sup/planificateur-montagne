@@ -29,7 +29,7 @@ export function sentierDuBas() { const [a, b] = [P.C1, P.R2], dx = b[0] - a[0], 
 const lieu = (c, name, tags) => { const [lon, lat] = geo(...c); return { type: 'node', id: ++id, lon, lat, tags: { name, ...tags } }; };
 const cable = ways.at(-1);
 export const LIEUX = { elements: [lieu(P.D, 'Le Hameau', { amenity: 'parking' }), lieu([.12, .02], 'Les Granges', { place: 'hamlet' }), lieu([8.4, 4.05], 'Glacier Express', { railway: 'station', station: 'funicular' }), lieu([5.6, 9.9], 'Gare du Sommet', { railway: 'station' }),
-  ...Object.entries(NOMS).map(([k, n]) => lieu(P[k], n, { tourism: 'alpine_hut', capacity: '40', ...(k === 'R1' ? { website: 'https://exemple.fr/lacs', phone: '+33 4 00 00 00 01', email: 'lacs@exemple.fr' } : k === 'R2' ? { 'website:booking': 'https://exemple.fr/reserver', winter_room: 'yes' } : {}) })),
+  ...Object.entries(NOMS).map(([k, n]) => lieu(P[k], n, { tourism: 'alpine_hut', capacity: '40', ...(k === 'R1' ? { website: 'https://exemple.fr/lacs', phone: '+33 4 00 00 00 01', email: 'lacs@exemple.fr', shower: 'yes', food: 'yes', drinking_water: 'yes', toilets: 'yes' } : k === 'R2' ? { 'website:booking': 'https://exemple.fr/reserver', winter_room: 'yes' } : {}) })),
   ...['C1', 'C2', 'C3'].map((k, i) => lieu(P[k], ['Col des Marmottes', 'Col du Vent', 'Col Perdu'][i], { natural: 'saddle' })),
   lieu([3, .7], 'Lac Bleu', { natural: 'water' }), lieu([5.4, 9.8], 'Cascade <b>Blanche</b>', { waterway: 'waterfall' }), lieu([-3, 7.6], 'Le Belvédère', { tourism: 'viewpoint' }), lieu([4, .5], 'Fontaine', { amenity: 'drinking_water' }), lieu([2, 5], 'Appartamento Rosa', { tourism: 'guest_house' }),
   { type: 'way', id: cable.id, geometry: cable.geometry, tags: cable.tags }] };

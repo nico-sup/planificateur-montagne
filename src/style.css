@@ -208,7 +208,7 @@ dialog{border:0;border-radius:var(--rc);background:var(--papier);color:inherit;w
 @media(max-width:959px){.leaflet-container .leaflet-control-attribution{max-width:calc(100vw - 4.6rem);margin-right:4.6rem!important;float:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.leaflet-container .leaflet-control-attribution.ouverte{white-space:normal}
 body:not(.carte-pleine):not(.sur-terrain) .calques{right:4rem;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 1.6rem),#0000);mask-image:linear-gradient(90deg,#000 calc(100% - 1.6rem),#0000);padding-right:1.6rem}}
 #zone-manque{margin:0;padding:.7rem .9rem;border-radius:var(--r);font-weight:600}
-@media(max-width:959px){.leaflet-bottom.leaflet-left{bottom:1.35rem}}
+@media(max-width:959px){body .leaflet-bottom.leaflet-left{bottom:1.35rem}body:not(.carte-pleine) .leaflet-bottom.leaflet-left{bottom:calc(1.35rem + 21px)}}
 /* Très gros texte : les trois exports défilent au lieu de se chevaucher. */
 .export{display:flex;overflow-x:auto;scrollbar-width:none}.export>button{flex:1 0 5.6rem;min-width:min-content}
 .volets button{padding-inline:.4rem;overflow-wrap:anywhere}

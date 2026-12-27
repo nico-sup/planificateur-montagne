@@ -16,6 +16,8 @@ import { jauges, virgule } from './refuge-vue.js';
 import { $, dire, ecrire, el, km, lireStock, nb, pc, picto, web } from './ui.js';
 
 const large = matchMedia('(min-width:960px)');
+// Une bulle s'ouvre sous la barre de recherche et les calques, jamais derrière.
+const placer = L.Popup.prototype._adjustPan; L.Popup.include({ _adjustPan() { this.options.autoPanPaddingTopLeft = large.matches ? [24, 24] : [12, document.body.classList.contains('carte-pleine') ? 132 : 70]; this.options.autoPanPaddingBottomRight = [12, 28]; return placer.call(this); } });
 export const carte = L.map('carte', { zoomControl: false, zoomSnap: .5, attributionControl: true }).setView([45.6, 7.0], 8);
 carte.attributionControl.setPrefix(false); { const c = carte.attributionControl.getContainer(); c.addEventListener('click', e => { if (!e.target.closest('a')) c.classList.toggle('ouverte'); }); } L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
 // Dans l'application, une image IGN préparée pour le séjour est lue sur le téléphone, même sans réseau.
@@ -141,7 +143,7 @@ export function ouvrirSpot(s) { const m = marqueurs.get(s); if (!m) return; basc
 export function montrerSpots(t) {
   marqueurs.clear(); gSpots.clearLayers(); gPhotos.clearLayers(); gRefuges.clearLayers();
   // La bulle est construite une seule fois par ouverture : la redessiner ne relance pas la recherche de photos.
-  for (const s of t.spots || []) { if (s.jour && !montre(s.jour - 1)) continue; let vue = null; const m = L.marker(ll(s.coord), { icon: pastille(s.type === 'eau' ? 'eau' : 'spot', picto(s.type, 17), 30), title: s.nom }).bindPopup(() => vue ??= vueSpot(s, () => m.getPopup()?.isOpen() && m.getPopup().update(), s.type === 'eau' ? null : boutonPassage(s)), { minWidth: s.type === 'eau' ? 180 : 250, maxWidth: 290, autoPanPaddingTopLeft: [12, 74], autoPanPaddingBottomRight: [12, 24] }).on('popupclose', () => { vue = null; }).addTo(gSpots); marqueurs.set(s, m); }
+  for (const s of t.spots || []) { if (s.jour && !montre(s.jour - 1)) continue; let vue = null; const m = L.marker(ll(s.coord), { icon: pastille(s.type === 'eau' ? 'eau' : 'spot', picto(s.type, 17), 30), title: s.nom }).bindPopup(() => vue ??= vueSpot(s, () => m.getPopup()?.isOpen() && m.getPopup().update(), s.type === 'eau' ? null : boutonPassage(s)), { minWidth: s.type === 'eau' ? 180 : 250, maxWidth: 290 }).on('popupclose', () => { vue = null; }).addTo(gSpots); marqueurs.set(s, m); }
   for (const f of (t.photos || []).flatMap((x, j) => (Array.isArray(x) && !montre(j) ? [] : x)).filter(Boolean)) L.marker(ll(f.coord), { icon: pastille('vignette', el('img', { src: f.vignette, alt: '', loading: 'lazy' }), 46), title: f.nom, zIndexOffset: 200 }).bindPopup(() => el('div', { class: 'bulle-carte photo' }, el('img', { src: f.vignette, alt: f.nom }), el('strong', {}, f.nom), el('span', {}, `${f.auteur}, ${f.licence}`), web(f.page, 'Voir la photo en grand', 'fort')), { minWidth: 230 }).addTo(gPhotos);
   for (const p of t.autour || []) if (seule == null || presDe(p.coord, t.etapes[seule].coords, 2500)) L.marker(ll(p.coord), { icon: pastille('repli', picto('refuge', 16), 28), title: p.nom }).bindPopup(() => infos(p, { refuge: 'Refuge', cabane: 'Cabane non gardée', camping: 'Camping', gite: 'Gîte' }[p.type] || p.type, 0)).addTo(gRefuges);
 }
@@ -152,7 +154,7 @@ const boutonPassage = p => (passerPar ? el('button', { type: 'button', class: 's
 // Nuits choisies sur le formulaire, et refuges proposés quand on choisit sur la carte.
 const gNuits = L.layerGroup().addTo(carte), gLits = L.layerGroup().addTo(carte);
 export function montrerNuits(liste) { gNuits.clearLayers(); for (const x of liste) if (x.coord) L.marker(ll(x.coord), { icon: pastille('nuit', `N${x.n}`, 32), title: `Nuit ${x.n} : ${x.nom}`, zIndexOffset: 650 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, x.nom), el('span', {}, `Nuit ${x.n}`))).addTo(gNuits); }
-export function montrerLits(liste, n, choisir) { gLits.clearLayers(); for (const x of liste) L.marker(ll(x.coord), { icon: pastille(x.bien ? 'refuge-choix' : 'hors', picto(x.type === 'camping' ? 'camping' : 'refuge', 17), 34), title: x.nom, zIndexOffset: x.bien ? 400 : 100 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, x.nom), el('span', {}, x.detail), el('span', {}, x.trajet), el('button', { type: 'button', class: 'principal', onclick: () => { carte.closePopup(); choisir(x); } }, `Dormir ici la nuit ${n}`)), { minWidth: 220, autoPanPaddingTopLeft: [12, 90] }).addTo(gLits); }
+export function montrerLits(liste, n, choisir) { gLits.clearLayers(); for (const x of liste) L.marker(ll(x.coord), { icon: pastille(x.bien ? 'refuge-choix' : 'hors', picto(x.type === 'camping' ? 'camping' : 'refuge', 17), 34), title: x.nom, zIndexOffset: x.bien ? 400 : 100 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, x.nom), el('span', {}, x.detail), el('span', {}, x.trajet), el('button', { type: 'button', class: 'principal', onclick: () => { carte.closePopup(); choisir(x); } }, `Dormir ici la nuit ${n}`)), { minWidth: 220 }).addTo(gLits); }
 export function montrerPassages(liste, retirer) { gPassages.clearLayers(); liste.forEach((p, i) => L.marker(ll(p.coord), { icon: pastille('passage', String(i + 1), 32), title: `Passage ${i + 1} : ${p.nom}`, zIndexOffset: 600 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, `Point de passage ${i + 1}`), el('button', { type: 'button', class: 'second', onclick: () => { carte.closePopup(); retirer(i); } }, 'Retirer'))).addTo(gPassages)); }
 // Un appui sur la carte d'un séjour déjà tracé : on demande avant d'ajouter.
 export const proposerPassage = p => L.popup({ minWidth: 200 }).setLatLng(ll(p.coord)).setContent(el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), boutonPassage(p))).openOn(carte);
@@ -180,7 +182,7 @@ export function montrerMoi(p, precision = 0, proche = null, hors = false) {
 }
 
 // ---- Commandes de la carte ----
-export function plein(oui) { if (!oui) fermerPortion(); document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); }
+export function plein(oui) { if (!oui) fermerPortion(); document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); if (oui && carte._popup?.isOpen()) carte._popup.update(); }
 $('plein').append(picto('plein')); $('ouvrir-fonds').append(picto('fond'));
 $('plein').addEventListener('click', () => { plein(!document.body.classList.contains('carte-pleine')); if (sejour) cadrer(sejour, seule); });
 $('ouvrir-fonds').addEventListener('click', () => { $('fonds').hidden = !$('fonds').hidden; });
