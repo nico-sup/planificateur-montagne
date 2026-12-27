@@ -12,7 +12,7 @@ export function resumes(c) {
     lieux: lieux.length ? `Passe par ${noms(lieux)}${voit ? ', et ta description' : ''}` : voit ? `« ${voit.length > 42 ? `${voit.slice(0, 40).trim()}…` : voit} »` : 'L’app choisit les plus beaux',
     refuges: nuits.length ? noms(nuits) : 'L’app choisit',
     parcours: c.arrivee ? `Traversée jusqu’à ${c.arrivee}` : c.forme === 'boucle' ? 'Boucle : retour au point de départ' : c.forme === 'traversee' ? 'Traversée : arrivée ailleurs' : 'Boucle ou traversée',
-    distance: `${c.kmMin} à ${c.kmMax} km par jour${c.denivele ? `, ${nb(c.dplusMin)} à ${nb(c.dplusMax)} m de montée` : ', montée libre'}`,
+    distance: `${c.kmTotal ? `Environ ${nb(c.kmTotal)} km en tout` : `${c.kmMin} à ${c.kmMax} km par jour`}${c.denivele ? `, ${nb(c.dplusMin)} à ${nb(c.dplusMax)} m de montée` : ', montée libre'}`,
     passages: `${SAC[c.sac]} au plus${hiver ? '' : avec.length ? `, ${liste(avec)} d’accord` : `, sans ${sans.slice(0, -1).join(', ')} ni ${sans.at(-1)}`}`,
     budget: `${c.date ? `Départ le ${jourFr(c.date)}` : 'Date libre'}, ${nb(c.budget)} € par personne${c.depart ? `, depuis ${c.depart}` : ''}`,
   };
