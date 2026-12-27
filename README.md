@@ -17,6 +17,14 @@ Un passage sans trace au sol (`trail_visibility=no`) n'est accepté que s'il est
 ## Distance par jour et arrivée
 La distance est une fourchette de 0 à 100 km : les jours peuvent être inégaux. Elle ne fait jamais dépasser 12 h de marche l'été et 10 h l'hiver. Une arrivée différente du départ donne une traversée qui finit dans ce lieu.
 
+## L'app choisit pour toi
+Un pays, un nombre de jours, une période : l'app choisit le massif, la date et le séjour (`src/surprise.js`, écran dans `src/surprise-vue.js`).
+- **Massif** : `src/massifs.js` contient des notes mesurées avec le vrai calcul de l'app, pas des avis. 70 % pour les parcours obtenus sur place à cette durée, 30 % pour le moment (jours au sec, affluence, névés).
+- **Date** : l'été, seulement quand les refuges sont en général gardés, du 20 juin au 15 septembre. Un mois choisi hors de là est respecté, avec un avertissement.
+- **Séjour** : `src/coup-de-coeur.js`. 40 % beauté, 22 % part en hauteur, 20 % calme, 18 % refuges, moins les alertes graves.
+- Un massif qui ne donne rien laisse la place au suivant, deux fois au plus.
+- **Ajouter un massif** : une ligne dans `scripts/massifs-candidats.mjs`, puis `node scripts/mesurer-massifs.mjs <dossier>` et `node scripts/ecrire-massifs.mjs <dossier>`.
+
 ## Description libre
 « Plateau d'Emparis, Goléon, 3000 m » est compris sans IA. Chaque lieu est situé par l'IGN, Nominatim et la carte des sentiers, puis relié aux tronçons qui y passent : col, lac ou refuge du même nom. Ces lieux deviennent des points de passage, jamais des allers-retours. « Éviter… » et « rester sous… » ferment vraiment les chemins. Si tout ne tient pas, l'app propose des variantes et dit quel critère elle a changé.
 

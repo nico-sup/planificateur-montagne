@@ -51,7 +51,7 @@
 <main class="panneau" id="panneau">
   <div id="erreur" role="alert" hidden></div>
   <section id="vue-form" class="vue">
-    <div class="affiche"><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES__</svg><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">Un séjour de col en col, en altitude, à l’écart des grands classiques.</p><div class="raccourcis"><button type="button" id="sommets-accueil">Sommets autour de moi</button><button type="button" id="ouvrir-aide">Comment ça marche</button></div></div>
+    <div class="affiche"><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES__</svg><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">Un séjour de col en col, en altitude, à l’écart des grands classiques.</p><div class="raccourcis"><button type="button" id="ouvrir-surprise">L’app choisit pour moi</button><button type="button" id="sommets-accueil">Sommets autour de moi</button><button type="button" id="ouvrir-aide">Comment ça marche</button></div></div>
     <form id="criteres" novalidate>
       <div class="champ ou"><label for="zone">Où veux-tu partir ?</label><div class="recherche"><input id="zone" name="zone" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Chamonix, un refuge, un col" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list"><button type="button" class="rond" id="sur-carte" aria-label="Choisir sur la carte"></button><ul id="suggestions" class="suggestions" role="listbox" aria-label="Lieux proposés" hidden></ul></div><p class="alerte" id="zone-manque" role="alert" hidden></p><input type="hidden" name="point"><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
       <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando, course, via ferrata</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes, ski de rando</small></span></label></fieldset>
@@ -110,6 +110,20 @@
       <form id="form-chat"><label class="cache" for="message">Ton message</label><textarea id="message" rows="2" placeholder="4 jours en refuge, sauvage, départ de Clermont"></textarea><button type="submit" class="second" data-attend>Envoyer</button></form>
     </div>
     <p id="sans-cle" class="note">Envie de décrire ton projet avec tes mots ? Un assistant IA existe, <button type="button" class="lien" id="ajouter-cle">avec ta propre clé</button>. L’app marche entière sans lui.</p>
+  </section>
+  <section id="vue-surprise" class="vue" hidden>
+    <header class="titre"><h1>L’app choisit pour toi</h1><p class="note">Un pays, des jours : elle compare les massifs, choisit la date et trace le séjour.</p></header>
+    <form id="form-surprise" novalidate>
+      <label>Dans quel pays ?<select name="pays"></select></label>
+      <label>Quand ?<select name="periode"></select></label>
+      <div class="duo">
+        <div class="champ"><label for="jours-surprise">Jours</label><div class="pas"><button type="button" data-pas="-1" aria-label="Un jour de moins">−</button><input id="jours-surprise" name="jours" type="number" inputmode="numeric" min="1" max="21"><button type="button" data-pas="1" aria-label="Un jour de plus">+</button></div></div>
+        <div class="champ"><label for="personnes-surprise">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes-surprise" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
+      </div>
+      <fieldset class="champ"><legend>Ton niveau</legend><div class="niveaux" id="niveaux-surprise"></div></fieldset>
+      <fieldset class="champ"><legend>Où veux-tu dormir ?</legend><div class="segments"><label><input type="radio" name="mode" value="refuge" checked><span>Refuge</span></label><label id="tente-surprise"><input type="radio" name="mode" value="tente"><span>Camping</span></label><label><input type="radio" name="mode" value="mixte"><span>Les deux</span></label></div></fieldset>
+      <div class="action"><button type="submit" class="principal" id="surprendre">Trouve-moi le séjour</button></div>
+    </form>
   </section>
   <section id="vue-attente" class="vue" hidden>
     <h1 id="titre-attente">On trace ton séjour</h1>

@@ -27,6 +27,8 @@ import { aCommencer, commencer, enCours as sejourEnCours, guidait, guider } from
 import { ouvrirUrgence, urgenceEnCours } from './urgence-vue.js';
 import { NOM } from './nom.js';
 import { saisonDe } from './saison.js';
+import { designer, nomPays } from './surprise.js';
+import { ecranSurprise, encours, noterEncours, vueNotreChoix } from './surprise-vue.js';
 import { colsFranchis, refugesAutour, situerSpots, spotsSurTrace } from './spots.js';
 import { accrocher, noterSecteur, TRIS_REFUGES } from './refuges.js';
 import { carteRefuge, COMMENT, virgule } from './refuge-vue.js';
@@ -52,7 +54,7 @@ class Annule extends Error {}
 const contexte = () => ({ date: etat.criteres.date, personnes: etat.criteres.personnes, pays: etat.s?.pays });
 
 // ---- Écrans : le bouton retour du téléphone fonctionne, et un rechargement ne perd rien ----
-const VUES = ['form', 'attente', 'choix', 'fiche', 'sejours', 'suivi'], lienSuivi = () => { const l = dispo && lireLien(location.hash); return l?.type === 'suivre' ? l : null; };
+const VUES = ['form', 'surprise', 'attente', 'choix', 'fiche', 'sejours', 'suivi'], lienSuivi = () => { const l = dispo && lireLien(location.hash); return l?.type === 'suivre' ? l : null; };
 // Entré, ou pas : sans compte, seule la page de suivi des proches s'affiche. Une fois ouverte, l'app le reste jusqu'au prochain démarrage.
 let entre = dedans();
 function montrer(vue, historique = true) {
@@ -65,9 +67,9 @@ function montrer(vue, historique = true) {
 const noter = () => ecrire(localStorage, 'pm-ou', JSON.stringify({ vue: etat.vue, id: etat.s?.id ?? null, i: etat.i }));
 // Retour ferme d'abord la carte en plein écran, sans quitter la page.
 addEventListener('popstate', ev => { if (fermee()) return; if (document.body.classList.contains('avec-3d')) { module3d?.fermer3d(); return; } const v = ev.state?.vue; if (document.body.classList.contains('carte-pleine')) { plein(false); dortoir.finCarte(); history.pushState({ vue: etat.vue }, ''); return; } etat.course++; aller((v === 'choix' && !etat.s) || (v === 'fiche' && !(etat.i >= 0)) || (v === 'suivi' && !lienSuivi()) || !v || v === 'attente' ? 'form' : v); });
-function aller(v) { montrer(v, false); if (v === 'choix') montrerChoix(false); if (v === 'fiche') montrerFiche(false); if (v === 'sejours') listerSejours(); if (v === 'suivi') { dessiner(null); suivreProches(lienSuivi()); } if (v === 'form') { dessiner(null); marquer(); } }
+function aller(v) { montrer(v, false); if (v === 'choix') montrerChoix(false); if (v === 'fiche') montrerFiche(false); if (v === 'surprise') { dessiner(null); surpriseVue.preparer(); } if (v === 'sejours') listerSejours(); if (v === 'suivi') { dessiner(null); suivreProches(lienSuivi()); } if (v === 'form') { dessiner(null); marquer(); } }
 $('retour').append(picto('retour', 24)); $('ouvrir-reglages').append(picto('reglages')); $('ouvrir-sejours').prepend(picto('historique', 20)); $('sur-carte').append(picto('carte')); $('arrivee-carte').append(picto('carte')); $('passage-sur-carte').append(picto('carte')); $('ouvrir-passage').append(picto('passage')); $('vider').prepend(picto('vider', 20)); $('s-ete').prepend(picto('soleil', 28)); $('s-hiver').prepend(picto('neige', 28));
-$('retour').addEventListener('click', () => { const v = etat.vue === 'fiche' ? 'choix' : 'form'; history.replaceState({ vue: v }, ''); aller(v); });
+$('retour').addEventListener('click', () => { const v = etat.vue === 'fiche' ? 'choix' : etat.vue === 'choix' && etat.s?.surprise ? 'surprise' : 'form'; history.replaceState({ vue: v }, ''); aller(v); });
 $('accueil').addEventListener('click', ev => { ev.preventDefault(); etat.course++; montrer('form'); dessiner(null); marquer(); });
 
 // ---- Choix du secteur sur la carte ----
@@ -202,6 +204,9 @@ $('passage-carte').addEventListener('input', () => barreCarte.proposer());
 // Ce que l'app a compris de la description, avant même de chercher.
 function montrerCompris() { const e = comprendre(form.elements.notes.value), l = [...e.nuits.map(x => `Nuit ${x.n} : ${x.nom}`), ...e.lieux.map(x => (x.nuit ? `Dormir : ${x.nom}` : x.nom)), e.alt && `Passer à ${nb(e.alt)} m`, e.altMax && `Rester sous ${nb(e.altMax)} m`, e.depart && `Départ : ${e.depart}`, e.arrivee && `Arrivée : ${e.arrivee}`, ...e.refus.map(x => `Éviter : ${x.nom}`), ...e.genres.map(g => ({ lac: 'Des lacs', cascade: 'Des cascades', 'point de vue': 'Des points de vue', sommet: 'Des sommets', col: 'Des cols' }[g] || g)), e.calme && 'Peu de monde'].filter(Boolean); $('compris').replaceChildren(...l.map(x => el('li', {}, x[0].toUpperCase() + x.slice(1)))); $('compris').hidden = !l.length; }
 
+// ---- L'app choisit : un pays, des jours, une période (src/surprise-vue.js) ----
+const surpriseVue = ecranSurprise({ niveaux: () => NIVEAUX, lire: () => lire(), niveau: () => Math.max(0, [...form.elements.niveau].findIndex(x => x.checked)), ouvrir: () => { dessiner(null); montrer('surprise'); }, tracer: (c, choisi) => { remplir(nettoyer({ ...c, depart: form.elements.depart.value, budget: form.elements.budget.value })); return chercher(0, choisi); }, erreur });
+
 // ---- Recherche ----
 function progres(phase, texte, part) { [...$('etapes-attente').children].forEach((li, i) => { li.className = i < phase ? 'fait' : i === phase ? 'encours' : ''; }); $('etat').textContent = texte; $('jauge').style.width = `${part}%`; }
 function enrichir(p, zone, pays, hiver) { for (const e of p.etapes) { e.sections = decouper(e, zone.lieux, zone.spots || [], hiver); if (e.segments) e.traits = traits(e, hiver); } p.pays = pays; p.lu = zone.lu; p.spots = spotsSurTrace(p.etapes, zone.spots || []); p.autour = refugesAutour(p, zone.lieux); p.cols = colsFranchis(p.etapes, zone.lieux); return situerSpots(p, zone.lieux); }
@@ -218,15 +223,15 @@ function nommer(props) { const pris = new Set(); for (const p of props) { const 
 async function chargerSecteur({ coord, rayonKm }, suivre) { try { return await chargerTout(coord, rayonKm, suivre); } catch (e) { if (e instanceof Annule) throw e; console.warn('Réseau local indisponible', e); return chargerZone(coord, rayonKm); } }
 const SECTEUR_LARGE = 20; // km
 // Une page rechargée en plein calcul (mémoire du téléphone, onglet fermé) reprend seule, en version allégée. Deux fois au plus, pour ne jamais tourner en rond.
-async function chercher(reprise) {
-  const tour = Number.isInteger(reprise) ? reprise : 0; let ecran = null, fini = false; ecrire(localStorage, 'pm-reprise', String(tour));
+async function chercher(reprise, choisi = null) {
+  const tour = Number.isInteger(reprise) ? reprise : 0; let ecran = null, fini = false; ecrire(localStorage, 'pm-reprise', String(tour)); noterEncours(choisi);
   const c = etat.criteres = lire(); remplir(c); brouillon();
   if (!c.zone && !comprendre(c.notes).depart) { const z = form.elements.zone; z.setAttribute('aria-invalid', 'true'); const m = $('zone-manque'), fini = () => { z.removeAttribute('aria-invalid'); z.removeAttribute('aria-describedby'); m.hidden = true; }; z.setAttribute('aria-describedby', 'zone-manque'); z.addEventListener('input', fini, { once: true }); m.textContent = 'Dis d’abord où tu veux partir : écris un lieu, ou touche la carte.'; m.hidden = false; z.focus({ preventScroll: true }); z.closest('.ou').scrollIntoView({ block: 'center' }); return; }
   $('zone-manque').hidden = true; form.elements.zone.removeAttribute('aria-invalid');
   detours.pour = null; const moi = ++etat.course, garde = () => { if (moi !== etat.course) throw new Annule(); }, t0 = performance.now();
   navigator.wakeLock?.request('screen').then(v => { if (fini) v.release(); else ecran = v; }).catch(() => {}); // l'écran reste allumé pendant le calcul
   try {
-    dessiner(null); repere.remove(); repereFin.remove(); montrer('attente'); $('duree').textContent = c.jours > 10 ? 'Séjour long : 1 à 2 minutes la première fois, quelques secondes ensuite.' : 'En général 10 à 40 secondes la première fois, quelques secondes ensuite sur le même secteur.';
+    dessiner(null); repere.remove(); repereFin.remove(); montrer('attente'); $('titre-attente').textContent = choisi ? `Notre choix : ${choisi.massif}` : 'On trace ton séjour'; $('duree').textContent = c.jours > 10 ? 'Séjour long : 1 à 2 minutes la première fois, quelques secondes ensuite.' : 'En général 10 à 40 secondes la première fois, quelques secondes ensuite sur le même secteur.';
     progres(0, 'Recherche du lieu', 4); const pre = await preparer(c, t => { garde(); progres(0, t, 7); }), { lieu, envies } = pre; garde();
     const reel = c.date ? saisonDe(c.date, lieu.coord[1]) : c.saison; fondPays(lieu.pays); carte.setView([lieu.coord[1], lieu.coord[0]], 11, { animate: false });
     let part = 12, zone = await chargerSecteur(pre.secteur, t => { garde(); progres(0, t, part = Math.min(52, part + 9)); }); garde(); etat.zone = zone; zone.depart = pre.depart; zone.arrivee = pre.arrivee;
@@ -246,11 +251,11 @@ async function chercher(reprise) {
       progres(2, 'Plans B, jour par jour', 96); await new Promise(r => setTimeout(r)); for (const p of props) p.planB = plansB(p, zone, c); etiqueter(props);
     } else { avis.push('Le réseau de sentiers complet n’a pas pu être chargé : calcul plus lent, par un serveur public, et fiabilité du chemin non mesurée.'); $('duree').textContent = 'Calcul par un serveur public : compte 2 à 5 minutes. Garde la page ouverte.'; if (pre.voulu) avis.push('Sans le réseau complet, la description n’est pas prise en compte.'); props = await chercherSansIA(zone, c, t => { garde(); const n = +(t.match(/(\d+) étape/)?.[1] || 0); progres(1, t, 55 + n * 40 / Math.max(24, c.jours * 4)); }); garde(); }
     if (zone.reseau) nommerLignes(props, zone); for (const p of props) { enrichir(p, zone, lieu.pays, c.saison === 'hiver'); await new Promise(r => setTimeout(r)); } nommer(props);
-    const refuges = c.mode === 'tente' ? [] : accrocher(props, noterSecteur(zone, c)).slice(0, 40);
+    const notes = c.mode === 'tente' ? [] : noterSecteur(zone, c); accrocher(props, notes); if (choisi) props = designer(props); const refuges = accrocher(props, notes).slice(0, 40);
     if (c.saison === 'hiver' && props.every(p => !(p.bilan.partHaute > .3))) avis.push('Ici, en hiver, les accès aux refuges traversent souvent des pentes de 30° et plus, que l’app écarte. Il ne reste que des lignes basses. Essaie un massif plus doux, comme le Queyras, la Clarée ou le Vercors.');
-    etat.s = { id: Date.now(), nom: /^-?\d+\./.test(c.zone) || !c.zone ? lieu.nom?.split(',')[0] || c.zone : c.zone, versNom: pre.arrivee?.nom || null, secteur: { ...pre.secteur, rayonKm: zone.rayonKm || pre.secteur.rayonKm }, depart: pre.depart, arrivee: pre.arrivee, compris, ignores: envies.ignores || [], envies: pre.voulu ? { lieux: envies.lieux, refus: envies.refus, alt: envies.alt, altMax: envies.altMax, genres: envies.genres, calme: envies.calme } : null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis, mesurees: props.mesurees, compares: props.compares, secondes: Math.round((performance.now() - t0) / 1000), props: [...props], refuges, fiches: {} }; etat.i = -1;
+    etat.s = { id: Date.now(), ...(choisi ? { surprise: choisi } : {}), nom: /^-?\d+\./.test(c.zone) || !c.zone ? lieu.nom?.split(',')[0] || c.zone : c.zone, versNom: pre.arrivee?.nom || null, secteur: { ...pre.secteur, rayonKm: zone.rayonKm || pre.secteur.rayonKm }, depart: pre.depart, arrivee: pre.arrivee, compris, ignores: envies.ignores || [], envies: pre.voulu ? { lieux: envies.lieux, refus: envies.refus, alt: envies.alt, altMax: envies.altMax, genres: envies.genres, calme: envies.calme } : null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis, mesurees: props.mesurees, compares: props.compares, secondes: Math.round((performance.now() - t0) / 1000), props: [...props], refuges, fiches: {} }; etat.i = -1;
     await sauver(); montrerChoix(); preparerDetours(etat.s, zone);
-  } catch (e) { if (!(e instanceof Annule) && moi === etat.course) { montrer('form'); erreur(e); } } finally { fini = true; ecran?.release().catch(() => {}); }
+  } catch (e) { if (!(e instanceof Annule) && moi === etat.course) { if (choisi && e.constructor === Error && choisi.rates < 2) { console.warn('Rien ici, massif suivant', choisi.massif, e); surpriseVue.surprendre({ ...choisi, rates: choisi.rates + 1 }); } else { if (choisi) surpriseVue.ouvrir(); else montrer('form'); erreur(e); } } } finally { fini = true; ecran?.release().catch(() => {}); }
 }
 // Détours et chemins bis : calculés dès que les propositions sont affichées, un jour à la fois, le séjour ouvert d'abord.
 const detours = { pour: null, fin: Promise.resolve() }, souffler = () => new Promise(r => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 250 }) : setTimeout(r, 10)));
@@ -271,7 +276,7 @@ async function chercherDetours(bouton) {
   const s = etat.s, t = s.props[etat.i]; if (bouton) { bouton.disabled = true; bouton.textContent = 'Un instant…'; }
   try { const z = await zoneDe(s, () => {}); if (!z.reseau) throw new Error('Le réseau de sentiers n’est pas disponible pour le moment. Réessaie avec du réseau.'); if (!rattacher(z, t)) throw new Error('Les sentiers de la carte ont changé depuis cette recherche. Relance-la pour avoir les détours.'); await preparerDetours(s, z); } catch (e) { dire(expliquer(e)); direDetours(); }
 }
-$('annuler').addEventListener('click', () => { etat.course++; montrer('form'); });
+$('annuler').addEventListener('click', () => { etat.course++; if (encours()) surpriseVue.ouvrir(); else montrer('form'); });
 async function sauver() { if (!etat.s) return; const ok = await garder(etat.s); noter(); compter(); if (!ok && !sauver.dit) { sauver.dit = true; dire('Ton navigateur empêche la sauvegarde : télécharge le GPX avant de partir'); } }
 
 // ---- Refuges du secteur, notés ----
@@ -291,7 +296,7 @@ const volets = () => { const s = etat.s; if (!s.refuges?.length) return null; re
 
 // ---- Propositions ----
 function montrerChoix(historique = true) {
-  const { props, avis, mesurees, compares, secondes } = etat.s; montrer('choix', historique); if (etat.s.volet === 'refuges' && etat.s.refuges?.length) { $('t-choix').textContent = 'Les meilleurs refuges'; return listerRefuges(); } const n = props.length; $('t-choix').textContent = n > 1 ? `${n} séjours là-haut` : 'Un séjour là-haut';
+  const { props, avis, mesurees, compares, secondes } = etat.s; montrer('choix', historique); if (etat.s.volet === 'refuges' && etat.s.refuges?.length) { $('t-choix').textContent = 'Les meilleurs refuges'; return listerRefuges(); } const n = props.length; $('t-choix').textContent = etat.s.surprise ? `Cap sur ${etat.s.surprise.massif}, ${nomPays(etat.s.surprise.ou)}` : n > 1 ? `${n} séjours là-haut` : 'Un séjour là-haut';
   $('s-choix').textContent = `${n > 1 ? 'Touche un séjour pour le voir sur la carte. ' : ''}Enregistré dans « Mes séjours ».`;
   const s = etat.s, tri = TRIS[s.tri] ? s.tri : 'toi', ordre = props.map((p, i) => [p, i]); if (TRIS[tri][1]) ordre.sort((a, b) => TRIS[tri][1](a[0], b[0]));
   const complet = p => p.envies?.length && p.envies.every(x => x.ok), tenus = props.map((p, i) => [p, i]).filter(([p]) => complet(p)), direct = tenus.find(([p]) => !p.variante) || tenus[0];
@@ -300,10 +305,10 @@ function montrerChoix(historique = true) {
   const fiche = ([p, i]) => el('div', { class: 'proposition', id: `p${i}`, onclick: ev => ev.target.closest('button,summary') || voir(i) }, p.variante ? el('p', { class: 'variante' }, p.variante) : null, el('h2', {}, p.nom), p.accroche && !/^Nuits? ?:/.test(p.accroche) && el('p', {}, p.accroche), resumeTrajet(p, s.depart?.coord || s.coord), lignesDuJour(p), badges(p), enBref(p), chiffres(p.bilan), profil(p, false), p.atouts.length ? el('ul', {}, p.atouts.map(a => el('li', {}, a))) : null, p.limites.length ? el('p', { class: 'note' }, 'Limites : ' + p.limites.join(' ')) : null, alertes(p.bilan.graves),
     el('details', { class: 'plus' }, el('summary', {}, 'Tous les détails'), caractere(p), p.beaute != null ? el('p', { class: 'note' }, `Beauté ${p.beaute} sur 100, calme ${p.calme} sur 100${p.refuges ? `, refuges ${virgule(p.refuges)} sur 10` : ''}. Estimations d’après la carte.`) : null, el('button', { type: 'button', class: 'second', onclick: () => { voir(i); envoyerGpx(p); } }, 'Télécharger la trace GPX')),
     el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'principal', onclick: () => choisir(i) }, 'Voir ce séjour'), el('button', { type: 'button', class: 'second', onclick: () => { voir(i); if (!matchMedia('(min-width:960px)').matches) plein(true); cadrer(p); } }, 'Sur la carte')));
-  const tels = ordre.filter(([p]) => !p.variante), autres = ordre.filter(([p]) => p.variante), dabord = tri === 'toi' && plusHauts(props);
+  const tels = ordre.filter(([p]) => !p.variante), autres = ordre.filter(([p]) => p.variante), dabord = tri === 'toi' && !s.surprise && plusHauts(props), seul = s.surprise && tri === 'toi' && !props[0].variante;
   const exacts = tels.map(fiche), changes = autres.map(fiche), titre = (...x) => el('h2', { class: 'separe' }, ...x);
-  $('liste').replaceChildren(...[volets(), ...avis.map(a => el('p', { class: 'note' }, a)), compris, n > 2 ? el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Classer les propositions' }, Object.entries(TRIS).map(([k, [t]]) => el('button', { type: 'button', 'aria-pressed': String(k === tri), onclick: () => { s.tri = k; sauver(); montrerChoix(false); } }, t))) : null,
-    ...(dabord ? [titre('Bien plus en hauteur, en changeant un critère ou deux'), ...changes, titre('Avec tes critères exacts, mais plus près des vallées'), ...exacts] : [...exacts, autres.length ? titre(tels.length ? 'En changeant un critère ou deux' : 'Rien ne tient avec tes critères exacts. En changeant un peu :') : null, ...changes]),
+  $('liste').replaceChildren(...[s.surprise ? vueNotreChoix(s, () => surpriseVue.surprendre({ ...s.surprise, rates: 0 })) : null, volets(), ...avis.map(a => el('p', { class: 'note' }, a)), compris, n > 2 ? el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Classer les propositions' }, Object.entries(TRIS).map(([k, [t]]) => el('button', { type: 'button', 'aria-pressed': String(k === tri), onclick: () => { s.tri = k; sauver(); montrerChoix(false); } }, t))) : null,
+    ...(dabord ? [titre('Bien plus en hauteur, en changeant un critère ou deux'), ...changes, titre('Avec tes critères exacts, mais plus près des vallées'), ...exacts] : [...(seul && exacts.length > 1 ? [exacts[0], titre('D’autres séjours dans ce massif'), ...exacts.slice(1)] : exacts), autres.length ? titre(tels.length ? 'En changeant un critère ou deux' : 'Rien ne tient avec tes critères exacts. En changeant un peu :') : null, ...changes]),
     mesurees ? el('p', { class: 'note' }, `${nb(mesurees)} étapes mesurées et ${nb(compares)} itinéraires comparés en ${secondes} s.`) : null,
     pret() ? el('div', { class: 'carton' }, el('h2', {}, 'Chercher encore plus original'), el('p', { class: 'note' }, 'L’IA repart de ces lignes, tient compte de tes envies et en trace d’autres. Compte quelques minutes et un peu de crédit.'), el('button', { type: 'button', class: 'second', id: 'affiner', onclick: ev => affiner(ev.currentTarget) }, 'Demander à l’IA')) : null].filter(Boolean));
   voir(!historique && props[etat.vu] ? etat.vu : etat.i >= 0 ? etat.i : dabord ? autres[0][1] : 0);
@@ -451,7 +456,7 @@ async function demarrer() {
   let ec = sejourEnCours(); if (!ec) { const x = aCommencer(await lister()); if (x) { ec = commencer(x.s, x.i); setTimeout(() => dire('Ton séjour commence : l’app reste dessus jusqu’au retour'), 400); } } await memoSejour();
   if (ec && await ouvrir(ec.id, ec.i)) { if (guidait()) suivreIci(); return; }
   if (ou?.id && ['choix', 'fiche'].includes(ou.vue)) { if (await ouvrir(ou.id, ou.vue === 'fiche' ? ou.i : -1)) return; }
-  if (ou?.vue === 'attente' && (etat.criteres.zone || etat.criteres.notes)) { const n = (+lireStock(localStorage, 'pm-reprise') || 0) + 1; if (n <= 2) { dire('La page s’est rechargée : je reprends ta recherche'); chercher(n); } else erreur(new Error('Ton téléphone a fermé la page trois fois pendant le calcul, sans doute par manque de mémoire. Ferme tes autres onglets, ou réduis le rayon à 12 km dans « Date, budget et route », puis relance.')); } if (ou?.vue === 'sejours') { montrer('sejours'); listerSejours(); }
+  if (ou?.vue === 'attente' && (etat.criteres.zone || etat.criteres.notes)) { const n = (+lireStock(localStorage, 'pm-reprise') || 0) + 1; if (n <= 2) { dire('La page s’est rechargée : je reprends ta recherche'); chercher(n, encours()); } else erreur(new Error('Ton téléphone a fermé la page trois fois pendant le calcul, sans doute par manque de mémoire. Ferme tes autres onglets, ou réduis le rayon à 12 km dans « Date, budget et route », puis relance.')); } if (ou?.vue === 'sejours') { montrer('sejours'); listerSejours(); }
 }
 // L'allure et les nuits choisies en créant le compte remplissent la première recherche.
 const allureDe = sport => NIVEAUX.ete[niveauConseille(sport) ?? 0];
