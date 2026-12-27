@@ -47,9 +47,9 @@ export function pourquoiRien({ pays, periode, vus = [] }) {
 export function designer(props) { const l = [...props].sort((a, b) => coupDeCoeur(b) - coupDeCoeur(a)); for (const p of l) if (p.atout === 'Notre choix') p.atout = null; l[0].atout = 'Notre choix'; return l; }
 const foule = v => (v < .3 ? 'peu de monde' : v < .6 ? 'une affluence moyenne' : 'beaucoup de monde');
 // Les raisons viennent du séjour lui-même : rien n'est dit qui n'ait été calculé.
-export function raisons(p, { depart, parmi, pays }) {
+export function raisons(p, { depart, parmi, pays, vus = [] }) {
   const l = [];
-  if (parmi > 1) l.push(`Le mieux noté des ${parmi} massifs comparés${pays ? ` (${nomPays(pays)})` : ''}`);
+  if (parmi > 1) l.push(`${vus.length > 1 ? `Numéro ${vus.length}` : 'Le mieux noté'} des ${parmi} massifs comparés${pays ? ` (${nomPays(pays)})` : ''}`);
   if (p.beaute != null) l.push(`Beauté du parcours : ${p.beaute} sur 100`);
   if (p.bilan.partHaute != null) l.push(`${pc(p.bilan.partHaute)} du chemin en hauteur, jusqu’à ${nb(p.bilan.max)} m`);
   if (p.calme != null) l.push(`Tranquillité : ${p.calme} sur 100`);
