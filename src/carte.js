@@ -33,6 +33,8 @@ const FONDS = {
   photo: ['Photos IGN', 'France, vue du ciel', L.tileLayer(ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg'), { maxZoom: 18, attribution: '© IGN Géoplateforme' })],
   suisse: ['Swisstopo', 'Suisse et bordures', L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { className: 'fond-carte', maxZoom: 18, attribution: '© swisstopo' })],
 };
+// Pentes officielles, plus fines que notre calcul, mais vides hors du pays : à lire avec la légende.
+const PENTES_OFFICIELLES = { fr: ['IGN', 'France', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN', 'png'), { opacity: .6, zIndex: 6, minZoom: 10, maxNativeZoom: 17, maxZoom: 18, attribution: '© IGN Géoplateforme' })], ch: ['swisstopo', 'Suisse', L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.hangneigung-ueber_30/default/current/3857/{z}/{x}/{y}.png', { opacity: .6, zIndex: 6, minZoom: 10, maxNativeZoom: 17, maxZoom: 18, attribution: '© swisstopo' })] };
 FONDS.relief = ['Relief', 'Marche sans réseau', new CoucheRelief()];
 let fond = 'topo', manuel = false; FONDS.topo[2].addTo(carte);
 export function choisirFond(k, parMoi = false) { if (!FONDS[k] || (manuel && !parMoi)) return; FONDS[fond][2].remove(); fond = k; FONDS[k][2].addTo(carte).bringToBack(); manuel ||= parMoi; if (dessous) { dessous = false; rates = 0; if (k !== 'relief') FONDS.relief[2].remove(); } listerFonds(); }
@@ -46,16 +48,16 @@ export function cleIgn(k) { if (FONDS.scan) { if (fond === 'scan') choisirFond('
 function listerFonds() { $('liste-fonds').replaceChildren(...Object.entries(FONDS).map(([k, [n, s]]) => el('button', { type: 'button', 'aria-pressed': String(k === fond), onclick: () => { choisirFond(k, true); $('fonds').hidden = true; } }, el('strong', {}, n), el('small', {}, s)))); }
 
 // ---- Calques ----
-const pente = new CouchePente(), dessin = L.layerGroup().addTo(carte), gSpots = L.layerGroup(), gPhotos = L.layerGroup(), gRefuges = L.layerGroup(), gPlanB = L.layerGroup(), gMarque = L.layerGroup().addTo(carte);
+const pente = new CouchePente(), dessin = L.layerGroup().addTo(carte), gSpots = L.layerGroup(), gPhotos = L.layerGroup(), gRefuges = L.layerGroup(), gPlanB = L.layerGroup(), gRisques = L.layerGroup(), gPentes = L.layerGroup(), gMarque = L.layerGroup().addTo(carte);
 const actifs = new Set((lireStock(localStorage, 'pm-calques') ?? 'spots,photos').split(',').filter(Boolean)); let sejour = null, contexte = {};
-const CALQUES = [['pente', 'Pente', 'pente'], ['niveau', 'Difficulté', 'niveau'], ['fiable', 'Fiabilité', 'fiable'], ['raideur', 'Raideur', 'raideur'], ['spots', 'Beaux spots', 'spot'], ['photos', 'Photos', 'photo'], ['refuges', 'Refuges', 'refuge'], ['planb', 'Plan B', 'planb']];
+const CALQUES = [['pente', 'Pente', 'pente'], ['niveau', 'Difficulté', 'niveau'], ['fiable', 'Fiabilité', 'fiable'], ['raideur', 'Raideur', 'raideur'], ['spots', 'Beaux spots', 'spot'], ['photos', 'Photos', 'photo'], ['refuges', 'Refuges', 'refuge'], ['planb', 'Plan B', 'planb'], ['risques', 'Risques', 'alerte'], ['officielles', 'Pentes officielles', 'pente']];
 const puces = Object.fromEntries(CALQUES.map(([k, n, p]) => [k, el('button', { type: 'button', class: 'calque', 'aria-pressed': 'false', 'data-calque': k, onclick: () => basculer(k) }, picto(p, 20), el('span', {}, n))]));
 $('calques').append(...Object.values(puces));
 // Une journée à la fois, et la trace qu'on efface pour lire le vrai sentier sur la carte topo. Ni l'un ni l'autre n'est gardé : un séjour s'ouvre toujours entier.
 let seule = null, visible = true; const barreJours = $('jours-carte'), montre = j => seule == null || seule === j;
 const puceTrace = el('button', { type: 'button', class: 'calque', id: 'puce-trace', 'aria-pressed': 'true', hidden: true, onclick: () => montrerTrace(!visible) }, picto('trace', 20), el('span', {}, 'Trace')); $('calques').prepend(puceTrace);
 export function montrerTrace(oui) { if (oui === visible) return; visible = oui; if (!oui) for (const k of LIGNES) actifs.delete(k); appliquer(); tracer(); }
-export function isoler(j, cadre = true) { if (!sejour) return; seule = j; fermerPortion(); gMarque.clearLayers(); tracer(); montrerSpots(sejour); montrerPlansB(sejour); appliquer(); if (cadre) cadrer(sejour, j); }
+export function isoler(j, cadre = true) { if (!sejour) return; seule = j; fermerPortion(); gMarque.clearLayers(); tracer(); montrerSpots(sejour); montrerPlansB(sejour); montrerRisques(sejour); if (cadre) cadrer(sejour, j); }
 export const jourSeul = () => seule;
 export function toutMontrer() { visible = true; if (seule != null) isoler(null, false); else { appliquer(); tracer(); } }
 function listerJours() {
@@ -73,8 +75,8 @@ export function basculer(k, etat = !actifs.has(k)) {
 function appliquer() {
   listerJours();
   for (const [k] of CALQUES) puces[k].setAttribute('aria-pressed', String(actifs.has(k)));
-  for (const [k, g] of [['pente', pente], ['spots', gSpots], ['photos', gPhotos], ['refuges', gRefuges], ['planb', gPlanB]]) if (actifs.has(k) && (k === 'pente' || sejour)) g.addTo(carte); else g.remove();
-  for (const k of ['fiable', 'raideur', 'spots', 'photos', 'refuges']) puces[k].hidden = !sejour; puces.niveau.hidden = !sejour?.etapes.some(e => e.traits?.length); puces.planb.hidden = !sejour?.planB; $('ouvrir-3d').hidden = !sejour; $('ma-position').hidden = !sejour || document.body.dataset.vue !== 'fiche';
+  for (const [k, g] of [['pente', pente], ['spots', gSpots], ['photos', gPhotos], ['refuges', gRefuges], ['planb', gPlanB], ['risques', gRisques], ['officielles', gPentes]]) if (actifs.has(k) && (k === 'pente' || sejour)) g.addTo(carte); else g.remove();
+  for (const k of ['fiable', 'raideur', 'spots', 'photos', 'refuges']) puces[k].hidden = !sejour; puces.niveau.hidden = !sejour?.etapes.some(e => e.traits?.length); puces.planb.hidden = !sejour?.planB; puces.risques.hidden = !gRisques.getLayers().length; puces.officielles.hidden = !gPentes.getLayers().length; $('ouvrir-3d').hidden = !sejour; $('ma-position').hidden = !sejour || document.body.dataset.vue !== 'fiche';
   const vus = sejour?.etapes.filter((e, j) => montre(j)), l = [], cle = (c, t, tiret, court) => el('li', {}, el('i', { style: tiret ? `background:repeating-linear-gradient(90deg,${c} 0 ${tiret}px,transparent ${tiret}px ${tiret + 4}px)` : `background:${c}` }), el('span', { class: court ? 'long' : null }, t), court ? el('span', { class: 'court' }, court) : null);
   if (sejour && !visible) l.push(el('div', {}, el('strong', {}, 'Trace masquée'), el('small', {}, 'Tu vois le sentier de la carte. Touche « Trace » pour la remettre.')));
   if (actifs.has('pente')) l.push(el('div', {}, el('strong', {}, 'Pente du terrain'), el('ul', {}, PENTES.map(([, c, t, , k]) => cle(c, t, 0, k))), el('small', {}, carte.getZoom() < 11 ? 'Rapproche-toi pour la voir.' : 'Maille de 25 m : une petite barre rocheuse peut manquer.')));
@@ -82,6 +84,8 @@ function appliquer() {
   if (sejour && actifs.has('fiable')) { const f = partFiable(vus); l.push(el('div', {}, el('strong', {}, 'Fiabilité du chemin'), f ? el('ul', {}, [2, 1, 0].map(k => cle(FIABLE[k][0], `${FIABLE[k][1]}, ${pc(f.parts[k])}`, [3, 9, 0][k]))) : null, el('small', {}, f ? 'Qualité de la description sur OpenStreetMap, pas l’état du sentier.' : 'Non mesurée pour ce séjour.'))); }
   if (sejour && actifs.has('raideur')) l.push(el('div', {}, el('strong', {}, 'Raideur du chemin'), el('ul', {}, RAIDEUR.map(([, c, t, k]) => cle(c, t, 0, k)))));
   if (sejour?.planB && actifs.has('planb')) { const b = sejour.planB.flat(); l.push(el('div', {}, el('strong', {}, 'Plan B'), b.length ? el('ul', {}, cle('var(--encre)', 'En pointillés : touche un tracé pour le détail', 5, 'Touche un pointillé')) : null, el('small', {}, b.length ? 'Mêmes règles de sécurité que la trace. À vérifier sur place.' : 'Aucun plan B sûr trouvé sur la carte. Reviens par où tu es venu.'))); }
+  if (sejour && actifs.has('officielles') && gPentes.getLayers().length) { const p = paysPentes().map(k => PENTES_OFFICIELLES[k]); l.push(el('div', {}, el('strong', {}, `Pentes de 30° et plus, ${p.map(x => x[0]).join(' et ')}`), el('small', {}, `Du jaune (30°) au violet (45° et plus). Carte vide hors de ${p.map(x => (x[1] === 'Suisse' ? 'la Suisse' : 'la France')).join(' et ')} : cela ne veut pas dire plat.`))); }
+  if (sejour && actifs.has('risques') && gRisques.getLayers().length) l.push(el('div', {}, el('strong', {}, 'Risques connus'), el('ul', {}, cle('#c42a3b', 'Sentier signalé fermé', 5, 'Fermé'), cle('#1f6f8b', 'Déviation', 5), cle('#8a4b12', 'Éboulement ou glissement passé', 0, 'Éboulement')), el('small', {}, 'Seulement ce qui est déclaré.')));
   $('legende').replaceChildren(...l); $('legende').hidden = !l.length;
 }
 // De loin, les spots deviennent de simples points pour ne pas cacher la trace.
@@ -137,6 +141,15 @@ function montrerPlansB(t) {
     const fin = p.point?.coord || p.coords.at(-1); if (fin && p.type !== 'bas') L.marker(ll(fin), { icon: pastille('repli', picto(p.type === 'sortie' ? 'lieu' : 'refuge', 16), 28), title: `Plan B du J${p.jour} : ${p.nom}` }).bindPopup(bulle).addTo(gPlanB);
   }
 }
+// Sentiers fermés et mouvements de terrain connus près de la trace. Une fermeture sur le chemin s'affiche sans qu'on la demande.
+const paysPentes = () => ['fr', 'ch'].filter(k => sejour?.risques?.etapes.some(x => x[k]) || sejour?.pays === k);
+export function montrerRisques(t) {
+  if (t !== sejour) return; gRisques.clearLayers(); gPentes.clearLayers(); if (!t) return appliquer(); for (const k of paysPentes()) gPentes.addLayer(PENTES_OFFICIELLES[k][2]); const vus = new Set();
+  (t.risques?.etapes || []).forEach((x, j) => { if (!montre(j)) return;
+    for (const f of x.fermetures?.l || []) { if (vus.has(f.id)) continue; vus.add(f.id); if (f.sur) actifs.add('risques'); const c = f.fermee ? '#c42a3b' : '#1f6f8b', bulle = () => el('div', { class: 'bulle-carte' }, el('strong', {}, `${f.fermee ? 'Sentier fermé' : 'Déviation'} : ${f.titre}`), el('span', {}, [f.motif, f.duree].filter(Boolean).join(', ')), f.texte ? el('span', {}, f.texte) : null, el('span', {}, 'Source : Suisse Rando, cantons, OFROU, swisstopo')); for (const q of f.lignes) { L.polyline(q.map(ll), { color: '#fff', weight: 9, opacity: .85, interactive: false }).addTo(gRisques); L.polyline(q.map(ll), { color: c, weight: 5, dashArray: f.fermee ? '2 9' : '10 8' }).bindPopup(bulle).addTo(gRisques); } }
+    for (const q of x.terrain?.l || []) { const k = `${q.type}${q.coord}`; if (vus.has(k)) continue; vus.add(k); L.circleMarker(ll(q.coord), { radius: 8, color: '#fff', weight: 2, fillColor: '#8a4b12', fillOpacity: 1 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, q.type[0].toUpperCase() + q.type.slice(1)), q.lieu ? el('span', {}, q.lieu) : null, el('span', {}, `${q.an ? `En ${q.an}, à` : 'À'} ${q.ecart} m du chemin. Position parfois approximative.`), el('span', {}, 'Source : Géorisques, BRGM'))).addTo(gRisques); }
+  }); appliquer();
+}
 const marqueurs = new Map();
 // Ouvre un spot sur la carte, avec ses photos.
 export function ouvrirSpot(s) { const m = marqueurs.get(s); if (!m) return; basculer('spots', true); carte.setView(ll(s.coord), Math.max(14, carte.getZoom()), { animate: false }); m.openPopup(); }
@@ -166,7 +179,7 @@ export function montrerNotes(liste, choisi = null, ouvrir = () => {}) {
 }
 // L'univers change : les repères sont redessinés, y compris ceux des calques masqués.
 document.addEventListener('univers', () => { tracer(); if (sejour) { montrerSpots(sejour); montrerPlansB(sejour); } });
-export function dessiner(t, ctx = {}, cadre = true) { fermerPortion(); if (cadre || !t || seule >= t.etapes.length) { seule = null; visible = true; } gNotes.clearLayers(); gMarque.clearLayers(); sejour = t; contexte = ctx; tracer(); if (t) { montrerSpots(t); montrerPlansB(t); } appliquer(); if (t && cadre) { carte.invalidateSize(); cadrer(t); } }
+export function dessiner(t, ctx = {}, cadre = true) { fermerPortion(); if (cadre || !t || seule >= t.etapes.length) { seule = null; visible = true; } gNotes.clearLayers(); gMarque.clearLayers(); sejour = t; contexte = ctx; tracer(); if (t) { montrerSpots(t); montrerPlansB(t); } montrerRisques(t); if (t && cadre) { carte.invalidateSize(); cadrer(t); } }
 // Un passage, ou son chemin bis, mis en avant le temps de l'étudier.
 export function souligner(l, boite = null) {
   gMarque.clearLayers(); for (const x of l) { const p = x.coords.map(ll); L.polyline(p, { color: '#fff', weight: 12, opacity: .95, interactive: false }).addTo(gMarque); L.polyline(p, { color: x.couleur, weight: 6.5, dashArray: x.tirets || null, bubblingMouseEvents: false }).bindTooltip(el('span', {}, x.texte), { sticky: true }).addTo(gMarque); if (x.croix) L.marker(p[Math.floor(p.length / 2)], { icon: pastille('ferme', '×', 28), title: x.texte, zIndexOffset: 700 }).bindPopup(el('span', {}, x.texte)).addTo(gMarque); }

@@ -90,6 +90,15 @@ Prévision heure par heure au point haut de chaque étape (Open-Meteo), croisée
 - **Solutions** : partir plus tôt ou plus tard, passer par le bas, s'arrêter plus tôt, redescendre, rester une nuit de plus. « Décaler la suite » change aussi les dates de réservation et le PDF.
 - Une donnée absente ne donne jamais « favorable ». Une prévision de plus de 12 heures est signalée.
 
+## Risques, étape par étape
+Un encart « Risques » dans chaque étape (`src/risques.js`, écran dans `src/risques-vue.js`), en France et en Suisse.
+- **Avalanche** : le bulletin qui couvre le jour de l'étape, le plus haut niveau des massifs traversés. Il sort la veille en fin d'après-midi : avant, l'encart dit « inconnu » et donne le niveau du moment à part. Les bulletins de Météo-France sont lus sur avalanche.report, relais public sans clé, sans engagement de durée ; ceux de la Suisse viennent du SLF.
+- **Pentes raides** : mètres de sentier dans 30° et plus, et mètres dominés par 33° et plus, sur le relief de l'app. « Pentes officielles » pose la carte de l'IGN ou de swisstopo.
+- **Sentiers fermés** : Suisse seulement, à moins de 25 m de la trace sur 60 m au moins. Le calcul du trajet ne les évite pas encore. La France n'a pas de source nationale.
+- **Éboulements et glissements** : événements passés recensés à moins de 200 m, en France. Ce n'est pas une prévision.
+- Une donnée absente ou en panne est « inconnue », jamais « sans danger ». L'heure de lecture est toujours affichée, et la dernière lecture reste avec le séjour sans réseau.
+- `node scripts/massifs-avalanche.mjs` refait les contours des massifs français si Météo-France les change.
+
 ## Sur le sentier
 - **Ma position** : place sur la trace, ce qui reste, prochain passage, abris les plus proches, alerte si l'on s'écarte. Le suivi s'arrête quand l'écran s'éteint.
 - **Garder hors ligne** : un seul bouton en haut du séjour. L'app, la trace, les plans B et détours calculés, le relief, le Plan IGN en France (couloir autour du parcours, 700 images au plus), la météo, les trajets et les numéros. Chaque morceau est vérifié, « Prêt sans réseau » ne s'affiche que si l'app et la carte sont complètes.
@@ -179,6 +188,12 @@ La clé IGN ne sert qu'à la carte SCAN 25. Le Plan IGN est libre.
 | Altitudes en France | IGN RGE ALTI | Licence ouverte |
 | Météo passée et prévision | Open-Meteo | CC BY 4.0, usage non commercial |
 | Horaires de bus et de train | Transitous (données publiques et OpenStreetMap) | voir ses sources |
+| Bulletin d'avalanche, France | Météo-France, relayé par avalanche.report | Licence ouverte 2.0 pour les bulletins |
+| Bulletin d'avalanche, Suisse | SLF | CC BY 4.0 |
+| Contours des massifs | eaws-regions | CC0 |
+| Sentiers fermés, Suisse | Suisse Rando, cantons, OFROU, swisstopo (geo.admin.ch) | gratuit, usage raisonnable, source citée |
+| Mouvements de terrain | Géorisques, BRGM | voir le service |
+| Cartes des pentes | IGN Géoplateforme, swisstopo | voir chaque service |
 | Photos | Wikimedia Commons | affichée sur chaque photo |
 | Cartes | IGN Géoplateforme, OpenTopoMap, swisstopo | voir chaque service |
 | Secours si le réseau de sentiers ne se charge pas | BRouter | MIT |
@@ -196,7 +211,7 @@ Dans **Réglages > Mes données** : « Exporter » donne un fichier lisible, san
 ## Ce que les mesures veulent dire
 - **Fiabilité du chemin** : qualité de la description dans OpenStreetMap (cotation, visibilité, revêtement), pas l'état du sentier.
 - **Pentes** : maille d'environ 25 m. Une petite barre rocheuse peut manquer.
-- **Hiver** : un chemin qui traverse une pente de 30° ou plus est retiré du calcul. Un chemin proche d'une pente raide est pénalisé et signalé, pas interdit. L'app ne connaît ni la neige ni le risque du jour.
+- **Hiver** : un chemin qui traverse une pente de 30° ou plus est retiré du calcul. Un chemin proche d'une pente raide est pénalisé et signalé, pas interdit. Le calcul ne tient compte ni de la neige ni du bulletin du jour : l'encart « Risques » affiche ce bulletin en France et en Suisse.
 - **Beauté et calme** : notes calculées d'après la carte (cols, lacs, points de vue, part sur de grands itinéraires), pas des avis.
 - **Activité** : elle règle la liste du sac et les conseils. L'app ne valide ni une course d'alpinisme, ni une descente à ski, ni une via ferrata.
 - **Affluence** : estimée avec les vacances, les week-ends et les jours fériés. Ce n'est pas un comptage.
@@ -210,7 +225,7 @@ Un site sans serveur ne peut pas écrire sur Strava. Le GPX s'importe dans **Mes
 
 ## Développer
 `npm install`, `npm test`, `npm run build` (génère `docs/`). Le nom de l'app est dans `src/nom.js`.
-Tests navigateur, avec Playwright et sans réseau : `node tests/navigateur.mjs tel captures/`, puis `tablette`, `bureau`, `ia`, `horsligne`, `encours`, `urgence`, `description` et `relief`.
+Tests navigateur, avec Playwright et sans réseau : `node tests/navigateur.mjs tel captures/`, puis `tablette`, `bureau`, `ia`, `horsligne`, `encours`, `risques`, `urgence`, `description` et `relief`.
 
 ## Limite
 Une trace calculée n'est pas une trace vérifiée. Fermetures, neige, câbles absents de la carte et places en refuge restent à contrôler auprès des refuges et des offices locaux.

@@ -79,7 +79,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     // `sejour` : l'enregistrement complet, avec la seule proposition partagée.
     creer: async (sejour, { proches = false } = {}) => {
       const uid = moi(), p = await lireProfil(); if (!p) throw clair('Complète d’abord ton profil.'); const t = sejour.props[0], d = sejour.criteres.date || '', id = nouvelId(), code = nouveauCode(), cle = nouvelleCle(), r = resumer(t, d); cles.noter(id, cle);
-      let e = await emballer(sejour); if (e.octets.length > LIMITE) { const { planB, autour, photos, ...leger } = t; e = await emballer({ ...sejour, props: [leger] }); } if (e.octets.length > LIMITE || r.trace.length > 2e5) throw clair('Ce séjour est trop long pour être partagé.');
+      let e = await emballer(sejour); if (e.octets.length > LIMITE) { const { planB, autour, photos, risques, ...leger } = t; e = await emballer({ ...sejour, props: [leger] }); } if (e.octets.length > LIMITE || r.trace.length > 2e5) throw clair('Ce séjour est trop long pour être partagé.');
       const [corps, donnees, f] = await Promise.all([boite(id, lieuDe.groupe(id), { nom: (t.nom || sejour.nom || 'Séjour').slice(0, 80), debut: d, jours: r.jours, trace: r.trace }), fermer(cle, lieuDe.sejour(id), e.octets), fiche(id, uid, p, code)]);
       const b = writeBatch(db); b.set(G(id), { corps, chef: uid, proches, fin: Timestamp.fromDate(finPrevue(d, jourDe(t, t.etapes.length - 1) + 1)), cree: serverTimestamp() });
       b.set(G(id, 'prive', 'acces'), { code }); b.set(G(id, 'prive', 'sejour'), { gz: e.gz, donnees: Bytes.fromUint8Array(donnees) }); b.set(G(id, 'membres', uid), f); try { await b.commit(); } catch (x) { cles.oublier(id); throw x; } await noterGroupe(id, true); return { id, code, cle };
