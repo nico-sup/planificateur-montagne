@@ -82,6 +82,8 @@ Facultatif : sans réglage, l'app marche comme avant et n'affiche rien de cette 
 4. Onglet **Règles** : colle le contenu de [`firestore.rules`](firestore.rules), puis publie. Ce sont elles qui protègent les données.
 5. **Paramètres du projet**, « Tes applications », icône Web : copie `firebaseConfig` dans `src/serveur-config.js`, puis `npm run build`. Ces valeurs sont publiques par nature, ce ne sont pas des mots de passe.
 
+Les étapes 2 à 5 se font aussi d'un coup : `npx firebase-tools login`, puis `scripts/serveur.sh <identifiant du projet>` et `npm run build`.
+
 ### Tester
 
 `npx firebase-tools emulators:start --project demo-altisente` (Java 25), puis `node tests/serveur.mjs` pour les droits d'accès. Pour l'écran : `ESSAI=127.0.0.1 SORTIE=/tmp/essai node build.mjs`, puis `RACINE=/tmp/essai node tests/navigateur.mjs groupe /tmp`.
