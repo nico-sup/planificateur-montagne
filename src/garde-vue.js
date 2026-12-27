@@ -2,6 +2,7 @@
 import { completerVoyage } from './trajet.js';
 import { gpsPossible } from './natif.js';
 import { preparer } from './horsreseau.js';
+import { garderPanorama } from './panorama-donnees.js';
 import { aujourdhui, commencer, enCours, jourEnCours, terminer, verifierApp } from './sejour.js';
 import { refugesAppelables } from './urgence.js';
 import { etapeDuJour } from './calendrier.js';
@@ -16,6 +17,7 @@ export function carteGarde({ t, s, c, sauver, detours, met, suivreIci, redessine
     [x.app === true, 'L’application', x.app === true ? 'Elle s’ouvre en mode avion' : 'Incomplète : relance en Wi-Fi'],
     [true, 'Trace, étapes, plans B et détours', 'Avec le GPX et le PDF'],
     [!x.rates, 'Carte autour du parcours', x.rates ? `${x.rates} morceau${x.rates > 1 ? 'x' : ''} sur ${x.total} manque${x.rates > 1 ? 'nt' : ''}` : `Relief${x.ign ? ' et Plan IGN' : ', sans fond détaillé hors de France'}${x.mo >= 1 ? `, ${nb(x.mo)} Mo` : ''}`],
+    [!!x.sommets, 'Le nom des sommets', x.sommets ? 'La vue avec la caméra marche sans réseau' : 'Service de cartes occupé : relance plus tard'],
     [!!x.meteo, 'Météo', x.meteo ? `Lue le ${jourHeure(x.meteo)}. Elle vieillit vite : relis-la dès que ça capte` : 'Pas lue : relance avec du réseau'],
     [x.trajets !== false, 'Trajets', x.trajets !== false ? 'Lignes et horaires trouvés' : 'Pas d’horaires en ligne pour l’instant'],
     [x.refuges > 0, 'Refuges et secours', x.refuges ? `${x.refuges} numéro${x.refuges > 1 ? 's' : ''} de refuge, et les secours` : 'Secours oui, mais aucun numéro de refuge connu : note-les'],
@@ -26,7 +28,7 @@ export function carteGarde({ t, s, c, sauver, detours, met, suivreIci, redessine
     try {
       pas('L’application…', .04); const app = await verifierApp(); pas('Plans B et détours…', .12); await Promise.resolve(detours?.pret()).catch(() => {});
       pas('Météo et trajets…', .2); const avant = Date.now(), [, voyage] = await Promise.all([met.charger(true).catch(() => {}), completerVoyage(t, c).catch(() => null)]);
-      const carte = await preparer(s, t, p => pas(`Carte : ${pc(p)}`, .25 + p * .75)); x = { ...carte, app: app.ok, meteo: t.meteo?.lu >= avant - 1000 ? t.meteo.lu : t.meteo?.lu || null, trajets: !!voyage && !voyage.pannes?.length, refuges: refugesAppelables(t).length };
+      const noms = garderPanorama(t, s.id).catch(() => false), carte = await preparer(s, t, p => pas(`Carte : ${pc(p)}`, .25 + p * .65)); pas('Nom des sommets…', .93); const sommets = await noms; x = { ...carte, sommets, app: app.ok, meteo: t.meteo?.lu >= avant - 1000 ? t.meteo.lu : t.meteo?.lu || null, trajets: !!voyage && !voyage.pannes?.length, refuges: refugesAppelables(t).length };
     } catch { /* l'état incomplet est affiché tel quel */ }
     s.pret[cle] = x; await sauver(); encours = false; dessiner(true); dire(pretPour(x) ? 'Séjour prêt sans réseau' : 'Il manque des morceaux : relance en Wi-Fi');
   }

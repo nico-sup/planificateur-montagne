@@ -51,6 +51,9 @@ export function horairesFabriques(q) {
   const t = Date.parse(q.get('time')), avant = q.get('arriveBy') === 'true', lieu = name => ({ name, tz: 'Europe/Paris' }), h = m => new Date(t + m * 6e4).toISOString().replace('.000', ''), un = (a, b) => ({ startTime: h(a), endTime: h(b), duration: (b - a) * 60, transfers: 0, legs: [{ mode: 'WALK', duration: 480, from: lieu('START'), to: lieu('Aval, mairie'), startTime: h(a), endTime: h(a + 8) }, { mode: 'BUS', displayName: '55', headsign: 'Ville', agencyName: 'Cars Région', agencyUrl: 'https://cars.example.org', from: lieu('Aval, mairie'), to: lieu('Le Hameau'), startTime: h(a + 8), endTime: h(b), duration: (b - a - 8) * 60 }] });
   return { itineraries: avant ? [un(-150, -80), un(-90, -20), un(-60, 30)] : [un(20, 95), un(80, 155), { startTime: h(5), endTime: h(400), legs: [{ mode: 'WALK', duration: 23700, from: lieu('START'), to: lieu('END'), startTime: h(5), endTime: h(400) }] }] };
 }
+// Bosses du relief simulé, avec leur vraie altitude, et les cols et refuges du séjour.
+const bosse = ([x, y], nom, plus = {}) => { const e = lieu([x, y], nom, { natural: 'peak', ...plus }); e.tags.ele = String(Math.round(altitude(e.lon, e.lat))); return e; };
+const SOMMETS = { elements: [...[[4.19, 5.24], [-4.19, 5.24], [4.19, 10.47], [-4.19, 10.47], [8.38, 5.24], [0, 5.24], [0, 10.47], [8.38, 0], [-8.38, 5.24], [4.19, -5.24]].map((c, i) => bosse(c, ['Pic des Essais', 'Aiguille du Test / Ago della Prova', 'Tête Ronde', 'Mont Cube', 'Grande Pointe', 'Petit Dôme', 'Signal du Nord', 'Pic de l’Est', 'Rocher Blanc', 'Tête du Sud'][i], i ? {} : { wikipedia: 'fr:Pic des Essais' })), ...LIEUX.elements.filter(e => e.tags?.natural === 'saddle' || e.tags?.tourism === 'alpine_hut')] };
 export function repondre(u, corps = '') {
   const m = u.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/); if (m) return { type: 'image/png', corps: tuileRelief(+m[1], +m[2], +m[3]) };
   const j = o => ({ type: 'application/json', corps: Buffer.from(JSON.stringify(o)) }), q = decodeURIComponent(corps.replace(/\+/g, ' '));
@@ -62,6 +65,8 @@ export function repondre(u, corps = '') {
   if (/geocodage\/search/.test(u)) return j({ features: [] });
   if (/overpass/.test(u) && /share_taxi/.test(q)) return j(BUS);
   if (/api\.transitous\.org/.test(u)) return j(horairesFabriques(new URL(u).searchParams));
+  if (/overpass/.test(u) && /\^\(peak\|volcano\|saddle/.test(q)) return j(SOMMETS);
+  if (/overpass/.test(u) && /"wikidata"/.test(q)) return j({ elements: [] });
   if (/overpass/.test(u)) return j(/piste:type/.test(q) ? SENTIERS : LIEUX);
   if (/nominatim.*Clermont/.test(u)) return j([{ display_name: 'Clermont-Ferrand, France', lon: '3.0870', lat: '45.7772', address: { country_code: 'fr' } }]);
   if (/nominatim/.test(u)) return j([{ name: 'Le Hameau', category: 'place', type: 'village', display_name: 'Le Hameau, Italie', lon: String(CENTRE[0]), lat: String(CENTRE[1]), address: { country_code: 'it' } }]);

@@ -1,4 +1,4 @@
-import { arreterTerrain, suivre, surBoutonUrgence } from './terrain-vue.js';
+import { arreterTerrain, suivre, surBoutonSommets, surBoutonUrgence } from './terrain-vue.js';
 import { chargerTout, chargerZone, chercherPartout, suggerer, suggererPres } from './services.js';
 import { ajouter as ajouterA, ecrirePassages, lieuTouche, lirePassages, trouverDans } from './passages.js';
 import { altitudeDe } from './relief.js';
@@ -316,6 +316,13 @@ const suivreIci = () => { const t = etat.vue === 'fiche' && etat.s?.props[etat.i
 let sejourGarde = null; const memoSejour = async () => { const x = sejourEnCours(), s = x && await lireSejour(x.id); sejourGarde = s ? { t: s.props[x.i], c: s.criteres } : null; };
 const sos = avant => { const s = etat.s, t = (etat.vue === 'fiche' || etat.vue === 'choix') && s?.props[etat.i]; ouvrirUrgence(t ? { t, c: s.criteres } : sejourGarde || (s?.props[etat.i] ? { t: s.props[etat.i], c: s.criteres } : { c: etat.criteres }), avant); };
 $('ouvrir-urgence').addEventListener('click', () => sos()); surBoutonUrgence(() => sos());
+// Le nom des sommets : un morceau à part, chargé seulement si on l'ouvre.
+async function sommets() {
+  let m; try { m = await import('./panorama-vue.js'); } catch { return dire('Cette vue n’est pas encore sur ton téléphone. Ouvre-la une fois avec du réseau'); }
+  const s = etat.s, t = (etat.vue === 'fiche' || etat.vue === 'choix') && s?.props[etat.i] || sejourGarde?.t || null;
+  m.ouvrirPanorama({ t, carte: l => { plein(true); carte.setView([l.coord[1], l.coord[0]], 14, { animate: false }); proposerPassage(l); }, passer: sejourEnCours() ? null : ajouterPassage });
+}
+$('nommer-sommets').append(picto('sommets')); $('nommer-sommets').addEventListener('click', sommets); $('sommets-accueil').prepend(picto('sommets', 18)); $('sommets-accueil').addEventListener('click', sommets); surBoutonSommets(sommets);
 $('ma-position').append(picto('position')); $('ma-position').addEventListener('click', suivreIci);
 // La carte d'un séjour, rechargée si on l'a rouvert depuis l'historique.
 async function zoneDe(s, suivre) {

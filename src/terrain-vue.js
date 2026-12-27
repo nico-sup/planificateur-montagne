@@ -15,14 +15,14 @@ import { arriver, brancher, fini, mesure, partage } from './partage.js';
 import { consignes } from './doutes.js';
 import { boutDe, longueur, tropLong } from './doutes-vue.js';
 import { $, dire, el, km, nb, picto } from './ui.js';
-let vie = null, surUrgence = () => {}; const large = matchMedia('(min-width:960px)');
+let vie = null, surUrgence = () => {}, surSommets = () => {}; const large = matchMedia('(min-width:960px)');
 const heures = h => enHeures(h).replaceAll(' ', '\u00a0');
 // Centré dans la partie visible, au-dessus du panneau.
 function centrer([lon, lat]) { carte.setView([lat, lon], Math.max(14, carte.getZoom()), { animate: false }); const h = large.matches ? 0 : $('terrain').offsetHeight; if (h) carte.panBy([0, h / 2 - 40], { animate: false }); }
 const metres = m => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${km(m / 1000)} km`);
 const ERREURS = { 1: 'La position est bloquée. Autorise-la pour ' + (natif ? 'l’app' : 'ce site') + ' dans les réglages de ton téléphone.', 2: 'Position introuvable pour l’instant. Mets-toi à découvert et attends un peu.', 3: 'Toujours pas de position. Mets-toi à découvert et attends un peu.' };
 const age = ms => { const s = Math.round(ms / 1000); return s < 90 ? `${s} secondes` : `${Math.round(s / 60)} minutes`; };
-export const surBoutonUrgence = f => { surUrgence = f; };
+export const surBoutonUrgence = f => { surUrgence = f; }, surBoutonSommets = f => { surSommets = f; };
 export function arreterTerrain() { if (!vie) return; vie.arret?.(); clearInterval(vie.tic); if (vie.partage) fini(); vie = null; $('terrain').hidden = true; document.body.classList.remove('sur-terrain'); montrerMoi(null); }
 export function suivre(t, { date, groupe } = {}) {
   if (vie) { if (vie.fix) centrer(vie.fix.p); return; }
@@ -38,7 +38,7 @@ export function suivre(t, { date, groupe } = {}) {
   // Partage avec le groupe : son état est toujours visible, qu'il parte ou non.
   const lien = groupe && partage()?.id === groupe, dit = el('p', { role: 'status' }), arrive = el('button', { type: 'button', class: 'second', id: 'arrive', onclick: async () => { arrive.disabled = true; try { await arriver(); arreterTerrain(); plein(false); dire('Ton arrivée est affichée au groupe'); } catch { arrive.disabled = false; dire('Pas de réseau : ton arrivée n’est pas partie. Réessaie quand ça capte.'); } } }, 'Signaler mon arrivée'), envoi = el('div', { class: 'envoi', hidden: !lien }, dit, arrive);
   if (lien) { v.partage = true; brancher(e => { if (vie !== v) return; envoi.hidden = !e; if (e) { if (dit.textContent !== e.texte) dit.textContent = e.texte; envoi.classList.toggle('souci', e.souci); arrive.hidden = !partage(); } }); }
-  $('terrain').replaceChildren(el('div', { class: 'tete-terrain' }, etat, fermer), envoi, muet, reglages, vieux, detail, portion, suite, abri, route, el('div', { class: 'rang' }, appel, bis), el('div', { class: 'ici' }, coord, dicte, haut, el('div', { class: 'rang' }, envoyer)), el('p', { class: 'note' }, (lien ? '' : 'Ta position reste sur ton téléphone. ') + (natif ? 'Le suivi continue écran éteint et te prévient si tu quittes la trace. Garde l’app ouverte en arrière-plan : la fermer arrête le suivi. Il use la batterie : arrête-le en arrivant.' : `Le suivi${lien ? ' et le partage s’arrêtent' : ' s’arrête'} quand l’écran s’éteint : rouvre l’app pour vérifier.`)));
+  $('terrain').replaceChildren(el('div', { class: 'tete-terrain' }, etat, fermer), envoi, muet, reglages, vieux, detail, portion, suite, abri, route, el('div', { class: 'rang' }, appel, el('button', { type: 'button', class: 'second', onclick: () => surSommets() }, 'Sommets'), bis), el('div', { class: 'ici' }, coord, dicte, haut, el('div', { class: 'rang' }, envoyer)), el('p', { class: 'note' }, (lien ? '' : 'Ta position reste sur ton téléphone. ') + (natif ? 'Le suivi continue écran éteint et te prévient si tu quittes la trace. Garde l’app ouverte en arrière-plan : la fermer arrête le suivi. Il use la batterie : arrête-le en arrivant.' : `Le suivi${lien ? ' et le partage s’arrêtent' : ' s’arrête'} quand l’écran s’éteint : rouvre l’app pour vérifier.`)));
   $('terrain').hidden = false; document.body.classList.add('sur-terrain'); if (!large.matches && !document.body.classList.contains('carte-pleine')) { v.agrandi = true; plein(true); }
   const ecrireEtat = (texte, classe) => { if (etat.textContent !== texte) etat.textContent = texte; etat.className = `etat ${classe}`; }, montrer = (n, texte) => { n.hidden = !texte; if (texte && n.textContent !== texte) n.textContent = texte; };
   function vieillir() { if (vie !== v || !v.fix) return; const a = Date.now() - v.fix.quand; montrer(vieux, a <= (natif ? 18e4 : 45e3) ? '' : natif ? `Dernière position il y a ${age(a)} : soit tu n’as pas bougé, soit le téléphone ne capte plus les satellites.` : `Position d’il y a ${age(a)} : le téléphone ne capte plus les satellites.`); }

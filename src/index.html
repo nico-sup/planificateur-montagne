@@ -35,7 +35,7 @@
   <div class="calques" id="calques" role="group" aria-label="Données à afficher sur la carte"></div>
   <div class="calques jours-carte" id="jours-carte" role="group" aria-label="Journées affichées" hidden></div>
   <div class="legende-carte" id="legende" hidden></div>
-  <div class="outils-carte"><button type="button" class="rond trois-d" id="ouvrir-3d" aria-label="Voir en relief" hidden>3D</button><button type="button" class="rond" id="ma-position" aria-label="Ma position sur le parcours" hidden></button><button type="button" class="rond" id="ouvrir-passage" aria-label="Ajouter un point de passage"></button><button type="button" class="rond" id="ouvrir-fonds" aria-label="Fond de carte"></button><button type="button" class="rond" id="plein" aria-label="Agrandir la carte"></button></div>
+  <div class="outils-carte"><button type="button" class="rond" id="nommer-sommets" aria-label="Le nom des sommets, avec la caméra"></button><button type="button" class="rond trois-d" id="ouvrir-3d" aria-label="Voir en relief" hidden>3D</button><button type="button" class="rond" id="ma-position" aria-label="Ma position sur le parcours" hidden></button><button type="button" class="rond" id="ouvrir-passage" aria-label="Ajouter un point de passage"></button><button type="button" class="rond" id="ouvrir-fonds" aria-label="Fond de carte"></button><button type="button" class="rond" id="plein" aria-label="Agrandir la carte"></button></div>
   <div class="fonds" id="fonds" hidden><p>Fond de carte</p><div id="liste-fonds"></div></div>
   <button type="button" class="principal valider" id="valider-point" hidden>Valider</button>
   <section class="terrain" id="terrain" aria-label="Ma position" hidden></section>
@@ -45,7 +45,7 @@
 <main class="panneau" id="panneau">
   <div id="erreur" role="alert" hidden></div>
   <section id="vue-form" class="vue">
-    <div class="affiche"><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES__</svg><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">Un séjour de col en col, en altitude, à l’écart des grands classiques.</p><div class="raccourcis"><button type="button" id="ouvrir-aide">Comment ça marche</button></div></div>
+    <div class="affiche"><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES__</svg><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">Un séjour de col en col, en altitude, à l’écart des grands classiques.</p><div class="raccourcis"><button type="button" id="sommets-accueil">Sommets autour de moi</button><button type="button" id="ouvrir-aide">Comment ça marche</button></div></div>
     <form id="criteres" novalidate>
       <div class="champ ou"><label for="zone">Où veux-tu partir ?</label><div class="recherche"><input id="zone" name="zone" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Chamonix, un refuge, un col" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list"><button type="button" class="rond" id="sur-carte" aria-label="Choisir sur la carte"></button><ul id="suggestions" class="suggestions" role="listbox" aria-label="Lieux proposés" hidden></ul></div><p class="alerte" id="zone-manque" role="alert" hidden></p><input type="hidden" name="point"><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
       <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando, course, via ferrata</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes, ski de rando</small></span></label></fieldset>
@@ -144,6 +144,7 @@
   </details>
 </form></dialog>
 <dialog id="urgence" aria-labelledby="t-urgence"></dialog>
+<dialog id="panorama" aria-label="Le nom des sommets"></dialog>
 <dialog id="aide" class="feuille" aria-labelledby="t-aide"></dialog>
 <dialog id="univers" class="feuille" aria-labelledby="t-univers"></dialog>
 <dialog id="dortoir" class="feuille" aria-labelledby="t-dortoir"></dialog>

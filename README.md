@@ -74,6 +74,16 @@ Prévision heure par heure au point haut de chaque étape (Open-Meteo), croisée
 - **Séjour en cours** : lancé par le bouton, ou tout seul le jour du départ si le séjour est gardé hors ligne. Il dure jusqu'au lendemain de l'arrivée prévue, ou jusqu'à « Terminer ». Pendant ce temps l'app s'ouvre sur l'étape du jour depuis l'appareil, sans attendre le réseau, reprend le guidage si le téléphone l'a fermée, ne se met pas à jour, et demande confirmation avant une déconnexion ou un effacement (`src/sejour.js`, `src/sw.js`).
 - **Prévenir quelqu'un** : message avec dates, refuges, heure d'arrivée et consigne sans nouvelles.
 
+## Le nom des sommets
+« Sommets autour de moi » à l'accueil, l'icône de montagne sur la carte en plein écran, ou « Sommets » dans « Ma position ». La caméra montre le paysage, l'app écrit le nom des sommets, des cols et des refuges par-dessus. Toucher un nom ouvre sa fiche : altitude, distance, direction, écart de hauteur, place sur l'itinéraire, photos prises sur place, article s'il existe.
+- **Seulement ce qui se voit** : la ligne de vue est calculée sur le relief (Mapzen, carreaux de 26 m à 5 km, puis plus larges), avec la courbure de la Terre. Un sommet caché par une crête n'est pas nommé. La forêt et les bâtiments ne sont pas connus.
+- **Noms** : OpenStreetMap. Tout ce qui est nommé dans les environs, puis les grands sommets plus lointains quand le service répond.
+- **Direction** : la boussole du téléphone, corrigée de la déclinaison magnétique du lieu. Elle peut se tromper de plusieurs degrés près d'un objet en métal : une ligne jaune dessine la crête attendue, il suffit de glisser pour la poser sur la vraie.
+- **Sans caméra ou sans boussole** : une vue dessinée du relief, à tourner au doigt, depuis sa position ou depuis n'importe quel lieu du séjour. La même chose existe en liste.
+- **Vie privée** : l'image n'est ni enregistrée ni envoyée. La caméra s'éteint en fermant ou en quittant l'app.
+- **Sans réseau** : « Garder hors ligne » garde aussi les noms et le relief autour du séjour.
+- Ce n'est pas un outil d'orientation : pour savoir où aller, la carte et « Ma position ».
+
 ## Urgence
 Le bouton rouge SOS est dans l'en-tête de tous les écrans, et dans « Ma position ». L'appel est visible dès l'ouverture : les questions servent seulement à savoir quoi dire.
 - **Problème** : dix cas (coincé en paroi, chute, malaise, avalanche, crevasse, perdu, froid, foudre, personne disparue, autre), avec deux ou trois gestes immédiats.
@@ -144,6 +154,7 @@ La clé IGN ne sert qu'à la carte SCAN 25. Le Plan IGN est libre.
 | Secours si le réseau de sentiers ne se charge pas | BRouter | MIT |
 | Carte interactive | Leaflet | BSD-2 |
 | Carte en relief | MapLibre GL JS | BSD-3 |
+| Nord magnétique (World Magnetic Model 2025) | geomagnetism | Apache-2.0 |
 | Dossier PDF | jsPDF, police Inter | MIT, OFL |
 
 Ce sont des serveurs publics partagés : usage personnel et modéré.
