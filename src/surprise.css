@@ -1,6 +1,8 @@
 /* « L'app choisit pour toi » : un écran à part, et l'encart qui explique le choix. */
-#form-surprise{gap:1.05rem}#form-surprise>label{display:grid;gap:.4rem;font-weight:650}
+#vue-surprise>.titre{margin:1rem 0 .2rem}#form-surprise{gap:1.05rem}#form-surprise>label{display:grid;gap:.4rem;font-weight:650}
 .notre-choix{background:var(--teinte)}.notre-choix h2{color:var(--p2)}
 .notre-choix .raisons{display:grid;gap:.3rem;margin:0;color:var(--encre)}.notre-choix .raisons li{margin:0;padding-left:1.5rem;position:relative}
 .notre-choix .raisons li::before{content:"✓";position:absolute;left:0;font-weight:800;color:var(--p2)}
 @media(max-width:959px){body[data-vue=surprise] .cadre-carte{display:none}}
+/* Petit téléphone : le champ du lieu reste visible au-dessus du bouton. */
+@media(max-width:639px) and (max-height:700px){#vue-form .affiche .raccourcis{flex-wrap:nowrap}#vue-form .affiche .raccourcis button{font-size:.85rem;padding-inline:.55rem .65rem;white-space:nowrap}#volet0{gap:.7rem}}
