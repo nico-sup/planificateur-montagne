@@ -35,6 +35,11 @@ export function abris(t, p, ici, date = '') {
 export const deuxAbris = tous => { const l = tous.filter(a => a.type !== 'route'), d = l.slice(0, 2), sur = l.find(a => !a.doute); return sur && d.every(a => a.doute) ? [d[0], sur] : d; };
 // Pour quitter la montagne : la route connue la plus proche, village compris.
 export const routeProche = l => l.find(a => a.type === 'route' || a.type === 'village') || null;
+// La portion délicate qui arrive, ou celle où l'on est. `choix` : le carrefour où le détour quitte la trace, à ne pas dépasser sans s'être décidé.
+export function douteIci(t, ici, loin = 1) {
+  if (!ici) return null; const e = t.etapes[ici.j], x = (e.doutes || []).find(x => !x.court && x.m >= 60 && x.km1 > ici.km + .02 && x.km0 - (x.detour?.retour || 0) - ici.km < loin); if (!x) return null; const choix = x.km0 - (x.detour?.retour || 0);
+  return { x, choix, dans: x.km0 - ici.km, avant: choix - ici.km, dedans: ici.km >= x.km0 - .02 };
+}
 // Le chemin bis connu pour le passage en cours ou le suivant.
 export const bisIci = ici => { const s = ici?.section; if (!s) return null; const b = s.demi || s.bis; return b ? { s, b, trace: ouvrir(b.voie.trace) } : null; };
 // La position, prête à lire au téléphone des secours.

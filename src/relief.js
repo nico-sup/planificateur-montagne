@@ -26,6 +26,7 @@ export async function tuile(z, x, y, decoder = decoderNavigateur) {
 }
 // Altitude d'un point isolé, en mètres, ou null sans réseau.
 export async function altitudeDe([lon, lat]) { try { const [x, y] = monde(lon, lat, Z), h = await tuile(Z, Math.floor(x / N), Math.floor(y / N)); return h[Math.floor(y % N) * N + Math.floor(x % N)]; } catch { return null; } }
+const AUTOUR = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 export class Relief {
   tuiles = new Map();
   static async charger(b, decoder) {
@@ -55,9 +56,11 @@ export class Relief {
   }
   pente(lon, lat) { const [a, b] = monde(lon, lat, Z); return this.pentePixel(Math.floor(a), Math.floor(b)); }
   // Pente la plus forte à une centaine de mètres à la ronde : ce qui peut partir ou tomber sur le sentier.
-  penteProche(lon, lat) {
-    const [a, b] = monde(lon, lat, Z), i = Math.floor(a), j = Math.floor(b), r = Math.round(90 * 2 ** Z / (156543.034 * Math.cos(lat * rad))), q = Math.round(r * .7); let m = this.pentePixel(i, j);
-    for (const [x, y] of [[r, 0], [-r, 0], [0, r], [0, -r], [q, q], [q, -q], [-q, q], [-q, -q]]) { const v = this.pentePixel(i + x, j + y); if (v > m) m = v; }
-    return m;
+  penteProche(lon, lat) { return this.versant(lon, lat)[1]; }
+  // Les deux à la fois : la projection, coûteuse, n'est faite qu'une fois.
+  versant(lon, lat) {
+    const [a, b] = monde(lon, lat, Z), i = Math.floor(a), j = Math.floor(b), r = Math.round(90 * 2 ** Z / (156543.034 * Math.cos(lat * rad))), q = Math.round(r * .7), ici = this.pentePixel(i, j); let m = ici;
+    for (let k = 0; k < 8; k++) { const v = this.pentePixel(i + (k < 4 ? AUTOUR[k][0] * r : AUTOUR[k][0] * q), j + (k < 4 ? AUTOUR[k][1] * r : AUTOUR[k][1] * q)); if (v > m) m = v; }
+    return [ici, m];
   }
 }

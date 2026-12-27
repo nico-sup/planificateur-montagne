@@ -7,7 +7,8 @@ import { morceauxNiveaux, NIVEAUX, partNiveaux } from './sections.js';
 import { jourDe } from './calendrier.js';
 import { CoucheRelief } from './couche-relief.js';
 import { couleur, gpxPlanB, nomFichier, reperes, telecharger } from './export.js';
-import { heures } from './geo.js';
+import { cumul, heures, presDe } from './geo.js';
+import { projeter } from './terrain.js';
 import { TITRES } from './planb.js';
 import { vueSpot } from './spot-vue.js';
 import { reserver } from './resa.js';
@@ -48,21 +49,35 @@ const actifs = new Set((lireStock(localStorage, 'pm-calques') ?? 'spots,photos')
 const CALQUES = [['pente', 'Pente', 'pente'], ['niveau', 'Difficulté', 'niveau'], ['fiable', 'Fiabilité', 'fiable'], ['raideur', 'Raideur', 'raideur'], ['spots', 'Beaux spots', 'spot'], ['photos', 'Photos', 'photo'], ['refuges', 'Refuges', 'refuge'], ['planb', 'Plan B', 'planb']];
 const puces = Object.fromEntries(CALQUES.map(([k, n, p]) => [k, el('button', { type: 'button', class: 'calque', 'aria-pressed': 'false', 'data-calque': k, onclick: () => basculer(k) }, picto(p, 20), el('span', {}, n))]));
 $('calques').append(...Object.values(puces));
+// Une journée à la fois, et la trace qu'on efface pour lire le vrai sentier sur la carte topo. Ni l'un ni l'autre n'est gardé : un séjour s'ouvre toujours entier.
+let seule = null, visible = true; const barreJours = $('jours-carte'), montre = j => seule == null || seule === j;
+const puceTrace = el('button', { type: 'button', class: 'calque', id: 'puce-trace', 'aria-pressed': 'true', hidden: true, onclick: () => montrerTrace(!visible) }, picto('trace', 20), el('span', {}, 'Trace')); $('calques').prepend(puceTrace);
+export function montrerTrace(oui) { if (oui === visible) return; visible = oui; if (!oui) for (const k of LIGNES) actifs.delete(k); appliquer(); tracer(); }
+export function isoler(j, cadre = true) { if (!sejour) return; seule = j; fermerPortion(); gMarque.clearLayers(); tracer(); montrerSpots(sejour); montrerPlansB(sejour); appliquer(); if (cadre) cadrer(sejour, j); }
+export const jourSeul = () => seule;
+export function toutMontrer() { visible = true; if (seule != null) isoler(null, false); else { appliquer(); tracer(); } }
+function listerJours() {
+  const n = sejour?.etapes.length || 0; barreJours.hidden = n < 2; puceTrace.hidden = !sejour; puceTrace.setAttribute('aria-pressed', String(visible)); if (n < 2) return barreJours.replaceChildren();
+  const b = (j, texte, nom) => el('button', { type: 'button', class: 'calque', 'aria-pressed': String(seule === j), 'aria-label': nom, style: j == null ? null : `--c:${couleur(j)}`, onclick: () => isoler(j) }, j == null ? null : el('i', { 'aria-hidden': 'true' }), texte), haut = barreJours.scrollLeft;
+  barreJours.replaceChildren(b(null, 'Tout', 'Montrer tout le séjour'), ...sejour.etapes.map((e, j) => b(j, `J${j + 1}`, `Montrer seulement le jour ${j + 1}, ${e.titre}`))); barreJours.scrollLeft = haut;
+}
 // Trois façons de colorer la trace : une seule à la fois.
 const LIGNES = ['niveau', 'fiable', 'raideur'];
 export function basculer(k, etat = !actifs.has(k)) {
-  if (etat) actifs.add(k); else actifs.delete(k); if (etat && LIGNES.includes(k)) for (const x of LIGNES) if (x !== k) actifs.delete(x);
+  if (etat) actifs.add(k); else actifs.delete(k); if (etat && LIGNES.includes(k)) { visible = true; for (const x of LIGNES) if (x !== k) actifs.delete(x); }
   ecrire(localStorage, 'pm-calques', [...actifs].join()); appliquer(); if (LIGNES.includes(k)) tracer();
   if (etat && k === 'pente' && carte.getZoom() < 11) carte.setZoom(11);
 }
 function appliquer() {
+  listerJours();
   for (const [k] of CALQUES) puces[k].setAttribute('aria-pressed', String(actifs.has(k)));
   for (const [k, g] of [['pente', pente], ['spots', gSpots], ['photos', gPhotos], ['refuges', gRefuges], ['planb', gPlanB]]) if (actifs.has(k) && (k === 'pente' || sejour)) g.addTo(carte); else g.remove();
   for (const k of ['fiable', 'raideur', 'spots', 'photos', 'refuges']) puces[k].hidden = !sejour; puces.niveau.hidden = !sejour?.etapes.some(e => e.traits?.length); puces.planb.hidden = !sejour?.planB; $('ouvrir-3d').hidden = !sejour; $('ma-position').hidden = !sejour || document.body.dataset.vue !== 'fiche';
-  const l = [], cle = (c, t, tiret, court) => el('li', {}, el('i', { style: tiret ? `background:repeating-linear-gradient(90deg,${c} 0 ${tiret}px,transparent ${tiret}px ${tiret + 4}px)` : `background:${c}` }), el('span', { class: court ? 'long' : null }, t), court ? el('span', { class: 'court' }, court) : null);
+  const vus = sejour?.etapes.filter((e, j) => montre(j)), l = [], cle = (c, t, tiret, court) => el('li', {}, el('i', { style: tiret ? `background:repeating-linear-gradient(90deg,${c} 0 ${tiret}px,transparent ${tiret}px ${tiret + 4}px)` : `background:${c}` }), el('span', { class: court ? 'long' : null }, t), court ? el('span', { class: 'court' }, court) : null);
+  if (sejour && !visible) l.push(el('div', {}, el('strong', {}, 'Trace masquée'), el('small', {}, 'Tu vois le sentier de la carte. Touche « Trace » pour la remettre.')));
   if (actifs.has('pente')) l.push(el('div', {}, el('strong', {}, 'Pente du terrain'), el('ul', {}, PENTES.map(([, c, t, , k]) => cle(c, t, 0, k))), el('small', {}, carte.getZoom() < 11 ? 'Rapproche-toi pour la voir.' : 'Maille de 25 m : une petite barre rocheuse peut manquer.')));
-  if (sejour && actifs.has('niveau')) { const f = partNiveaux(sejour.etapes); l.push(el('div', {}, el('strong', {}, 'Difficulté du chemin'), f ? el('ul', {}, NIVEAUX.map((n, i) => cle(n.couleur, `${n.signe} ${n.nom}, ${pc(f[i])}`, [0, 0, 9, 3][i]))) : null, el('small', {}, f ? 'Cotation de la carte, ou estimation d’après la pente. Par temps sec, sans neige.' : 'Non mesurée pour ce séjour.'))); }
-  if (sejour && actifs.has('fiable')) { const f = partFiable(sejour.etapes); l.push(el('div', {}, el('strong', {}, 'Fiabilité du chemin'), f ? el('ul', {}, [2, 1, 0].map(k => cle(FIABLE[k][0], `${FIABLE[k][1]}, ${pc(f.parts[k])}`, [3, 9, 0][k]))) : null, el('small', {}, f ? 'Qualité de la description sur OpenStreetMap, pas l’état du sentier.' : 'Non mesurée pour ce séjour.'))); }
+  if (sejour && actifs.has('niveau')) { const f = partNiveaux(vus); l.push(el('div', {}, el('strong', {}, 'Difficulté du chemin'), f ? el('ul', {}, NIVEAUX.map((n, i) => cle(n.couleur, `${n.signe} ${n.nom}, ${pc(f[i])}`, [0, 0, 9, 3][i]))) : null, el('small', {}, f ? 'Cotation de la carte, ou estimation d’après la pente. Par temps sec, sans neige.' : 'Non mesurée pour ce séjour.'))); }
+  if (sejour && actifs.has('fiable')) { const f = partFiable(vus); l.push(el('div', {}, el('strong', {}, 'Fiabilité du chemin'), f ? el('ul', {}, [2, 1, 0].map(k => cle(FIABLE[k][0], `${FIABLE[k][1]}, ${pc(f.parts[k])}`, [3, 9, 0][k]))) : null, el('small', {}, f ? 'Qualité de la description sur OpenStreetMap, pas l’état du sentier.' : 'Non mesurée pour ce séjour.'))); }
   if (sejour && actifs.has('raideur')) l.push(el('div', {}, el('strong', {}, 'Raideur du chemin'), el('ul', {}, RAIDEUR.map(([, c, t, k]) => cle(c, t, 0, k)))));
   if (sejour?.planB && actifs.has('planb')) { const b = sejour.planB.flat(); l.push(el('div', {}, el('strong', {}, 'Plan B'), b.length ? el('ul', {}, cle('var(--encre)', 'En pointillés : touche un tracé pour le détail', 5, 'Touche un pointillé')) : null, el('small', {}, b.length ? 'Mêmes règles de sécurité que la trace. À vérifier sur place.' : 'Aucun plan B sûr trouvé sur la carte. Reviens par où tu es venu.'))); }
   $('legende').replaceChildren(...l); $('legende').hidden = !l.length;
@@ -81,14 +96,31 @@ function infos(p, role, nuit) {
   return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), p.notes ? jauges(p.notes) : null, r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, /^(Départ|Arrivée|Nuit)/.test(role) ? null : boutonPassage(p), maps(p));
 }
 function tracer() {
-  dessin.clearLayers(); if (!sejour) return; const mode = LIGNES.find(k => actifs.has(k)), F = { niveau: [morceauxNiveaux, x => [NIVEAUX[x.k].couleur, NIVEAU_TRAIT[x.k], NIVEAUX[x.k].nom + (x.estime ? ' (estimé)' : '')]], fiable: [morceauxFiables, x => [FIABLE[x.k][0], FIABLE[x.k][2], FIABLE[x.k][1]]], raideur: [morceauxRaides, x => [RAIDEUR[x.k][1], null, RAIDEUR[x.k][2]]] }[mode];
-  for (const [i, e] of sejour.etapes.entries()) L.polyline(e.coords.map(ll), { color: '#fff', weight: 9, opacity: .9, interactive: false }).addTo(dessin);
-  for (const [i, e] of sejour.etapes.entries()) {
+  dessin.clearLayers(); gDoutes.clearLayers(); if (!sejour) return; const mode = LIGNES.find(k => actifs.has(k)), F = { niveau: [morceauxNiveaux, x => [NIVEAUX[x.k].couleur, NIVEAU_TRAIT[x.k], NIVEAUX[x.k].nom + (x.estime ? ' (estimé)' : '')]], fiable: [morceauxFiables, x => [FIABLE[x.k][0], FIABLE[x.k][2], FIABLE[x.k][1]]], raideur: [morceauxRaides, x => [RAIDEUR[x.k][1], null, RAIDEUR[x.k][2]]] }[mode];
+  const vus = [...sejour.etapes.entries()].filter(([i]) => montre(i)); if (visible) for (const [, e] of vus) L.polyline(e.coords.map(ll), { color: '#fff', weight: 9, opacity: .9, interactive: false }).addTo(dessin);
+  if (visible) for (const [i, e] of vus) {
     const m = F?.[0](e), nom = el('span', {}, `J${i + 1} ${e.titre}`);
     if (!m) L.polyline(e.coords.map(ll), { color: couleur(i), weight: 5 }).bindTooltip(nom, { sticky: true }).addTo(dessin);
     else for (const x of m) { const [c, tirets, texte] = F[1](x); L.polyline(x.coords.map(ll), { color: c, weight: 5.5, dashArray: tirets }).bindTooltip(el('span', {}, `J${i + 1}, ${texte.toLowerCase()}`), { sticky: true }).addTo(dessin); }
   }
-  for (const { p, role } of reperes(sejour)) { const n = role.match(/^Nuit (\d+)/)?.[1], bout = /Départ|Arrivée/.test(role); L.marker(ll(p.coord), { icon: n ? pastille('nuit', n, 32) : bout ? pastille('bout', role === 'Arrivée' ? 'A' : 'D', 32) : pastille('col', p.type === 'col' ? picto('col', 16) : '', 24), title: `${role} : ${p.nom}`, zIndexOffset: n || bout ? 500 : 0 }).bindPopup(() => infos(p, role, n ? jourDe(sejour, n - 1) : 0)).addTo(dessin); }
+  vus.forEach(([j, e]) => L.polyline(e.coords.map(ll), { color: '#000', weight: 26, opacity: 0, bubblingMouseEvents: false }).on('click', ev => ouvrirPortion(j, [ev.latlng.lng, ev.latlng.lat])).addTo(dessin)); montrerDoutes();
+  const sur = seule == null ? null : sejour.etapes[seule], ici = p => !sur || sur.points.some(q => q.id === p.id) || presDe(p.coord, sur.coords, 150);
+  for (const { p, role } of reperes(sejour)) { if (!ici(p)) continue; const n = role.match(/^Nuit (\d+)/)?.[1], bout = /Départ|Arrivée/.test(role); L.marker(ll(p.coord), { icon: n ? pastille('nuit', n, 32) : bout ? pastille('bout', role === 'Arrivée' ? 'A' : 'D', 32) : pastille('col', p.type === 'col' ? picto('col', 16) : '', 24), title: `${role} : ${p.nom}`, zIndexOffset: n || bout ? 500 : 0 }).bindPopup(() => infos(p, role, n ? jourDe(sejour, n - 1) : 0)).addTo(dessin); }
+}
+// Un appui sur la trace dit ce qui attend là, et par où passer si ça ne passe pas.
+let toucher = null; export const surTrace = f => { toucher = f; };
+const gDoutes = L.layerGroup().addTo(carte), feuille = $('portion'); let portionOuverte = null;
+// Le panneau du bas laisse la carte visible : la portion et son détour y sont déjà dessinés.
+function ouvrirPortion(j, p) {
+  const e = sejour?.etapes[j]; if (!e || !toucher) return; const v = projeter(p, e.coords).m / 1000, poser = () => {
+    const x = toucher(j, v); if (!x) return; const haut = portionOuverte ? feuille.scrollTop : 0; portionOuverte = { refaire: poser }; feuille.replaceChildren(el('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: fermerPortion }, picto('fermer')), x.vue); feuille.hidden = false; feuille.scrollTop = haut; document.body.classList.add('sur-portion');
+    const bas = feuille.getBoundingClientRect(); if (x.lignes) souligner(x.lignes, bas); else { gMarque.clearLayers(); L.circleMarker(ll(p), { radius: 9, color: '#fff', weight: 3, fillColor: '#2136d1', fillOpacity: 1, interactive: false }).addTo(gMarque); if (!large.matches) { const q = carte.latLngToContainerPoint(ll(p)), libre = carte.getSize().y - bas.height - 50; if (q.y > libre) carte.panBy([0, q.y - libre + 40]); } }
+  }; if (!large.matches && !document.body.classList.contains('carte-pleine')) { plein(true); setTimeout(poser, 80); } else poser();
+}
+export function fermerPortion() { if (!portionOuverte) return false; portionOuverte = null; feuille.hidden = true; feuille.replaceChildren(); document.body.classList.remove('sur-portion'); gMarque.clearLayers(); return true; }
+// Les portions assez longues pour compter sont marquées d'un « ! », même sans calque.
+export function montrerDoutes() {
+  gDoutes.clearLayers(); if (!sejour) return; sejour.etapes.forEach((e, j) => { if (montre(j)) for (const x of e.doutes || []) { if (x.court || x.m < 150) continue; const d = cumul(e.coords), m = (x.km0 + x.km1) * 500, i = Math.max(0, d.findIndex(v => v >= m)), p = e.coords[i]; L.marker(ll(p), { icon: pastille(x.dur > x.flou ? 'doute dur' : 'doute', '!', 26), title: `J${j + 1}, km ${x.km0.toFixed(1).replace('.', ',')} : portion ${x.dur > x.flou ? 'délicate' : 'à vérifier'}`, zIndexOffset: 300 }).on('click', () => ouvrirPortion(j, p)).addTo(gDoutes); } }); portionOuverte?.refaire();
 }
 // Plans B : ce qu'on fait si l'orage, la neige ou la fatigue s'en mêlent.
 export const detailB = p => [p.km > .15 ? `${km(p.km)} km, ${nb(p.dplus)} m de montée, ${nb(p.dmoins)} m de descente, ${heures(p.heures)}` : 'Au bord du chemin', p.km0 > .1 && `à partir du km ${km(p.km0)}`].filter(Boolean).join(', ');
@@ -97,6 +129,7 @@ export const gpxB = (t, p) => telecharger(`${nomFichier(t.nom)}_j${p.jour}_plan_
 function montrerPlansB(t) {
   gPlanB.clearLayers();
   for (const p of (t.planB || []).flat()) {
+    if (!montre(p.jour - 1)) continue;
     const bulle = () => el('div', { class: 'bulle-carte' }, el('strong', {}, `J${p.jour}, plan B : ${TITRES[p.type].toLowerCase()}`), el('span', {}, nomB(p)), el('span', {}, `${detailB(p)}.`), p.alertes?.length ? el('span', {}, p.alertes.map(a => a.texte).join('. ')) : null, p.coords.length > 1 ? el('button', { type: 'button', class: 'second', onclick: () => gpxB(t, p) }, 'Trace GPX') : null);
     if (p.coords.length > 1) { const l = p.coords.map(ll); L.polyline(l, { color: '#fff', weight: 8, opacity: .85, interactive: false }).addTo(gPlanB); L.polyline(l, { color: couleur(p.jour - 1), weight: 4.5, dashArray: '1 9' }).bindPopup(bulle).addTo(gPlanB); L.polyline(l, { color: '#000', weight: 24, opacity: 0 }).bindPopup(bulle).addTo(gPlanB); }
     const fin = p.point?.coord || p.coords.at(-1); if (fin && p.type !== 'bas') L.marker(ll(fin), { icon: pastille('repli', picto(p.type === 'sortie' ? 'lieu' : 'refuge', 16), 28), title: `Plan B du J${p.jour} : ${p.nom}` }).bindPopup(bulle).addTo(gPlanB);
@@ -108,9 +141,9 @@ export function ouvrirSpot(s) { const m = marqueurs.get(s); if (!m) return; basc
 export function montrerSpots(t) {
   marqueurs.clear(); gSpots.clearLayers(); gPhotos.clearLayers(); gRefuges.clearLayers();
   // La bulle est construite une seule fois par ouverture : la redessiner ne relance pas la recherche de photos.
-  for (const s of t.spots || []) { let vue = null; const m = L.marker(ll(s.coord), { icon: pastille(s.type === 'eau' ? 'eau' : 'spot', picto(s.type, 17), 30), title: s.nom }).bindPopup(() => vue ??= vueSpot(s, () => m.getPopup()?.isOpen() && m.getPopup().update(), s.type === 'eau' ? null : boutonPassage(s)), { minWidth: s.type === 'eau' ? 180 : 250, maxWidth: 290, autoPanPaddingTopLeft: [12, 74], autoPanPaddingBottomRight: [12, 24] }).on('popupclose', () => { vue = null; }).addTo(gSpots); marqueurs.set(s, m); }
-  for (const f of (t.photos || []).flat().filter(Boolean)) L.marker(ll(f.coord), { icon: pastille('vignette', el('img', { src: f.vignette, alt: '', loading: 'lazy' }), 46), title: f.nom, zIndexOffset: 200 }).bindPopup(() => el('div', { class: 'bulle-carte photo' }, el('img', { src: f.vignette, alt: f.nom }), el('strong', {}, f.nom), el('span', {}, `${f.auteur}, ${f.licence}`), web(f.page, 'Voir la photo en grand', 'fort')), { minWidth: 230 }).addTo(gPhotos);
-  for (const p of t.autour || []) L.marker(ll(p.coord), { icon: pastille('repli', picto('refuge', 16), 28), title: p.nom }).bindPopup(() => infos(p, { refuge: 'Refuge', cabane: 'Cabane non gardée', camping: 'Camping', gite: 'Gîte' }[p.type] || p.type, 0)).addTo(gRefuges);
+  for (const s of t.spots || []) { if (s.jour && !montre(s.jour - 1)) continue; let vue = null; const m = L.marker(ll(s.coord), { icon: pastille(s.type === 'eau' ? 'eau' : 'spot', picto(s.type, 17), 30), title: s.nom }).bindPopup(() => vue ??= vueSpot(s, () => m.getPopup()?.isOpen() && m.getPopup().update(), s.type === 'eau' ? null : boutonPassage(s)), { minWidth: s.type === 'eau' ? 180 : 250, maxWidth: 290, autoPanPaddingTopLeft: [12, 74], autoPanPaddingBottomRight: [12, 24] }).on('popupclose', () => { vue = null; }).addTo(gSpots); marqueurs.set(s, m); }
+  for (const f of (t.photos || []).flatMap((x, j) => (Array.isArray(x) && !montre(j) ? [] : x)).filter(Boolean)) L.marker(ll(f.coord), { icon: pastille('vignette', el('img', { src: f.vignette, alt: '', loading: 'lazy' }), 46), title: f.nom, zIndexOffset: 200 }).bindPopup(() => el('div', { class: 'bulle-carte photo' }, el('img', { src: f.vignette, alt: f.nom }), el('strong', {}, f.nom), el('span', {}, `${f.auteur}, ${f.licence}`), web(f.page, 'Voir la photo en grand', 'fort')), { minWidth: 230 }).addTo(gPhotos);
+  for (const p of t.autour || []) if (seule == null || presDe(p.coord, t.etapes[seule].coords, 2500)) L.marker(ll(p.coord), { icon: pastille('repli', picto('refuge', 16), 28), title: p.nom }).bindPopup(() => infos(p, { refuge: 'Refuge', cabane: 'Cabane non gardée', camping: 'Camping', gite: 'Gîte' }[p.type] || p.type, 0)).addTo(gRefuges);
 }
 // Points de passage choisis : toujours visibles, au-dessus du reste.
 const gPassages = L.layerGroup().addTo(carte); let passerPar = null;
@@ -131,13 +164,13 @@ export function montrerNotes(liste, choisi = null, ouvrir = () => {}) {
 }
 // L'univers change : les repères sont redessinés, y compris ceux des calques masqués.
 document.addEventListener('univers', () => { tracer(); if (sejour) { montrerSpots(sejour); montrerPlansB(sejour); } });
-export function dessiner(t, ctx = {}, cadre = true) { gNotes.clearLayers(); gMarque.clearLayers(); sejour = t; contexte = ctx; tracer(); if (t) { montrerSpots(t); montrerPlansB(t); } appliquer(); if (t && cadre) { carte.invalidateSize(); cadrer(t); } }
+export function dessiner(t, ctx = {}, cadre = true) { fermerPortion(); if (cadre || !t || seule >= t.etapes.length) { seule = null; visible = true; } gNotes.clearLayers(); gMarque.clearLayers(); sejour = t; contexte = ctx; tracer(); if (t) { montrerSpots(t); montrerPlansB(t); } appliquer(); if (t && cadre) { carte.invalidateSize(); cadrer(t); } }
 // Un passage, ou son chemin bis, mis en avant le temps de l'étudier.
-export function souligner(l) {
-  gMarque.clearLayers(); for (const x of l) { const p = x.coords.map(ll); L.polyline(p, { color: '#fff', weight: 12, opacity: .95, interactive: false }).addTo(gMarque); L.polyline(p, { color: x.couleur, weight: 6.5, dashArray: x.tirets || null }).bindTooltip(el('span', {}, x.texte), { sticky: true }).addTo(gMarque); if (x.croix) L.marker(p[Math.floor(p.length / 2)], { icon: pastille('ferme', '×', 28), title: x.texte, zIndexOffset: 700 }).bindPopup(el('span', {}, x.texte)).addTo(gMarque); }
-  carte.fitBounds(l.flatMap(x => x.coords.map(ll)), { paddingTopLeft: [36, large.matches ? 36 : 130], paddingBottomRight: [large.matches ? 150 : 40, 60], maxZoom: 15, animate: false });
+export function souligner(l, boite = null) {
+  gMarque.clearLayers(); for (const x of l) { const p = x.coords.map(ll); L.polyline(p, { color: '#fff', weight: 12, opacity: .95, interactive: false }).addTo(gMarque); L.polyline(p, { color: x.couleur, weight: 6.5, dashArray: x.tirets || null, bubblingMouseEvents: false }).bindTooltip(el('span', {}, x.texte), { sticky: true }).addTo(gMarque); if (x.croix) L.marker(p[Math.floor(p.length / 2)], { icon: pastille('ferme', '×', 28), title: x.texte, zIndexOffset: 700 }).bindPopup(el('span', {}, x.texte)).addTo(gMarque); }
+  carte.fitBounds(l.flatMap(x => x.coords.map(ll)), { paddingTopLeft: [large.matches && boite ? boite.width + 50 : 36, large.matches ? 36 : boite ? 44 : 200], paddingBottomRight: [large.matches ? 150 : 40, !large.matches && boite ? boite.height + 34 : 60], maxZoom: 15, animate: false });
 }
-export function cadrer(t, jour, plus = []) { const p = [...(jour == null ? t.etapes : [t.etapes[jour]]).flatMap(e => e.coords.map(ll)), ...plus.map(ll)]; carte.fitBounds(p, { paddingTopLeft: [28, large.matches ? 28 : 64], paddingBottomRight: [large.matches ? 150 : 28, 36], animate: false }); }
+export function cadrer(t, jour, plus = []) { const p = [...(jour == null ? t.etapes : [t.etapes[jour]]).flatMap(e => e.coords.map(ll)), ...plus.map(ll)]; const pleine = document.body.classList.contains('carte-pleine'); carte.fitBounds(p, { paddingTopLeft: [28, large.matches ? 28 : pleine ? 200 : 64], paddingBottomRight: [large.matches ? 150 : pleine ? 78 : 28, 36], animate: false }); }
 
 // Ma position : le point, sa précision, et le trait le plus court vers la trace si l'on s'en écarte.
 const gMoi = L.layerGroup().addTo(carte);
@@ -147,9 +180,9 @@ export function montrerMoi(p, precision = 0, proche = null, hors = false) {
 }
 
 // ---- Commandes de la carte ----
-export function plein(oui) { document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); }
+export function plein(oui) { if (!oui) fermerPortion(); document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); }
 $('plein').append(picto('plein')); $('ouvrir-fonds').append(picto('fond'));
-$('plein').addEventListener('click', () => { plein(!document.body.classList.contains('carte-pleine')); if (sejour) cadrer(sejour); });
+$('plein').addEventListener('click', () => { plein(!document.body.classList.contains('carte-pleine')); if (sejour) cadrer(sejour, seule); });
 $('ouvrir-fonds').addEventListener('click', () => { $('fonds').hidden = !$('fonds').hidden; });
 new ResizeObserver(() => carte.invalidateSize()).observe($('carte'));
 listerFonds(); appliquer(); echelle();

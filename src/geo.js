@@ -41,6 +41,9 @@ export function distanceLigne(p, ligne) {
   for (let i = 1; i < ligne.length; i++) m = Math.min(m, distanceSegment(p, ligne[i - 1], ligne[i]));
   return m;
 }
+// Un point est-il à moins de `max` mètres d'une ligne ? Le cadre de la ligne écarte d'abord presque tous les points.
+export const cadreDe = l => { let a = 9e9, b = 9e9, c = -9e9, d = -9e9; for (const q of l) { if (q[0] < a) a = q[0]; if (q[1] < b) b = q[1]; if (q[0] > c) c = q[0]; if (q[1] > d) d = q[1]; } return [a, b, c, d]; };
+export function presDe(p, ligne, max, k = cadreDe(ligne)) { const dy = max / 110000, dx = dy / Math.max(.01, Math.cos(p[1] * rad)); return p[0] > k[0] - dx && p[0] < k[2] + dx && p[1] > k[1] - dy && p[1] < k[3] + dy && distanceLigne(p, ligne) < max; }
 export function dansAnneau(p, anneau) {
   let dedans = false;
   for (let i = 0, j = anneau.length - 1; i < anneau.length; j = i++) {

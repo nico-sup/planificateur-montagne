@@ -1,6 +1,6 @@
 import { couchage, ouvertLe } from './toit.js';
 import { ecrirePassages, lirePassages } from './passages.js';
-import { cumul, dansAnneau, denivele, distance, distanceLigne, duree, echantillon, heures } from './geo.js';
+import { cadreDe, cumul, dansAnneau, denivele, distance, distanceLigne, duree, echantillon, heures, presDe } from './geo.js';
 import { altitudesIGN, itineraire } from './services.js';
 import { placer, ressemble } from './envies.js';
 import { activiteDe } from './sac.js';
@@ -92,7 +92,7 @@ export function mesurer(points, trace, zone, criteres) {
     if (somme(dur) > 20) alertes.push({ grave: somme(dur) > 300, code: 'difficulte', texte: `Environ ${Math.max(10, Math.round(somme(dur) / 10) * 10)} m plus difficiles que ton niveau maximal (T${criteres.sac})` });
     const st = somme(t => t.trail_visibility === 'no'); if (st > 20) alertes.push({ grave: st > SANS_TRACE_MAX, code: 'sanstrace', texte: `Environ ${Math.max(10, Math.round(st / 10) * 10)} m sans trace au sol : par temps clair seulement, avec la trace GPX. Dans le brouillard, reste sur le chemin du bas (plan B)` });
     const g = trace.qualite.reduce((a, q) => a + (q.glacier || 0), 0); if (g > 15) alertes.push({ grave: criteres.eviterGlacier, code: 'glacier', texte: `Environ ${Math.max(10, Math.round(g / 10) * 10)} m sur un glacier d'après la carte` });
-    const ligne = coords.map(c => c.slice(0, 2)); for (const e of zone.equipes) if (e.type === 'passage délicat' && distanceLigne(e.ligne[0], ligne) < 40) alertes.push({ grave: false, code: 'delicat', texte: `Passage délicat signalé « ${e.nom} » sur la trace` });
+    const k = cadreDe(coords); for (const e of zone.equipes) if (e.type === 'passage délicat' && presDe(e.ligne[0], coords, 40, k)) alertes.push({ grave: false, code: 'delicat', texte: `Passage délicat signalé « ${e.nom} » sur la trace` });
     if (criteres.saison === 'hiver') { const x = trace.qualite.reduce((a, q) => a + q.expose, 0); if (x > 50) alertes.push({ grave: x > 1000, code: 'avalanche', texte: `Environ ${Math.round(x / 50) * 50} m sous ou près de pentes raides : bulletin d'avalanche indispensable` }); }
   }
   const ech = trace.qualite ? [] : echantillon(coords, 25);
@@ -184,7 +184,8 @@ export function bilan(etapes, criteres, zone) {
   const s = k => etapes.reduce((a, e) => a + e[k], 0), sol = {}, difficulte = {};
   for (const e of etapes) { for (const k in e.terrain.sol) sol[k] = (sol[k] || 0) + e.terrain.sol[k]; for (const k in e.terrain.difficulte) difficulte[k] = (difficulte[k] || 0) + e.terrain.difficulte[k]; }
   const vus = new Map(); let repete = 0;
-  etapes.forEach((e, j) => { for (let i = 1; i < e.coords.length; i++) {
+  if (zone?.reseau && etapes.every(e => e.chemin?.length)) repete = zone.reseau.repete(etapes.flatMap(e => e.chemin));
+  else etapes.forEach((e, j) => { for (let i = 1; i < e.coords.length; i++) {
     const a = e.coords[i - 1].slice(0, 2).join(), b = e.coords[i].slice(0, 2).join(), k = a < b ? a + '|' + b : b + '|' + a;
     if (vus.has(k)) repete += distance(e.coords[i - 1], e.coords[i]); else vus.set(k, j);
   } });

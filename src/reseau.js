@@ -45,16 +45,19 @@ class Tas {
 const boitesDe = glaciers => glaciers.map(a => { let b = [9e9, 9e9, -9e9, -9e9]; for (const q of a) b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; return [a, b]; }), delicatsDe = equipes => equipes.filter(e => e.type === 'passage délicat').map(e => e.ligne[0]);
 // Mesure un tronçon : un point tous les 30 m, avec son altitude, sa pente et ce qui l'entoure.
 function tronçon(P, de, a, v, relief, glaciers, delicats) {
-  const c = []; let m = 0, haut = 0, bas = 0, g = 0, raide = 0, expose = 0, pmax = 0, ref = null, zs = 0;
-  for (let i = 0; i < P.length; i++) { const n = i ? Math.max(1, Math.ceil(distance(P[i - 1], P[i]) / 30)) : 1; for (let k = i ? 1 : 0; k <= (i ? n : 0); k++) { const q = i ? [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k / n, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k / n] : P[0]; c.push([+q[0].toFixed(6), +q[1].toFixed(6), Math.round(relief.alt(...q) * 10) / 10]); } }
+  const c = [], six = v => Math.round(v * 1e6) / 1e6, pose = (x, y) => c.push([six(x), six(y), Math.round(relief.alt(x, y) * 10) / 10]); let m = 0, haut = 0, bas = 0, g = 0, raide = 0, expose = 0, pmax = 0, ref = null, zs = 0, x0 = 9e9, y0 = 9e9, x1 = -9e9, y1 = -9e9;
+  pose(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], n = Math.max(1, Math.ceil(distance(P[i - 1], P[i]) / 30)); for (let k = 1; k <= n; k++) pose(ax + (bx - ax) * k / n, ay + (by - ay) * k / n); }
+  for (const q of c) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
+  // Seuls les glaciers et les passages délicats dont le cadre touche celui du tronçon sont regardés de près.
+  const glaces = glaciers.filter(([, b]) => b[0] < x1 && b[2] > x0 && b[1] < y1 && b[3] > y0), my40 = .0005, mx40 = my40 / Math.max(.05, Math.cos(y0 * Math.PI / 180));
   for (let i = 1; i < c.length; i++) {
-    const d = distance(c[i - 1], c[i]), mx = (c[i - 1][0] + c[i][0]) / 2, my = (c[i - 1][1] + c[i][1]) / 2, s = relief.pente(mx, my); m += d; zs += d * (c[i][2] + c[i - 1][2]) / 2; pmax = Math.max(pmax, s || 0);
-    if (s >= 30) raide += d; if (relief.penteProche(mx, my) >= 33) expose += d;
-    if (glaciers.some(([a, b]) => mx > b[0] && mx < b[2] && my > b[1] && my < b[3] && dansAnneau([mx, my], a))) g += d;
+    const d = distance(c[i - 1], c[i]), mx = (c[i - 1][0] + c[i][0]) / 2, my = (c[i - 1][1] + c[i][1]) / 2, [s, pres] = relief.versant(mx, my); m += d; zs += d * (c[i][2] + c[i - 1][2]) / 2; if (s > pmax) pmax = s;
+    if (s >= 30) raide += d; if (pres >= 33) expose += d;
+    if (glaces.length && glaces.some(([a, b]) => mx > b[0] && mx < b[2] && my > b[1] && my < b[3] && dansAnneau([mx, my], a))) g += d;
   }
   ref = c[0][2]; for (const q of c) if (q[2] - ref >= 4) { haut += q[2] - ref; ref = q[2]; } else if (ref - q[2] >= 4) { bas += ref - q[2]; ref = q[2]; }
   if (!(m > 0) || !Number.isFinite(haut + bas + zs)) return null;
-  return new Troncon({ de, a, v, m, haut, bas, glacier: g, raide, expose, pmax, z: zs / m, delicat: delicats.some(q => Math.abs(q[1] - c[0][1]) < .05 && distanceLigne(q, c) < 40) }, c);
+  return new Troncon({ de, a, v, m, haut, bas, glacier: g, raide, expose, pmax, z: zs / m, delicat: delicats.some(q => q[0] > x0 - mx40 && q[0] < x1 + mx40 && q[1] > y0 - my40 && q[1] < y1 + my40 && distanceLigne(q, c) < 40) }, c);
 }
 export class Reseau {
   lon = []; lat = []; voies = []; index = new Map(); vus = new Map(); morceaux = []; tas = new Tas();
@@ -106,9 +109,11 @@ export class Reseau {
     return this;
   }
   relier() {
-    this.debut = new Int32Array(this.nb + 1); for (const a of this.aretes) { this.debut[a.de + 1]++; if (a.a !== a.de) this.debut[a.a + 1]++; }
-    for (let i = 0; i < this.nb; i++) this.debut[i + 1] += this.debut[i];
-    this.liens = new Int32Array(this.debut[this.nb]); const pos = this.debut.slice(); this.aretes.forEach((a, i) => { this.liens[pos[a.de]++] = i; if (a.a !== a.de) this.liens[pos[a.a]++] = i; });
+    const n = this.nb; this.debut = new Int32Array(n + 1); for (const a of this.aretes) { this.debut[a.de + 1]++; if (a.a !== a.de) this.debut[a.a + 1]++; }
+    for (let i = 0; i < n; i++) this.debut[i + 1] += this.debut[i];
+    // À plat, tout ce que le calcul des trajets relit sans cesse : tronçon signé et carrefour d'arrivée de chaque lien, position de chaque carrefour.
+    const total = this.debut[n], pos = this.debut.slice(); this.liens = new Int32Array(total); this.vers = new Int32Array(total); this.px = new Float64Array(n); this.py = new Float64Array(n);
+    this.aretes.forEach((a, i) => { const g = a.g, f = g.length - 3; let q = pos[a.de]++; this.liens[q] = i + 1; this.vers[q] = a.a; if (a.a !== a.de) { q = pos[a.a]++; this.liens[q] = -i - 1; this.vers[q] = a.de; } this.px[a.de] = g[0] / 1e6; this.py[a.de] = g[1] / 1e6; this.px[a.a] = g[f] / 1e6; this.py[a.a] = g[f + 1] / 1e6; });
   }
   // Un endroit choisi après coup (hameau, bivouac, refuge absent de la carte) : relié au sentier le plus proche, coupé à cet endroit. Rend faux si rien ne passe à moins de `max` mètres.
   brancher(l, { relief, glaciers = [], equipes = [] }, max = 600) {
@@ -142,19 +147,33 @@ export class Reseau {
     return { dir, inv };
   }
   // Plus court chemin depuis un carrefour, dans la limite de `max`, ou jusqu'à `but`. `malus` : tronçons déjà parcourus.
-  depuis(n, { dir, inv }, max = 60, malus = null, but = -1, facteur = 3) { // `n` : un carrefour, ou plusieurs départs à la fois
-    return this.calculer(n, { dir, inv }, max, malus, but, facteur, new Float32Array(this.nb), new Int32Array(this.nb));
+  depuis(n, w, max = 60, malus = null, but = -1, facteur = 3) { // `n` : un carrefour, ou plusieurs départs à la fois
+    return this.calculer(n, w, max, malus, but, facteur, new Float32Array(this.nb), new Int32Array(this.nb));
   }
   // Pareil, sur une ardoise réutilisée : le résultat est à lire tout de suite, le calcul suivant l'efface. Évite des centaines de Mo de brouillons.
-  essai(n, { dir, inv }, max = 60, malus = null, but = -1, facteur = 3) {
+  essai(n, w, max = 60, malus = null, but = -1, facteur = 3) {
     if (this.ardoise?.[0].length !== this.nb) this.ardoise = [new Float32Array(this.nb), new Int32Array(this.nb)];
-    return this.calculer(n, { dir, inv }, max, malus, but, facteur, ...this.ardoise);
+    return this.calculer(n, w, max, malus, but, facteur, ...this.ardoise);
   }
-  calculer(n, { dir, inv }, max, malus, but, facteur, cout, par) {
-    cout.fill(Infinity); const t = this.tas.vider(), { debut, liens, aretes } = this; for (const x of Array.isArray(n) ? n : [n]) { cout[x] = 0; t.mettre(0, x); }
+  calculer(n, w, max, malus, but, facteur, cout, par) {
+    const { dir, inv } = w; cout.fill(Infinity); const t = this.tas.vider(), { debut, liens, vers } = this;
+    if (but >= 0 && !Array.isArray(n)) return this.viser(n, w, max, malus, but, facteur, cout, par);
+    for (const x of Array.isArray(n) ? n : [n]) { cout[x] = 0; t.mettre(0, x); }
     while (t.taille) {
       const u = t.prendre(), k = t.cle; if (k > cout[u]) continue; if (k > max || u === but) break;
-      for (let q = debut[u]; q < debut[u + 1]; q++) { const i = liens[q], a = aretes[i], av = a.de === u, w = av ? a.a : a.de; let x = av ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; x = Math.fround(x + k); if (x < cout[w]) { cout[w] = x; par[w] = av ? i + 1 : -i - 1; t.mettre(x, w); } }
+      for (let q = debut[u]; q < debut[u + 1]; q++) { const s = liens[q], v = vers[q], i = (s > 0 ? s : -s) - 1; let x = s > 0 ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; x = Math.fround(x + k); if (x < cout[v]) { cout[v] = x; par[v] = s; t.mettre(x, v); } }
+    }
+    return { cout, par, de: n };
+  }
+  // Vers un but connu : on explore d'abord ce qui s'en approche. Ce qui reste n'est jamais surestimé (le tronçon le moins cher du réseau, en ligne droite), donc le trajet trouvé reste le meilleur.
+  viser(n, w, max, malus, but, facteur, cout, par) {
+    const { dir, inv } = w, t = this.tas, { debut, liens, vers, px, py } = this;
+    if (w.mini == null) { let m = Infinity; this.aretes.forEach((a, i) => { const x = Math.min(dir[i], inv[i]) / a.m; if (x < m) m = x; }); w.mini = Math.min(m, .01) * .995; }
+    const by = py[but], bx = px[but], ky = 110500 * w.mini, kx = ky * Math.cos(Math.min(89, Math.abs(by) + 1.5) * Math.PI / 180), reste = v => { const x = (px[v] - bx) * kx, y = (py[v] - by) * ky; return Math.sqrt(x * x + y * y); };
+    cout[n] = 0; t.mettre(reste(n), n); const fait = this.fait?.length === this.nb ? this.fait.fill(0) : (this.fait = new Uint8Array(this.nb));
+    while (t.taille) {
+      const u = t.prendre(); if (fait[u]) continue; fait[u] = 1; if (t.cle > max || u === but) break; const k = cout[u];
+      for (let q = debut[u]; q < debut[u + 1]; q++) { const s = liens[q], v = vers[q]; if (fait[v]) continue; const i = (s > 0 ? s : -s) - 1; let x = s > 0 ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; x = Math.fround(x + k); if (x < cout[v]) { cout[v] = x; par[v] = s; t.mettre(x + reste(v), v); } }
     }
     return { cout, par, de: n };
   }

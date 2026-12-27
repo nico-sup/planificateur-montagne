@@ -7,6 +7,17 @@ export function retrouver(zone, p) {
   const r = zone.reseau, bon = l => r.noeudDe.has(l.id), l = zone.lieux.filter(l => bon(l) && distance(l.coord, p.coord) < 150).sort((a, b) => (b.nom === p.nom) - (a.nom === p.nom) || (b.type === p.type) - (a.type === p.type) || distance(a.coord, p.coord) - distance(b.coord, p.coord))[0]; if (l) return l;
   const q = { ...p, id: `N${p.coord.map(v => v.toFixed(5)).join('_')}` }; if (r.noeudDe.has(q.id)) return zone.lieux.find(x => x.id === q.id) || q; if (!r.brancher(q, zone)) return null; zone.lieux.push(q); return q;
 }
+// Les tronçons d'une trace gardée sans eux : on la suit point par point sur le réseau. Rend null si un seul bout ne colle plus : la carte a changé.
+export function retrouverChemin(r, coords) {
+  const pres = (a, b) => Math.abs(a[0] - b[0]) < 1.6e-5 && Math.abs(a[1] - b[1]) < 1.6e-5, fin = coords.length - 1, departs = []; for (let n = 0; n < r.nb; n++) if (pres([r.px[n], r.py[n]], coords[0])) departs.push(n);
+  const suivre = (u, s) => { const a = r.aretes[Math.abs(s) - 1], g = a.g, n = g.length / 3; return (i, k) => { const j = s > 0 ? k : n - 1 - k; return k < n && pres([g[3 * j] / 1e6, g[3 * j + 1] / 1e6], coords[i + k] || [999, 999]); }; };
+  for (const d of departs) { const pile = [[d, 0, null, null]], vus = new Set(); let tours = 0; // au carrefour, on essaie d'abord le tronçon qui colle le plus longtemps
+    while (pile.length && tours++ < 2e4) { const x = pile.pop(), [u, i] = x; if (i >= fin) { const l = []; for (let y = x; y[2] != null; y = y[3]) l.push(y[2]); return l.reverse(); } if (vus.has(u * 1e6 + i)) continue; vus.add(u * 1e6 + i); const bons = [];
+      for (let q = r.debut[u]; q < r.debut[u + 1]; q++) for (const s of r.aretes[Math.abs(r.liens[q]) - 1].de === r.aretes[Math.abs(r.liens[q]) - 1].a ? [r.liens[q], -r.liens[q]] : [r.liens[q]]) { const ok = suivre(u, s), n = r.aretes[Math.abs(s) - 1].taille; let k = 0; while (k < n && ok(i, k)) k++; if (k === n) bons.push([r.vers[q], i + n - 1, s, x]); }
+      pile.push(...bons.sort((a, b) => a[1] - b[1])); } }
+  return null;
+}
+export function rattacher(zone, t) { const r = zone.reseau; for (const e of t.etapes) if (!e.chemin?.length) { const l = retrouverChemin(r, e.coords); if (l) e.chemin = l; } return valide(zone, t); }
 // Mètres parcourus hors d'un autre tracé.
 export function horsDe(a, b) { const l = b.map(q => q.slice(0, 2)), e = echantillon(a.map(q => q.slice(0, 2)), 60); return e.filter(q => distanceLigne(q, l) > 90).length / Math.max(1, e.length) * cumul(a).at(-1); }
 export function autresPour(zone, c, t, i, combien = 5) {

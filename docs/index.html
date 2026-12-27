@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=49b0a28824"></script>
-<link rel="stylesheet" href="app.css?v=49b0a28824">
+<script src="avant.js?v=4fcafc1d0c"></script>
+<link rel="stylesheet" href="app.css?v=4fcafc1d0c">
 </head>
 <body data-vue="form" data-saison="ete">
 <header class="haut">
@@ -32,11 +32,13 @@
     <div class="segments viser" id="viser" role="radiogroup" aria-label="Ce que tu places en touchant la carte"><label><input type="radio" name="vise" value="zone"><span>Départ</span></label><label><input type="radio" name="vise" value="passage"><span>Passage</span></label><label><input type="radio" name="vise" value="arrivee"><span>Arrivée</span></label></div>
   </div>
   <div class="calques" id="calques" role="group" aria-label="Données à afficher sur la carte"></div>
+  <div class="calques jours-carte" id="jours-carte" role="group" aria-label="Journées affichées" hidden></div>
   <div class="legende-carte" id="legende" hidden></div>
   <div class="outils-carte"><button type="button" class="rond trois-d" id="ouvrir-3d" aria-label="Voir en relief" hidden>3D</button><button type="button" class="rond" id="ma-position" aria-label="Ma position sur le parcours" hidden></button><button type="button" class="rond" id="ouvrir-passage" aria-label="Ajouter un point de passage"></button><button type="button" class="rond" id="ouvrir-fonds" aria-label="Fond de carte"></button><button type="button" class="rond" id="plein" aria-label="Agrandir la carte"></button></div>
   <div class="fonds" id="fonds" hidden><p>Fond de carte</p><div id="liste-fonds"></div></div>
   <button type="button" class="principal valider" id="valider-point" hidden>Valider</button>
   <section class="terrain" id="terrain" aria-label="Ma position" hidden></section>
+  <section class="terrain portion" id="portion" aria-label="Ce passage et son détour" aria-live="polite" hidden></section>
   <div class="recalcul" id="recalcul" role="status" hidden><span id="recalcul-texte"></span><button type="button" class="principal" id="recalculer">Recalculer</button></div>
 </div>
 <main class="panneau" id="panneau">
@@ -124,6 +126,6 @@
 <dialog id="moi" class="feuille" aria-labelledby="t-moi"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=49b0a28824" type="module"></script>
+<script src="app.js?v=4fcafc1d0c" type="module"></script>
 </body>
 </html>

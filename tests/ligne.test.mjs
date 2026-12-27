@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Reseau, fiabilite, praticable } from '../src/reseau.js'; import { nettoyer, nommerLignes, tracerEtape } from '../src/planner.js'; import { direLigne, SANS_TRACE_MAX } from '../src/ligne.js'; import { plansB } from '../src/planb.js';
 const KX = 78.8, KY = 111.2, geo = (x, y) => [6.3 + x / KX, 45 + y / KY];
 // Vallée à 1 650 m, crête à 2 250 m au nord. Le chemin du bas est plus court et presque plat : c'est lui que choisit le calcul ordinaire.
-const alt = (lon, lat) => Math.max(1640, Math.min(2250, 1650 + (lat - 45) * KY * 400)), relief = { alt, pente: () => 15, penteProche: () => 15 };
+const alt = (lon, lat) => Math.max(1640, Math.min(2250, 1650 + (lat - 45) * KY * 400)), relief = { alt, pente: () => 15, penteProche: () => 15 , versant() { return [this.pente(), this.penteProche()]; }};
 function monde({ basse = { highway: 'track' }, haute = {}, trou = {}, longueurTrou = .3 } = {}) {
   let id = 1; const noeuds = {}, ways = [], voie = (pts, tags) => { const nodes = [], geometry = []; pts.forEach(([x, y], i) => { const k = i === 0 || i === pts.length - 1 ? `${x}|${y}` : `n${++id}`; const [lon, lat] = geo(x, y); nodes.push(noeuds[k] ??= ++id); geometry.push({ lon, lat }); }); ways.push({ type: 'way', id: ++id, nodes, geometry, tags }); };
   const T2 = { highway: 'path', sac_scale: 'mountain_hiking', trail_visibility: 'good', ...haute }, h = 1.5, m = 7 - longueurTrou / 2, n = 7 + longueurTrou / 2;

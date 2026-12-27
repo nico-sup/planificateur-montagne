@@ -7,10 +7,13 @@ const GRAVES = a => a.grave && !/long|raide|ecart/.test(a.code), RANG = { col: 0
 // Tracé compact : écarts successifs en base 32. Dix fois plus léger qu'une liste de points, pour garder les bis sans réseau.
 export function serrer(coords) { let s = '', p = [0, 0, 0]; for (const c of coords) { const q = [Math.round(c[0] * 1e5), Math.round(c[1] * 1e5), Math.round(c[2] || 0)]; for (let i = 0; i < 3; i++) { let v = q[i] - p[i]; v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | (v & 31)) + 63); v >>>= 5; } s += String.fromCharCode(v + 63); } p = q; } return s; }
 export function ouvrir(s) { const l = [], p = [0, 0, 0]; for (let i = 0; i < s.length;) { for (let k = 0; k < 3; k++) { let v = 0, d = 0, b; do { b = s.charCodeAt(i++) - 63; v |= (b & 31) << d; d += 5; } while (b >= 32); p[k] += v & 1 ? ~(v >>> 1) : v >>> 1; } l.push([p[0] / 1e5, p[1] / 1e5, p[2]]); } return l; }
-export function cheminsBis(p, zone, c) {
+export function cheminsBis(p, zone, c, memo = new Map()) {
   const r = zone.reseau; if (!r) return; const w = zone.poids?.c === c ? zone.poids.w : r.poids(c, seuilVallee(zone)), hiver = c.saison === 'hiver', bouts = s => { const a = r.aretes[Math.abs(s) - 1]; return s > 0 ? [a.de, a.a] : [a.a, a.de]; };
   for (const e of p.etapes) {
-    const ch = e.chemin; if (!ch?.length || !e.sections?.length) continue; const noeuds = [bouts(ch[0])[0], ...ch.map(s => bouts(s)[1])], fin = noeuds.at(-1), m = [0]; for (const s of ch) m.push(m.at(-1) + r.aretes[Math.abs(s) - 1].m); const tot = m.at(-1), f = tot / cumul(e.coords).at(-1), base = (e.km + e.dplus / 100) * 2.1 + 3, voies = new Map(), mesures = new Map(), sur = v => +(v / f / 1000).toFixed(2);
+    const ch = e.chemin; if (!ch?.length || !e.sections?.length) continue;
+    // Une même journée revient souvent d'une proposition à l'autre : ses chemins bis aussi.
+    const cleJour = `${e.sections.length}|${ch.join()}`, deja = memo.get(cleJour); if (deja) { e.sections.forEach((s, i) => { delete s.demi; Object.assign(s, deja[i]); }); continue; }
+    const noeuds = [bouts(ch[0])[0], ...ch.map(s => bouts(s)[1])], fin = noeuds.at(-1), m = [0]; for (const s of ch) m.push(m.at(-1) + r.aretes[Math.abs(s) - 1].m); const tot = m.at(-1), f = tot / cumul(e.coords).at(-1), base = (e.km + e.dplus / 100) * 2.1 + 3, voies = new Map(), mesures = new Map(), sur = v => +(v / f / 1000).toFixed(2);
     // Le bout de chemin qui remplace le passage : tracé, niveau, lieux traversés. Partagé quand plusieurs passages ont le même bis.
     const voie = part => { const cle = part.join(); if (voies.has(cle)) return voies.get(cle); const x = r.trace(part), niv = x.qualite.map((q, i) => juger(x.segments[i].tags, q, hiver)), n = Math.max(...niv.map(q => q.n)), b = x.coords.reduce((s, q) => [Math.min(s[0], q[0]), Math.min(s[1], q[1]), Math.max(s[2], q[0]), Math.max(s[3], q[1])], [180, 90, -180, -90]), vus = new Set();
       const via = zone.lieux.filter(q => RANG[q.type] != null && q.nom && q.coord[0] > b[0] - .003 && q.coord[0] < b[2] + .003 && q.coord[1] > b[1] - .002 && q.coord[1] < b[3] + .002 && Math.min(...e.coords.map(y => distance(y, q.coord))) > 150 && Math.min(...x.coords.map(y => distance(y, q.coord))) < 130).sort((q, y) => RANG[q.type] - RANG[y.type]).filter(q => !vus.has(q.nom) && vus.add(q.nom)).slice(0, 2).map(q => q.nom.split(/ [\/(]/)[0].trim());
@@ -34,6 +37,7 @@ export function cheminsBis(p, zone, c) {
       let k = 0; while (k < ch.length - 1 && m[k + 1] <= a * f + 60) k++; let ke = k + 1; while (ke < ch.length && m[ke] < b * f - 60) ke++; const tient = ['col', 'refuge', 'cabane', 'sommet', 'lac'].includes(s.lieu) || !!s.nom, deux = (fermes, tout) => { const x = essayer(fermes, 0, tout, 0, ke, tient); if (!x) return false; s.bis = x; const y = s.km0 - x.km0 > .3 && k ? essayer(fermes, k, tout, a, ke, tient) : null; if (y) s.demi = y; return true; };
       delete s.demi; s.bis = null; if (!deux(entier, true)) deux(dur, false);
     }
+    memo.set(cleJour, e.sections.map(({ bis, demi }) => (demi ? { bis, demi } : { bis })));
   }
 }
 // La journée entière par le chemin bis, demi-tour compris, pour l'envoyer sur une montre.

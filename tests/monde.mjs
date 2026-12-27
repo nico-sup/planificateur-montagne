@@ -24,6 +24,8 @@ function sentier(a, b, tags, ondule = .25) {
 const S = { highway: 'path', sac_scale: 'mountain_hiking', trail_visibility: 'good', surface: 'ground' };
 sentier('D', 'R1', S); sentier('R1', 'C1', S); sentier('C1', 'R2', { highway: 'path' }); sentier('R2', 'C2', S); sentier('C2', 'R3', S); sentier('R3', 'C3', S); sentier('C3', 'R4', S); sentier('R4', 'D', S); sentier('R1', 'R3', S); sentier('D', 'R3', S);
 sentier('R2', 'R3', { ...S, name: 'Raccourci câblé', assisted_trail: 'yes', safety_rope: 'yes' }, 0);
+// En option : un bon sentier sous la portion mal décrite entre C1 et R2, pour les essais de détour.
+export function sentierDuBas() { const [a, b] = [P.C1, P.R2], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); P.V = [(a[0] + b[0]) / 2 + dy / l * .7, (a[1] + b[1]) / 2 - dx / l * .7]; sentier('C1', 'V', S); sentier('V', 'R2', S); }
 const lieu = (c, name, tags) => { const [lon, lat] = geo(...c); return { type: 'node', id: ++id, lon, lat, tags: { name, ...tags } }; };
 const cable = ways.at(-1);
 export const LIEUX = { elements: [lieu(P.D, 'Le Hameau', { amenity: 'parking' }), lieu([.12, .02], 'Les Granges', { place: 'hamlet' }), lieu([8.4, 4.05], 'Glacier Express', { railway: 'station', station: 'funicular' }), lieu([5.6, 9.9], 'Gare du Sommet', { railway: 'station' }),

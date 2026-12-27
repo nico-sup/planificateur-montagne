@@ -10,6 +10,8 @@ import { cumul, heures } from './geo.js';
 import { NOM } from './nom.js';
 import { TITRES } from './planb.js';
 import { direBis } from './bis.js';
+import { consignes, pourquoi } from './doutes.js';
+import { aKm, longueur, tropLong } from './doutes-vue.js';
 import { jourDe, nuitsEnPlus } from './calendrier.js';
 import { ageHeures, heure, indexDe, jugerSejour, VERDICTS } from './meteo.js';
 import { destination, NIVEAUX, titreSection } from './sections.js';
@@ -71,6 +73,8 @@ export async function dossierPdf(t, f, c, voyage) {
     const sec = e.sections || []; if (sec.length) {
       sous('Passage par passage', 30); tableau(['Difficulté', 'Passage', 'Du km', 'Longueur', 'Dénivelé', 'Durée'], sec.map(s => [s.niveau == null ? 'Non mesurée' : `${NIVEAUX[s.niveau].nom}${s.estime ? ' (estimé)' : ''}`, `${titreSection(s)} vers ${destination(s)}`, km(s.km0), `${km(s.km)} km`, [s.dplus > 20 && `+${nb(s.dplus)}`, s.dmoins > 20 && `-${nb(s.dmoins)}`].filter(Boolean).join(' / ') + (s.dplus > 20 || s.dmoins > 20 ? ' m' : 'plat'), heures(s.heures)]), [38, 58, 15, 20, 29, 18], sec.map(s => (s.niveau == null ? '#5b6380' : NIVEAUX[s.niveau].couleur)));
       const garde = sec.flatMap(s => s.points.map(q => `Km ${km(q.km0)}, ${nb(Math.max(10, Math.round(q.m / 10) * 10))} m : ${NIVEAUX[q.n].nom.toLowerCase()}${q.estime ? ' (estimé)' : ''}${q.pour.length ? `, ${q.pour.join(', ')}` : ''}.`)); if (garde.length) { sous('À surveiller'); garde.slice(0, 8).forEach(x => puce(x, { coul: '#c92a2a' })); }
+      const doutes = (e.doutes || []).filter(x => !x.court && x.m >= 60); if (doutes.length) { sous('Portions à préparer'); for (const x of doutes) { const d = x.detour && !tropLong(x.detour) ? x.detour : null, ordre = d ? consignes(d).map(p => `${{ montee: 'monte', descente: 'descends', traversee: 'traverse' }[p.type]} ${p.nom ? `vers ${p.nom}` : `jusqu’à ${nb(p.z1)} m`}`).slice(0, 5).join(', puis ') : '';
+        puce(`Km ${aKm(x.km0)} : ${longueur(x)}. ${pourquoi(x)} ${d ? `Si ça ne passe pas : ${d.retour > .05 ? `reviens ${km(d.retour)} km sur tes pas, ` : ''}${ordre}. ${d.km1 >= e.km - .1 ? 'Arrivée par un autre chemin' : `Trace retrouvée au km ${aKm(d.km1)}`}, ${d.dh >= 0 ? '+' : '-'}${heures(Math.abs(d.dh))}, ${heures(d.heures)} de marche au total.` : 'Pas de détour raisonnable sur la carte : demi-tour, ou plan B.'}`, { coul: x.dur > x.flou ? '#c92a2a' : '#d98a00' }); } }
       if (sec.some(s => s.bis !== undefined)) { sous('Si un passage est fermé'); // Un même chemin bis sert souvent à plusieurs passages : une seule ligne.
         const quoi = s => `Km ${km(s.km0)} à ${km(s.km0 + s.km)}`, dit = (b, s) => { const x = direBis(b, s); return `${x.ou}. ${x.quand}. ${x.ecart}. ${NIVEAUX[b.voie.n].nom}${b.voie.estime ? ' (estimé)' : ''}.${x.limite.map(q => ` ${q}.`).join('')}`; }, grouper = l => { const g = new Map(); for (const [s, texte] of l) g.set(texte, [...(g.get(texte) || []), s]); return [...g]; };
         for (const [texteBis, l] of grouper(sec.filter(s => s.bis).map(s => [s, dit(s.bis, s)]))) puce(`${l.map(quoi).join(', ').replace(/, Km/g, ', km')}, su avant de partir : ${texteBis}`, { coul: ENCRE });

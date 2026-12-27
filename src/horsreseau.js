@@ -4,7 +4,7 @@ import { distance } from './geo.js';
 import { monde, tuile, Z } from './relief.js';
 export const nomCache = id => `carte-${id}`;
 export const URL_IGN = (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`;
-const lignes = t => t.etapes.flatMap((e, j) => [e.coords, ...(t.planB?.[j] || []).map(b => b.coords), ...(e.sections || []).flatMap(s => [s.bis, s.demi]).filter(Boolean).map(b => ouvrir(b.voie.trace))]).filter(l => l?.length);
+const lignes = t => t.etapes.flatMap((e, j) => [e.coords, ...(t.planB?.[j] || []).map(b => b.coords), ...(e.sections || []).flatMap(s => [s.bis, s.demi]).filter(Boolean).map(b => ouvrir(b.voie.trace)), ...(e.doutes || []).filter(x => x.detour).map(x => ouvrir(x.detour.trace))]).filter(l => l?.length);
 // Les tuiles touchées à moins de `marge` mètres d'un des tracés.
 export function tuilesCouloir(t, z, marge = 400) {
   const s = new Set(); for (const l of lignes(t)) { let vu = null; for (const c of l) { if (vu && distance(vu, c) < 90) continue; vu = c; const [x, y] = monde(c[0], c[1], z), m = marge / (156543.034 * Math.cos(c[1] * Math.PI / 180) / 2 ** z); for (const a of [-m, 0, m]) for (const b of [-m, 0, m]) s.add(`${Math.floor((x + a) / 256)}/${Math.floor((y + b) / 256)}`); } }

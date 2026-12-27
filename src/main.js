@@ -6,15 +6,18 @@ import { beaute, calme, etiqueter, TRIS } from './classement.js';
 import { comprendre } from './envies.js';
 import { plansB } from './planb.js';
 import { cheminsBis } from './bis.js';
+import { contourner, ligneDetour } from './doutes.js';
+import { nomFichier } from './export.js';
+import { vuePortion } from './doutes-vue.js';
 import { decouper, traits } from './sections.js';
 import { lirePoint, preparer } from './recherche.js';
 import { ACTIVITES, LIMITES } from './sac.js';
 import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ecarterInterdits, ECART_DPLUS, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
 import { choisirNuits } from './nuits-vue.js';
-import { autresPour, changerLigne, valide } from './autres.js';
+import { autresPour, changerLigne, rattacher, valide } from './autres.js';
 import { listerAutres } from './autres-vue.js';
-import { carte, cadrer, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerNotes, montrerPassages, plein, proposerPassage, surPassage } from './carte.js';
+import { carte, cadrer, fermerPortion, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerDoutes, montrerNotes, montrerPassages, plein, proposerPassage, surPassage, surTrace, jourSeul } from './carte.js';
 import { afficherFiche, alertes, caractere, chiffres, envoyerGpx, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
@@ -64,7 +67,7 @@ function pointer(champ, dit) { if (champ !== 'nuit') dortoir.finCarte(); pointe 
 function enTraversee() { if (form.elements.forme.value !== 'traversee') { form.elements.forme.value = 'traversee'; dire('Parcours réglé sur Traversée'); } }
 function marquer() { const v = etat.vue === 'form'; for (const [champ, point, r] of [['zone', 'point', repere], ['arrivee', 'pointArrivee', repereFin]]) { const p = v && coordDe(champ, point); if (p) r.setLatLng(p).addTo(carte); else r.remove(); }
   $('valider-point').hidden = !(v && (form.elements.zone.value || form.elements.arrivee.value || form.elements.passages.value)); majPassages(); dortoir.maj(); }
-carte.on('click', ev => { $('fonds').hidden = true; if (etat.vue === 'choix' || etat.vue === 'fiche') return nommerPoint(ev.latlng.wrap()).then(proposerPassage); if (etat.vue !== 'form') return; if (pointe === 'nuit') return nommerPoint(ev.latlng.wrap()).then(l => { if (pointe === 'nuit') dortoir.touche(l); }); if (pointe === 'passage') return nommerPoint(ev.latlng.wrap()).then(ajouterPassage); const fin = pointe === 'arrivee'; form.elements[pointe].value = `${ev.latlng.lat.toFixed(4)}, ${ev.latlng.wrap().lng.toFixed(4)}`; form.elements[fin ? 'pointArrivee' : 'point'].value = ''; if (fin) enTraversee(); brouillon(); pointer('passage', `${fin ? 'Arrivée choisie' : 'Départ choisi'}. Touche où tu veux passer`); });
+carte.on('click', ev => { $('fonds').hidden = true; if (fermerPortion()) return; if (etat.vue === 'choix' || etat.vue === 'fiche') return nommerPoint(ev.latlng.wrap()).then(proposerPassage); if (etat.vue !== 'form') return; if (pointe === 'nuit') return nommerPoint(ev.latlng.wrap()).then(l => { if (pointe === 'nuit') dortoir.touche(l); }); if (pointe === 'passage') return nommerPoint(ev.latlng.wrap()).then(ajouterPassage); const fin = pointe === 'arrivee'; form.elements[pointe].value = `${ev.latlng.lat.toFixed(4)}, ${ev.latlng.wrap().lng.toFixed(4)}`; form.elements[fin ? 'pointArrivee' : 'point'].value = ''; if (fin) enTraversee(); brouillon(); pointer('passage', `${fin ? 'Arrivée choisie' : 'Départ choisi'}. Touche où tu veux passer`); });
 $('sur-carte').addEventListener('click', () => { pointer('zone'); plein(true); }); $('arrivee-carte').addEventListener('click', () => { pointer('arrivee'); plein(true); }); $('passage-sur-carte').addEventListener('click', () => { pointer('passage'); plein(true); }); $('ouvrir-passage').addEventListener('click', () => { plein(true); $('passage-carte').focus(); }); $('viser').addEventListener('change', ev => pointer(ev.target.value)); $('valider-point').addEventListener('click', () => { plein(false); if (pointe === 'nuit') pointer('passage'); });
 
 // ---- Nuits choisies : le refuge de chaque soir ----
@@ -203,7 +206,7 @@ async function chercher(reprise) {
   const tour = Number.isInteger(reprise) ? reprise : 0; let ecran = null, fini = false; ecrire(localStorage, 'pm-reprise', String(tour));
   const c = etat.criteres = lire(); remplir(c); brouillon();
   if (!c.zone && !comprendre(c.notes).depart) { form.elements.zone.focus(); return erreur(new Error('Choisis d’abord un secteur : un nom, ou un point sur la carte.')); }
-  const moi = ++etat.course, garde = () => { if (moi !== etat.course) throw new Annule(); }, t0 = performance.now();
+  detours.pour = null; const moi = ++etat.course, garde = () => { if (moi !== etat.course) throw new Annule(); }, t0 = performance.now();
   navigator.wakeLock?.request('screen').then(v => { if (fini) v.release(); else ecran = v; }).catch(() => {}); // l'écran reste allumé pendant le calcul
   try {
     dessiner(null); repere.remove(); repereFin.remove(); montrer('attente'); $('duree').textContent = c.jours > 10 ? 'Séjour long : 1 à 2 minutes la première fois, quelques secondes ensuite.' : 'En général 10 à 40 secondes la première fois, quelques secondes ensuite sur le même secteur.';
@@ -223,14 +226,33 @@ async function chercher(reprise) {
       if (rate) throw rate; compris = props.envies || null; for (const x of envies.refus) if (x.introuvable) avis.push(`« ${x.nom} » est introuvable sur la carte : l’app ne peut pas garantir de l’éviter. Vérifie le tracé.`);
       const bilan = [props.mesurees, props.compares]; progres(2, 'Second contrôle des passages équipés, glaciers et altitudes', 92); await new Promise(r => setTimeout(r));
       const l = []; for (let i = 0; i < props.length; i += 3) { l.push(...await Promise.all(props.slice(i, i + 3).map(p => controler(p, zone, c, lieu.pays === 'fr')))); garde(); } props = ecarterInterdits(l); [props.mesurees, props.compares] = bilan;
-      progres(2, 'Plans B et chemins bis, jour par jour', 96); await new Promise(r => setTimeout(r)); for (const p of props) p.planB = plansB(p, zone, c); etiqueter(props);
+      progres(2, 'Plans B, jour par jour', 96); await new Promise(r => setTimeout(r)); for (const p of props) p.planB = plansB(p, zone, c); etiqueter(props);
     } else { avis.push('Le réseau de sentiers complet n’a pas pu être chargé : calcul plus lent, par un serveur public, et fiabilité du chemin non mesurée.'); $('duree').textContent = 'Calcul par un serveur public : compte 2 à 5 minutes. Garde la page ouverte.'; if (pre.voulu) avis.push('Sans le réseau complet, la description n’est pas prise en compte.'); props = await chercherSansIA(zone, c, t => { garde(); const n = +(t.match(/(\d+) étape/)?.[1] || 0); progres(1, t, 55 + n * 40 / Math.max(24, c.jours * 4)); }); garde(); }
-    if (zone.reseau) nommerLignes(props, zone); for (const p of props) { enrichir(p, zone, lieu.pays, c.saison === 'hiver'); cheminsBis(p, zone, c); await new Promise(r => setTimeout(r)); } nommer(props);
+    if (zone.reseau) nommerLignes(props, zone); for (const p of props) { enrichir(p, zone, lieu.pays, c.saison === 'hiver'); await new Promise(r => setTimeout(r)); } nommer(props);
     const refuges = c.mode === 'tente' ? [] : accrocher(props, noterSecteur(zone, c)).slice(0, 40);
     if (c.saison === 'hiver' && props.every(p => !(p.bilan.partHaute > .3))) avis.push('Ici, en hiver, les accès aux refuges traversent souvent des pentes de 30° et plus, que l’app écarte. Il ne reste que des lignes basses. Essaie un massif plus doux, comme le Queyras, la Clarée ou le Vercors.');
     etat.s = { id: Date.now(), nom: /^-?\d+\./.test(c.zone) || !c.zone ? lieu.nom?.split(',')[0] || c.zone : c.zone, versNom: pre.arrivee?.nom || null, secteur: { ...pre.secteur, rayonKm: zone.rayonKm || pre.secteur.rayonKm }, depart: pre.depart, arrivee: pre.arrivee, compris, ignores: envies.ignores || [], envies: pre.voulu ? { lieux: envies.lieux, refus: envies.refus, alt: envies.alt, altMax: envies.altMax, genres: envies.genres, calme: envies.calme } : null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis, mesurees: props.mesurees, compares: props.compares, secondes: Math.round((performance.now() - t0) / 1000), props: [...props], refuges, fiches: {} }; etat.i = -1;
-    await sauver(); montrerChoix();
+    await sauver(); montrerChoix(); preparerDetours(etat.s, zone);
   } catch (e) { if (!(e instanceof Annule) && moi === etat.course) { montrer('form'); erreur(e); } } finally { fini = true; ecran?.release().catch(() => {}); }
+}
+// Détours et chemins bis : calculés dès que les propositions sont affichées, un jour à la fois, le séjour ouvert d'abord.
+const detours = { pour: null, fin: Promise.resolve() }, souffler = () => new Promise(r => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 250 }) : setTimeout(r, 10)));
+function preparerDetours(s, zone) {
+  if (!zone?.reseau) return detours.fin; detours.pour = s; const bis = new Map(), doutes = new Map(), un = { etapes: [null] };
+  return detours.fin = (async () => {
+    const reste = new Set(s.props.filter(p => rattacher(zone, p))); while (reste.size && detours.pour === s) {
+      const ouvert = etat.s === s ? s.props[etat.i] : null, p = reste.has(ouvert) ? ouvert : reste.values().next().value; reste.delete(p);
+      for (const e of p.etapes) { if (e.doutes || detours.pour !== s) continue; un.etapes[0] = e; await souffler(); cheminsBis(un, zone, s.criteres, bis); await souffler(); contourner(un, zone, s.criteres, doutes); e.doutes ??= []; }
+      if (detours.pour === s && etat.s === s && etat.vue === 'fiche' && s.props[etat.i] === p) direDetours();
+    }
+    if (detours.pour !== s) return; detours.pour = null; if (etat.s === s) { await sauver(); if (etat.vue === 'fiche') direDetours(); } else await garder(s);
+  })().catch(e => { console.warn('Détours non calculés', e); if (detours.pour === s) detours.pour = null; if (etat.s === s && etat.vue === 'fiche') direDetours(); });
+}
+const direDetours = () => { afficherFiche.detours?.(); montrerDoutes(); };
+// Un séjour rouvert depuis l'historique : la carte du secteur est relue, puis ses détours calculés, si ses sentiers n'ont pas changé.
+async function chercherDetours(bouton) {
+  const s = etat.s, t = s.props[etat.i]; if (bouton) { bouton.disabled = true; bouton.textContent = 'Un instant…'; }
+  try { const z = await zoneDe(s, () => {}); if (!z.reseau) throw new Error('Le réseau de sentiers n’est pas disponible pour le moment. Réessaie avec du réseau.'); if (!rattacher(z, t)) throw new Error('Les sentiers de la carte ont changé depuis cette recherche. Relance-la pour avoir les détours.'); await preparerDetours(s, z); } catch (e) { dire(expliquer(e)); direDetours(); }
 }
 $('annuler').addEventListener('click', () => { etat.course++; montrer('form'); });
 async function sauver() { if (!etat.s) return; const ok = await garder(etat.s); noter(); compter(); if (!ok && !sauver.dit) { sauver.dit = true; dire('Ton navigateur empêche la sauvegarde : télécharge le GPX avant de partir'); } }
@@ -275,7 +297,7 @@ async function relief(jour = null) {
   try { module3d ??= await import('./carte3d.js'); history.pushState({ vue: etat.vue }, ''); await module3d.ouvrir3d(t, { jour, planB: $('calques').querySelector('[data-calque=planb]')?.getAttribute('aria-pressed') === 'true', fermer: () => history.back() }); }
   catch (e) { if (document.body.classList.contains('avec-3d')) module3d.fermer3d(); erreur(/import|fetch|module/i.test(e.message) ? new Error('La carte en relief n’a pas pu se charger. Réessaie avec du réseau.') : e); } finally { b.disabled = false; }
 }
-$('ouvrir-3d').addEventListener('click', () => relief());
+$('ouvrir-3d').addEventListener('click', () => relief(jourSeul() ?? undefined));
 const suivreIci = () => { const t = etat.vue === 'fiche' && etat.s?.props[etat.i]; if (t) suivre(t, { date: etat.s.criteres.date, groupe: etat.s.groupe?.i === etat.i ? etat.s.groupe.id : null }); };
 $('ma-position').append(picto('position')); $('ma-position').addEventListener('click', suivreIci);
 // La carte d'un séjour, rechargée si on l'a rouvert depuis l'historique.
@@ -283,19 +305,29 @@ async function zoneDe(s, suivre) {
   if (!etat.zone || etat.zone.pour !== s.id) { suivre('Chargement du secteur'); const z = await chargerSecteur(s.secteur || { coord: s.coord, rayonKm: rayon(s.criteres) }, suivre); z.pour = s.id; z.depart = s.depart; z.arrivee = s.arrivee || null; if (etat.s === s) etat.zone = z; if (z.reseau) cadre(z, s.criteres, s.envies); return z; }
   if (etat.zone.reseau) cadre(etat.zone, s.criteres, s.envies); return etat.zone;
 }
+// Change la ligne d'une journée : elle seule est recontrôlée, avec ses plans B, ses détours et ses chemins bis.
+async function poserLigne(i, x, z, b, texte) {
+  const s = etat.s, k = etat.i, t = s.props[k], hiver = s.criteres.saison === 'hiver', ici = () => etat.s === s && etat.i === k && etat.vue === 'fiche'; b.disabled = true; b.textContent = 'Contrôle de la ligne…';
+  try {
+    const p = await changerLigne(t, i, x, z, s.criteres, s.pays === 'fr', s.envies), e = p.etapes[i], seul = p.etapes.map((y, j) => (j === i ? y : { ...y, chemin: [] })); if (!ici()) return;
+    e.sections = decouper(e, z.lieux, z.spots || [], hiver); if (e.segments) e.traits = traits(e, hiver); cheminsBis({ etapes: [e] }, z, s.criteres); contourner({ etapes: [e] }, z, s.criteres); if (t.planB) p.planB = t.planB.map((y, j) => (j === i ? plansB({ ...p, etapes: seul }, z, s.criteres)[i] : y));
+    p.spots = spotsSurTrace(p.etapes, z.spots || []); p.autour = refugesAutour(p, z.lieux); p.cols = colsFranchis(p.etapes, z.lieux); situerSpots(p, z.lieux); if (valide(z, p)) { p.beaute = beaute(p, z); p.calme = calme(p, z); } delete p.photos; delete p.meteo; delete p.atout; nommer([p]);
+    const avant = [t, s.fiches[k]], poser = (a, f) => { s.props[k] = a; if (f) s.fiches[k] = f; else delete s.fiches[k]; if (s.refuges) accrocher(s.props, s.refuges); sauver(); if (ici()) { afficherFiche.garde = true; montrerFiche(false, true); } };
+    poser(p, null); const perdus = (p.envies || []).filter((x, j) => !x.ok && t.envies[j]?.ok).map(x => x.nom); dire(`Ligne du J${i + 1} changée${perdus.length ? `. Elle ne passe plus par ${perdus.join(', ')}` : ''}`, 'Annuler', () => poser(...avant));
+  } catch (err) { b.disabled = false; b.textContent = texte; dire(expliquer(err)); }
+}
+async function prendreDetour(j, x, b) {
+  const s = etat.s, t = s.props[etat.i]; b.disabled = true; b.textContent = 'Un instant…';
+  try { const z = await zoneDe(s, () => {}); if (!z.reseau) throw new Error('Il faut du réseau pour changer la trace. Le détour, lui, reste visible sur la carte.'); if (!rattacher(z, t)) throw new Error('Les sentiers de la carte ont changé depuis cette recherche. Relance-la.'); const ch = ligneDetour(t.etapes[j], z, s.criteres, x.km0); if (!ch) throw new Error('Ce détour n’est plus possible sur la carte actuelle.'); if (etat.s === s && s.props[etat.i] === t) { await poserLigne(j, { chemin: ch, par: [...new Set(x.detour.pas.map(p => p.nom).filter(Boolean))].slice(0, 2) }, z, b, 'Prendre ce détour'); } } catch (e) { b.disabled = false; b.textContent = 'Prendre ce détour'; dire(expliquer(e)); }
+}
+const surDetours = { prendre: prendreDetour, calculer: chercherDetours, enCours: () => detours.pour === etat.s, pret: () => (detours.pour === etat.s ? detours.fin : null) };
+surTrace((j, v) => { const t = etat.vue === 'fiche' && etat.s?.props[etat.i]; return t ? vuePortion(t, j, v, { ...surDetours, nom: nomFichier(t.nom), surCarte: true }) : null; });
 // Autres lignes d'une journée, puis échange : le reste du séjour ne bouge pas.
 async function autres(i, boite, versCarte) {
   const s = etat.s, k = etat.i, t = s.props[k], hiver = s.criteres.saison === 'hiver', ici = () => etat.s === s && etat.i === k && etat.vue === 'fiche', note = el('p', { class: 'note', role: 'status' }, 'Je cherche d’autres lignes…'); boite.replaceChildren(note);
   try {
     const z = await zoneDe(s, x => { note.textContent = `${x}…`; }); if (!z.reseau) throw new Error('Le réseau de sentiers n’est pas disponible pour le moment. Réessaie avec du réseau.'); await new Promise(r => setTimeout(r)); const l = autresPour(z, s.criteres, t, i); if (!ici()) return;
-    boite.replaceChildren(...listerAutres(t.etapes[i], l, { zone: z, hiver, versCarte, prendre: async (x, b) => {
-      b.disabled = true; b.textContent = 'Contrôle de la ligne…'; try {
-        const p = await changerLigne(t, i, x, z, s.criteres, s.pays === 'fr', s.envies), e = p.etapes[i], seul = p.etapes.map((y, j) => (j === i ? y : { ...y, chemin: [] })); if (!ici()) return;
-        e.sections = decouper(e, z.lieux, z.spots || [], hiver); if (e.segments) e.traits = traits(e, hiver); cheminsBis({ etapes: [e] }, z, s.criteres); if (t.planB) p.planB = t.planB.map((y, j) => (j === i ? plansB({ ...p, etapes: seul }, z, s.criteres)[i] : y));
-        p.spots = spotsSurTrace(p.etapes, z.spots || []); p.autour = refugesAutour(p, z.lieux); p.cols = colsFranchis(p.etapes, z.lieux); situerSpots(p, z.lieux); if (valide(z, p)) { p.beaute = beaute(p, z); p.calme = calme(p, z); } delete p.photos; delete p.meteo; delete p.atout; nommer([p]);
-        const avant = [t, s.fiches[k]], poser = (a, f) => { s.props[k] = a; if (f) s.fiches[k] = f; else delete s.fiches[k]; if (s.refuges) accrocher(s.props, s.refuges); sauver(); if (ici()) { afficherFiche.garde = true; montrerFiche(false, true); } };
-        poser(p, null); const perdus = (p.envies || []).filter((x, j) => !x.ok && t.envies[j]?.ok).map(x => x.nom); dire(`Ligne du J${i + 1} changée${perdus.length ? `. Elle ne passe plus par ${perdus.join(', ')}` : ''}`, 'Annuler', () => poser(...avant));
-      } catch (err) { b.disabled = false; b.textContent = 'Prendre cette ligne'; dire(expliquer(err)); } } }));
+    boite.replaceChildren(...listerAutres(t.etapes[i], l, { zone: z, hiver, versCarte, prendre: (x, b) => poserLigne(i, x, z, b, 'Prendre cette ligne') }));
   } catch (e) { if (ici()) boite.replaceChildren(el('p', { class: 'alerte' }, expliquer(e))); }
 }
 async function affiner(b) {
@@ -303,7 +335,7 @@ async function affiner(b) {
   try {
     const zone = await zoneDe(s, suivre), l = await concevoir(zone, s.criteres, suivre, s.props.filter(p => !p.parIA), s.envies); if (moi !== etat.course) return;
     const neufs = []; for (const p of l) neufs.push({ ...enrichir(zone.reseau ? await controler(p, zone, s.criteres, s.pays === 'fr') : p, zone, s.pays, s.criteres.saison === 'hiver'), parIA: true });
-    if (zone.reseau) for (const p of neufs) { p.planB = plansB(p, zone, s.criteres); cheminsBis(p, zone, s.criteres); } s.fiches = {}; s.props = [...neufs, ...s.props].slice(0, 10); if (s.refuges) accrocher(s.props, s.refuges); etat.i = -1; await sauver(); if (etat.vue === 'choix') montrerChoix();
+    if (zone.reseau) for (const p of neufs) { p.planB = plansB(p, zone, s.criteres); cheminsBis(p, zone, s.criteres); contourner(p, zone, s.criteres); } s.fiches = {}; s.props = [...neufs, ...s.props].slice(0, 10); if (s.refuges) accrocher(s.props, s.refuges); etat.i = -1; await sauver(); if (etat.vue === 'choix') montrerChoix();
   } catch (e) { if (!(e instanceof Annule) && moi === etat.course) erreur(e); } finally { b.disabled = false; b.textContent = nom; majCout(); }
 }
 
@@ -318,7 +350,7 @@ async function choisir(i) {
 }
 function montrerFiche(historique = true, surPlace = false) {
   const s = etat.s, t = s.props[etat.i], f = s.fiches[etat.i] ??= ficheBase(t, s.criteres);
-  afficherFiche({ t, f, c: s.criteres, s, sauver, relief, suivreIci, autres, groupe: dispo ? () => ouvrirGroupe(s, etat.i) : null, redessiner: m => { afficherFiche.garde = true; montrerFiche(false, true); dire(m); }, iaEnCours: enCours === t, changerDate: d => { s.criteres = { ...s.criteres, date: d }; etat.criteres = s.criteres; remplir(s.criteres); brouillon(); sauver(); afficherFiche.garde = true; montrerFiche(false, true); dire(`Départ le ${jourFr(d)}`); } });
+  afficherFiche({ t, f, c: s.criteres, s, sauver, relief, suivreIci, autres, groupe: dispo ? () => ouvrirGroupe(s, etat.i) : null, detours: surDetours, redessiner: m => { afficherFiche.garde = true; montrerFiche(false, true); dire(m); }, iaEnCours: enCours === t, changerDate: d => { s.criteres = { ...s.criteres, date: d }; etat.criteres = s.criteres; remplir(s.criteres); brouillon(); sauver(); afficherFiche.garde = true; montrerFiche(false, true); dire(`Départ le ${jourFr(d)}`); } });
   if (!surPlace) montrer('fiche', historique); dessiner(t, contexte(), !surPlace); if (s.groupe?.i === etat.i) reprendreGroupe(s);
 }
 
