@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { BUS, horairesFabriques, repondre } from './monde.mjs';
 const demandes = []; let panne = null; globalThis.fetch = async (u, o = {}) => { demandes.push(String(u)); if (panne?.test(u)) throw new Error('coupé'); const x = repondre(String(u), String(o.body || '')); if (!x) throw new Error(`Non prévu : ${u}`); return new Response(x.corps, { headers: { 'content-type': x.type } }); };
-const T = await import('../src/transports.js'), { completerVoyage, heuresCles, placeDe, prixTaxi, trajet, voyageComplet, voyager } = await import('../src/trajet.js');
+const T = await import('../src/transports.js'), { completerVoyage, direHoraire, heuresCles, placeDe, prixTaxi, trajet, voyageComplet, voyager } = await import('../src/trajet.js');
 const pt = (id, nom, coord, plus = {}) => ({ id, nom, coord, alt: 1500, type: 'village', ...plus }), D = pt('d', 'Hameau', [5.9, 45.6]), A = pt('a', 'Aval', [6.2, 45.5]), etape = (a, b, heures) => ({ points: [a, b], heures, km: 15, coords: [[...a.coord, 1500], [...b.coord, 1500]] });
 const sejour = (boucle = false) => ({ pays: 'fr', bilan: { estBoucle: boucle }, etapes: [etape(D, pt('n', 'Refuge', [6, 45.55]), 6), etape(pt('n', 'Refuge', [6, 45.55]), boucle ? D : A, 5)] }), c = { personnes: 6, date: '2026-08-20', depart: '', saison: 'ete', voiture: 'arrivee' };
 test('heure locale : été, hiver, et la nuit du changement d’heure', () => {
@@ -40,3 +40,19 @@ test('longue première étape ou route très longue : le transfert se fait la ve
   const p = prixTaxi(27, 6); assert.ok(p.bas >= 50 && p.haut <= 130 && p.taxis === 1); assert.equal(prixTaxi(27, 12).taxis, 2); assert.equal(trajet(t, { ...c, personnes: 1 }, {}).moyens.some(m => m.id === 'deux'), false);
 });
 test('tous les liens sont sûrs', async () => { const { voyage: v } = await completerVoyage(sejour(), c); for (const l of [...v.liens, ...v.moyens.flatMap(m => m.liens)]) assert.match(l.url, /^https:\/\//); });
+test('date au-delà des horaires publiés : ce n’est pas une panne, et l’app dit jusqu’où ils vont', async () => {
+  const avant = globalThis.fetch, msg = '{"error":"query time 2027-07-10 12:00 is outside of loaded timetable window [2026-11-26 00:00, 2027-03-17 00:00["}'; assert.equal(T.dernierJour(msg), '2027-03-16'); assert.equal(T.dernierJour('autre erreur'), null);
+  globalThis.fetch = async (u, o) => (/transitous/.test(u) ? new Response(msg, { status: 400 }) : avant(u, o));
+  try { for (const voiture of ['arrivee', 'depart', 'sans']) { const t = { ...sejour(), voiture }, k = { ...c, date: '2027-07-10', depart: 'Clermont-Ferrand' }, r = await completerVoyage(t, k); assert.deepEqual(r.pannes, []); assert.match(r.voyage.moyens[0].texte, /pas encore publiés : ils s’arrêtent au 16 mars 2027/); assert.ok(voyageComplet(t, k)); for (const h of Object.values(t.voyage.heures)) h.lu -= 864e5; assert.ok(!voyageComplet(t, k), 'redemandé le lendemain'); }
+    const t = sejour(); assert.deepEqual((await completerVoyage(t, { ...c, date: '2027-01-10' })).pannes, ['horaires'], 'refus dans la période publiée : vraie panne'); } finally { globalThis.fetch = avant; }
+});
+test('trajet qui finit le lendemain : montré seulement faute de mieux, et il le dit ; réservation obligatoire signalée', () => {
+  const leg = (a, b, x = {}) => ({ mode: 'BUS', displayName: 'T', from: { name: 'A', tz: 'Europe/Paris', lat: 45, lon: 6 }, to: { name: 'B', tz: 'Europe/Paris' }, startTime: a, endTime: b, ...x }), it = (a, b, x) => ({ startTime: a, endTime: b, legs: [leg(a, b, x)] }), o = { jour: '2027-01-09', tz: 'Europe/Paris', limite: new Date('2027-01-09T13:00:00Z') };
+  const tard = it('2027-01-09T15:30:00Z', '2027-01-10T07:50:00Z'), bon = it('2027-01-09T14:00:00Z', '2027-01-09T17:58:00Z', { reservation: 'COMPULSORY' });
+  const deux = T.lireHoraires({ itineraries: [tard, bon] }, o); assert.equal(deux.length, 1); assert.ok(!deux[0].lendemain); assert.match(direHoraire(deux[0]).trajets[0].note, /réservation obligatoire/); assert.match(direHoraire(T.lireHoraires({ itineraries: [tard] }, o)[0]).titre, /le lendemain/);
+});
+test('arrêt sans commune : l’IGN la donne, sans doublon, et une panne ne gêne rien', async () => {
+  const avant = globalThis.fetch, l = () => [{ trajets: [{ de: 'Halte Routière', a: 'BOURG D OISANS - Gare', ou: [[6.031, 45.054], [6.031, 45.054]] }, { de: 'Sud', a: 'Fin', ou: [null, null] }] }];
+  try { globalThis.fetch = async () => new Response(JSON.stringify({ features: [{ properties: { city: "Le Bourg-d'Oisans" } }] })); const [x] = await T.situerArrets(l()); assert.equal(x.trajets[0].de, "Le Bourg-d'Oisans, Halte Routière"); assert.equal(x.trajets[0].a, 'BOURG D OISANS - Gare'); assert.equal(x.trajets[1].de, 'Sud'); assert.ok(!('ou' in x.trajets[0]));
+    globalThis.fetch = async () => { throw new Error('coupé'); }; assert.equal((await T.situerArrets(l()))[0].trajets[0].de, 'Halte Routière'); } finally { globalThis.fetch = avant; }
+});

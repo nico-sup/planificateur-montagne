@@ -6,6 +6,7 @@ import { jourDe } from './calendrier.js';
 import { horaires, lignesAutour } from './transports.js';
 const q = encodeURIComponent, pt = p => `${p.coord[1].toFixed(5)},${p.coord[0].toFixed(5)}`;
 export const itineraireMaps = (de, a, mode = 'driving') => `https://www.google.com/maps/dir/?api=1${de ? `&origin=${typeof de === 'string' ? q(de) : pt(de)}` : ''}&destination=${typeof a === 'string' ? q(a) : pt(a)}&travelmode=${mode}`;
+const dateFr = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const cherche = t => `https://www.google.com/search?q=${q(t)}`;
 const TRAINS = { fr: ['SNCF Connect', 'https://www.sncf-connect.com/'], it: ['Trenitalia', 'https://www.trenitalia.com/'], ch: ['CFF', 'https://www.sbb.ch/fr'], at: ['ÖBB', 'https://www.oebb.at/'], es: ['Renfe', 'https://www.renfe.com/'], de: ['Deutsche Bahn', 'https://www.bahn.de/'], no: ['Entur', 'https://entur.no/'], gb: ['National Rail', 'https://www.nationalrail.co.uk/'] };
 // Où reste la voiture pendant le séjour.
@@ -29,7 +30,7 @@ export function heuresCles(t, c) {
 }
 const dateDe = (c, j) => (c.date ? new Date(Date.parse(`${c.date}T00:00:00Z`) + j * 864e5).toISOString().slice(0, 10) : null);
 const direLigne = l => ({ nom: `${l.sorte} ${l.nom}`, texte: [l.bouts.join(' ↔ '), l.reseau].filter(Boolean).join(', '), url: l.url });
-export const direHoraire = h => ({ titre: `${h.depart} → ${h.arrivee}`, note: `${dureeRoute(h.minutes)}${h.changements ? `, ${h.changements} changement${h.changements > 1 ? 's' : ''}` : ', direct'}${h.aPied > 5 ? `, dont ${h.aPied} min à pied` : ''}`, trajets: h.trajets.map(x => ({ texte: `${x.depart} ${x.de} → ${x.arrivee} ${x.a}`, note: [`${x.sorte} ${x.nom}`.trim(), x.sens && `direction ${x.sens}`, x.par].filter(Boolean).join(', '), url: x.url })) });
+export const direHoraire = h => ({ titre: `${h.depart} → ${h.arrivee}${h.lendemain ? ' le lendemain' : ''}`, note: `${dureeRoute(h.minutes)}${h.changements ? `, ${h.changements} changement${h.changements > 1 ? 's' : ''}` : ', direct'}${h.aPied > 5 ? `, dont ${h.aPied} min à pied` : ''}`, trajets: h.trajets.map(x => ({ texte: `${x.depart} ${x.de} → ${x.arrivee} ${x.a}`, note: [`${x.sorte} ${x.nom}`.trim(), x.sens && `direction ${x.sens}`, x.par, x.resa && 'réservation obligatoire'].filter(Boolean).join(', '), url: x.url })) });
 
 // Tout le voyage, avec ce qu'on sait déjà. `navette` : route entre l'arrivée et le départ. `aller` : route depuis la ville.
 // `autour` : lignes et taxis des deux bouts. `heures` : { aller, retour, transfert }, vrais horaires du jour.
@@ -47,7 +48,7 @@ export function trajet(t, c, { navette: nav = null, aller: al = null, ville = nu
 
   // Rejoindre l'autre bout : le matin du premier jour, ou après la dernière étape. Dans les deux cas, de l'arrivée vers le départ.
   let navette = null; const lignes = l => (l || []).map(direLigne), cherchees = !!autour, pasDate = c.date ? null : 'Choisis une date de départ : les bus dépendent du jour.';
-  const busVers = (sorte, liste, de, vers, quand, bouts) => ({ id: 'bus', titre: 'Bus ou train', texte: [liste?.length ? `Horaires du ${quand}.` : liste ? `Aucun bus ni train trouvé pour le ${quand}. Les horaires d’une saison sortent souvent quelques semaines avant.` : pasDate, cherchees && !bouts.some(x => x.l.length) ? 'La carte ne montre aucune ligne de bus à ces endroits.' : null].filter(Boolean).join(' '), horaires: (liste || []).map(direHoraire), lignes: bouts.filter(x => x.l.length), liens: [{ texte: 'Voir dans Maps', url: itineraireMaps(de, vers, 'transit') }], prix: null });
+  const busVers = (sorte, liste, de, vers, quand, bouts) => ({ id: 'bus', titre: 'Bus ou train', texte: [liste?.length ? `Horaires du ${quand}.` : !liste && hs.jusque && c.date ? `Les horaires du ${quand} ne sont pas encore publiés : ils s’arrêtent au ${dateFr(hs.jusque)}. Reviens voir quelques semaines avant de partir.` : liste ? `Aucun bus ni train trouvé pour le ${quand}. Les horaires d’une saison sortent souvent quelques semaines avant.` : pasDate, cherchees && !bouts.some(x => x.l.length) ? 'La carte ne montre aucune ligne de bus à ces endroits.' : null].filter(Boolean).join(' '), horaires: (liste || []).map(direHoraire), lignes: bouts.filter(x => x.l.length), liens: [{ texte: 'Voir dans Maps', url: itineraireMaps(de, vers, 'transit') }], prix: null });
   const nuitAvant = (de, vers, x) => (x && c.date && !x.length && hs.veille?.length ? { id: 'veille', titre: 'La veille', texte: `Aucun bus n’arrive à temps le matin, mais il y en a la veille. Dormez près du départ.`, horaires: hs.veille.map(direHoraire), lignes: [], liens: [], prix: null } : null);
   if (!boucle && !sans) {
     const matin = place === 'arrivee', tr = nav ? route(nav) : `${(distance(a.coord, d.coord) / 1000).toFixed(0)} km à vol d'oiseau, bien plus par la route`, prix = nav ? prixTaxi(nav.km, n) : null, rdv = nav && matin ? Math.floor((k.limite - nav.minutes / 60 - .25) * 4) / 4 : null, vous = tu ? 'Tu finis' : 'Vous finissez';
@@ -84,15 +85,17 @@ export async function voyager(t, c) {
 }
 const cleHeures = (t, c) => [placeDe(t, c), c.date, jourDe(t, t.etapes.length - 1), placeDe(t, c) === 'sans' ? c.depart : ''].join('|');
 const heuresUtiles = (t, c) => t.voyage?.heures?.[cleHeures(t, c)]?.l || {};
-export const voyageComplet = (t, c) => !!t.voyage?.autour && (!c.date || !!t.voyage.heures?.[cleHeures(t, c)]) || (t.bilan.estBoucle && placeDe(t, c) !== 'sans');
+// Des horaires pas encore publiés se redemandent le lendemain.
+const lues = (t, c) => { const h = t.voyage?.heures?.[cleHeures(t, c)]; return !!h && (!h.l?.jusque || Date.now() - h.lu < 72e6); };
+export const voyageComplet = (t, c) => !!t.voyage?.autour && (!c.date || lues(t, c)) || (t.bilan.estBoucle && placeDe(t, c) !== 'sans');
 // Lignes, taxis et horaires du jour : cherchés quand on ouvre l'onglet, gardés pour le hors réseau. Une panne ne bloque pas le reste.
 export async function completerVoyage(t, c) {
   await voyager(t, c); if (voyageComplet(t, c)) return { voyage: trajet(t, c, { ...t.voyage, heures: heuresUtiles(t, c) }), pannes: [] };
   const d = t.etapes[0].points[0], a = t.etapes.at(-1).points.at(-1), place = placeDe(t, c), k = heuresCles(t, c), pays = t.pays, pannes = [], j1 = dateDe(c, 0), jn = dateDe(c, jourDe(t, t.etapes.length - 1)), V = t.voyage, cle = cleHeures(t, c);
   const matin = async (de, vers) => { const l = await horaires(de, vers, { jour: j1, heure: k.limite, avant: true, pays }); return { l, veille: l.length ? [] : await horaires(de, vers, { jour: dateDe(c, -1), heure: 21, avant: true, pays }).catch(() => []) }; }, apres = (de, vers) => horaires(de, vers, { jour: jn, heure: k.fin + .75, pays });
-  const chercher = async () => { if (!c.date || V.heures?.[cle]) return; const r = {};
-    if (place === 'arrivee') { const m = await matin(a.coord, d.coord); r.transfert = m.l; r.veille = m.veille; } else if (place === 'depart') r.transfert = await apres(a.coord, d.coord);
-    else { const v = V.ville?.coord; if (v) { const [m, s] = await Promise.all([matin(v, d.coord), apres(a.coord, v)]); r.aller = m.l; r.veille = m.veille; r.retour = s; } }
+  const chercher = async () => { if (!c.date || lues(t, c)) return; const r = {}, attendre = p => p.catch(e => { if (!e.jusque) throw e; r.jusque = e.jusque; });
+    if (place === 'arrivee') { const m = await attendre(matin(a.coord, d.coord)); r.transfert = m?.l; r.veille = m?.veille; } else if (place === 'depart') r.transfert = await attendre(apres(a.coord, d.coord));
+    else { const v = V.ville?.coord; if (v) { const [m, s] = await Promise.all([attendre(matin(v, d.coord)), attendre(apres(a.coord, v))]); r.aller = m?.l; r.veille = m?.veille; r.retour = s; } }
     V.heures = { ...V.heures, [cle]: { l: r, lu: Date.now() } }; };
   await Promise.all([V.autour ? null : lignesAutour(a.coord, d.coord).then(x => { V.autour = x; }).catch(() => pannes.push('lignes')), chercher().catch(() => pannes.push('horaires'))]);
   return { voyage: trajet(t, c, { ...V, heures: heuresUtiles(t, c) }), pannes, lu: V.heures?.[cle]?.lu };

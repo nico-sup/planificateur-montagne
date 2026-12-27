@@ -42,12 +42,24 @@ export function lireHoraires(j, { jour, tz, limite, avant }) {
   if (!Array.isArray(j?.itineraries)) throw new Error('Réponse illisible du service d’horaires');
   const l = []; for (const it of j.itineraries) { const roule = (it.legs || []).filter(x => MODES[x.mode]); if (!roule.length || roule.some(x => x.cancelled)) continue; const debut = roule[0], fin = roule.at(-1), zone = debut.from?.tz || tz, h = x => heureLocale(x, zone);
     const dep = Date.parse(it.startTime), arr = Date.parse(it.endTime); if (!(arr > dep) || (avant ? arr > +limite + 6e4 : dep < +limite - 6e4)) continue; // un horaire qui ne tient pas la limite n'est pas proposé
-    const local = new Intl.DateTimeFormat('en-CA', { timeZone: zone || 'UTC' }).format(dep); if (local !== jour) continue;
-    l.push({ t0: dep, depart: h(debut.startTime), arrivee: h(fin.endTime), minutes: Math.round((arr - dep) / 6e4), changements: roule.length - 1, aPied: Math.round((it.legs || []).filter(x => x.mode === 'WALK').reduce((s, x) => s + (x.duration || 0), 0) / 60),
-      trajets: roule.map(x => ({ sorte: MODES[x.mode], nom: propre(x.displayName || x.routeShortName || x.routeLongName, 30), sens: propre(x.headsign, 50), de: propre(x.from?.name), a: propre(x.to?.name), depart: h(x.startTime), arrivee: h(x.endTime), par: propre(x.agencyName, 50), url: x.agencyUrl ? lienSur(x.agencyUrl) : null })) }); }
-  const vus = new Set(); return l.sort((x, y) => x.t0 - y.t0).filter(x => { const k = x.trajets.map(y => y.nom + y.depart).join(); return !vus.has(k) && vus.add(k); }).map(({ t0, ...x }) => x);
+    const local = x => new Intl.DateTimeFormat('en-CA', { timeZone: zone || 'UTC' }).format(x); if (local(dep) !== jour) continue;
+    l.push({ t0: dep, ...(local(arr) !== jour ? { lendemain: true } : {}), depart: h(debut.startTime), arrivee: h(fin.endTime), minutes: Math.round((arr - dep) / 6e4), changements: roule.length - 1, aPied: Math.round((it.legs || []).filter(x => x.mode === 'WALK').reduce((s, x) => s + (x.duration || 0), 0) / 60),
+      trajets: roule.map(x => ({ sorte: MODES[x.mode], nom: propre(x.displayName || x.routeShortName || x.routeLongName, 30), sens: propre(x.headsign, 50), de: propre(x.from?.name), a: propre(x.to?.name), depart: h(x.startTime), arrivee: h(x.endTime), par: propre(x.agencyName, 50), url: x.agencyUrl ? lienSur(x.agencyUrl) : null, ...(x.reservation === 'COMPULSORY' ? { resa: true } : {}), ou: [x.from, x.to].map(p => (Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? [p.lon, p.lat] : null)) })) }); }
+  // Un trajet qui finit le lendemain n'est montré que s'il n'y a rien d'autre, et il le dit.
+  const jourMeme = l.filter(x => !x.lendemain), vus = new Set(); return (jourMeme.length ? jourMeme : l).sort((x, y) => x.t0 - y.t0).filter(x => { const k = x.trajets.map(y => y.nom + y.depart).join(); return !vus.has(k) && vus.add(k); }).map(({ t0, ...x }) => x);
 }
+// « Halte routière » ne dit pas où : en France, l'IGN donne la commune de chaque arrêt. Sans réponse, le nom reste tel quel.
+const plat = x => String(x).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
+export async function situerArrets(l) {
+  const villes = new Map(), cle = p => p.map(v => v.toFixed(3)).join(); for (const h of l) for (const t of h.trajets) for (const p of t.ou || []) if (p && villes.size < 14) villes.set(cle(p), p);
+  await Promise.all([...villes].map(async ([k, p]) => { let v = null; try { const r = await fetch(`https://data.geopf.fr/geocodage/reverse?lon=${p[0].toFixed(5)}&lat=${p[1].toFixed(5)}&limit=1&index=address`, { signal: AbortSignal.timeout(5000) }); v = r.ok ? propre((await r.json()).features?.[0]?.properties?.city, 40) : null; } catch { /* le nom de l'arrêt suffit */ } villes.set(k, v); }));
+  for (const h of l) for (const t of h.trajets) { const nommer = (nom, p) => { const v = p && villes.get(cle(p)); return typeof v === 'string' && v && !plat(nom).includes(plat(v).replace(/^(le|la|les|l) /, '')) ? `${v}, ${nom}` : nom; }; if (t.ou) { t.de = nommer(t.de, t.ou[0]); t.a = nommer(t.a, t.ou[1]); delete t.ou; } }
+  return l;
+}
+// Au-delà des horaires déjà publiés, le service refuse la date : ce n'est pas une panne, et il dit jusqu'où il va.
+export const dernierJour = texte => { const m = String(texte).match(/timetable window \[[^,]*,\s*(\d{4}-\d\d-\d\d)/); return m ? new Date(Date.parse(`${m[1]}T00:00:00Z`) - 864e5).toISOString().slice(0, 10) : null; };
 export async function horaires(de, vers, { jour, heure, avant, pays }) {
-  const tz = fuseau(pays), limite = instant(jour, heure, tz, de[0]), r = await fetch(adresse(de, vers, limite, avant), { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`Service d’horaires : erreur ${r.status}`);
-  return lireHoraires(await r.json(), { jour, tz, limite, avant });
+  const tz = fuseau(pays), limite = instant(jour, heure, tz, de[0]), r = await fetch(adresse(de, vers, limite, avant), { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) { const jusque = r.status === 400 ? dernierJour(await r.text().catch(() => '')) : null; throw Object.assign(new Error(`Service d’horaires : erreur ${r.status}`), jusque && jusque < jour ? { jusque } : {}); }
+  return situerArrets(lireHoraires(await r.json(), { jour, tz, limite, avant }));
 }
