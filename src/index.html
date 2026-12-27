@@ -25,10 +25,10 @@
 <header class="haut">
   <button type="button" class="rond" id="retour" aria-label="Retour" hidden></button>
   <a class="marque" href="./" id="accueil" aria-label="__NOM__, accueil"><img src="icone.svg" alt="" width="34" height="34"><span>__NOM__</span></a>
-  <button type="button" class="pilule" id="ouvrir-sejours"><span><span class="long">Mes </span><span class="court">séjours</span></span><b id="compte" hidden></b></button>
-  <button type="button" class="rond" id="ouvrir-groupes" aria-label="Mes groupes" hidden><b id="nombre-groupes" aria-hidden="true"></b></button>
-  <button type="button" class="rond" id="ouvrir-moi" aria-label="Mon compte" hidden></button>
-  <button type="button" class="rond" id="ouvrir-reglages" aria-label="Réglages"></button>
+  <button type="button" class="rond repere" id="ouvrir-sejours"><span class="court">Séjours</span><b id="compte" hidden></b></button>
+  <button type="button" class="rond repere" id="ouvrir-groupes" aria-label="Mes groupes" hidden><span class="court">Groupe</span><b id="nombre-groupes" aria-hidden="true"></b></button>
+  <button type="button" class="rond repere" id="ouvrir-moi" aria-label="Mon compte" hidden><span class="court">Compte</span></button>
+  <button type="button" class="rond repere" id="ouvrir-reglages" aria-label="Réglages"><span class="court">Réglages</span></button>
   <button type="button" class="sos" id="ouvrir-urgence" aria-label="Urgence : appeler les secours">SOS</button>
 </header>
 <div class="cadre-carte" role="region" aria-label="Carte">
@@ -51,7 +51,7 @@
 <main class="panneau" id="panneau">
   <div id="erreur" role="alert" hidden></div>
   <section id="vue-form" class="vue">
-    <div class="affiche"><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES__</svg><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">Un séjour de col en col, en altitude, à l’écart des grands classiques.</p><div class="raccourcis"><button type="button" id="sommets-accueil">Sommets autour de moi</button><button type="button" id="ouvrir-aide">Comment ça marche</button></div></div>
+    <div class="affiche"><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES__</svg><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">Un séjour de col en col, en altitude, à l’écart des grands classiques.</p><div class="raccourcis"><button type="button" id="sommets-accueil">Sommets autour de moi</button><button type="button" id="ouvrir-aide" aria-label="Aide : comment ça marche">Aide</button></div></div>
     <form id="criteres" novalidate>
       <div class="champ ou"><label for="zone">Où veux-tu partir ?</label><div class="recherche"><input id="zone" name="zone" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Chamonix, un refuge, un col" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list"><button type="button" class="rond" id="sur-carte" aria-label="Choisir sur la carte"></button><ul id="suggestions" class="suggestions" role="listbox" aria-label="Lieux proposés" hidden></ul></div><p class="alerte" id="zone-manque" role="alert" hidden></p><input type="hidden" name="point"><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
       <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando, course, via ferrata</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes, ski de rando</small></span></label></fieldset>

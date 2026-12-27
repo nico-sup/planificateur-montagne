@@ -78,5 +78,5 @@ export async function ouvrirCompte(ensuite = null, pourquoi = '') {
 }
 // Un moment après l'ouverture, avec du réseau : le compte existe-t-il encore ? Jamais pendant un séjour.
 export const verifierSession = () => { if (dispo && profil && navigator.onLine && !enCours()) session().catch(() => {}); };
-export function brancherCompte(x) { liens = x; if (!dispo) return; document.body.classList.add('avec-compte'); $('ouvrir-moi').hidden = false; $('ouvrir-moi').append(picto('personne')); $('ouvrir-moi').addEventListener('click', () => ouvrirCompte()); $('moi').addEventListener('click', ev => { if (ev.target === $('moi')) $('moi').close(); }); if (profil) noter(profil); }
+export function brancherCompte(x) { liens = x; if (!dispo) return; document.body.classList.add('avec-compte'); $('ouvrir-moi').hidden = false; $('ouvrir-moi').prepend(picto('personne')); $('ouvrir-moi').addEventListener('click', () => ouvrirCompte()); $('moi').addEventListener('click', ev => { if (ev.target === $('moi')) $('moi').close(); }); if (profil) noter(profil); }
 export { uidGarde };
