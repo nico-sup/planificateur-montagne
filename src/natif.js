@@ -24,5 +24,8 @@ export const ouvrirReglages = () => outils().then(o => o.ouvrirReglages()).catch
 // Sonnerie et message sur l'écran verrouillé. Sans effet sur le site.
 export const notifier = (titre, texte) => { if (natif) outils().then(o => o.notifier(titre, texte)).catch(() => {}); };
 
+// Écrire sur le serveur du groupe. Dans l'application, c'est le téléphone qui envoie : Android ralentit le réseau de la page après 5 minutes écran éteint.
+export const posterNatif = async (url, corps, entetes) => (await outils()).poster(url, corps, entetes);
+
 // Une image de carte gardée pour le hors réseau. Sur le site c'est le relais (sw.js) qui la rend ; l'application n'en a pas, elle lit donc sa réserve elle-même.
 export async function imageGardee(adresse) { try { const r = await caches.match(adresse); return r ? await r.blob() : null; } catch { return null; } }

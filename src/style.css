@@ -52,7 +52,7 @@ body[data-vue=form] .cadre-carte,body[data-vue=sejours] .cadre-carte{display:non
 .trois-d{font-weight:800;color:var(--p)}.leaflet-container .bulle-carte button{min-height:44px}
 /* Panneau */
 .panneau{position:relative;z-index:2;background:var(--fond);padding:1.4rem 1rem 2rem;min-width:0;min-height:60dvh;transition:background-color .35s}
-body[data-vue=choix] .panneau,body[data-vue=fiche] .panneau,body[data-vue=attente] .panneau{margin-top:-20px;border-radius:22px 22px 0 0;box-shadow:0 -6px 20px #101a3c1f}body[data-vue=form] .panneau{padding-top:0}
+body[data-vue=choix] .panneau,body[data-vue=fiche] .panneau,body[data-vue=suivi] .panneau,body[data-vue=attente] .panneau{margin-top:-20px;border-radius:22px 22px 0 0;box-shadow:0 -6px 20px #101a3c1f}body[data-vue=form] .panneau{padding-top:0}
 .vue{display:grid;gap:1.5rem;min-width:0;max-width:60rem;margin-inline:auto}.vue>*{min-width:0}.titre{display:grid;gap:.3rem}
 .affiche{position:relative;margin:0 -1rem;padding:1.7rem 1rem 8.6rem;background:linear-gradient(var(--ciel1),var(--ciel2));color:var(--sur-ciel);overflow:hidden;display:grid;gap:.4rem;isolation:isolate}.affiche h1{font-size:clamp(2.6rem,12vw,4rem);font-weight:850;font-stretch:125%;letter-spacing:-.04em;line-height:.98}.affiche p{font-size:1.06rem;font-weight:500;max-width:27ch}
 .cretes{position:absolute;inset:auto 0 -1px;width:100%;height:11rem;z-index:-1}.astre{fill:var(--astre)}.c1{fill:var(--m1)}.c2{fill:var(--m2)}.c3{fill:var(--m3)}.c4{fill:var(--m4)}.cretes *,.affiche{transition:fill .5s,background .5s}
@@ -165,3 +165,14 @@ dialog{border:0;border-radius:var(--rc);background:var(--papier);color:inherit;w
 .chiffres{align-items:start}.rond{align-self:start;flex:none}.barre-haut .rond,header .rond{align-self:center}.tete-titre .rond{align-self:start}
 
 @media(max-width:959px){#toast{left:.75rem;right:.75rem;translate:0;max-width:none;width:auto}.carte-pleine #toast{bottom:calc(6.4rem + env(safe-area-inset-bottom));right:4.6rem}.carte-pleine:has(#recalcul:not([hidden])) #toast{bottom:calc(10.4rem + env(safe-area-inset-bottom))}}
+/* Compte, groupe, suivi par les proches */
+#moi,#groupe{gap:1rem;align-content:start}.pile{display:grid;gap:1rem}.pile fieldset{border:0;margin:0;padding:0;min-width:0}.pile label>small{font-weight:450;color:var(--doux)}.pile .lien{justify-self:start;min-height:44px}
+.plus{border-top:1px solid var(--trait)}.plus[open]{display:grid;gap:.8rem;padding-bottom:.6rem}.danger{background:var(--fond-rouge);color:var(--rouge);box-shadow:inset 0 0 0 1.5px var(--rouge)}
+#en-groupe{display:flex;align-items:center;justify-content:center;gap:.55rem;justify-self:start}
+.membres,.jours-suivi{list-style:none;padding:0;display:grid;gap:.9rem}.membres li{margin:0;display:grid;grid-template-columns:44px minmax(0,1fr);gap:.8rem;align-items:start}.membres li>div{display:grid;gap:.1rem;min-width:0;overflow-wrap:anywhere}.membres small,.jours-suivi small{display:block;color:var(--doux);font-size:.92rem;line-height:1.4}.membres .rang{gap:.2rem 1.1rem}.membres .lien{min-height:44px;display:inline-flex;align-items:center}
+.rond-nom{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:750;color:#fff}.rond-nom.ancien{background:var(--trait);color:var(--encre)}
+.jours-suivi{gap:.3rem}.jours-suivi li{margin:0;padding:.55rem .8rem;border-radius:12px}.jours-suivi [aria-current]{background:var(--teinte)}
+.pastille.personne{width:38px;height:38px;border-radius:50%;color:#fff;font-weight:750;font-size:.9rem;border:3px solid #fff}
+.envoi{display:grid;gap:.5rem;background:var(--vert);color:var(--sur-vert);border-radius:var(--r);padding:.65rem .8rem}.envoi[hidden]{display:none}.envoi.souci{background:var(--jaune);color:var(--sur-jaune)}.envoi .second{justify-self:start}
+.marque span{white-space:nowrap}body[data-vue=suivi] #ouvrir-passage{display:none}
+@media(max-width:430px){.avec-compte .long{display:none}.avec-compte .court{display:inline-block}.avec-compte .court::first-letter{text-transform:uppercase}}@media(min-width:351px) and (max-width:430px){.avec-compte .pilule .picto{display:none}}@media(max-width:374px){.avec-compte .marque span{display:none}}

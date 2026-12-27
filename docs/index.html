@@ -13,14 +13,15 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=1a7ea644ad"></script>
-<link rel="stylesheet" href="app.css?v=1a7ea644ad">
+<script src="avant.js?v=cf2ed4f0ff"></script>
+<link rel="stylesheet" href="app.css?v=cf2ed4f0ff">
 </head>
 <body data-vue="form" data-saison="ete">
 <header class="haut">
   <button type="button" class="rond" id="retour" aria-label="Retour" hidden></button>
   <a class="marque" href="./" id="accueil" aria-label="Altisente, accueil"><img src="icone.svg" alt="" width="34" height="34"><span>Altisente</span></a>
-  <button type="button" class="pilule" id="ouvrir-sejours"><span>Mes séjours</span><b id="compte" hidden></b></button>
+  <button type="button" class="pilule" id="ouvrir-sejours"><span><span class="long">Mes </span><span class="court">séjours</span></span><b id="compte" hidden></b></button>
+  <button type="button" class="rond" id="ouvrir-moi" aria-label="Mon compte" hidden></button>
   <button type="button" class="rond" id="ouvrir-reglages" aria-label="Réglages"></button>
 </header>
 <div class="cadre-carte" role="region" aria-label="Carte">
@@ -102,6 +103,7 @@
 
   <section id="vue-choix" class="vue" hidden><header class="titre"><h1 id="t-choix"></h1><p class="note" id="s-choix"></p></header><div id="liste"></div></section>
   <article id="vue-fiche" class="vue" hidden></article>
+  <section id="vue-suivi" class="vue" hidden></section>
   <section id="vue-sejours" class="vue" hidden></section>
 </main>
 <div id="toast" role="status" hidden></div>
@@ -119,7 +121,9 @@
 </form></dialog>
 <dialog id="univers" class="feuille" aria-labelledby="t-univers"></dialog>
 <dialog id="dortoir" class="feuille" aria-labelledby="t-dortoir"></dialog>
+<dialog id="moi" class="feuille" aria-labelledby="t-moi"></dialog>
+<dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=1a7ea644ad" type="module"></script>
+<script src="app.js?v=cf2ed4f0ff" type="module"></script>
 </body>
 </html>

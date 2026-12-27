@@ -65,6 +65,27 @@ Pour chaque jour : un passage plus bas, un refuge plus proche ou une sortie vers
 1. Dépôt GitHub public, puis **Settings > Pages**.
 2. **Deploy from a branch**, branche `master`, dossier `/docs`, **Save**.
 
+## Comptes, groupe et proches
+
+Facultatif : sans réglage, l'app marche comme avant et n'affiche rien de cette partie. Une fois branchée :
+
+- **Compte** (e-mail et mot de passe) : prénom, taille, sexe, fréquence de sport. Seul le propriétaire lit son profil ; il règle l'allure de départ, les bâtons et le sac. Le groupe ne voit que le prénom et l'allure.
+- **Groupe** : un lien d'invitation donne le séjour complet et montre chacun sur la carte.
+- **Proches** : un second lien, sans compte, en lecture seule. Il est fermé au départ, se coupe à tout moment et s'éteint le lendemain du retour. On n'y voit que ceux qui l'ont accepté.
+- **Position** : envoyée seulement pendant le suivi, si la personne l'a partagée. Tous les 150 m, au plus une fois par minute. L'heure est toujours affichée : sans réseau, c'est la dernière position connue, jamais un direct.
+
+### Brancher le serveur
+
+1. Sur [console.firebase.google.com](https://console.firebase.google.com), crée un projet (formule gratuite Spark, sans carte bancaire ; Google Analytics inutile).
+2. **Authentication** : active « Adresse e-mail/Mot de passe ».
+3. **Firestore Database** : crée la base en mode production, dans une région d'Europe. Ce choix est définitif.
+4. Onglet **Règles** : colle le contenu de [`firestore.rules`](firestore.rules), puis publie. Ce sont elles qui protègent les données.
+5. **Paramètres du projet**, « Tes applications », icône Web : copie `firebaseConfig` dans `src/serveur-config.js`, puis `npm run build`. Ces valeurs sont publiques par nature, ce ne sont pas des mots de passe.
+
+### Tester
+
+`npx firebase-tools emulators:start --project demo-altisente` (Java 25), puis `node tests/serveur.mjs` pour les droits d'accès. Pour l'écran : `ESSAI=127.0.0.1 SORTIE=/tmp/essai node build.mjs`, puis `RACINE=/tmp/essai node tests/navigateur.mjs groupe /tmp`.
+
 ## Application iPhone et Android
 
 Le site et l'application partagent le même code : Capacitor met `docs/` dans une vraie application (`ios/`, `android/`). Ce qui change dans l'application passe par `src/natif.js`, et les modules du téléphone ne sont jamais chargés sur le site.

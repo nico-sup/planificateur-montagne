@@ -56,11 +56,11 @@ service cloud.firestore {
 
       match /positions/{uid} {
         function point(d) {
-          return d.keys().hasOnly(['prenom', 'lat', 'lon', 'alt', 'precision', 'quand', 'recu', 'proches', 'jour', 'km', 'hors', 'fil'])
+          return d.keys().hasOnly(['prenom', 'lat', 'lon', 'alt', 'precision', 'quand', 'recu', 'proches', 'jour', 'km', 'hors', 'fil', 'etat'])
             && court(d.prenom, 30)
             && d.lat is number && d.lat >= -90 && d.lat <= 90 && d.lon is number && d.lon >= -180 && d.lon <= 180
             && d.quand is timestamp && d.recu == request.time && d.proches is bool
-            && d.fil is string && d.fil.size() <= 3000;
+            && d.fil is string && d.fil.size() <= 3000 && d.etat in ['marche', 'arrive'];
         }
         allow get, list: if membre() || (resource.data.proches && get(chemin()).data.proches && get(chemin()).data.fin > request.time);
         allow create, update: if moi() == uid && membre() && get(chemin()).data.fin > request.time && point(request.resource.data);

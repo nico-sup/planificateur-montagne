@@ -1,5 +1,5 @@
 // Modules du téléphone, chargés seulement dans l'application.
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Share } from '@capacitor/share';
@@ -29,3 +29,4 @@ export async function suivreGps(recu, rate, muet) {
   return () => Gps.removeWatcher({ id }).catch(() => {});
 }
 export const ouvrirReglages = () => Gps.openSettings();
+export async function poster(url, corps, entetes) { const { status, data } = await CapacitorHttp.post({ url, data: corps, headers: { 'content-type': 'application/json', ...entetes }, connectTimeout: 15000, readTimeout: 15000 }); return { status, data }; }

@@ -16,8 +16,15 @@ async function emballer(x) { const brut = new TextEncoder().encode(JSON.stringif
 async function deballer({ gz, donnees }) { const o = donnees.toUint8Array(); if (gz && !globalThis.DecompressionStream) throw clair('Ton navigateur est trop ancien pour ouvrir ce séjour. Mets-le à jour.'); return JSON.parse(new TextDecoder().decode(gz ? await passer(o, new DecompressionStream('gzip')) : o)); }
 const LIMITE = 950000;
 
-export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]' } = {}) {
+// Hors réseau, Firebase garde l'écriture et n'en dit rien : au bout de 15 s on le dit.
+const presser = p => { let m; return Promise.race([p, new Promise((_, non) => { m = setTimeout(() => non(Object.assign(new Error('hors réseau'), { code: 'unavailable' })), 15000); })]).finally(() => clearTimeout(m)); };
+const presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x))]));
+const poster1 = async (url, corps, entetes) => { const q = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) }); return { status: q.status, data: await q.json().catch(() => null) }; };
+
+// `poster` : dans l'application, l'envoi passe par le téléphone, car Android ralentit le réseau de la page après 5 minutes écran éteint.
+export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = poster1 } = {}) {
   const app = initializeApp(config, nom), auth = initializeAuth(app, { persistence: globalThis.indexedDB ? [indexedDBLocalPersistence, browserLocalPersistence] : inMemoryPersistence }), db = initializeFirestore(app, {});
+  auth.languageCode = 'fr';
   if (essai) { connectAuthEmulator(auth, `http://${essai}:9099`, { disableWarnings: true }); connectFirestoreEmulator(db, essai, 8085); }
   const moi = () => { if (!auth.currentUser) throw clair('Connecte-toi d’abord.'); return auth.currentUser.uid; }, G = (id, ...x) => doc(db, 'groupes', id, ...x);
   const date = t => t?.toMillis?.() ?? null;
@@ -26,8 +33,8 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]' } = {}) {
   const lireProfil = async () => { const d = await getDoc(doc(db, 'profils', moi())); return d.exists() ? profilPropre(d.data()) : null; };
   const ecrireProfil = async p => { const x = profilPropre(p); if (!x.prenom) throw clair('Il manque ton prénom.'); await setDoc(doc(db, 'profils', moi()), { ...x, maj: serverTimestamp() }); return x; };
   const noterGroupe = async (id, dedans) => { const p = await lireProfil(); if (!p) return; await ecrireProfil({ ...p, groupes: dedans ? [...p.groupes, id] : p.groupes.filter(g => g !== id) }); };
+  const suivreCompte = f => onAuthStateChanged(auth, u => f(u ? { uid: u.uid, email: u.email } : null));
   const compte = {
-    suivre: f => onAuthStateChanged(auth, u => f(u ? { uid: u.uid, email: u.email } : null)),
     inscrire: async (email, passe, profil) => { const p = profilPropre(profil); if (!p.prenom) throw clair('Il manque ton prénom.'); if (passe.length < 8) throw Object.assign(new Error(), { code: 'auth/weak-password' }); await createUserWithEmailAndPassword(auth, email.trim(), passe); return ecrireProfil({ ...VIDE, ...p }); },
     connecter: (email, passe) => signInWithEmailAndPassword(auth, email.trim(), passe),
     deconnecter: () => signOut(auth),
@@ -43,7 +50,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]' } = {}) {
   };
 
   // ---- Groupe ----
-  const lirePosition = d => { const x = d.data({ serverTimestamps: 'estimate' }); return { uid: d.id, prenom: x.prenom, p: [x.lon, x.lat], alt: x.alt, precision: x.precision, quand: date(x.quand), recu: date(x.recu), jour: x.jour, km: x.km, hors: x.hors, proches: x.proches, fil: x.fil }; };
+  const lirePosition = d => { const x = d.data({ serverTimestamps: 'estimate' }); return { uid: d.id, prenom: x.prenom, p: [x.lon, x.lat], alt: x.alt, precision: x.precision, quand: Math.min(date(x.quand), date(x.recu)), recu: date(x.recu), jour: x.jour, km: x.km, hors: x.hors, proches: x.proches, fil: x.fil, etat: x.etat }; };
   const lireGroupe = d => { const x = d.data(); return { id: d.id, nom: x.nom, chef: x.chef, proches: x.proches, debut: x.debut, fin: date(x.fin), jours: x.jours, trace: x.trace }; };
   const fiche = (p, code) => ({ prenom: p.prenom, rythme: rythmeConseille(p.sport) || 4, code, depuis: serverTimestamp() });
   const groupe = {
@@ -62,16 +69,28 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]' } = {}) {
     // Une personne retirée connaît l'ancien code : il change aussitôt.
     retirer: async (id, uid) => { const b = writeBatch(db); b.delete(G(id, 'membres', uid)); b.delete(G(id, 'positions', uid)); b.set(G(id, 'prive', 'acces'), { code: nouveauCode() }); await b.commit(); },
     quitter: async (id, noter = true) => { const uid = moi(), b = writeBatch(db); b.delete(G(id, 'positions', uid)); b.delete(G(id, 'membres', uid)); await b.commit(); if (noter) await noterGroupe(id, false); },
+    // Partages finis : effacés à la connexion suivante, rien ne traîne.
+    menage: async () => { const p = await lireProfil(); for (const id of p?.groupes || []) { const g = await getDoc(G(id)).catch(e => (e.code === 'permission-denied' ? null : undefined)); if (g === undefined) continue; if (!g?.exists()) await noterGroupe(id, false); else if (date(g.data().fin) < Date.now()) await (g.data().chef === moi() ? groupe.terminer(id) : groupe.quitter(id)); } },
     // Les positions d'abord : si le réseau coupe au milieu, plus rien ne reste visible.
     terminer: async (id, noter = true) => { moi(); await updateDoc(G(id), { proches: false }); for (const s of ['positions', 'membres']) { const l = (await getDocs(collection(db, 'groupes', id, s))).docs; const b = writeBatch(db); l.filter(d => d.id !== auth.currentUser.uid || s !== 'membres').forEach(d => b.delete(d.ref)); await b.commit(); } const b = writeBatch(db); for (const s of ['acces', 'sejour']) b.delete(G(id, 'prive', s)); b.delete(G(id, 'membres', auth.currentUser.uid)); b.delete(G(id)); await b.commit(); if (noter) await noterGroupe(id, false); },
-    // En direct. Un proche ne demande que les positions ouvertes aux proches, les autres lui sont interdites.
-    suivre: (id, vu, { invite = false } = {}) => {
-      const e = { groupe: null, membres: [], positions: [], erreur: null, enLigne: false }, dire = x => { Object.assign(e, x); vu({ ...e }); }, rate = x => dire({ erreur: enClair(x) }), P = collection(db, 'groupes', id, 'positions');
-      const l = [onSnapshot(G(id), { includeMetadataChanges: true }, d => (d.exists() ? dire({ groupe: lireGroupe(d), enLigne: !d.metadata.fromCache, erreur: null }) : d.metadata.fromCache ? null : dire({ groupe: null, erreur: 'Ce partage est terminé.' })), rate), onSnapshot(invite ? query(P, where('proches', '==', true)) : P, s => dire({ positions: s.docs.map(lirePosition) }), rate)];
-      if (!invite) l.push(onSnapshot(collection(db, 'groupes', id, 'membres'), s => dire({ membres: s.docs.map(d => ({ uid: d.id, prenom: d.data().prenom, rythme: d.data().rythme })) }), rate)); return () => l.forEach(f => f());
-    },
-    envoyer: (id, x) => setDoc(G(id, 'positions', moi()), { prenom: x.prenom, lat: x.p[1], lon: x.p[0], alt: x.alt == null ? null : Math.round(x.alt), precision: Math.round(x.precision || 0), quand: Timestamp.fromMillis(x.quand), recu: serverTimestamp(), proches: !!x.proches, jour: x.jour ?? null, km: x.km ?? null, hors: !!x.hors, fil: x.fil || '' }),
+    // Effet immédiat, sans attendre la prochaine position.
+    montrerAuxProches: (id, oui) => updateDoc(G(id, 'positions', moi()), { proches: oui, recu: serverTimestamp() }),
     effacer: id => deleteDoc(G(id, 'positions', moi())),
   };
-  return { compte, groupe, fermer: () => deleteApp(app) };
+  // En direct. Un proche ne demande que les positions ouvertes aux proches, les autres lui sont interdites.
+  const suivreGroupe = (id, vu, { invite = false } = {}) => {
+    const e = { groupe: null, membres: [], positions: [], erreur: null, enLigne: false }, dire = x => { Object.assign(e, x); vu({ ...e }); }, // Accès retiré : plus rien ne reste à l'écran, et l'écoute s'arrête.
+      rate = x => { if (x.code !== 'permission-denied') return dire({ erreur: enClair(x) }); fin(); dire({ groupe: null, membres: [], positions: [], erreur: 'Ce partage est terminé, ou coupé.' }); }, P = collection(db, 'groupes', id, 'positions');
+    let l = [], fini = false; const fin = () => { fini = true; l.forEach(f => f()); l = []; }; l = [onSnapshot(G(id), { includeMetadataChanges: true }, d => (d.exists() ? dire({ groupe: lireGroupe(d), enLigne: !d.metadata.fromCache, erreur: null }) : d.metadata.fromCache ? null : rate({ code: 'permission-denied' })), rate), onSnapshot(invite ? query(P, where('proches', '==', true)) : P, s => dire({ positions: s.docs.map(lirePosition) }), rate)];
+    if (!invite) l.push(onSnapshot(collection(db, 'groupes', id, 'membres'), s => dire({ membres: s.docs.map(d => ({ uid: d.id, prenom: d.data().prenom, rythme: d.data().rythme })) }), rate)); if (fini) fin(); return fin;
+  };
+  // Une seule écriture directe, sans file d'attente cachée : on sait si la position est partie ou non.
+  const ORIGINE = { jeton: essai ? `http://${essai}:9099/securetoken.googleapis.com` : 'https://securetoken.googleapis.com', base: essai ? `http://${essai}:8085` : 'https://firestore.googleapis.com' }, v = x => (x == null ? { nullValue: null } : typeof x === 'boolean' ? { booleanValue: x } : typeof x === 'number' ? { doubleValue: x } : x instanceof Date ? { timestampValue: x.toISOString() } : { stringValue: x }); let jeton = null;
+  async function appeler(url, corps, entetes) { let q; try { q = await poster(url, corps, entetes); } catch { throw Object.assign(new Error('hors réseau'), { code: 'unavailable' }); } if (q.status === 200) return q.data; const m = q.data?.error?.status || q.data?.[0]?.error?.status || ''; throw Object.assign(new Error(m || `Réponse ${q.status}`), { code: q.status === 401 || q.status === 403 || /TOKEN|USER_/.test(q.data?.error?.message || '') ? 'permission-denied' : q.status === 429 ? 'resource-exhausted' : 'unavailable' }); }
+  async function lireJeton(uid) { if (jeton?.uid === uid && jeton.fin > Date.now() + 3e5) return jeton.id; const r = await appeler(`${ORIGINE.jeton}/v1/token?key=${config.apiKey}`, { grantType: 'refresh_token', refreshToken: auth.currentUser.refreshToken }); jeton = { uid, id: r.id_token, fin: Date.now() + (+r.expires_in || 3600) * 1000 }; return jeton.id; }
+  async function envoyer(id, x) {
+    const uid = moi(), champs = { prenom: x.prenom, lat: x.p[1], lon: x.p[0], alt: x.alt == null ? null : Math.round(x.alt), precision: Math.round(x.precision || 0), quand: new Date(x.quand), proches: !!x.proches, jour: x.jour ?? null, km: x.km ?? null, hors: !!x.hors, fil: x.fil || '', etat: x.etat || 'marche' }, racine = `projects/${config.projectId}/databases/(default)/documents`;
+    await appeler(`${ORIGINE.base}/v1/${racine}:commit`, { writes: [{ update: { name: `${racine}/groupes/${id}/positions/${uid}`, fields: Object.fromEntries(Object.entries(champs).map(([k, y]) => [k, v(y)])) }, updateTransforms: [{ fieldPath: 'recu', setToServerValue: 'REQUEST_TIME' }] }] }, { authorization: `Bearer ${await lireJeton(uid)}` });
+  }
+  return { compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

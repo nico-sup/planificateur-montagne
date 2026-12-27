@@ -1,4 +1,4 @@
-// « Ma position » : à ouvrir sur le sentier. Marche sans réseau, et la position ne quitte jamais l'appareil tant que tu ne l'envoies pas toi-même.
+// « Ma position » : à ouvrir sur le sentier. Marche sans réseau. La position ne quitte l'appareil que si la personne l'envoie, ou l'a partagée avec son groupe.
 import { carte, montrerMoi, plein, souligner } from './carte.js';
 import { ouvrir } from './bis.js';
 import { etapeDuJour } from './calendrier.js';
@@ -10,6 +10,7 @@ import { abris, bisIci, confirme, deuxAbris, dicter, direction, horsTrace, messa
 import { destination, titreSection } from './sections.js';
 import { precision } from './toit.js';
 import { gpsPossible, natif, notifier, ouvrirReglages, partagerTexte, partageTexte, suivreGps } from './natif.js';
+import { arriver, brancher, fini, mesure, partage } from './partage.js';
 import { $, dire, el, km, nb, picto } from './ui.js';
 let vie = null; const large = matchMedia('(min-width:960px)');
 const heures = h => enHeures(h).replaceAll(' ', '\u00a0');
@@ -18,8 +19,8 @@ function centrer([lon, lat]) { carte.setView([lat, lon], Math.max(14, carte.getZ
 const metres = m => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${km(m / 1000)} km`);
 const ERREURS = { 1: 'La position est bloquée. Autorise-la pour ' + (natif ? 'l’app' : 'ce site') + ' dans les réglages de ton téléphone.', 2: 'Position introuvable pour l’instant. Mets-toi à découvert et attends un peu.', 3: 'Toujours pas de position. Mets-toi à découvert et attends un peu.' };
 const age = ms => { const s = Math.round(ms / 1000); return s < 90 ? `${s} secondes` : `${Math.round(s / 60)} minutes`; };
-export function arreterTerrain() { if (!vie) return; vie.arret?.(); clearInterval(vie.tic); vie = null; $('terrain').hidden = true; document.body.classList.remove('sur-terrain'); montrerMoi(null); }
-export function suivre(t, { date } = {}) {
+export function arreterTerrain() { if (!vie) return; vie.arret?.(); clearInterval(vie.tic); if (vie.partage) fini(); vie = null; $('terrain').hidden = true; document.body.classList.remove('sur-terrain'); montrerMoi(null); }
+export function suivre(t, { date, groupe } = {}) {
   if (vie) { if (vie.fix) centrer(vie.fix.p); return; }
   const j0 = date ? Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(date)) / 864e5) : null, jx = j0 != null && j0 >= 0 ? etapeDuJour(t, j0) : -1, jour = jx >= 0 ? jx : null, num = numeroSecours(t.pays), v = vie = { fix: null, ici: null, hors: [], alerte: false };
   const etat = el('p', { class: 'etat', role: 'status' }, 'Recherche de ta position…'), detail = el('p'), suite = el('p', { hidden: true }), niveau = el('span'), abri = el('p', { hidden: true }), route = el('p', { hidden: true }), vieux = el('p', { class: 'alerte', hidden: true }), coord = el('p', { class: 'coord' }, 'Position pas encore connue'), dicte = el('p', { class: 'note' }), haut = el('p', { class: 'note' });
@@ -31,7 +32,10 @@ export function suivre(t, { date } = {}) {
   const muet = el('p', { class: 'alerte', hidden: true }, 'Notifications refusées : écran éteint, rien ne te préviendra si tu quittes la trace.');
   const reglages = el('button', { type: 'button', class: 'second', hidden: true, onclick: ouvrirReglages }, 'Ouvrir les réglages');
   const fermer = el('button', { type: 'button', class: 'rond', 'aria-label': 'Arrêter le suivi', onclick: () => { const p = v.agrandi; arreterTerrain(); if (p) plein(false); } }, picto('fermer'));
-  $('terrain').replaceChildren(el('div', { class: 'tete-terrain' }, etat, fermer), muet, reglages, vieux, detail, suite, abri, route, el('div', { class: 'rang' }, appel, bis), secours, el('p', { class: 'note' }, natif ? 'Ta position reste sur ton téléphone. Le suivi continue écran éteint et te prévient si tu quittes la trace. Garde l’app ouverte en arrière-plan : la fermer arrête le suivi. Il use la batterie : arrête-le en arrivant.' : 'Ta position reste sur ton téléphone. Le suivi s’arrête quand l’écran s’éteint : rouvre l’app pour vérifier.'));
+  // Partage avec le groupe : son état est toujours visible, qu'il parte ou non.
+  const lien = groupe && partage()?.id === groupe, dit = el('p', { role: 'status' }), arrive = el('button', { type: 'button', class: 'second', id: 'arrive', onclick: async () => { arrive.disabled = true; try { await arriver(); arreterTerrain(); plein(false); dire('Ton arrivée est affichée au groupe'); } catch { arrive.disabled = false; dire('Pas de réseau : ton arrivée n’est pas partie. Réessaie quand ça capte.'); } } }, 'Signaler mon arrivée'), envoi = el('div', { class: 'envoi', hidden: !lien }, dit, arrive);
+  if (lien) { v.partage = true; brancher(e => { if (vie !== v) return; envoi.hidden = !e; if (e) { if (dit.textContent !== e.texte) dit.textContent = e.texte; envoi.classList.toggle('souci', e.souci); arrive.hidden = !partage(); } }); }
+  $('terrain').replaceChildren(el('div', { class: 'tete-terrain' }, etat, fermer), envoi, muet, reglages, vieux, detail, suite, abri, route, el('div', { class: 'rang' }, appel, bis), secours, el('p', { class: 'note' }, (lien ? '' : 'Ta position reste sur ton téléphone. ') + (natif ? 'Le suivi continue écran éteint et te prévient si tu quittes la trace. Garde l’app ouverte en arrière-plan : la fermer arrête le suivi. Il use la batterie : arrête-le en arrivant.' : `Le suivi${lien ? ' et le partage s’arrêtent' : ' s’arrête'} quand l’écran s’éteint : rouvre l’app pour vérifier.`)));
   $('terrain').hidden = false; document.body.classList.add('sur-terrain'); if (!large.matches && !document.body.classList.contains('carte-pleine')) { v.agrandi = true; plein(true); }
   const ecrireEtat = (texte, classe) => { if (etat.textContent !== texte) etat.textContent = texte; etat.className = `etat ${classe}`; }, montrer = (n, texte) => { n.hidden = !texte; if (texte && n.textContent !== texte) n.textContent = texte; };
   function vieillir() { if (vie !== v || !v.fix) return; const a = Date.now() - v.fix.quand; montrer(vieux, a <= (natif ? 18e4 : 45e3) ? '' : natif ? `Dernière position il y a ${age(a)} : soit tu n’as pas bougé, soit le téléphone ne capte plus les satellites.` : `Position d’il y a ${age(a)} : le téléphone ne capte plus les satellites.`); }
@@ -48,6 +52,7 @@ export function suivre(t, { date } = {}) {
     bis.hidden = hors || !bisIci(ici); const connus = abris(t, p, hors ? null : ici, new Date().toISOString().slice(0, 10)), l = deuxAbris(connus), r = routeProche(connus), ou = a => `${a.nom}${precision(a)}, ${a.marche != null ? `${metres(a.marche * 1000)} ${a.sens === 'devant' ? 'devant toi' : 'en arrière'}${a.heures > .1 ? `, ${heures(Math.max(.25, a.heures))}` : ''}` : `à ${metres(a.vol)} à vol d’oiseau, ${a.vers}`}`;
     montrer(abri, l.length ? `Abri${l.length > 1 ? 's' : ''} : ${l.map(ou).join(' ; ')}.` : ''); montrer(route, r && !l.includes(r) ? `Route la plus proche : ${ou(r)}.` : '');
     coord.textContent = position(p); dicte.textContent = `En degrés et minutes : ${dicter(p)}.`; if (!hors && ici.coord[2] != null) v.fix.alt = ici.coord[2]; direAlt(); envoyer.disabled = false;
+    if (v.partage) mesure({ p, alt: v.fix.alt, precision: c.accuracy, quand: v.fix.quand, jour: loin ? null : ici.j, km: loin ? null : Math.round(ici.km * 100) / 100, hors: hors && !loin });
     montrerMoi(p, c.accuracy, hors && !loin ? ici.coord : null, hors); vieillir(); if (premier && !loin) centrer(p);
   }
   if (!gpsPossible()) { ecrireEtat('Ce navigateur ne donne pas la position.', 'hors'); return; }

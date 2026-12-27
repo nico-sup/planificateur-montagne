@@ -55,9 +55,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Ta position sert à te situer sur la trace, à trouver l’abri le plus proche et à la donner aux secours. Elle reste sur ton téléphone.</string>
+	<string>Ta position sert à te situer sur la trace, à trouver l’abri le plus proche et à la donner aux secours. Elle reste sur ton téléphone, sauf si tu la partages avec ton groupe.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Écran éteint, l’app continue de vérifier que tu es sur la trace et te prévient si tu t’en éloignes. Ta position reste sur ton téléphone.</string>
+	<string>Écran éteint, l’app continue de vérifier que tu es sur la trace et te prévient si tu t’en éloignes. Ta position reste sur ton téléphone, sauf si tu la partages avec ton groupe.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
