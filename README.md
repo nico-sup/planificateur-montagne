@@ -2,7 +2,7 @@
 
 Site statique qui prépare un séjour de marche en montagne, l'été à pied ou l'hiver en raquettes : itinéraires calculés sur les vrais sentiers, fiche technique, meilleures dates, trajets, budget, matériel par activité, plans B, carte en relief, export GPX, KML (Google Earth) et dossier PDF.
 
-L'accueil demande l'essentiel : où, combien de jours, combien de personnes, quel niveau. C'est réparti en trois onglets : « Où et quand », « Ton style » et « Préciser », avec le bouton de recherche toujours visible. Une barre mène aux pages Créer, Séjours, Groupes et Compte ; les groupes ont leur propre couleur (`--g`) dans chaque ambiance. « Comment ça marche » explique les couleurs, les boutons de la carte et les mots de la montagne.
+L'accueil demande l'essentiel : où, combien de jours, combien de personnes, quel niveau. C'est réparti en trois onglets : « Où et quand », « Activité et niveau » et « Préciser », avec le bouton de recherche toujours visible. Une barre mène aux pages Créer, Séjours, Groupes et Compte ; les groupes ont leur propre couleur (`--g`) dans chaque ambiance. « Comment ça marche » explique les couleurs, les boutons de la carte et les mots de la montagne.
 
 ## Principe
 L'app charge une fois tous les sentiers et le relief du secteur, puis compare des milliers d'étapes sur l'appareil. Elle classe les itinéraires selon la part en altitude, le nombre de redescentes en vallée, la part sur de grands itinéraires balisés (GR, Alta Via) et les kilomètres parcourus deux fois.
