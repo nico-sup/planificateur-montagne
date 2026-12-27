@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { ageHeures, dateDe, departs, heure, indexDe, jugerJour, soleil, jugerSejour, lirePrevisions, maintenant, orage, orages, partieHaute, PAUSES, ressenti, solutions, tempsA } from '../src/meteo.js'; import { previsions } from './monde.mjs';
+import { ageHeures, dateDe, departs, heure, indexDe, jugerJour, pluieSeule, soleil, jugerSejour, lirePrevisions, maintenant, orage, orages, partieHaute, PAUSES, ressenti, solutions, tempsA } from '../src/meteo.js'; import { previsions } from './monde.mjs';
 globalThis.fetch = async u => new Response(JSON.stringify(previsions(new URL(u).searchParams)));
 // Étape de 10 km : 6 km de montée jusqu'à 2 600 m, puis 4 km de descente. Le haut est entre le km 4,5 et le km 8.
 const pt = (km, z) => [6 + km / 78.8, 45, z], etape = (heures = 6) => ({ titre: 'A → B', km: 10, dplus: 1000, heures, max: 2600, coords: Array.from({ length: 101 }, (_, i) => pt(i / 10, i <= 60 ? 1600 + i / 60 * 1000 : 2600 - (i - 60) / 40 * 500)), points: [{ nom: 'Refuge A' }, { nom: 'Refuge B' }], alertes: [], sections: [{ km0: 0, km: 6, debut: 0, heures: heures * .7, points: [] }, { km0: 6, km: 4, debut: heures * .7, heures: heures * .3, points: [] }] });
@@ -48,4 +48,12 @@ test('soleil de minuit, coucher après minuit, nuit polaire : l’heure de la nu
   assert.ok(soleil('2027-06-20', '2027-06-20T02:55', '2027-06-20T00:03', 64.1)[1] > 24, 'même si le service donne la date du jour'); for (const x of ['2027-06-20T00:00', '1970-01-01T00:00', null, undefined]) { assert.deepEqual(soleil('2027-06-20', x, x, 68), [0, 24]); assert.deepEqual(soleil('2026-12-26', x, x, 69.6), [12, 12]); }
   const s = soleil('2027-08-10', null, null, 45); assert.ok(s[0] > 4 && s[0] < 7 && s[1] > 18 && s[1] < 21);
   const p = { ...m.points[0], lever: Array(7).fill(0), coucher: Array(7).fill(24) }, v = jugerJour(t.etapes[0], p, 0), q = jugerJour(t.etapes[0], { ...p, lever: Array(7).fill(12), coucher: Array(7).fill(12) }, 0); assert.ok(!/nuit/i.test(v.motifs.join()), v.motifs.join()); assert.match(q.motifs.join(), /Nuit polaire/); assert.ok(q.verdict >= 1);
+});
+test('la neige n’est pas comptée une deuxième fois comme de la pluie', () => {
+  const p = calme({}), n = Array(168).fill(0), q = Array(168).fill(0); for (let h = 8; h < 15; h++) { n[h] = 1.4; q[h] = 2; } const neige = { ...p, neige: n, pluie: q }, v = jugerJour(t.etapes[0], neige, 0); assert.equal(pluieSeule(neige, 0, 6, 18), 0); assert.ok(!/pluie/.test(v.motifs.join()), v.motifs.join()); assert.match(v.motifs.join(), /neige fraîche/);
+  const pluie = jugerJour(t.etapes[0], { ...p, pluie: q }, 0); assert.match(pluie.motifs.join(), /mm de pluie/); assert.ok(Math.abs(pluieSeule({ ...p, pluie: q, neige: n.map(x => x / 2) }, 0, 6, 18) - 7) < .01, 'pluie et neige mêlées : la part de pluie reste'); assert.equal(pluieSeule({ ...p, pluie: q, neige: [] }, 0, 6, 18), 14);
+});
+test('départ conseillé : un jour sans prévision ne gagne jamais contre un séjour prévu en entier', () => {
+  const un = m.points[0], p = Object.fromEntries(Object.entries(un).map(([k, v]) => [k, Array.isArray(v) && v.length === 168 ? v.map((_, i) => v[i % 24]) : v])), quatre = sejour(4), mm = { ...m, points: Array(4).fill(p) }; for (const hiver of [false, true]) { const l = departs(quatre, mm, { hiver, a: midi }), c = l.find(x => x.conseille); assert.ok(c.complet, `hiver ${hiver}, départ ${c.debut}`); assert.equal(c.debut, 0); assert.ok(l.some(x => !x.complet)); }
+  const long = departs(sejour(9), { ...m, points: Array(7).fill(p) }, { a: midi }); assert.ok(long.every(x => !x.complet)); assert.equal(long.find(x => x.conseille).debut, 0, 'séjour de plus de 7 jours : le mieux connu');
 });

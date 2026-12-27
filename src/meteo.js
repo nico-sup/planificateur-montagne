@@ -44,6 +44,8 @@ export function orages(p, j) { const l = []; for (let h = 1; h <= 23; h++) { con
 
 // Température ressentie (formule canadienne et américaine), vent en km/h.
 export const ressenti = (t, v) => (t > 10 || v < 5 ? t : Math.min(t, 13.12 + .6215 * t - 11.37 * v ** .16 + .3965 * t * v ** .16));
+// Le service compte la neige fondue dans la pluie (7 cm de neige pour 10 mm d'eau) : on la retire heure par heure, sinon la même averse alerterait deux fois.
+export function pluieSeule(p, j, a, b) { let s = 0; for (let h = Math.floor(a); h <= Math.ceil(b); h++) { if (j * 24 + h < 0) continue; const e = at(p.pluie, j, h), n = at(p.neige, j, h); if (e != null) s += Math.max(0, e - (n || 0) * 10 / 7); } return s < .05 ? 0 : s; }
 // ---- Une étape, un jour ----
 export function jugerJour(e, p, j, { hiver = false, tot = null } = {}) {
   if (!p || j < 0 || j >= JOURS || p.code.slice(j * 24, j * 24 + 24).filter(v => v != null).length < 20) return { verdict: null, motifs: ['Pas de prévision pour ce jour'], orages: [], solutions: [] };
@@ -56,11 +58,11 @@ export function jugerJour(e, p, j, { hiver = false, tot = null } = {}) {
     if (avant != null) { depart = avant; regle = 'tot'; } else if (apres != null) { depart = apres; regle = 'tard'; } else if (hautSeul != null) { depart = hautSeul; regle = 'haut'; }
     monter(!regle || (regle === 'haut' && O.some(o => o.n === 2)) ? 2 : 1, `${dit} ${quand || 'pendant la marche'}`);
   }
-  const x = horaire(depart), z = p.z, H = (k, a = x.haut - 1, b = x.finHaut + 1) => plage(p, k, j, a, b), raf = max(H('raf')), pluie = somme(plage(p, 'pluie', j, depart, x.arrivee)), neige = somme(plage(p, 'neige', j, depart - 12, x.arrivee)), iso = H('iso'), vis = H('vis'), brume = H('code').filter(v => v === 45 || v === 48).length + vis.filter(v => v < 800).length;
+  const x = horaire(depart), z = p.z, H = (k, a = x.haut - 1, b = x.finHaut + 1) => plage(p, k, j, a, b), raf = max(H('raf')), eau = somme(plage(p, 'pluie', j, depart, x.arrivee)), pluie = pluieSeule(p, j, depart, x.arrivee), neige = somme(plage(p, 'neige', j, depart - 12, x.arrivee)), iso = H('iso'), vis = H('vis'), brume = H('code').filter(v => v === 45 || v === 48).length + vis.filter(v => v < 800).length;
   if (raf >= 80) monter(2, `Rafales de ${Math.round(raf / 5) * 5} km/h là-haut : tenir debout devient difficile`); else if (raf >= 55) monter(1, `Rafales de ${Math.round(raf / 5) * 5} km/h là-haut : prudence sur les crêtes`);
   if (pluie >= 20) monter(2, `${Math.round(pluie)} mm de pluie pendant la marche : ruisseaux et pentes à éviter`); else if (pluie >= 5) monter(1, `${Math.round(pluie)} mm de pluie pendant la marche : sentier glissant`);
   if (hiver && neige >= 20) monter(2, `${Math.round(neige)} cm de neige fraîche : le risque d’avalanche devient fort`); else if (neige >= 8 && !hiver) monter(2, `${Math.round(neige)} cm de neige fraîche : trace cachée`); else if (neige >= 1) monter(1, `${neige < 2 ? 'Un peu' : `${Math.round(neige)} cm`} de neige fraîche${hiver ? ' : le risque d’avalanche monte' : ' sur les hauteurs'}`);
-  if (!hiver && neige < 1 && pluie > .5 && iso.length && Math.min(...iso) < z) monter(1, 'Il gèle au point haut avec de l’humidité : verglas possible');
+  if (!hiver && neige < 1 && eau > .5 && iso.length && Math.min(...iso) < z) monter(1, 'Il gèle au point haut avec de l’humidité : verglas possible');
   // Froid ressenti au vent, et chaleur aux deux bouts de l'étape : la prévision est donnée au point haut, on la ramène à leur altitude (6,5 °C par 1 000 m).
   const Tc = H('t'), froid = Tc.length && raf != null ? ressenti(Math.min(...Tc), raf * .6) : null, bout = (h, c) => { const v = at(p.t, j, Math.min(23, Math.round(h))); return v == null || !c ? -99 : v + (z - c[2]) * .0065; }, chaud = Math.max(bout(depart, e.coords[0]), bout(x.arrivee, e.coords.at(-1)));
   if (froid != null && froid <= -27) monter(2, `${Math.round(froid)} °C ressentis là-haut : gelures en moins de 30 minutes`); else if (froid != null && froid <= -12) monter(1, `${Math.round(froid)} °C ressentis là-haut avec le vent : gants, bonnet et coupe-vent`);
@@ -102,6 +104,7 @@ export function jugerSejour(t, m, debut, o = {}) {
 }
 // Les départs possibles dans les 7 jours, du plus sûr au moins sûr. Un jour sans prévision pèse, une prévision lointaine aussi.
 export function departs(t, m, o = {}) {
-  const ici = maintenant(m, o.a), n = t.etapes.length, l = []; for (let s = Math.max(0, ici.jour); s < JOURS; s++) { const v = jugerSejour(t, m, s, o), vus = v.filter(x => x.verdict != null); if (!vus.length) continue; l.push({ debut: s, date: dateDe(m, s), vus: vus.length, pire: Math.max(...vus.map(x => x.verdict)), complet: vus.length === n, note: vus.reduce((a, x) => a + [0, x.regle === 'tot' && x.depart >= 6 ? 2 : 3, 12][x.verdict], 0) + (n - vus.length) * 2.5 + s * .15 }); }
-  const mieux = [...l].sort((a, b) => a.note - b.note)[0]; return l.map(x => ({ ...x, conseille: x === mieux && x.pire < 2 }));
+  const ici = maintenant(m, o.a), n = t.etapes.length, l = []; for (let s = Math.max(0, ici.jour); s < JOURS; s++) { const v = jugerSejour(t, m, s, o), vus = v.filter(x => x.verdict != null); if (!vus.length) continue; l.push({ debut: s, date: dateDe(m, s), vus: vus.length, pire: Math.max(...vus.map(x => x.verdict)), complet: vus.length === n, note: vus.reduce((a, x) => a + [0, x.regle === 'tot' && x.depart >= 6 ? 2 : 3, 12][x.verdict], 0) + (n - vus.length) * 4 + s * .15 }); }
+  // Un séjour prévu en entier et faisable passe toujours devant une prévision à trous.
+  const rang = x => (x.pire > 1 ? 2 : x.complet ? 0 : 1), mieux = [...l].sort((a, b) => rang(a) - rang(b) || a.note - b.note)[0]; return l.map(x => ({ ...x, conseille: x === mieux && x.pire < 2 }));
 }

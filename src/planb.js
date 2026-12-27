@@ -1,6 +1,6 @@
 // Plans B, jour par jour : éviter le point haut, s'arrêter dans un autre refuge, redescendre vers une route.
 // Mêmes interdits que la trace principale : un plan B n'est jamais un raccourci moins sûr.
-import { mesurer, nuitsPossibles, seuilVallee } from './planner.js';
+import { accesPossibles, mesurer, nuitsPossibles, seuilVallee } from './planner.js';
 import { jourDe } from './calendrier.js';
 import { abrite, couchage, fermeLe, places } from './toit.js';
 const POSSIBLES = [['bas', 'Éviter le point haut'], ['refuge', 'S’arrêter plus tôt'], ['sortie', 'Quitter la montagne']];
@@ -10,7 +10,7 @@ export function daterPlansB(t, date) { (t.planB || []).forEach((l, j) => l.forEa
 export function plansB(p, zone, c) {
   const r = zone.reseau; if (!r) return null;
   const w = zone.poids?.c === c ? zone.poids.w : r.poids(c, seuilVallee(zone)), fuite = r.poids(c, 0), noms = new Map(); for (const l of zone.lieux) if (r.noeudDe.has(l.id)) { const n = r.noeudDe.get(l.id); if (!noms.has(n)) noms.set(n, []); noms.get(n).push(l); }
-  const toits = new Set([...nuitsPossibles(zone, c.mode === 'tente' ? 'mixte' : c.mode, 9, c.saison === 'hiver'), ...zone.lieux.filter(l => l.type === 'cabane' && abrite(l))].map(l => l.id)), routes = new Set(zone.lieux.filter(l => l.id[0] === 'A' && !l.sansRoute).map(l => l.id));
+  const toits = new Set([...nuitsPossibles(zone, c.mode === 'tente' ? 'mixte' : c.mode, 9, c.saison === 'hiver'), ...zone.lieux.filter(l => l.type === 'cabane' && abrite(l))].map(l => l.id)), routes = new Set(accesPossibles(zone, c).filter(l => !l.sansRoute).map(l => l.id)); // en hiver, ni parking ni route d'altitude : ils sont souvent sous la neige
   return p.etapes.map((e, j) => {
     const ch = e.chemin || [], jour = dateDuJour(c.date, p, j), out = [], dire = (type, l, points, km0, texte) => { const t = r.trace(l), m = mesurer(points, { coords: t.coords, segments: t.segments, qualite: t.qualite }, zone, c); if (m.alertes.some(a => a.grave && !/long|raide|ecart/.test(a.code))) return false; out.push({ type, jour: j + 1, nom: texte(m), coords: t.coords, km: m.km, dplus: m.dplus, dmoins: m.dmoins, heures: m.heures, max: m.max, km0, vers: points.at(-1).nom, alertes: m.alertes.filter(a => !/long|raide|ecart|court/.test(a.code)) }); return true; };
     if (!ch.length) return out;
