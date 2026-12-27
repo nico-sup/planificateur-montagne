@@ -1,0 +1,32 @@
+// Ce qu'on marche deux fois : le même sentier, ou un sentier jumeau à quelques mètres. C'est ce qui donne l'impression de revenir sur ses pas.
+// Deux passages comptent s'ils sont à moins de 30 m l'un de l'autre, à la même hauteur (deux lacets d'une montée ne le sont pas) et séparés d'au moins 250 m de marche.
+import { distance } from './geo.js';
+const PAS = 25, PRES = 30, HAUTEUR = 10, ECART = 250;
+export function redites(jours) {
+  const pts = []; let d = 0; // lon, lat, altitude, distance parcourue, jour
+  jours.forEach((coords, j) => coords.forEach((q, i) => {
+    if (!i) { pts.push([q[0], q[1], q[2] || 0, d, j, 0]); return; }
+    const p = coords[i - 1], m = distance(p, q), n = Math.max(1, Math.ceil(m / PAS)); for (let k = 1; k <= n; k++) { const t = k / n; pts.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, (p[2] || 0) + ((q[2] || 0) - (p[2] || 0)) * t, d + m * t, j, m / n]); } d += m;
+  }));
+  const r = { m: 0, long: 0, parJour: jours.map(() => 0) }; if (pts.length < 2) return r;
+  const ky = 110570, kx = 111320 * Math.cos(pts[0][1] * Math.PI / 180), grille = new Map(), cle = (a, b) => a * 1e6 + b; let suite = 0, trou = 0;
+  for (const p of pts) {
+    const x = p[0] * kx, y = p[1] * ky, a = Math.floor(x / PRES), b = Math.floor(y / PRES); let vu = false, bout = 0;
+    for (let i = -1; i <= 1 && !vu; i++) for (let k = -1; k <= 1 && !vu; k++) for (const o of grille.get(cle(a + i, b + k)) || []) if (p[3] - o[3] > ECART && Math.abs(p[2] - o[2]) < HAUTEUR && (o[0] - x) ** 2 + (o[1] - y) ** 2 < PRES * PRES) { vu = true; if (!suite && p[3] - o[3] < ECART + 3 * PAS) bout = ECART / 2; break; }
+    if (vu) { const m = p[5] + bout; r.m += m; r.parJour[p[4]] += m; suite += m; /* demi-tour : ses premiers mètres comptent aussi */ trou = 0; if (suite > r.long) r.long = suite; } else if ((trou += p[5]) > 60) suite = 0; // un croisement ne fait pas une redite, un petit écart ne la coupe pas
+    const c = cle(a, b), g = grille.get(c), o = [x, y, p[2], p[3]]; if (g) g.push(o); else grille.set(c, [o]);
+  }
+  return r;
+}
+// Les règles. Un tronçon déjà marché coûte d'abord 12 fois son prix, puis 6 : un vrai détour est essayé avant le demi-tour. ANCIEN sert de repère, quand aucun détour ne tient dans la journée.
+export const REPASSER = [12, 6], ANCIEN = 3;
+// Au-delà, un séjour revient trop sur ses pas : plus de 6 % du chemin, ou plus de 1,5 km d'affilée (l'accès d'un refuge en cul-de-sac tient dessous).
+export const PART_MAX = .06, SUITE_MAX = 1.5;
+export const revient = b => (b.repeteKm || 0) / Math.max(1, b.km || 0) > PART_MAX || (b.demiTourKm || 0) > SUITE_MAX;
+// Points retirés à la note : rien jusqu'à 2 % (un croisement, l'entrée d'un village), puis vite beaucoup.
+export const surSesPas = b => Math.min(80, 250 * Math.max(0, (b.repeteKm || 0) / Math.max(1, b.km || 0) - .02) + 6 * Math.max(0, (b.demiTourKm || 0) - .5));
+// Garde les séjours qui ne reviennent pas sur leurs pas. S'il y en a moins de `mini`, on complète avec ceux qui reviennent le moins. Une envie que les autres ne tiennent pas garde sa place.
+export function propres(l, reussis = () => 0, mini = 4) {
+  const bons = l.filter(p => !revient(p.bilan)), mieux = Math.max(-1, ...bons.map(reussis)), reste = l.filter(p => revient(p.bilan)), utiles = reste.filter(p => reussis(p) > mieux && bons.length);
+  const plus = bons.length + utiles.length < mini ? reste.filter(p => !utiles.includes(p)).sort((a, b) => a.bilan.repeteKm / a.bilan.km - b.bilan.repeteKm / b.bilan.km).slice(0, mini - bons.length - utiles.length) : [], garde = new Set([...bons, ...utiles, ...plus]); return l.filter(p => garde.has(p));
+}

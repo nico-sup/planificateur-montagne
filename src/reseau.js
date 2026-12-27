@@ -182,15 +182,17 @@ export class Reseau {
     for (let n = fin; n !== arbre.de;) { const s = arbre.par[n]; l.push(s); const a = this.aretes[Math.abs(s) - 1]; n = s > 0 ? a.de : a.a; }
     return l.reverse();
   }
-  // Trajet qui passe par des tronçons imposés, dans l'ordre. Le chemin déjà pris coûte trois fois plus : on ne revient pas sur ses pas s'il existe autre chose.
-  enPassant(de, a, via, w, max, deja = new Set()) {
-    const l = []; let n = de; const aller = but => { if (n === but) return true; const c = this.chemin(this.essai(n, w, max, deja, but), but); if (!c) return false; for (const s of c) deja.add(Math.abs(s) - 1); l.push(...c); n = but; return true; };
+  // Trajet qui passe par des tronçons imposés, dans l'ordre. Le chemin déjà pris coûte `facteur` fois plus : on ne revient pas sur ses pas s'il existe autre chose.
+  enPassant(de, a, via, w, max, deja = new Set(), facteur = 3) {
+    const l = []; let n = de; const aller = but => { if (n === but) return true; const c = this.chemin(this.essai(n, w, max, deja, but, facteur), but); if (!c) return false; for (const s of c) deja.add(Math.abs(s) - 1); l.push(...c); n = but; return true; };
     for (const s of via) { const e = this.aretes[Math.abs(s) - 1]; if (!aller(s > 0 ? e.de : e.a)) return null; if (Math.abs(l.at(-1)) !== Math.abs(s)) { l.push(s); deja.add(Math.abs(s) - 1); n = s > 0 ? e.a : e.de; } }
     return aller(a) ? l : null;
   }
   longueur(chemin) { let m = 0; for (const s of chemin) m += this.aretes[Math.abs(s) - 1].m; return m; }
   // Mètres parcourus deux fois sur un même trajet : la marque d'un aller-retour.
   repete(chemin) { const vus = new Set(); let m = 0; for (const s of chemin) { const i = Math.abs(s) - 1; if (vus.has(i)) m += this.aretes[i].m; else vus.add(i); } return m; }
+  // Pareil, en comptant aussi ce qui a été marché les jours d'avant.
+  dejaVu(chemin, pris) { let m = this.repete(chemin); for (const i of new Set(chemin.map(s => Math.abs(s) - 1))) if (pris.has(i)) m += this.aretes[i].m; return m; }
   // Même forme qu'une réponse du serveur : coordonnées, tronçons et étiquettes, plus fiabilité et pente pour la carte.
   trace(chemin) {
     const coords = [], segments = [], qualite = [];
