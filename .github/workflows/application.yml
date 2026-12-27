@@ -31,7 +31,7 @@ jobs:
         run: tests/app/android.sh android/app/build/outputs/apk/debug/app-debug.apk
       - name: Captures
         if: always()
-        run: command -v convert >/dev/null || sudo apt-get install -y -q imagemagick >/dev/null; tests/app/montrer.sh android
+        run: pip install -q --break-system-packages pillow; tests/app/montrer.sh android
       - name: Vérifier le compte rendu
         if: always()
         run: node tests/app/verifier.mjs captures/android-essai.json
@@ -57,12 +57,11 @@ jobs:
       - name: Version d'essai
         run: |
           tests/app/preparer.sh ios/App/App/public
+          # Personne ne peut toucher « Autoriser » dans le simulateur : la version d'essai demande des notifications sans question.
+          F=node_modules/@capacitor/local-notifications/ios/Sources/LocalNotificationsPlugin/LocalNotificationsHandler.swift
+          sed -i '' 's/\[.badge, .alert, .sound\]/[.badge, .alert, .sound, .provisional]/' "$F" && grep -q provisional "$F"
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulateur CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | sort -u
           test ${PIPESTATUS[0]} -eq 0
-      - name: Outil pour autoriser les notifications dans le simulateur
-        run: brew tap wix/brew && brew install applesimutils
-        continue-on-error: true
-        timeout-minutes: 8
       - name: Essai dans un iPhone simulé
         timeout-minutes: 14
         run: tests/app/ios.sh build/simulateur/Build/Products/Debug-iphonesimulator/App.app

@@ -7,7 +7,6 @@ UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(requ
 dire "démarrage $UDID"; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b >/dev/null
 dire "installation"; xcrun simctl install "$UDID" "$APP"
 xcrun simctl privacy "$UDID" grant location-always $ID
-command -v applesimutils >/dev/null && applesimutils --byId "$UDID" --bundle $ID --setPermissions "notifications=YES,location=always"
 xcrun simctl location "$UDID" set "$(node tests/app/points.mjs trace | head -1)"
 dire "ouverture"; xcrun simctl launch "$UDID" $ID; sleep 7; xcrun simctl io "$UDID" screenshot $OUT/iphone-1-accueil.png
 sleep 14; xcrun simctl io "$UDID" screenshot $OUT/iphone-2-suivi.png

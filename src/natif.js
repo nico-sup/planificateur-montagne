@@ -13,10 +13,10 @@ export async function partagerTexte(texte) {
 export const partagerFichier = async (nom, contenu, type) => (await outils()).partagerFichier(nom, new Blob([contenu], { type }));
 
 // Suivi de la position. Dans l'application, il continue écran éteint ; dans un navigateur, il s'arrête avec l'écran. Rend de quoi l'arrêter.
-export function suivreGps(recu, rate) {
+export function suivreGps(recu, rate, muet = () => {}) {
   if (!natif) { const id = navigator.geolocation.watchPosition(recu, rate, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }); return () => navigator.geolocation.clearWatch(id); }
   let arret = null, fini = false;
-  outils().then(o => o.suivreGps(p => { if (!fini) recu(p); }, e => { if (!fini) rate(e); })).then(a => { arret = a; if (fini) a(); }, () => { if (!fini) rate({ code: 2 }); });
+  outils().then(o => o.suivreGps(p => { if (!fini) recu(p); }, e => { if (!fini) rate(e); }, () => { if (!fini) muet(); })).then(a => { arret = a; if (fini) a(); }, () => { if (!fini) rate({ code: 2 }); });
   return () => { fini = true; arret?.(); };
 }
 export const gpsPossible = () => natif || !!globalThis.navigator?.geolocation;

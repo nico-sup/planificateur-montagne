@@ -9,15 +9,20 @@ export async function partager(quoi) { try { await Share.share(quoi); return 'pa
 const base64 = blob => new Promise((ok, non) => { const l = new FileReader(); l.onload = () => ok(l.result.slice(l.result.indexOf(',') + 1)); l.onerror = () => non(l.error); l.readAsDataURL(blob); });
 export async function partagerFichier(nom, blob) { const { uri } = await Filesystem.writeFile({ path: nom, data: await base64(blob), directory: Directory.Cache }); return partager({ files: [uri] }); }
 
-// Les notifications servent à l'alerte d'écart, et Android en exige une tant que le suivi tourne. Refusées, le suivi marche quand même.
+// Les notifications servent à l'alerte d'écart, et Android en exige une tant que le suivi tourne. Refusées, le suivi marche quand même, mais il faut le dire : l'alerte ne se verra pas écran éteint.
 let permis = null;
-const demander = () => (permis ??= (async () => { const { display } = await LocalNotifications.requestPermissions(); if (android) await LocalNotifications.createChannel({ id: CANAL, name: 'Alerte hors trace', importance: 5, visibility: 1, vibration: true }); return display === 'granted'; })().catch(() => { permis = null; return false; }));
-export async function notifier(titre, texte) { if (await demander()) await LocalNotifications.schedule({ notifications: [{ id: 1, title: titre, body: texte, ...(android ? { channelId: CANAL } : { sound: 'default', interruptionLevel: 'timeSensitive' }) }] }); }
+const demander = () => (permis ??= (async () => { const { display } = await LocalNotifications.requestPermissions(); if (android) await LocalNotifications.createChannel({ id: CANAL, name: 'Alerte hors trace', importance: 5, visibility: 1, vibration: true }); if (display !== 'granted') permis = null; return display === 'granted'; })().catch(() => { permis = null; return false; }));
+export async function notifier(titre, texte) {
+  // Sans « isExactNotification: false », Android ouvre ses réglages d'alarmes au lieu d'afficher l'alerte.
+  if (await demander()) await LocalNotifications.schedule({ notifications: [{ id: 1, title: titre, body: texte, ...(android ? { channelId: CANAL, isExactNotification: false } : { sound: 'default', interruptionLevel: 'timeSensitive' }) }] });
+}
 
 // Une mesure tous les 10 m : assez pour repérer un écart, sans vider la batterie pendant les pauses.
-export async function suivreGps(recu, rate) {
-  await demander();
+export async function suivreGps(recu, rate, muet) {
+  // Android n'accepte qu'une question à la fois : les notifications d'abord. Sur iPhone la position part tout de suite, la question vient à la première mesure.
+  const notifications = () => demander().then(ok => { if (!ok) muet(); }); let demande = android; if (android) await notifications();
   const id = await Gps.addWatcher({ backgroundTitle: 'Suivi de ta trace', backgroundMessage: 'Altisente te prévient si tu t’en éloignes. Arrête le suivi en arrivant.', requestPermissions: true, stale: false, distanceFilter: 10 }, (p, e) => {
+    if (!demande) { demande = true; notifications(); }
     if (e) return rate({ code: e.code === 'NOT_AUTHORIZED' ? 1 : 2 }); if (!p || p.accuracy < 0) return; // précision négative : mesure à jeter
     recu({ coords: { longitude: p.longitude, latitude: p.latitude, accuracy: p.accuracy, altitude: p.altitude == null || p.altitudeAccuracy < 0 ? null : p.altitude }, timestamp: p.time });
   });
