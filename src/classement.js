@@ -4,7 +4,7 @@ const PORTEE = { lac: 350, cascade: 300, 'point de vue': 250, sommet: 300 }, POI
 const ROUTE = /^(primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian)$/;
 // Une fois par secteur : quels beaux lieux chaque tronçon longe, et lesquels sont près d'un parking ou d'un village.
 export function preparerDecor(zone) {
-  const r = zone.reseau; if (r.decor) return r.decor; const n = r.aretes.length, spots = zone.spots.filter(s => PORTEE[s.type]), beaux = new Map(), pres = new Uint8Array(n), acces = zone.lieux.filter(l => l.id[0] === 'A' && !l.sansRoute);
+  const r = zone.reseau; if (r.decor) return r.decor; const n = r.aretes.length, spots = zone.spots.filter(s => PORTEE[s.type]), beaux = new Map(), pres = new Uint8Array(n), acces = zone.lieux.filter(l => l.id[0] === 'A' && !l.surplus && !l.sansRoute);
   // Tronçons rangés par carrés d'environ 1 km : la recherche reste instantanée sur un téléphone.
   const pas = .012, grille = new Map(), cle = (x, y) => Math.floor(x / pas) * 1e5 + Math.floor(y / pas);
   r.aretes.forEach((a, i) => { const g = a.g, vus = []; for (let j = 0; j < g.length; j += 3) { const k = cle(g[j] / 1e6, g[j + 1] / 1e6); if (k !== vus[vus.length - 1] && !vus.includes(k)) { vus.push(k); let l = grille.get(k); if (!l) grille.set(k, l = []); l.push(i); } } });

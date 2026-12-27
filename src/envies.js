@@ -14,13 +14,17 @@ const NOMBRE = /(?:(moins de|sous(?: les)?|pas plus de|en dessous de|maximum|max
 // « Plateau d'Emparis, Goléon, 3000 m » → { alt: 3000, lieux: ['Plateau d'Emparis', 'Goléon'] }
 // « La Grave », « Le Chazelet » : l'article fait partie du nom quand il porte une majuscule.
 const avecArticle = (texte, nom) => { const a = texte.match(/(?:^|[\s:])(La|Le|Les)\s+(?=\p{Lu})/u); return a && !nom.startsWith(a[1] + ' ') ? `${a[1]} ${nom}` : nom; };
+const RANGS = [/^prem/i, /^(deux|sec)/i, /^trois/i, /^quatr/i, /^cinq/i, /^six/i, /^sept/i];
+const NUIT = /(?:^|[\s,;.(])(?:la\s+)?(?:nuit\s*(?:n°\s*)?(\d{1,2})|(\d{1,2})\s*(?:ère|ere|er|[èe]me|nde|nd|e)\s+nuit|(premi[èe]re|deuxi[èe]me|seconde|troisi[èe]me|quatri[èe]me|cinqui[èe]me|sixi[èe]me|septi[èe]me)\s+nuit)\s*(?::|=|se fait|dans)?\s*(?:au |aux |à la |à l'|à |a la |a l'|en |sur )?\s*([^,;\n.→]+?)(?=[,;\n.→)]|\s(?:puis|et|ensuite|en passant|avec|arriv[ée]e|nuit)\b|\s*$)/giu;
 export function comprendre(texte) {
-  const r = { alt: null, altMax: null, depart: null, arrivee: null, lieux: [], refus: [], genres: [], calme: false, ignores: [] };
+  const r = { alt: null, altMax: null, depart: null, arrivee: null, lieux: [], refus: [], genres: [], calme: false, ignores: [], nuits: [] };
   let t = ` ${String(texte || '').slice(0, 600).replace(/[’`´]/g, "'").replace(/[\u00a0\u202f]/g, ' ')} `;
   t = t.replace(NOMBRE, (x, max, a, b, unite, montee) => { const v = +a * 1000 + +b; if (montee) return ' '; if (v < 1000 || v > 8848 || (!unite && v >= 2020 && v <= 2040)) return x; if (max) r.altMax = r.altMax ? Math.min(r.altMax, v) : v; else r.alt = Math.max(r.alt || 0, v); return ' , '; });
-  t = t.replace(/(?:^|[\s,;.])(?:au\s+)?(?:d[ée]part|partir|partant|on part|je pars)\s*(?:depuis |de la |de l'|des |de |du |d'|à la |à l'|à |au |:)\s*([^,;\n.→]+?)(?=[,;\n.→]|\s(?:puis|et|vers|jusqu|en passant|pour|par|avec)\b|\s*$)/iu, (x, nom) => { const n = epurer(nom); if (n) r.depart = avecArticle(x, n); return ' , '; });
+  t = t.replace(/(?:^|[\s,;.])(?:au\s+)?(?:d[ée]part|partir|partant|on part|je pars)\s*(?:depuis |de la |de l'|des |de |du |d'|à la |à l'|à |a la |a l'|a |au |:)\s*([^,;\n.→]+?)(?=[,;\n.→]|\s(?:puis|et|vers|jusqu|en passant|pour|par|avec)\b|\s*$)/iu, (x, nom) => { const n = epurer(nom); if (/^\d/.test(n)) return ' , '; if (n) r.depart = avecArticle(x, n); return ' , '; });
   // « Arrivée à La Grave », « finir à Névache ». « Arriver au lac » reste un simple passage.
-  t = t.replace(/(?:^|[\s,;.])(?:l')?(?:arriv[ée]e|finir|terminer|on finit|on termine)\s*(?:à la |à l'|à |au |aux |en |sur |:)\s*([^,;\n.→]+?)(?=[,;\n.→]|\s(?:puis|et|en passant|pour|par|avec)\b|\s*$)/iu, (x, nom) => { const n = epurer(nom); if (n) r.arrivee = avecArticle(x, n); return ' , '; });
+  t = t.replace(/(?:^|[\s,;.])(?:l')?(?:arriv[ée]e|finir|terminer|on finit|on termine)\s*(?:à la |à l'|à |a la |a l'|a |au |aux |en |sur |:)\s*([^,;\n.→]+?)(?=[,;\n.→]|\s(?:puis|et|en passant|pour|par|avec)\b|\s*$)/iu, (x, nom) => { const n = epurer(nom); if (/^\d/.test(n)) return ' , '; if (n) r.arrivee = avecArticle(x, n); return ' , '; });
+  // « Nuit 1 au refuge du Goléon, puis nuit 2 au Chardonnet », « deuxième nuit à la cabane ».
+  t = t.replace(NUIT, (x, a, b, mot, nom) => { const n = +(a || b) || RANGS.findIndex(q => q.test(mot || '')) + 1, q = epurer(nom.replace(/[«»"“”]/g, '')); if (!(n >= 1 && n <= 20) || !q || /^\d/.test(q) || r.nuits.some(y => y.n === n)) return x; r.nuits.push({ n, nom: q }); return ' , '; });
   // Entre guillemets : le nom exact, pris tel quel.
   t = t.replace(/(dormir\s*(?::|à|au)?\s*)?[«"“]\s*([^»"”]{3,80}?)\s*[»"”]/giu, (x, nuit, nom) => { r.lieux.push({ nom, nuit: !!nuit }); return ' , '; });
   for (const brut of t.split(/[,;\n•|+/→]|->|\.\s|\s(?:puis|et|ensuite|avec|ainsi que|en passant par)\s/iu)) {

@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=41c4a3c570"></script>
-<link rel="stylesheet" href="app.css?v=41c4a3c570">
+<script src="avant.js?v=3e0ea00e6c"></script>
+<link rel="stylesheet" href="app.css?v=3e0ea00e6c">
 </head>
 <body data-vue="form" data-saison="ete">
 <header class="haut">
@@ -55,6 +55,7 @@
         <div class="champ"><label for="personnes">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
       </div>
       <fieldset class="champ"><legend>Nuits</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label class="ete"><input type="radio" name="mode" value="tente"><span>Camping</span></label><label><input type="radio" name="mode" value="mixte"><span>Mixte</span></label></div></fieldset>
+      <div class="champ" id="champ-nuits"><div class="titre-champ"><span id="t-nuits">Où tu dors <small>facultatif</small></span></div><ol class="nuits-choisies" id="liste-nuits" aria-labelledby="t-nuits"></ol><input type="hidden" name="nuits"><p class="note" id="note-nuits"></p></div>
       <fieldset class="champ"><legend>Parcours</legend><div class="segments"><label><input type="radio" name="forme" value="boucle"><span>Boucle</span></label><label><input type="radio" name="forme" value="traversee"><span>Traversée</span></label><label><input type="radio" name="forme" value="libre"><span>Les deux</span></label></div></fieldset>
       <fieldset class="champ"><legend>Allure par jour</legend><div class="niveaux" id="niveaux"></div></fieldset>
       <div class="champ" role="group" aria-labelledby="t-km"><div class="titre-champ"><span id="t-km">Distance par jour</span><output id="km-lu"></output></div>
@@ -117,7 +118,8 @@
   <div class="rang"><button type="button" class="second" id="effacer">Effacer les clés</button><button type="submit" class="principal" value="ok">Enregistrer</button></div>
 </form></dialog>
 <dialog id="univers" class="feuille" aria-labelledby="t-univers"></dialog>
+<dialog id="dortoir" class="feuille" aria-labelledby="t-dortoir"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=41c4a3c570" type="module"></script>
+<script src="app.js?v=3e0ea00e6c" type="module"></script>
 </body>
 </html>

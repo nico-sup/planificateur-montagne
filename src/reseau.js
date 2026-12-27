@@ -42,6 +42,20 @@ class Tas {
   mettre(k, v) { let i = this.v.length; this.k.push(k); this.v.push(v); while (i) { const p = (i - 1) >> 1; if (this.k[p] <= k) break; this.k[i] = this.k[p]; this.v[i] = this.v[p]; i = p; } this.k[i] = k; this.v[i] = v; }
   prendre() { const r = this.v[0], c = this.k[0], k = this.k.pop(), v = this.v.pop(), n = this.v.length; if (n) { let i = 0; for (;;) { let f = 2 * i + 1; if (f >= n) break; if (f + 1 < n && this.k[f + 1] < this.k[f]) f++; if (this.k[f] >= k) break; this.k[i] = this.k[f]; this.v[i] = this.v[f]; i = f; } this.k[i] = k; this.v[i] = v; } this.cle = c; return r; }
 }
+const boitesDe = glaciers => glaciers.map(a => { let b = [9e9, 9e9, -9e9, -9e9]; for (const q of a) b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; return [a, b]; }), delicatsDe = equipes => equipes.filter(e => e.type === 'passage délicat').map(e => e.ligne[0]);
+// Mesure un tronçon : un point tous les 30 m, avec son altitude, sa pente et ce qui l'entoure.
+function tronçon(P, de, a, v, relief, glaciers, delicats) {
+  const c = []; let m = 0, haut = 0, bas = 0, g = 0, raide = 0, expose = 0, pmax = 0, ref = null, zs = 0;
+  for (let i = 0; i < P.length; i++) { const n = i ? Math.max(1, Math.ceil(distance(P[i - 1], P[i]) / 30)) : 1; for (let k = i ? 1 : 0; k <= (i ? n : 0); k++) { const q = i ? [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k / n, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k / n] : P[0]; c.push([+q[0].toFixed(6), +q[1].toFixed(6), Math.round(relief.alt(...q) * 10) / 10]); } }
+  for (let i = 1; i < c.length; i++) {
+    const d = distance(c[i - 1], c[i]), mx = (c[i - 1][0] + c[i][0]) / 2, my = (c[i - 1][1] + c[i][1]) / 2, s = relief.pente(mx, my); m += d; zs += d * (c[i][2] + c[i - 1][2]) / 2; pmax = Math.max(pmax, s || 0);
+    if (s >= 30) raide += d; if (relief.penteProche(mx, my) >= 33) expose += d;
+    if (glaciers.some(([a, b]) => mx > b[0] && mx < b[2] && my > b[1] && my < b[3] && dansAnneau([mx, my], a))) g += d;
+  }
+  ref = c[0][2]; for (const q of c) if (q[2] - ref >= 4) { haut += q[2] - ref; ref = q[2]; } else if (ref - q[2] >= 4) { bas += ref - q[2]; ref = q[2]; }
+  if (!(m > 0) || !Number.isFinite(haut + bas + zs)) return null;
+  return new Troncon({ de, a, v, m, haut, bas, glacier: g, raide, expose, pmax, z: zs / m, delicat: delicats.some(q => Math.abs(q[1] - c[0][1]) < .05 && distanceLigne(q, c) < 40) }, c);
+}
 export class Reseau {
   lon = []; lat = []; voies = []; index = new Map(); vus = new Map(); morceaux = []; tas = new Tas();
   // Une réponse Overpass est lue puis oubliée : la mémoire du téléphone reste légère.
@@ -81,31 +95,30 @@ export class Reseau {
     }
     grille = null; taille.clear(); for (const [m, l] of inserts) { l.sort((a, b) => b.i - a.i || b.t - a.t); for (const { i, n } of l) this.morceaux[m].p.splice(i, 0, n); }
     const usage = new Uint8Array(this.lon.length); for (const { p } of this.morceaux) p.forEach((n, i) => { usage[n] = Math.min(9, usage[n] + (i && i < p.length - 1 ? 1 : 2)); }); for (const n of noeudDe.values()) usage[n] = 9;
-    const boites = glaciers.map(a => { let b = [9e9, 9e9, -9e9, -9e9]; for (const q of a) b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; return [a, b]; });
-    const delicats = equipes.filter(e => e.type === 'passage délicat').map(e => e.ligne[0]);
+    const boites = boitesDe(glaciers), delicats = delicatsDe(equipes);
     this.aretes = [];
-    for (let m = 0; m < this.morceaux.length; m++) { const { p, v } = this.morceaux[m]; this.morceaux[m] = null; for (let i = 1, a = 0; i < p.length; i++) if (usage[p[i]] > 1 || i === p.length - 1) { this.tronçon(p.slice(a, i + 1), v, relief, boites, delicats); a = i; } }
+    for (let m = 0; m < this.morceaux.length; m++) { const { p, v } = this.morceaux[m]; this.morceaux[m] = null; for (let i = 1, a = 0; i < p.length; i++) if (usage[p[i]] > 1 || i === p.length - 1) { const t = tronçon(p.slice(a, i + 1).map(j => this.xy(j)), p[a], p[i], v, relief, boites, delicats); if (t) this.aretes.push(t); a = i; } }
     // Numérotation compacte des carrefours : le calcul des trajets devient presque instantané, même sur un téléphone.
     const num = new Map(), no = x => { let y = num.get(x); if (y == null) num.set(x, y = num.size); return y; };
     for (const a of this.aretes) { a.de = no(a.de); a.a = no(a.a); }
-    this.nb = num.size; this.debut = new Int32Array(this.nb + 1); for (const a of this.aretes) { this.debut[a.de + 1]++; if (a.a !== a.de) this.debut[a.a + 1]++; }
-    for (let i = 0; i < this.nb; i++) this.debut[i + 1] += this.debut[i];
-    this.liens = new Int32Array(this.debut[this.nb]); const pos = this.debut.slice(); this.aretes.forEach((a, i) => { this.liens[pos[a.de]++] = i; if (a.a !== a.de) this.liens[pos[a.a]++] = i; });
+    this.nb = num.size; this.relier();
     this.noeudDe = new Map([...noeudDe].filter(([, n]) => num.has(n)).map(([l, n]) => [l, num.get(n)])); this.lon = this.lat = this.morceaux = null;
     return this;
   }
-  tronçon(p, v, relief, glaciers, delicats) {
-    const c = [], P = p.map(i => this.xy(i)); let m = 0, haut = 0, bas = 0, g = 0, raide = 0, expose = 0, pmax = 0, ref = null, zs = 0;
-    for (let i = 0; i < P.length; i++) { const n = i ? Math.max(1, Math.ceil(distance(P[i - 1], P[i]) / 30)) : 1; for (let k = i ? 1 : 0; k <= (i ? n : 0); k++) { const q = i ? [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k / n, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k / n] : P[0]; c.push([+q[0].toFixed(6), +q[1].toFixed(6), Math.round(relief.alt(...q) * 10) / 10]); } }
-    for (let i = 1; i < c.length; i++) {
-      const d = distance(c[i - 1], c[i]), mx = (c[i - 1][0] + c[i][0]) / 2, my = (c[i - 1][1] + c[i][1]) / 2, s = relief.pente(mx, my); m += d; zs += d * (c[i][2] + c[i - 1][2]) / 2; pmax = Math.max(pmax, s || 0);
-      if (s >= 30) raide += d; if (relief.penteProche(mx, my) >= 33) expose += d;
-      if (glaciers.some(([a, b]) => mx > b[0] && mx < b[2] && my > b[1] && my < b[3] && dansAnneau([mx, my], a))) g += d;
-    }
-    ref = c[0][2]; for (const q of c) if (q[2] - ref >= 4) { haut += q[2] - ref; ref = q[2]; } else if (ref - q[2] >= 4) { bas += ref - q[2]; ref = q[2]; }
-    if (!(m > 0) || !Number.isFinite(haut + bas + zs)) return;
-    const a = new Troncon({ de: p[0], a: p.at(-1), v, m, haut, bas, glacier: g, raide, expose, pmax, z: zs / m, delicat: delicats.some(q => Math.abs(q[1] - c[0][1]) < .05 && distanceLigne(q, c) < 40) }, c);
-    this.aretes.push(a);
+  relier() {
+    this.debut = new Int32Array(this.nb + 1); for (const a of this.aretes) { this.debut[a.de + 1]++; if (a.a !== a.de) this.debut[a.a + 1]++; }
+    for (let i = 0; i < this.nb; i++) this.debut[i + 1] += this.debut[i];
+    this.liens = new Int32Array(this.debut[this.nb]); const pos = this.debut.slice(); this.aretes.forEach((a, i) => { this.liens[pos[a.de]++] = i; if (a.a !== a.de) this.liens[pos[a.a]++] = i; });
+  }
+  // Un endroit choisi après coup (hameau, bivouac, refuge absent de la carte) : relié au sentier le plus proche, coupé à cet endroit. Rend faux si rien ne passe à moins de `max` mètres.
+  brancher(l, { relief, glaciers = [], equipes = [] }, max = 600) {
+    const pere = Int32Array.from({ length: this.nb }, (_, i) => i), rac = i => { while (pere[i] !== i) i = pere[i] = pere[pere[i]]; return i; }, taille = new Int32Array(this.nb); for (const a of this.aretes) pere[rac(a.a)] = rac(a.de); for (let i = 0; i < this.nb; i++) taille[rac(i)]++;
+    const dy = max / 110570, dx = max / (111320 * Math.cos(l.coord[1] * Math.PI / 180)), mini = Math.min(400, this.nb * .02); let mieux = null, d = max;
+    this.aretes.forEach((a, i) => { if (!a.pres(l.coord, dx, dy) || taille[rac(a.de)] < mini || ferrata(this.voies[a.v])) return; const e = distanceLigne(l.coord, a.c); if (e < d) { d = e; mieux = i; } }); if (mieux == null) return false;
+    const a = this.aretes[mieux], c = a.c; let j = 0, m = Infinity; c.forEach((q, i) => { const e = distance(q, l.coord); if (e < m) { m = e; j = i; } });
+    const n = this.nb, b = boitesDe(glaciers), k = delicatsDe(equipes), un = j && j < c.length - 1 && tronçon(c.slice(0, j + 1), a.de, n, a.v, relief, b, k), deux = un && tronçon(c.slice(j), n, a.a, a.v, relief, b, k);
+    if (un && deux) { this.aretes[mieux] = un; this.aretes.push(deux); this.nb++; this.relier(); this.noeudDe.set(l.id, n); } else this.noeudDe.set(l.id, j * 2 < c.length ? a.de : a.a);
+    return true;
   }
   // Coût de marche ressenti, en « km-effort ». Infini : interdit par les critères, sans exception.
   poids(c, seuil) {

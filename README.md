@@ -16,6 +16,10 @@ La distance est une fourchette de 0 à 100 km : les jours peuvent être inégaux
 ## Description libre
 « Plateau d'Emparis, Goléon, 3000 m » est compris sans IA. Chaque lieu est situé par l'IGN, Nominatim et la carte des sentiers, puis relié aux tronçons qui y passent : col, lac ou refuge du même nom. Ces lieux deviennent des points de passage, jamais des allers-retours. « Éviter… » et « rester sous… » ferment vraiment les chemins. Si tout ne tient pas, l'app propose des variantes et dit quel critère elle a changé.
 
+## Refuges nuit par nuit
+
+Choisis le départ, l'arrivée et le refuge de chaque nuit (liste, carte ou description : « nuit 1 au refuge du Goléon »). L'app relie le tout par plusieurs lignes, et « Prendre une autre ligne ce jour-là » change une seule journée.
+
 ## Refuges notés
 L'onglet « Refuges notés » classe les refuges du secteur. Trois notes sur 10, avec leurs raisons :
 - **Qualité** : équipements connus dans OpenStreetMap et refuges.info (gardien, eau, toilettes, douche, repas, taille). Pas assez d'informations : « non noté ».

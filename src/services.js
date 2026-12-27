@@ -160,7 +160,8 @@ export function fusionner(osm, ri, centre, large = 1) {
     vus.add(cle);
     if (l.type === 'gite') { if (gites.some(g => distance(g, l.coord) < 1200)) return false; gites.push(l.coord); } // un lodge par village suffit, pour couvrir toute la zone
     const p = PREFIXE[l.type]; n[p] = (n[p] || 0) + 1;
-    if (n[p] > PLAFOND[p] * large) return false;
+    // Au-delà du plafond, un accès ou un toit reste sur la carte sans entrer dans les combinaisons : il sert s'il est demandé, ou en repli.
+    if (n[p] > PLAFOND[p] * large) { if (p === 'C' || n[p] > PLAFOND[p] * large * 5) return false; l.surplus = true; }
     l.id = p + n[p]; return true;
   });
 }
@@ -214,7 +215,7 @@ const zones = new Map();
 // Zones gardées 30 jours sur l'appareil, pour ménager les serveurs publics.
 async function memoZone(cle, valeur) {
   try {
-    caches.delete('zones-v6'); caches.delete('zones-v7'); const c = await caches.open('zones-v8'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
+    caches.delete('zones-v7'); caches.delete('zones-v8'); const c = await caches.open('zones-v9'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
     if (valeur) { await c.put(u, new Response(JSON.stringify({ le: Date.now(), valeur }))); return null; }
     const j = await (await c.match(u))?.json(); return j && Date.now() - j.le < 30 * 864e5 ? j.valeur : null;
   } catch { return null; }
@@ -255,6 +256,18 @@ async function lireZone(coord, rayonKm) {
   return { ...osm, equipes: [...osm.equipes, ...delicats], lieux: fusionner(osm.lieux, ri, coord, rayonKm > 25 ? 2 : 1), avertissements, incomplet, lu: Date.now(), centre: coord, rayonKm };
 }
 
+// Refuges d'un secteur, sans les sentiers : assez léger pour choisir ses nuits avant de lancer la recherche.
+const lits = new Map();
+export async function litsAutour(centre, rayonKm, suivre = () => {}) {
+  const c = centre.map(v => +v.toFixed(2)), cle = `lits|${c}|${Math.ceil(rayonKm / 4) * 4}`, b = boite(c, Math.ceil(rayonKm / 4) * 4), z = [b.sud, b.ouest, b.nord, b.est].map(v => v.toFixed(5)).join(',');
+  if (!lits.has(cle)) {
+    const p = memoZone(cle).then(async m => {
+      if (m) return m; const [o, r] = await Promise.allSettled([overpass(`[out:json][timeout:40];(nwr["tourism"~"^(alpine_hut|wilderness_hut|guest_house|hostel|hotel|camp_site)$"](${z});nwr["shelter_type"~"^(basic_hut|lean_to)$"](${z}););out tags center 900;`, suivre), appeler('refuges.info', `https://www.refuges.info/api/bbox?bbox=${[b.ouest, b.sud, b.est, b.nord].map(v => v.toFixed(5))}&type_points=refuge,gite,cabane&nb_points=all&format=geojson&detail=complet&format_texte=texte`, {}, 30000).then(x => x.json())]);
+      if (o.status === 'rejected' && r.status === 'rejected') throw o.reason; const l = fusionner(o.value ? lireOverpass(o.value).lieux : [], r.value ? lireRefugesInfo(r.value) : [], c, 3); if (o.value && r.value) memoZone(cle, l); return l;
+    }); lits.set(cle, p); p.catch(() => lits.delete(cle));
+  }
+  return lits.get(cle);
+}
 // BRouter : calcul d'itinéraire libre, sur les sentiers OpenStreetMap. Une seule demande à la fois.
 const memoire = new Map(); let file = Promise.resolve();
 export function urlBrouter(points, { sac, ferrata, interdits = [] }) {
