@@ -29,7 +29,7 @@ for (const m of [...candidats].sort((a, b) => rang(a) - rang(b))) {
     let haut = 0; for (const [k, x] of Object.entries(ESSAIS)) try {
       const c = nettoyer({ ...x, zone: m.lieu, forme: 'libre' }); zone.depart = { coord: m.coord, nom: m.lieu, strict: false }; zone.arrivee = null;
       let props = await chercherLocal(zone, c, () => {}); props = ecarterInterdits(await Promise.all(props.map(p => controler(p, zone, c, false)))); accrocher(props, noterSecteur(zone, c));
-      const l = props.map(p => ({ n: coupDeCoeur(p), p })).sort((a, b) => b.n - a.n), p = l[0].p; if (k === 'e4') haut = p.bilan.max;
+      const l = props.map(p => ({ n: coupDeCoeur(p), p })).sort((a, b) => b.n - a.n), p = l[0].p; if (k === 'e4' || (!haut && k !== 'h3')) haut = p.bilan.max;
       o.essais[k] = { n: l[0].n, nb: props.filter(q => !q.variante).length, beaute: p.beaute, calme: p.calme, haut: Math.round(p.bilan.partHaute * 100), refuges: p.refuges, max: Math.round(p.bilan.max), graves: p.bilan.graves.length, variante: p.variante || null, depart: p.etapes[0].points[0].nom };
     } catch (e) { o.essais[k] = { rate: e.message.slice(0, 90) }; }
     o.alt = Math.round((haut || zone.lieux.filter(l => l.type === 'refuge' && l.alt).map(l => l.alt).sort((a, b) => b - a)[2] || 1800) / 100) * 100; o.clim = await lireClimatCourt(m.coord, o.alt);
