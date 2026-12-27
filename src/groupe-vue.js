@@ -1,5 +1,5 @@
 // Marcher en groupe : la feuille du groupe, et la page que les proches ouvrent avec leur lien, sans compte.
-import { cadre, monProfil, ouvrirCompte, quiSuisJe, relireProfil, session } from './compte-vue.js';
+import { cadre, collerLien, monProfil, ouvrirCompte, quiSuisJe, relireProfil, session } from './compte-vue.js';
 import { allerA, cadrerTout, couleurDe, effacerGroupe, montrerGens, montrerTrace } from './groupe-carte.js';
 import { age, allureGroupe, fraicheur, initiales, lienMembre, lienProches, lireTrace, SITE } from './groupe.js';
 import { natif, partagerTexte } from './natif.js';
@@ -66,12 +66,14 @@ export async function rejoindre(l) {
     else cadre(d, 'Rejoindre le groupe', el('p', { class: 'alerte' }, enClair(e)), el('p', {}, 'Le lien a peut-être changé. Demande-en un nouveau à la personne qui a créé le groupe.'));
   } finally { clearTimeout(lent); }
 }
-// ---- Le repère de l'en-tête ----
-// Visible seulement quand un séjour du téléphone a un groupe. Un seul : il s'ouvre. Plusieurs : on choisit.
-export function reperer(l) { const n = l.filter(s => s.groupe).length, b = $('ouvrir-groupes'); if (!b) return; b.hidden = !dispo || !n; $('nombre-groupes').textContent = n; b.querySelector('.court').textContent = n > 1 ? 'Groupes' : 'Groupe'; b.setAttribute('aria-label', `Mes groupes : ${n}`); }
-async function mesGroupes() {
-  const l = (await liens.lister()).filter(s => s.groupe); if (!l.length) return; if (l.length === 1) return ouvert(l[0]);
-  const d = $('groupe'); quitterDirect(); cadre(d, 'Mes groupes', el('ul', { class: 'membres', id: 'liste-groupes' }, l.map(s => el('li', {}, el('button', { type: 'button', class: 'second', onclick: () => ouvert(s) }, s.groupe.nom))))); if (!d.open) d.showModal();
+// ---- La page « Groupes » et sa pastille ----
+export function reperer(l) { const n = l.filter(s => s.groupe).length; if (!dispo) return; $('ouvrir-groupes').hidden = false; $('nombre-groupes').hidden = !n; $('nombre-groupes').textContent = n; $('ouvrir-groupes').setAttribute('aria-label', n ? `Mes groupes : ${n}` : 'Mes groupes'); if (!$('vue-groupes').hidden) listerGroupes(); }
+export async function listerGroupes() {
+  const l = (await liens.lister()).filter(s => s.groupe), coller = collerLien();
+  $('vue-groupes').replaceChildren(el('header', { class: 'titre' }, el('h1', {}, 'Mes groupes'), el('p', { class: 'note' }, 'Le même itinéraire pour tous, et chacun visible sur la carte s’il le veut.')),
+    l.length ? el('ul', { class: 'groupes', id: 'liste-groupes' }, l.map(s => el('li', {}, el('button', { type: 'button', onclick: () => ouvert(s) }, el('span', { class: 'rond-groupe', 'aria-hidden': 'true' }, picto('groupe', 24)), el('span', {}, el('strong', {}, s.groupe.nom), el('small', {}, `${s.criteres.jours} jour${s.criteres.jours > 1 ? 's' : ''}${s.criteres.date ? `, départ le ${jourFr(s.criteres.date)}` : ''}. ${s.groupe.chef ? 'Créé par toi' : 'Tu l’as rejoint'}`)), picto('retour', 20)))))
+      : el('div', { class: 'vide' }, el('h2', {}, 'Partir à plusieurs'), el('ol', {}, el('li', {}, 'Ouvre un de tes séjours.'), el('li', {}, 'Touche « Partir en groupe ».'), el('li', {}, 'Envoie le lien : un prénom suffit pour entrer.')), el('button', { type: 'button', class: 'principal', onclick: () => liens.sejours() }, 'Choisir un séjour')),
+    coller);
 }
 async function ouvert(s) { ecrire(sessionStorage, 'pm-invitation', null); await liens.ouvrir(s.id, s.groupe.i); ouvrirGroupe(s, s.groupe.i); }
 
@@ -89,6 +91,6 @@ export function suivreProches({ id, cle }) {
       el('p', { class: 'note' }, `Ce lien s’arrête le ${jourFr(new Date(g.fin).toISOString().slice(0, 10))}, ou avant si le groupe le coupe.`)].filter(Boolean));
   }, { invite: true, cle });
 }
-export function brancherGroupe(x) { liens = x; if (!dispo) return; $('ouvrir-groupes').prepend(picto('groupe')); $('ouvrir-groupes').addEventListener('click', () => mesGroupes()); $('groupe').addEventListener('click', ev => { if (ev.target === $('groupe')) $('groupe').close(); }); }
+export function brancherGroupe(x) { liens = x; if (!dispo) return; $('ouvrir-groupes').prepend(picto('groupe')); $('ouvrir-groupes').hidden = false; $('ouvrir-groupes').addEventListener('click', () => { liens.page(); listerGroupes(); }); $('groupe').addEventListener('click', ev => { if (ev.target === $('groupe')) $('groupe').close(); }); }
 // Au démarrage, on ne réveille le serveur que si un groupe est attaché au séjour affiché.
 export async function reprendreGroupe(s) { if (!dispo || !s?.groupe || !monProfil()) return; try { await session(); suivreGroupe(s); } catch { /* sans réseau : la carte reste celle du séjour */ } }

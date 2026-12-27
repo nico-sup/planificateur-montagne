@@ -21,6 +21,14 @@ const groupes = () => [...document.querySelectorAll('.option')], CLE = 'pm-ouver
 export function majOptions(c) { const r = resumes(c); for (const g of groupes()) { const t = g.querySelector('summary small'); if (t.textContent !== r[g.dataset.groupe]) t.textContent = r[g.dataset.groupe]; } }
 // Un groupe ouvert le reste si la page se recharge, le temps de la visite.
 export function brancherOptions() {
+  brancherVolets();
   const ouverts = new Set((lireStock(sessionStorage, CLE) || '').split(',')); for (const g of groupes()) { g.querySelector('summary').prepend(el('i', {}, picto(PICTOS[g.dataset.groupe], 22))); g.open = ouverts.has(g.dataset.groupe); g.addEventListener('toggle', () => ecrire(sessionStorage, CLE, groupes().filter(x => x.open).map(x => x.dataset.groupe).join())); }
 }
-export const deplier = x => { const d = x?.closest('details'); if (d) d.open = true; };
+export const deplier = x => { const d = x?.closest('details'); if (d) d.open = true; const v = x?.closest('.volet'); if (v) ouvrirVolet(+v.id.slice(5)); };
+// ---- Trois onglets courts à la place d'un long formulaire. Le bouton de recherche reste toujours là. ----
+const onglets = () => [...document.querySelectorAll('#onglets-form button')], VOLET = 'pm-volet';
+export function ouvrirVolet(n) { onglets().forEach((o, i) => { o.setAttribute('aria-selected', String(i === n)); o.tabIndex = i === n ? 0 : -1; document.getElementById(`volet${i}`).hidden = i !== n; }); document.getElementById('vue-form').dataset.volet = n; ecrire(sessionStorage, VOLET, String(n)); }
+export function brancherVolets() {
+  const l = onglets(); l.forEach((o, i) => { o.addEventListener('click', () => ouvrirVolet(i)); o.addEventListener('keydown', ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (!d) return; ev.preventDefault(); const n = (i + d + l.length) % l.length; ouvrirVolet(n); l[n].focus(); }); });
+  ouvrirVolet(Math.min(l.length - 1, +lireStock(sessionStorage, VOLET) || 0));
+}
