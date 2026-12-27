@@ -2,7 +2,7 @@
 # Essai dans un simulateur iPhone, sur un Mac de GitHub.
 set -uo pipefail
 dire() { echo "$(date +%T) $*"; }
-APP="$1"; ID=io.github.nicosup.altisente; OUT=captures; mkdir -p $OUT
+APP="$1"; ID=io.github.nicosup.altisente; OUT=captures; n=0; mkdir -p $OUT
 UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const l=Object.entries(d).filter(([k])=>/iOS/.test(k)).sort(([a],[b])=>a.localeCompare(b,"en",{numeric:true})).flatMap(([,v])=>v).filter(x=>/^iPhone/.test(x.name));console.log(l.at(-1).udid)')
 dire "démarrage $UDID"; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b >/dev/null
 dire "installation"; xcrun simctl install "$UDID" "$APP"
@@ -15,7 +15,6 @@ for p in $(node tests/app/points.mjs trace); do xcrun simctl location "$UDID" se
 xcrun simctl io "$UDID" screenshot $OUT/iphone-3-trace.png
 # Autre app au premier plan : le suivi doit continuer et prévenir.
 dire "autre app au premier plan"; xcrun simctl launch "$UDID" com.apple.Preferences; sleep 4
-for p in $(node tests/app/points.mjs ecart); do xcrun simctl location "$UDID" set "$p"; sleep 2; xcrun simctl io "$UDID" screenshot $OUT/iphone-4-alerte-$((++n)).png; done
+for p in $(node tests/app/points.mjs ecart); do xcrun simctl location "$UDID" set "$p"; sleep 2; xcrun simctl io "$UDID" screenshot $OUT/iphone-4-alerte-$n.png; n=$((n+1)); done
 dire "lecture du compte rendu"; D=$(xcrun simctl get_app_container "$UDID" $ID data); find "$D" -name essai.json -exec cp {} $OUT/iphone-essai.json \;
 xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "App"' 2>/dev/null | grep -iE "error|capacitor|console" | tail -60 > $OUT/iphone-journal.txt
-node tests/app/verifier.mjs $OUT/iphone-essai.json

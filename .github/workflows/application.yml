@@ -29,6 +29,12 @@ jobs:
       - name: Essai dans un téléphone simulé
         timeout-minutes: 14
         run: tests/app/android.sh android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Captures
+        if: always()
+        run: command -v convert >/dev/null || sudo apt-get install -y -q imagemagick >/dev/null; tests/app/montrer.sh android
+      - name: Vérifier le compte rendu
+        if: always()
+        run: node tests/app/verifier.mjs captures/android-essai.json
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: essai-android, path: captures }
@@ -60,6 +66,12 @@ jobs:
       - name: Essai dans un iPhone simulé
         timeout-minutes: 14
         run: tests/app/ios.sh build/simulateur/Build/Products/Debug-iphonesimulator/App.app
+      - name: Captures
+        if: always()
+        run: tests/app/montrer.sh iphone
+      - name: Vérifier le compte rendu
+        if: always()
+        run: node tests/app/verifier.mjs captures/iphone-essai.json
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: essai-iphone, path: captures }
