@@ -76,6 +76,8 @@ export function repondre(u, corps = '') {
   if (/nominatim/.test(u)) return j([{ name: 'Le Hameau', category: 'place', type: 'village', display_name: 'Le Hameau, Italie', lon: String(CENTRE[0]), lat: String(CENTRE[1]), address: { country_code: 'it' } }]);
   if (/api\.open-meteo\.com.*hourly/.test(decodeURIComponent(u))) return j(previsions(new URL(u).searchParams));
   if (/refuges\.info/.test(u)) return j({ features: [] }); if (/archive-api/.test(u)) return j(archive());
-  if (/commons\.wikimedia/.test(u)) return j({ query: { pages: { 1: { pageid: 1, title: 'File:Lac Bleu.jpg', coordinates: [{ lat: geo(3, .7)[1], lon: geo(3, .7)[0] }], imageinfo: [{ thumburl: 'https://thumb.wikimedia.org/x/320px-lac.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Lac_Bleu.jpg', url: 'https://upload.wikimedia.org/x/lac.jpg', mime: 'image/jpeg', width: 2000, height: 1300, extmetadata: { Artist: { value: '<a href="#">Ana</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } });
+  // Près du Belvédère, une photo prise sur place ; partout ailleurs, la seule photo est au Lac Bleu.
+  const vise = /commons\.wikimedia/.test(u) && decodeURIComponent(u).match(/ggscoord=([\d.]+)\|([\d.]+)/), col = geo(-3, 7.6), auCol = vise && Math.hypot(vise[1] - col[1], vise[2] - col[0]) < .008;
+  if (/commons\.wikimedia/.test(u)) return j({ query: { pages: { 1: { pageid: 1, title: 'File:Lac Bleu.jpg', coordinates: [{ lat: auCol ? col[1] : geo(3, .7)[1], lon: auCol ? col[0] : geo(3, .7)[0] }], imageinfo: [{ thumburl: 'https://thumb.wikimedia.org/x/320px-lac.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Lac_Bleu.jpg', url: 'https://upload.wikimedia.org/x/lac.jpg', mime: 'image/jpeg', width: 2000, height: 1300, extmetadata: { Artist: { value: '<a href="#">Ana</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } });
   return null;
 }

@@ -72,6 +72,22 @@ export function groupe(candidats, centre, precis = false) {
 }
 
 // Relie chaque envie aux tronçons qui la satisfont. Le calcul d'itinéraire n'a plus qu'à passer par l'un d'eux, sans aller-retour.
+// L'activité est une envie comme une autre : une sortie via ferrata passe par une via ferrata, une sortie d'alpinisme par du terrain alpin. Sinon, ce serait une rando avec une étiquette.
+// Via ferrata : seulement celles que la carte cote facile (2 au plus), jamais celles dont elle ne dit rien. Alpinisme : sentiers alpins (T4, T5) et passages sur glacier.
+export const QUOI = { ferrata: 'Via ferrata', alpi: 'Terrain alpin' };
+function envieActivite(zone, c, poids) {
+  if (!QUOI[c.activite]) return null; const r = zone.reseau, alpi = c.activite === 'alpi', par = new Map(), longs = new Map(); let connus = 0;
+  r.aretes.forEach((a, i) => {
+    const t = r.voies[a.v], cote = parseFloat(t.via_ferrata_scale), n = SAC[t.sac_scale] || 0, oui = alpi ? n >= 4 || a.glacier > 100 : ferrata(t) && cote <= 2; if (!oui) return; connus++;
+    if (poids.dir[i] === Infinity || poids.inv[i] === Infinity || (alpi && a.m < 150)) return;
+    const brut = t.name || '', nom = alpi ? (a.glacier > 100 ? 'Passage sur glacier' : `Sentier alpin T${n}`) : !brut ? 'Via ferrata' : /ferrata|klettersteig|ferrada/i.test(brut) ? brut : `Via ferrata ${brut}`; par.set(i, { d: 0, p: { nom, type: 'chemin', coord: a.point(0) } }); longs.set(nom, (longs.get(nom) || 0) + a.m);
+  });
+  if (!alpi) for (const [i, x] of par) if (longs.get(x.p.nom) < 150) par.delete(i); // un bout d'échelle n'est pas une via ferrata
+  // `minimum` : mètres à parcourir vraiment pour que l'envie soit tenue. Cent mètres de T4 ne font pas une sortie d'alpinisme.
+  return { nom: QUOI[c.activite], type: 'activite', minimum: alpi ? 1500 : 150, points: [], nuits: [], aretes: new Set(par.keys()), par, raison: !connus ? (alpi ? 'la carte ne connaît aucun terrain alpin dans ce secteur' : 'la carte ne connaît aucune via ferrata facile dans ce secteur') : !par.size ? 'aucun passage n’est relié à des sentiers conformes à tes critères' : null };
+}
+// Toutes les envies d'une recherche : la description, les points choisis, et l'activité.
+export function voeuxDe(zone, c, envies, poids) { const l = envies ? placer(zone, envies, poids) : [], a = envieActivite(zone, c, poids); if (a) l.push({ ...a, bit: 1 << l.length }); return l; }
 export function placer(zone, envies, poids, seuilHaut = null) {
   const r = zone.reseau;
   const ouverte = i => poids.dir[i] < Infinity && poids.inv[i] < Infinity, autour = (p, m) => { const dy = m / 110570, dx = m / (111320 * Math.cos(p.coord[1] * Math.PI / 180)), l = []; r.aretes.forEach((a, i) => { if (a.pres(p.coord, dx, dy)) { const d = distanceLigne(p.coord, a.c); if (d <= m) l.push([i, d]); } }); return l; };

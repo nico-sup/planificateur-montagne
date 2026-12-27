@@ -2,7 +2,7 @@ import { couchage, ouvertLe } from './toit.js';
 import { ecrirePassages, lirePassages } from './passages.js';
 import { cadreDe, cumul, dansAnneau, denivele, distance, distanceLigne, duree, echantillon, heures, presDe } from './geo.js';
 import { altitudesIGN, itineraire } from './services.js';
-import { placer, ressemble } from './envies.js';
+import { placer, ressemble, voeuxDe } from './envies.js';
 import { activiteDe } from './sac.js';
 import { beaute, calme, preparerDecor, semblables } from './classement.js';
 import { departager, enBas, examiner, poidsHauts, SANS_TRACE_MAX, tropBas } from './ligne.js';
@@ -196,6 +196,7 @@ export async function tracerEtape(ids, zone, criteres, dejaPris, via = null) {
   for (const [p, q] of [[points[0], trace.coords[0]], [points.at(-1), trace.coords.at(-1)]]) if (p.alt == null && q[2] != null && distance(p.coord, q) < 400) p.alt = Math.round(q[2]);
   return { points, coords: trace.coords, altitudes: trace.altitudes, qualite: null, ...mesurer(points, trace, zone, criteres) };
 }
+export const partAlpine = b => (b.difficulte['T4 et plus'] || 0) / 1000 / Math.max(1, b.km);
 export function bilan(etapes, criteres, zone) {
   const s = k => etapes.reduce((a, e) => a + e[k], 0), sol = {}, difficulte = {};
   for (const e of etapes) { for (const k in e.terrain.sol) sol[k] = (sol[k] || 0) + e.terrain.sol[k]; for (const k in e.terrain.difficulte) difficulte[k] = (difficulte[k] || 0) + e.terrain.difficulte[k]; }
@@ -345,7 +346,7 @@ export async function chercherLocal(zone, c, suivre, envies = null, combien = 8)
   zone.depart = recaler(zone, zone.depart); zone.arrivee = recaler(zone, zone.arrivee); situerAcces(zone); zone.nuits = situerNuits(zone, c); const choisies = new Set([...zone.nuits.values()].map(l => l.id)), impose = l => choisies.has(l.id) || (choisies.size > 0 && l.id[0] === 'A'), lies = (a, b) => impose(a) && impose(b) && (choisies.has(a.id) || choisies.has(b.id));
   const r = zone.reseau, seuil = seuilVallee(zone), marge = margeHaute(zone), w = poidsVoulus(zone, c, envies), A = allure(c), { cible, bas: effortBas, haut: effortHaut } = A, max = Math.max(cible * 2.2, effortHaut * 1.3), loinDe = z => Math.max(0, effortBas - z, z - effortHaut) + .35 * Math.abs(z - cible);
   Object.defineProperty(zone, 'poids', { value: { c, w }, configurable: true });
-  const contre = { dir: w.inv, inv: w.dir }, voeux = envies ? placer(zone, envies, w) : [], actifs = voeux.filter(v => v.aretes.size), masque = new Uint16Array(r.aretes.length);
+  const contre = { dir: w.inv, inv: w.dir }, voeux = voeuxDe(zone, c, envies, w), actifs = voeux.filter(v => v.aretes.size), masque = new Uint16Array(r.aretes.length);
   for (const v of actifs) if (!(v.nuit && v.nuits.length)) for (const i of v.aretes) masque[i] |= v.bit;
   const nuitsVoulues = new Map(); for (const v of actifs) if (v.nuit) for (const id of v.nuits) nuitsVoulues.set(id, (nuitsVoulues.get(id) || 0) | v.bit);
   const but = actifs.reduce((a, v) => a | v.bit, 0), nuits = nuitsPour(zone, c).filter(l => r.noeudDe.has(l.id)), nb = n => Math.round(n).toLocaleString('fr-FR');
@@ -402,7 +403,7 @@ export async function chercherLocal(zone, c, suivre, envies = null, combien = 8)
   const demesure = p => Math.max(...p.etapes.map(e => Math.max(e.km / A.max * 1.3, e.dplus / c.dplusJour)));
   // En hauteur, oui, mais accessible : à beauté égale, la journée sans passage délicat ou difficile passe devant.
   // Refuges choisis : ce sont eux qui fixent la longueur des journées. Quelques kilomètres de plus en hauteur pèsent alors peu face à une ligne de vallée.
-  const genres = envies?.genres || [], ete = c.saison !== 'hiver', fixe = ete && choisies.size > 0, rang = p => (ete ? .7 : .55) * p.bilan.caractere - (ete ? Math.min(60, (5 * p.bilan.basKm + 3 * (p.bilan.sol.route || 0) / 1000) / p.etapes.length) + 20 * p.etapes.filter(e => e.declasse).length : 0) + (ete ? .45 : .3) * p.beaute + (envies?.calme ? .5 : .15) * p.calme - surSesPas(p.bilan) - 160 * ecartTotal(p.bilan.km, c.kmTotal) - (fixe ? 8 : 25) * p.etapes.reduce((a, e) => a + A.ecart(e.km, e.dplus), 0) / p.etapes.length - 15 * p.bilan.graves.length - (ete ? 14 * p.etapes.filter(e => e.alertes.some(x => /^(delicat|difficulte)$/.test(x.code))).length / p.etapes.length : 0) - (fixe ? 10 : 40) * Math.max(0, demesure(p) - 1.4) - (p.bilan.graves.some(a => a.code === 'altitude') ? 60 : 0) - p.etapes.reduce((a, e) => a + (e.qualite || []).reduce((x, q) => x + (q.fiable ? 0 : q.m), 0) / 1000, 0) * 2;
+  const genres = envies?.genres || [], ete = c.saison !== 'hiver', fixe = ete && choisies.size > 0, rang = p => (ete ? .7 : .55) * p.bilan.caractere - (ete ? Math.min(60, (5 * p.bilan.basKm + 3 * (p.bilan.sol.route || 0) / 1000) / p.etapes.length) + 20 * p.etapes.filter(e => e.declasse).length : 0) + (ete ? .45 : .3) * p.beaute + (envies?.calme ? .5 : .15) * p.calme - surSesPas(p.bilan) + (c.activite === 'alpi' ? 40 * Math.min(1, partAlpine(p.bilan) / .25) : 0) - 160 * ecartTotal(p.bilan.km, c.kmTotal) - (fixe ? 8 : 25) * p.etapes.reduce((a, e) => a + A.ecart(e.km, e.dplus), 0) / p.etapes.length - 15 * p.bilan.graves.length - (ete ? 14 * p.etapes.filter(e => e.alertes.some(x => /^(delicat|difficulte)$/.test(x.code))).length / p.etapes.length : 0) - (fixe ? 10 : 40) * Math.max(0, demesure(p) - 1.4) - (p.bilan.graves.some(a => a.code === 'altitude') ? 60 : 0) - p.etapes.reduce((a, e) => a + (e.qualite || []).reduce((x, q) => x + (q.fiable ? 0 : q.m), 0) / 1000, 0) * 2;
   const former = etapes => {
     const b = bilan(etapes, c, zone), v = etapes.length > 1 ? etapes.slice(0, -1).map(e => e.points.at(-1).nom).slice(0, 2).join(' et ') : etapes[0].points.at(-1).nom, p = { nom: `${b.estBoucle ? 'Boucle' : 'Traversée'} par ${v}`, accroche: '', atouts: [], limites: [], etapes, bilan: b };
     p.beaute = beaute(p, zone, genres); p.calme = calme(p, zone); if (voeux.length) p.envies = voeux.map(x => repondre(p, x, r, c)); p.note = rang(p) + 60 * (p.envies || []).filter(x => x.ok).length;
@@ -521,15 +522,15 @@ function pourquoiPas(zone, c, w) {
 }
 // Pour l'IA : mêmes chemins fermés et mêmes lieux que la recherche locale. Rend les envies situées et de quoi vérifier une proposition.
 export function cadre(zone, c, envies) {
-  zone.depart = recaler(zone, zone.depart); zone.arrivee = recaler(zone, zone.arrivee); situerAcces(zone); zone.nuits = situerNuits(zone, c); const w = poidsVoulus(zone, c, envies), voeux = envies ? placer(zone, envies, w) : []; Object.defineProperty(zone, 'poids', { value: { c, w }, configurable: true });
-  return { voeux, juger: p => (voeux.length ? { ...p, envies: voeux.map(v => repondre(p, v)) } : p) };
+  zone.depart = recaler(zone, zone.depart); zone.arrivee = recaler(zone, zone.arrivee); situerAcces(zone); zone.nuits = situerNuits(zone, c); const w = poidsVoulus(zone, c, envies), voeux = voeuxDe(zone, c, envies, w); Object.defineProperty(zone, 'poids', { value: { c, w }, configurable: true });
+  return { voeux, juger: p => (voeux.length ? { ...p, envies: voeux.map(v => repondre(p, v, zone.reseau)) } : p) };
 }
 // Une envie est tenue si la trace passe vraiment par un de ses tronçons, ou s'arrête dans le refuge demandé.
 function repondre(p, v, r) {
   const base = { nom: v.nom, type: v.type, ok: false, ...(v.impose ? { impose: true } : {}) }; if (!v.aretes.size) return { ...base, raison: v.raison };
   if (v.nuit && v.nuits.length) { const i = p.etapes.slice(0, -1).findIndex(e => v.nuits.includes(e.points.at(-1).id)); if (i >= 0) return { ...base, ok: true, jour: i + 1, lieu: p.etapes[i].points.at(-1).nom, nuit: true }; }
   let mieux = null; p.etapes.forEach((e, j) => { for (const s of e.chemin) { const i = Math.abs(s) - 1; if (!v.aretes.has(i)) continue; const x = v.par.get(i); if (v.type === 'altitude' ? !mieux || x.z > mieux.x.z : !mieux || x.d < mieux.x.d - 20) mieux = { x, j }; } });
-  if (!mieux) return base; if (v.type === 'altitude') return { ...base, ok: true, jour: mieux.j + 1, alt: Math.round(p.etapes[mieux.j].max), voulu: v.alt };
+  if (!mieux || (v.minimum && p.etapes.flatMap(e => e.chemin).reduce((m, s) => m + (v.aretes.has(Math.abs(s) - 1) ? r.aretes[Math.abs(s) - 1].m : 0), 0) < v.minimum)) return base; if (v.type === 'altitude') return { ...base, ok: true, jour: mieux.j + 1, alt: Math.round(p.etapes[mieux.j].max), voulu: v.alt };
   // Tous les points portant ce nom sur le trajet, du plus proche au plus lointain : « refuge du Goléon, lac du Goléon ».
   const noms = []; for (const e of p.etapes) for (const s of e.chemin) { const x = v.par.get(Math.abs(s) - 1); if (x && !noms.some(n => n.nom === x.p.nom)) noms.push({ nom: x.p.nom, type: x.p.type, d: x.d }); }
   const dort = p.etapes.slice(0, -1).findIndex(e => v.nuits.includes(e.points.at(-1).id));

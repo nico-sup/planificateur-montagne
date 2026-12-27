@@ -14,12 +14,16 @@ export function preparerDecor(zone) {
   return r.decor = { spots, beaux, pres };
 }
 const troncons = p => p.etapes.flatMap(e => e.chemin || []);
-// 0 à 100 : lacs, cascades, points de vue, sommets proches et cols, plus la part du chemin en altitude.
-export function beaute(p, zone, genres = []) {
-  const d = preparerDecor(zone), r = zone.reseau, vus = new Map(); let points = 0;
+// Combien de lacs, de cascades, de points de vue, de sommets proches et de cols sur le parcours.
+export function lieuxVus(p, zone) {
+  const d = preparerDecor(zone), r = zone.reseau, vus = new Map();
   for (const s of troncons(p)) for (const k of d.beaux.get(Math.abs(s) - 1) || []) { const x = d.spots[k], nom = `${x.type}|${x.nom}|${x.type === 'cascade' || x.type === 'point de vue' ? k : ''}`; if (!vus.has(nom)) vus.set(nom, x.type); }
-  const n = {}; for (const t of vus.values()) { n[t] = (n[t] || 0) + 1; points += POIDS[t] * (genres.includes(t) ? 2 : 1) / (n[t] > 6 ? 2 : 1); }
-  const cols = zone.lieux.filter(l => l.type === 'col' && r.noeudDe.has(l.id)), noeuds = new Set(troncons(p).flatMap(s => { const a = r.aretes[Math.abs(s) - 1]; return [a.de, a.a]; })), franchis = cols.filter(l => noeuds.has(r.noeudDe.get(l.id))).length; points += Math.min(8, franchis) * POIDS.col * (genres.includes('col') ? 2 : 1);
+  const n = {}; for (const t of vus.values()) n[t] = (n[t] || 0) + 1;
+  const cols = zone.lieux.filter(l => l.type === 'col' && r.noeudDe.has(l.id)), noeuds = new Set(troncons(p).flatMap(s => { const a = r.aretes[Math.abs(s) - 1]; return [a.de, a.a]; })), franchis = cols.filter(l => noeuds.has(r.noeudDe.get(l.id))).length; return { n, franchis };
+}
+// 0 à 100 : ces lieux, plus la part du chemin en altitude.
+export function beaute(p, zone, genres = []) {
+  const { n, franchis } = lieuxVus(p, zone); let points = Math.min(8, franchis) * POIDS.col * (genres.includes('col') ? 2 : 1); for (const t in n) points += POIDS[t] * (genres.includes(t) ? 2 : 1) * (Math.min(6, n[t]) + Math.max(0, n[t] - 6) / 2);
   points *= 1 + .06 * Math.max(0, Object.keys(n).length + (franchis > 0) - 1); // lacs, cols, cascades, sommets : un séjour varié vaut plus qu'une série de lieux semblables
   return Math.round(65 * (1 - Math.exp(-points / (4.5 * p.etapes.length))) + 35 * p.bilan.partHaute);
 }

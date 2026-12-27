@@ -2,7 +2,7 @@
 
 Site statique qui prépare un séjour de marche en montagne, l'été à pied ou l'hiver en raquettes : itinéraires calculés sur les vrais sentiers, fiche technique, meilleures dates, trajets, budget, matériel par activité, plans B, carte en relief, export GPX, KML (Google Earth) et dossier PDF.
 
-L'accueil demande l'essentiel : où, combien de jours, combien de personnes, quel niveau. C'est réparti en trois onglets : « Où et quand », « Activité et niveau » et « Préciser », avec le bouton de recherche toujours visible. Une barre mène aux pages Créer, Séjours, Groupes et Compte ; les groupes ont leur propre couleur (`--g`) dans chaque ambiance. « Comment ça marche » explique les couleurs, les boutons de la carte et les mots de la montagne.
+L'accueil demande l'essentiel : où, combien de jours, combien de personnes, quel niveau. Tout tient sur une seule page, sans onglets : le lieu, la saison et la durée, puis une ligne par réglage du trajet. Chaque ligne affiche ce qui est choisi, s'ouvre au toucher et referme les autres ; une ligne changée ressort en couleur. « Réinitialiser » et le bouton de recherche restent toujours visibles. Dans un séjour, les huit rubriques (Aperçu, Étapes, Trajets…) se voient d'un coup, et un titre collé en haut dit où l'on est. Une barre mène aux pages Créer, Séjours, Groupes et Compte ; les groupes ont leur propre couleur (`--g`) dans chaque ambiance. « Comment ça marche » explique les couleurs, les boutons de la carte et les mots de la montagne.
 
 ## Principe
 L'app charge une fois tous les sentiers et le relief du secteur, puis compare des milliers d'étapes sur l'appareil. Elle classe les itinéraires selon la part en altitude, le nombre de redescentes en vallée, la part sur de grands itinéraires balisés (GR, Alta Via) et les kilomètres parcourus deux fois.
@@ -18,12 +18,20 @@ Un passage sans trace au sol (`trail_visibility=no`) n'est accepté que s'il est
 La distance est une fourchette de 0 à 100 km : les jours peuvent être inégaux. Elle ne fait jamais dépasser 12 h de marche l'été et 10 h l'hiver. Une arrivée différente du départ donne une traversée qui finit dans ce lieu.
 
 ## L'app choisit pour toi
-Un pays, un nombre de jours, une période : l'app choisit le massif, la date et le séjour (`src/surprise.js`, écran dans `src/surprise-vue.js`).
+Une activité, un pays, un nombre de jours, une période, et si on veut une distance totale : l'app propose jusqu'à trois massifs, puis trace le séjour dans celui qu'on choisit (`src/surprise.js`, écrans dans `src/surprise-vue.js`).
+- **Trois massifs** : le mieux noté, puis deux qui valent presque autant et offrent autre chose. Une étiquette (« Le plus technique », « Le plus tranquille »…) n'est posée que si l'écart mesuré avec les autres est net, et jamais sur la difficulté quand la carte la connaît mal.
+- **Activité** : rando, trail, via ferrata, alpinisme, et l'hiver raquettes ou ski de rando. Elle change les massifs, les distances et les chemins acceptés. En via ferrata, seules comptent celles que la carte cote facile (2 au plus) et qui sont reliées aux sentiers. En alpinisme, il faut au moins 1,5 km de sentier alpin (T4, T5) ou de passage sur glacier : ce n'est pas un topo de course. Un séjour qui ne tient pas l'activité n'est pas montré sous ce nom.
 - **Massif** : `src/massifs.js` contient des notes mesurées avec le vrai calcul de l'app, pas des avis. 70 % pour les parcours obtenus sur place à cette durée, 30 % pour le moment (jours au sec, affluence, névés).
 - **Date** : l'été, seulement quand les refuges sont en général gardés, du 20 juin au 15 septembre. Un mois choisi hors de là est respecté, avec un avertissement.
 - **Séjour** : `src/coup-de-coeur.js`. 40 % beauté, 22 % part en hauteur, 20 % calme, 18 % refuges, moins les alertes graves.
-- Un massif qui ne donne rien laisse la place au suivant, deux fois au plus.
-- **Ajouter un massif** : une ligne dans `scripts/massifs-candidats.mjs`, puis `node scripts/mesurer-massifs.mjs <dossier>` et `node scripts/ecrire-massifs.mjs <dossier>`.
+- Un massif qui ne donne rien ramène au choix, sans lui.
+- **Ajouter un massif** : une ligne dans `scripts/massifs-candidats.mjs`, puis `node scripts/mesurer-massifs.mjs <dossier>` et `node scripts/ecrire-massifs.mjs <dossier>`. Quand le calcul change, `node scripts/noter-massifs.mjs <dossier>` refait les notes sans rien demander aux serveurs.
+
+## Pas de retour sur ses pas
+Un aller-retour, une boucle en « raquette » ou un sentier repris un autre jour comptent comme des redites (`src/redites.js`). L'app cherche d'abord un vrai détour, écarte les séjours qui se répètent trop, et n'en garde que si rien d'autre n'existe.
+
+## Distance souhaitée
+« Pour tout le séjour » donne la distance totale : la fourchette par jour en découle, et les séjours les plus proches passent devant. À plus de 15 %, l'app le dit.
 
 ## Description libre
 « Plateau d'Emparis, Goléon, 3000 m » est compris sans IA. Chaque lieu est situé par l'IGN, Nominatim et la carte des sentiers, puis relié aux tronçons qui y passent : col, lac ou refuge du même nom. Ces lieux deviennent des points de passage, jamais des allers-retours. « Éviter… » et « rester sous… » ferment vraiment les chemins. Si tout ne tient pas, l'app propose des variantes et dit quel critère elle a changé.

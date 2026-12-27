@@ -5,6 +5,9 @@ export const ACTIVITES = {
   raquettes: { nom: 'Raquettes', long: 'Raquettes', saison: 'hiver' }, skirando: { nom: 'Ski de rando', long: 'Ski de randonnée', saison: 'hiver' },
 };
 export const activiteDe = c => (ACTIVITES[c.activite] && ACTIVITES[c.activite].saison === (c.saison === 'hiver' ? 'hiver' : 'ete') ? c.activite : c.saison === 'hiver' ? 'raquettes' : 'rando');
+// Ce que chaque activité accepte sur le chemin. Tout le reste garde les réglages de la rando.
+const RANDO = { sac: 3, eviterCables: true, eviterFerrata: true, eviterGlacier: true };
+export const REGLAGES = { rando: RANDO, trail: RANDO, balade: { ...RANDO, sac: 2 }, raquettes: { ...RANDO, sac: 2 }, skirando: { ...RANDO, sac: 2 }, ferrata: { ...RANDO, eviterCables: false, eviterFerrata: false }, alpi: { sac: 5, eviterCables: false, eviterFerrata: true, eviterGlacier: false } };
 // Ce que l'app sait et ne sait pas faire pour chaque activité. Dit partout où l'activité compte.
 export const LIMITES = {
   ferrata: 'Une via ferrata n’entre dans le tracé que si elle est reliée aux sentiers et cotée facile. Vérifie qu’elle est ouverte.',

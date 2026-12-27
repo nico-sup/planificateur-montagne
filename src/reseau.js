@@ -139,6 +139,7 @@ export class Reseau {
       if (t.trail_visibility === 'no') k = hiver || !s || s > Math.min(3, c.sac) || a.m > 500 || a.delicat ? Infinity : k * 2.5;
       if (!s && !route && h !== 'track') k *= a.pmax > 38 ? 1.7 : 1.1;
       if (/^(primary|secondary)$/.test(h)) k *= 2.5; else if (route) k *= 1.5;
+      if (c.activite === 'alpi' && s >= 4 && s <= c.sac) k *= .5; // en alpinisme, le terrain alpin attire
       if (t.grand) k *= 1.12;
       if (a.z < seuil) k *= 1.12;
       if (hiver) { if (a.raide > 20) k = Infinity; else if (a.expose > 60) k *= 1 + 5 * a.expose / a.m; if (/hike|skitour/.test(t['piste:type'] || '')) k *= .7; if (s > 2) k *= 4; }
