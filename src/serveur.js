@@ -1,7 +1,7 @@
 // Comptes, groupes et positions, chez Firebase. Chargé seulement quand on s'en sert. Les droits sont dans firestore.rules, jamais ici.
 // Séjour, prénoms, allures et positions partent chiffrés (coffre.js) : le serveur ne sait que qui est dans quel groupe, et quand on écrit.
 import { deleteApp, initializeApp } from 'firebase/app';
-import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, reauthenticateWithCredential, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, initializeFirestore, onSnapshot, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { finPrevue, nouveauCode, nouvelId, nouvelleCle, positionSaine, resumer } from './groupe.js';
 import { estCle, fermer, fermerJson, ouvrir, ouvrirJson, trousseau, vers64 } from './coffre.js';
@@ -36,14 +36,18 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const lireProfil = async () => { const d = await getDoc(doc(db, 'profils', moi())); return d.exists() ? profilPropre(d.data()) : null; };
   const ecrireProfil = async p => { const x = profilPropre(p); if (!x.prenom) throw clair('Il manque ton prénom.'); await setDoc(doc(db, 'profils', moi()), { ...x, maj: serverTimestamp() }); return x; };
   const noterGroupe = async (id, dedans) => { const p = await lireProfil(); if (!p) return; await ecrireProfil({ ...p, groupes: dedans ? [...p.groupes, id] : p.groupes.filter(g => g !== id) }); };
-  const suivreCompte = f => onAuthStateChanged(auth, u => f(u ? { uid: u.uid, email: u.email } : null));
+  const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified } : null);
+  const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
   const compte = {
     inscrire: async (email, passe, profil) => { const p = profilPropre(profil); if (!p.prenom) throw clair('Il manque ton prénom.'); const f = faiblesse(passe, email, p.prenom); if (f) throw clair(f); await createUserWithEmailAndPassword(auth, email.trim(), passe); return ecrireProfil({ ...VIDE, ...p }); },
     connecter: (email, passe) => signInWithEmailAndPassword(auth, email.trim(), passe),
     deconnecter: () => signOut(auth),
     // Même réponse, que l'adresse soit connue ou non : on ne révèle pas qui a un compte.
     oublie: async email => { try { await sendPasswordResetEmail(auth, email.trim()); } catch (e) { if (e.code !== 'auth/user-not-found') throw e; } },
-    lireProfil, ecrireProfil,
+    lireProfil, ecrireProfil, qui: () => qui(auth.currentUser),
+    // Une adresse confirmée est une adresse où le mot de passe oublié arrivera vraiment.
+    confirmer: async () => { moi(); await sendEmailVerification(auth.currentUser); },
+    confirmee: async () => { moi(); await auth.currentUser.reload(); return auth.currentUser.emailVerified; },
     // Tout part : groupes créés, présence dans les autres, positions, profil, puis le compte.
     supprimer: async passe => {
       const u = auth.currentUser; moi(); await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, passe)); const p = await lireProfil();

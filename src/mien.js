@@ -1,0 +1,21 @@
+// À qui sont les données de ce téléphone. Chaque compte a les siennes : en partant on range, en revenant on retrouve, et la personne d'après ne voit rien.
+import { ecrire, lireStock } from './stockage.js';
+const MOI = 'pm-moi', PROFIL = 'pm-profil', RANGE = 'pm-range';
+// Réglages de l'appareil, communs à tous : ils habillent aussi l'écran d'entrée.
+const APPAREIL = [RANGE, 'pm-univers', 'pm-mode', 'pm-carte-vraie', 'pm-aide'];
+// Jamais rangé : la connexion elle-même, la clé payante de l'assistant, la dernière position et ce qui était en train de se faire.
+const JETES = [MOI, PROFIL, 'pm-cle', 'pm-fix', 'pm-partage', 'pm-ou', 'pm-reprise', 'pm-guide'];
+const cles = s => { try { return Object.keys(s).filter(k => k.startsWith('pm-')); } catch { return []; } }, json = k => { try { return JSON.parse(lireStock(localStorage, k)); } catch { return null; } };
+// Un navigateur qui refuse tout stockage n'a rien à ranger.
+export const uidGarde = () => { try { return lireStock(localStorage, MOI); } catch { return null; } }, profilGarde = () => { const p = json(PROFIL); return p?.prenom ? p : null; };
+export const noterProfil = p => ecrire(localStorage, PROFIL, p ? JSON.stringify(p) : null);
+function partir(garder) {
+  const uid = uidGarde(), a = {}; for (const k of cles(localStorage)) { if (APPAREIL.includes(k)) continue; if (garder && !JETES.includes(k)) a[k] = lireStock(localStorage, k); ecrire(localStorage, k, null); } for (const k of cles(sessionStorage)) ecrire(sessionStorage, k, null);
+  const r = json(RANGE) || {}; if (uid) { delete r[uid]; if (garder && Object.keys(a).length) r[uid] = a; } ecrire(localStorage, RANGE, Object.keys(r).length ? JSON.stringify(r) : null);
+}
+export const ranger = () => partir(true), jeter = () => partir(false);
+// Rend vrai si quelqu'un vient d'arriver sur ce téléphone.
+export function reprendre(uid) {
+  if (!uid || uidGarde() === uid) return false; const r = json(RANGE) || {}, a = r[uid]; if (a) { for (const k of Object.keys(a)) ecrire(localStorage, k, a[k]); delete r[uid]; ecrire(localStorage, RANGE, Object.keys(r).length ? JSON.stringify(r) : null); }
+  ecrire(localStorage, MOI, uid); return true;
+}

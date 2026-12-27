@@ -17,6 +17,11 @@
 <link rel="stylesheet" href="app.css?v=__MARQUE__">
 </head>
 <body data-vue="form" data-saison="ete">
+<div id="porte">
+  <header class="haut-porte"><span class="marque"><img src="icone.svg" alt="" width="34" height="34"><span>__NOM__</span></span><button type="button" class="sos" id="sos-porte" aria-label="Urgence : appeler les secours, sans compte">SOS</button><button type="button" class="rond" id="quitter-porte" aria-label="Revenir à mon séjour" hidden></button></header>
+  <div class="scene affiche"><h1 id="titre-porte">Reste là-haut.</h1><p id="sous-porte">Un séjour de col en col, en altitude, à l’écart des grands classiques.</p><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES_PORTE__</svg></div>
+  <main class="feuille-porte" id="feuille-porte" aria-labelledby="t-porte"></main>
+</div>
 <header class="haut">
   <button type="button" class="rond" id="retour" aria-label="Retour" hidden></button>
   <a class="marque" href="./" id="accueil" aria-label="__NOM__, accueil"><img src="icone.svg" alt="" width="34" height="34"><span>__NOM__</span></a>

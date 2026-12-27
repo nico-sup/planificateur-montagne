@@ -36,7 +36,9 @@ import { installer, majInstaller } from './installer.js';
 import { ouvrirAide } from './aide.js';
 import { mesDonnees, toutEffacer } from './donnees.js';
 import { brancherOptions, deplier, majOptions } from './options.js';
-import { brancherCompte, monProfil, quitterCompte } from './compte-vue.js';
+import { brancherCompte, dedans, monProfil, quitterCompte, verifierSession } from './compte-vue.js';
+import { brancherPorte, fermee, laisserPorte, ouvrirPorte } from './porte.js';
+import { niveauConseille } from './profil.js';
 import { brancherGroupe, ouvrirGroupe, quitterDirect, rejoindre, reprendreGroupe, suivreProches } from './groupe-vue.js';
 import { lireLien } from './groupe.js';
 import { dispo } from './nuage.js';
@@ -51,14 +53,18 @@ const contexte = () => ({ date: etat.criteres.date, personnes: etat.criteres.per
 
 // ---- Écrans : le bouton retour du téléphone fonctionne, et un rechargement ne perd rien ----
 const VUES = ['form', 'attente', 'choix', 'fiche', 'sejours', 'suivi'], lienSuivi = () => { const l = dispo && lireLien(location.hash); return l?.type === 'suivre' ? l : null; };
+// Entré, ou pas : sans compte, seule la page de suivi des proches s'affiche. Une fois ouverte, l'app le reste jusqu'au prochain démarrage.
+let entre = dedans();
 function montrer(vue, historique = true) {
+  if (!entre && vue !== 'suivi') { if (!fermee()) location.replace(location.pathname + location.search); return; }
+  document.body.classList.toggle('invite', !entre); if (!entre && fermee()) laisserPorte();
   if (historique && vue !== etat.vue) history[vue === 'attente' || etat.vue === 'attente' ? 'replaceState' : 'pushState']({ vue }, '', vue === 'suivi' || !lienSuivi() ? undefined : location.pathname + location.search);
   etat.vue = vue; document.body.dataset.vue = vue; for (const v of VUES) $(`vue-${v}`).hidden = v !== vue;
   $('retour').hidden = vue === 'form' || vue === 'attente'; $('erreur').hidden = true; arreterTerrain(); quitterDirect(); plein(false); curseur.remove(); $('panneau').scrollTop = 0; scrollTo(0, 0); noter(); marquer();
 }
 const noter = () => ecrire(localStorage, 'pm-ou', JSON.stringify({ vue: etat.vue, id: etat.s?.id ?? null, i: etat.i }));
 // Retour ferme d'abord la carte en plein écran, sans quitter la page.
-addEventListener('popstate', ev => { if (document.body.classList.contains('avec-3d')) { module3d?.fermer3d(); return; } const v = ev.state?.vue; if (document.body.classList.contains('carte-pleine')) { plein(false); dortoir.finCarte(); history.pushState({ vue: etat.vue }, ''); return; } etat.course++; aller((v === 'choix' && !etat.s) || (v === 'fiche' && !(etat.i >= 0)) || (v === 'suivi' && !lienSuivi()) || !v || v === 'attente' ? 'form' : v); });
+addEventListener('popstate', ev => { if (fermee()) return; if (document.body.classList.contains('avec-3d')) { module3d?.fermer3d(); return; } const v = ev.state?.vue; if (document.body.classList.contains('carte-pleine')) { plein(false); dortoir.finCarte(); history.pushState({ vue: etat.vue }, ''); return; } etat.course++; aller((v === 'choix' && !etat.s) || (v === 'fiche' && !(etat.i >= 0)) || (v === 'suivi' && !lienSuivi()) || !v || v === 'attente' ? 'form' : v); });
 function aller(v) { montrer(v, false); if (v === 'choix') montrerChoix(false); if (v === 'fiche') montrerFiche(false); if (v === 'sejours') listerSejours(); if (v === 'suivi') { dessiner(null); suivreProches(lienSuivi()); } if (v === 'form') { dessiner(null); marquer(); } }
 $('retour').append(picto('retour', 24)); $('ouvrir-reglages').append(picto('reglages')); $('ouvrir-sejours').prepend(picto('historique', 20)); $('sur-carte').append(picto('carte')); $('arrivee-carte').append(picto('carte')); $('passage-sur-carte').append(picto('carte')); $('ouvrir-passage').append(picto('passage')); $('vider').prepend(picto('vider', 20)); $('s-ete').prepend(picto('soleil', 28)); $('s-hiver').prepend(picto('neige', 28));
 $('retour').addEventListener('click', () => { const v = etat.vue === 'fiche' ? 'choix' : 'form'; history.replaceState({ vue: v }, ''); aller(v); });
@@ -426,8 +432,10 @@ brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('ouvrir-univer
 for (const id of ['mettre-accueil', 'reglages-accueil']) $(id).addEventListener('click', () => { $('reglages').close(); installer(); });
 
 // ---- Compte et groupe ----
-const lireLienRecu = l => { if (l.type === 'suivre') { if (lienSuivi()?.id !== l.id || lienSuivi().cle !== l.cle) { location.hash = `suivre=${l.id}.${l.cle}`; return; } etat.course++; montrer('suivi', false); dessiner(null); suivreProches(l); } else { history.replaceState(history.state, '', location.pathname + location.search); ecrire(sessionStorage, 'pm-invitation', `#rejoindre=${l.id}.${l.code}.${l.cle}`); rejoindre(l); } };
-brancherCompte({ ouvrir: lireLienRecu, regler: n => { if (etat.vue !== 'form') montrer('form'); form.elements.activite.value = saison() === 'hiver' ? form.elements.activite.value : 'rando'; appliquerNiveau(Math.min(n, niveaux().length - 1)); form.dispatchEvent(new Event('input', { bubbles: true })); majNiveau(); dire(`Allure réglée sur ${niveaux()[Math.min(n, niveaux().length - 1)][0]}`); }, efface: () => { oublierPartage(); arreterTerrain(); quitterDirect(); } });
+const lireLienRecu = l => { if (l.type === 'suivre') { if (lienSuivi()?.id !== l.id || lienSuivi().cle !== l.cle) { location.hash = `suivre=${l.id}.${l.cle}`; return; } etat.course++; montrer('suivi', false); dessiner(null); suivreProches(l); } else { history.replaceState(history.state, '', location.pathname + location.search); ecrire(sessionStorage, 'pm-invitation', `#rejoindre=${l.id}.${l.code}.${l.cle}`); if (entre) rejoindre(l); } };
+brancherCompte({ ouvrir: lireLienRecu, regler: n => { if (etat.vue !== 'form') montrer('form'); form.elements.activite.value = saison() === 'hiver' ? form.elements.activite.value : 'rando'; appliquerNiveau(Math.min(n, niveaux().length - 1)); form.dispatchEvent(new Event('input', { bubbles: true })); majNiveau(); dire(`Allure réglée sur ${niveaux()[Math.min(n, niveaux().length - 1)][0]}`); }, efface: () => { oublierPartage(); arreterTerrain(); quitterDirect(); },
+  // Par-dessus un séjour déjà ouvert : on entre pour faire quelque chose, puis on revient exactement là.
+  porte: ({ pourquoi, ensuite, ecran }) => ouvrirPorte({ pourquoi, ecran, ensuite, retour: () => {}, allure: allureDe, entrer: r => { if (r) reglerSur(r); entre = true; ensuite?.(); } }) });
 brancherGroupe({ sauver: async s => { if (etat.s?.id === s.id && etat.s !== s) { if (s.groupe) etat.s.groupe = s.groupe; else delete etat.s.groupe; } await garder(s); compter(); if (etat.vue === 'fiche' && etat.s?.id === s.id) $('en-groupe')?.replaceChildren(picto('groupe', 20), s.groupe ? 'Voir le groupe' : 'Partir en groupe'); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
 addEventListener('hashchange', () => { const l = dispo && lireLien(location.hash); if (l) lireLienRecu(l); });
 
@@ -438,14 +446,32 @@ async function demarrer() {
   etat.criteres = nettoyer(c || {}); remplir(etat.criteres); appliquer();
   // Dernière fiche de l'ancienne version : elle rejoint l'historique.
   try { const v = JSON.parse(lireStock(localStorage, 'pm-fiche')); if (v?.t) { await garder({ id: Date.now(), nom: v.c?.zone || v.t.nom, criteres: nettoyer(v.c || {}), pays: v.t.pays, avis: ['Séjour créé avec une ancienne version : relance la recherche pour profiter des nouveaux contrôles.'], props: [v.t], fiches: { 0: v.f } }); ecrire(localStorage, 'pm-fiche', null); } } catch { ecrire(localStorage, 'pm-fiche', null); }
-  compter(); const recu = dispo && lireLien(location.hash); if (recu?.type === 'suivre') { lireLienRecu(recu); return; } const invite = recu || (dispo && lireLien(lireStock(sessionStorage, 'pm-invitation'))); if (invite) { lireLienRecu(invite); return; } 
+  compter(); const recu = dispo && lireLien(location.hash); const invite = recu || (dispo && lireLien(lireStock(sessionStorage, 'pm-invitation'))); if (invite) { lireLienRecu(invite); return; } 
   // Un séjour en cours passe avant tout le reste : c'est lui qui s'ouvre, avec le guidage là où il en était.
   let ec = sejourEnCours(); if (!ec) { const x = aCommencer(await lister()); if (x) { ec = commencer(x.s, x.i); setTimeout(() => dire('Ton séjour commence : l’app reste dessus jusqu’au retour'), 400); } } await memoSejour();
   if (ec && await ouvrir(ec.id, ec.i)) { if (guidait()) suivreIci(); return; }
   if (ou?.id && ['choix', 'fiche'].includes(ou.vue)) { if (await ouvrir(ou.id, ou.vue === 'fiche' ? ou.i : -1)) return; }
   if (ou?.vue === 'attente' && (etat.criteres.zone || etat.criteres.notes)) { const n = (+lireStock(localStorage, 'pm-reprise') || 0) + 1; if (n <= 2) { dire('La page s’est rechargée : je reprends ta recherche'); chercher(n); } else erreur(new Error('Ton téléphone a fermé la page trois fois pendant le calcul, sans doute par manque de mémoire. Ferme tes autres onglets, ou réduis le rayon à 12 km dans « Date, budget et route », puis relance.')); } if (ou?.vue === 'sejours') { montrer('sejours'); listerSejours(); }
 }
-demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); }); navigator.storage?.persist?.().catch(() => {});
+// L'allure et les nuits choisies en créant le compte remplissent la première recherche.
+const allureDe = sport => NIVEAUX.ete[niveauConseille(sport) ?? 0];
+function reglerSur(r) {
+  const [, a, b, d, v] = allureDe(r.sport); let c = {}; try { c = JSON.parse(lireStock(localStorage, 'pm-criteres')) || {}; } catch { /* premier passage */ }
+  ecrire(localStorage, 'pm-criteres', JSON.stringify({ ...c, ...(r.sport ? { kmMin: a, kmMax: b, rythme: +v, denivele: false, dplusMin: Math.round(d * .3 / 50) * 50, dplusMax: Math.round(d * 1.3 / 50) * 50 } : {}), mode: r.mode, personnes: r.personnes }));
+}
+brancherPorte(() => sos());
+const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); setTimeout(verifierSession, 4000); });
+{
+  // Le formulaire est prêt avant tout : un lien de proche peut arriver alors que la porte est encore fermée.
+  const l = dispo && lireLien(location.hash); etat.criteres = nettoyer({}); remplir(etat.criteres);
+  if (entre) lancer(); // un lien reçu est lu après les réglages
+  else if (l?.type === 'suivre') { lireLienRecu(l); const x = urgenceEnCours(); if (x) sos(x); } // les proches : sans compte
+  else {
+    if (l) lireLienRecu(l); ouvrirPorte({ allure: allureDe, entrer: r => { entre = true; const p = monProfil(); if (r) reglerSur(r); else if (p?.sport && !lireStock(localStorage, 'pm-criteres')) reglerSur({ ...etat.criteres, sport: p.sport }); lancer(); } });
+    const x = urgenceEnCours(); if (x) sos(x);
+  }
+}
+navigator.storage?.persist?.().catch(() => {});
 // L'application embarque ses fichiers et se met à jour par l'App Store ou un nouvel APK : ni relais hors réseau, ni recherche de nouvelle version.
 if (!natif && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!natif) surveiller(() => dire('Une nouvelle version de l’app est prête', 'Recharger', () => location.reload()), () => etat.vue !== 'attente' && !sejourEnCours());

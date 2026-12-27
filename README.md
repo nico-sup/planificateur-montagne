@@ -103,7 +103,12 @@ Pour chaque jour : un passage plus bas, un refuge plus proche ou une sortie vers
 
 ## Comptes, groupe et proches
 
-Facultatif : sans réglage, l'app marche comme avant et n'affiche rien de cette partie. Une fois branchée :
+Facultatif : sans réglage, l'app marche sans compte et n'affiche rien de cette partie. Une fois branchée, **il faut un compte pour entrer** :
+
+- **Écran d'entrée** (`src/porte.js`) : prénom, taille, sexe, sport, nuits, nombre de personnes, univers, puis e-mail et mot de passe, une question à la fois. Les réponses règlent la première recherche.
+- **Ce qui reste ouvert sans compte** : le bouton SOS, la page de suivi des proches, et un séjour déjà commencé. Une fois connecté, l'app se rouvre sans réseau et ne se déconnecte jamais pendant un séjour.
+- **Plusieurs comptes sur un téléphone** (`src/mien.js`) : chacun ne voit que ses séjours et ses réglages. Les séjours faits avant les comptes vont au premier compte créé sur l'appareil.
+- **Limite** : le code d'un site public est lisible par tous. L'écran d'entrée ferme l'app, mais ce sont les règles du serveur (`firestore.rules`) qui protègent les données.
 
 - **Compte** (e-mail et mot de passe) : prénom, taille, sexe, fréquence de sport. Seul le propriétaire lit son profil ; il règle l'allure de départ, les bâtons et le sac. Le groupe ne voit que le prénom et l'allure.
 - **Groupe** : un lien d'invitation donne le séjour complet et montre chacun sur la carte.
@@ -124,7 +129,7 @@ Les étapes 2 à 5 se font aussi d'un coup : `npx firebase-tools login`, puis `s
 
 ### Tester
 
-`npx firebase-tools emulators:start --project demo-altisente` (Java 25), puis `node tests/serveur.mjs` pour les droits d'accès. Pour l'écran : `ESSAI=127.0.0.1 SORTIE=/tmp/essai node build.mjs`, puis `RACINE=/tmp/essai node tests/navigateur.mjs groupe /tmp`.
+`npx firebase-tools emulators:start --project demo-altisente` (Java 25), puis `node tests/serveur.mjs` pour les droits d'accès. Pour l'écran : `ESSAI=127.0.0.1 SORTIE=/tmp/essai node build.mjs`, puis `RACINE=/tmp/essai node tests/navigateur.mjs porte /tmp` (écran d'entrée) et `groupe`.
 
 ## Application iPhone et Android
 
