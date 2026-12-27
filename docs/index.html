@@ -8,13 +8,13 @@
 <meta name="description" content="Des séjours en montagne qui restent en altitude, à l'écart des grands classiques. Été et hiver.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Altisente">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' data: blob: https://data.geopf.fr https://*.tile.opentopomap.org https://wmts.geo.admin.ch https://upload.wikimedia.org https://thumb.wikimedia.org https://www.google.com/images/cleardot.gif; connect-src 'self' https://api.anthropic.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://www.refuges.info https://brouter.de https://data.geopf.fr https://s3.amazonaws.com/elevation-tiles-prod/ https://commons.wikimedia.org https://archive-api.open-meteo.com https://api.open-meteo.com https://photon.komoot.io https://a.tile.opentopomap.org https://wmts.geo.admin.ch https://api.transitous.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' data: blob: https://data.geopf.fr https://*.tile.opentopomap.org https://wmts.geo.admin.ch https://upload.wikimedia.org https://thumb.wikimedia.org https://www.google.com/images/cleardot.gif; connect-src 'self' https://api.anthropic.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://www.refuges.info https://brouter.de https://data.geopf.fr https://s3.amazonaws.com/elevation-tiles-prod/ https://commons.wikimedia.org https://archive-api.open-meteo.com https://api.open-meteo.com https://photon.komoot.io https://a.tile.opentopomap.org https://wmts.geo.admin.ch https://api.transitous.org https://static.avalanche.report https://aws.slf.ch https://mapsref.brgm.fr https://api3.geo.admin.ch https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; base-uri 'none'; form-action 'none'">
 <title>Altisente</title>
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=0d7a324232"></script>
-<link rel="modulepreload" href="chunk-LEQ5PLPA.js"><link rel="modulepreload" href="chunk-EEQNRGBT.js"><link rel="modulepreload" href="chunk-TZAHBRT7.js"><link rel="modulepreload" href="chunk-6MR6H7IX.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-WAGEV4JZ.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-SCFHNMTW.js"><link rel="modulepreload" href="chunk-EIR45EOE.js"><link rel="stylesheet" href="app.css?v=0d7a324232">
+<script src="avant.js?v=717aa2cb44"></script>
+<link rel="modulepreload" href="chunk-HV4ZHJIF.js"><link rel="modulepreload" href="chunk-EEQNRGBT.js"><link rel="modulepreload" href="chunk-TZAHBRT7.js"><link rel="modulepreload" href="chunk-6MR6H7IX.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-WAGEV4JZ.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-SCFHNMTW.js"><link rel="modulepreload" href="chunk-EIR45EOE.js"><link rel="stylesheet" href="app.css?v=717aa2cb44">
 </head>
 <body data-vue="form" data-saison="ete">
 <div id="porte">
@@ -63,7 +63,7 @@
         <div class="champ"><label for="jours">Jours</label><div class="pas"><button type="button" data-pas="-1" aria-label="Un jour de moins">−</button><input id="jours" name="jours" type="number" inputmode="numeric" min="1" max="21"><button type="button" data-pas="1" aria-label="Un jour de plus">+</button></div></div>
         <div class="champ"><label for="personnes">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
       </div>
-      <div class="avis hiver"><strong>En hiver, l’app écarte d’office</strong><p>les pentes de 30° et plus, les câbles, les via ferrata et les glaciers. Elle ne lit pas le bulletin d’avalanche : c’est à toi de le consulter le matin même.</p></div>
+      <div class="avis hiver"><strong>En hiver, l’app écarte d’office</strong><p>les pentes de 30° et plus, les câbles, les via ferrata et les glaciers. Le bulletin d’avalanche ne change pas le tracé : lis-le le matin même. En France et en Suisse, l’encart « Risques » de chaque étape l’affiche.</p></div>
       <section class="options" id="ton-trajet" aria-labelledby="t-ton-trajet"><div class="titre-options"><h2 id="t-ton-trajet">Ton trajet</h2><p class="note">Déjà réglé pour toi. Touche une ligne pour changer.</p></div>
       <details class="option" data-groupe="activite"><summary><span><strong>Activité</strong><small></small></span></summary><div class="contenu">
       <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites"></div><p class="note" id="limite" hidden></p></fieldset>
@@ -182,6 +182,6 @@
 <dialog id="moi" class="feuille" aria-labelledby="t-moi"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=0d7a324232" type="module"></script>
+<script src="app.js?v=717aa2cb44" type="module"></script>
 </body>
 </html>
