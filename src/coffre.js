@@ -3,7 +3,7 @@
 import { ecrire, lireStock } from './stockage.js';
 const clair = t => Object.assign(new Error(t), { clair: true }), subtil = () => { const s = globalThis.crypto?.subtle; if (!s) throw clair('Ce navigateur ne sait pas chiffrer. Mets-le à jour, ou ouvre l’app en https.'); return s; };
 export const vers64 = o => { let s = ''; for (let i = 0; i < o.length; i += 8192) s += String.fromCharCode(...o.subarray(i, i + 8192)); return btoa(s); };
-const depuis64url = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+export const depuis64url = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 export const estCle = c => /^[\w-]{22}$/.test(c || '');
 const importees = new Map(), importer = cle => { if (!estCle(cle)) throw clair('Il manque la clé du groupe. Rouvre le lien d’invitation sur cet appareil.'); if (!importees.has(cle)) importees.set(cle, subtil().importKey('raw', depuis64url(cle), 'AES-GCM', false, ['encrypt', 'decrypt'])); return importees.get(cle); };
 const lieu = c => new TextEncoder().encode(c);

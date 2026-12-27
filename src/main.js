@@ -39,7 +39,7 @@ import { brancherOptions, deplier, majOptions } from './options.js';
 import { brancherCompte, dedans, monProfil, quitterCompte, verifierSession } from './compte-vue.js';
 import { brancherPorte, fermee, laisserPorte, ouvrirPorte } from './porte.js';
 import { niveauConseille } from './profil.js';
-import { brancherGroupe, ouvrirGroupe, quitterDirect, rejoindre, reprendreGroupe, suivreProches } from './groupe-vue.js';
+import { brancherGroupe, ouvrirGroupe, quitterDirect, rejoindre, reperer, reprendreGroupe, suivreProches } from './groupe-vue.js';
 import { lireLien } from './groupe.js';
 import { dispo } from './nuage.js';
 import { cacher, oublierPartage, partage } from './partage.js';
@@ -385,7 +385,7 @@ function montrerFiche(historique = true, surPlace = false) {
 }
 
 // ---- Mes séjours ----
-async function compter() { const n = (await lister()).length; $('compte').textContent = n; $('compte').hidden = !n; }
+async function compter() { const l = await lister(), n = l.length; reperer(l); $('compte').textContent = n; $('compte').hidden = !n; }
 async function ouvrir(id, i, historique = true) {
   const s = await lireSejour(id); if (!s?.props?.length) return false; for (const p of s.props) situerSpots(p); etat.s = s; etat.zone = null; etat.criteres = nettoyer(s.criteres); remplir(etat.criteres); fondPays(s.pays); etat.i = s.props[i] ? i : i == null && s.props.length === 1 ? 0 : -1;
   if (etat.i >= 0) montrerFiche(historique); else montrerChoix(historique); return true;
@@ -436,7 +436,7 @@ const lireLienRecu = l => { if (l.type === 'suivre') { if (lienSuivi()?.id !== l
 brancherCompte({ ouvrir: lireLienRecu, regler: n => { if (etat.vue !== 'form') montrer('form'); form.elements.activite.value = saison() === 'hiver' ? form.elements.activite.value : 'rando'; appliquerNiveau(Math.min(n, niveaux().length - 1)); form.dispatchEvent(new Event('input', { bubbles: true })); majNiveau(); dire(`Allure réglée sur ${niveaux()[Math.min(n, niveaux().length - 1)][0]}`); }, efface: () => { oublierPartage(); arreterTerrain(); quitterDirect(); },
   // Par-dessus un séjour déjà ouvert : on entre pour faire quelque chose, puis on revient exactement là.
   porte: ({ pourquoi, ensuite, ecran }) => ouvrirPorte({ pourquoi, ecran, ensuite, retour: () => {}, allure: allureDe, entrer: r => { if (r) reglerSur(r); entre = true; ensuite?.(); } }) });
-brancherGroupe({ sauver: async s => { if (etat.s?.id === s.id && etat.s !== s) { if (s.groupe) etat.s.groupe = s.groupe; else delete etat.s.groupe; } await garder(s); compter(); if (etat.vue === 'fiche' && etat.s?.id === s.id) $('en-groupe')?.replaceChildren(picto('groupe', 20), s.groupe ? 'Voir le groupe' : 'Partir en groupe'); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
+brancherGroupe({ sauver: async s => { if (etat.s?.id === s.id && etat.s !== s) { if (s.groupe) etat.s.groupe = s.groupe; else delete etat.s.groupe; } await garder(s); compter(); if (etat.vue === 'fiche' && etat.s?.id === s.id) $('en-groupe')?.replaceChildren(picto('groupe', 20), s.groupe ? 'Voir le groupe' : 'Partir en groupe'); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, lister, trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
 addEventListener('hashchange', () => { const l = dispo && lireLien(location.hash); if (l) lireLienRecu(l); });
 
 // ---- Démarrage : on reprend exactement où on en était ----

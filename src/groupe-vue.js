@@ -55,9 +55,21 @@ function dessinerGroupe(s, e) {
 const nombre = Number.isFinite, sain = s => { const t = s?.props?.[0]; return t && typeof t.nom === 'string' && Array.isArray(t.etapes) && t.etapes.length > 0 && t.etapes.length <= 21 && t.etapes.every(e => Array.isArray(e.coords) && e.coords.length > 1 && e.coords.every(c => Array.isArray(c) && nombre(c[0]) && nombre(c[1])) && Array.isArray(e.points) && e.points.length > 1 && nombre(e.km)) && t.bilan && s.criteres; };
 export async function rejoindre(l) {
   if (!quiSuisJe() || !monProfil()) return ouvrirCompte(() => rejoindre(l), 'On t’invite à rejoindre un groupe. Entre en invité ou avec ton compte, et le séjour s’ouvre.');
-  const d = $('groupe'); cadre(d, 'Rejoindre le groupe', el('p', { role: 'status' }, 'Un instant…')); if (!d.open) d.showModal();
-  try { const S = (await serveur()).groupe, deja = await liens.trouver(l.id); if (deja) return ouvert(deja); const g = await S.rejoindre(l.id, l.code, l.cle), s = await S.sejour(l.id); if (!sain(s)) throw clair('Ce séjour est illisible. Demande un nouveau lien.'); await relireProfil(); const { fait, favori, compte, ...x } = s, neuf = { ...x, id: Date.now(), props: [s.props[0]], fiches: s.fiches?.[0] ? { 0: s.fiches[0] } : {}, groupe: { id: l.id, i: 0, nom: g.nom, chef: false } }; await liens.sauver(neuf); await ouvert(neuf); }
-  catch (e) { if (e.code === 'permission-denied') ecrire(sessionStorage, 'pm-invitation', null); cadre(d, 'Rejoindre le groupe', el('p', { class: 'alerte' }, enClair(e)), el('p', {}, 'Le lien a peut-être changé. Demande-en un nouveau à la personne qui a créé le groupe.')); }
+  const d = $('groupe'); cadre(d, 'Rejoindre le groupe', el('p', { role: 'status', id: 'attente-groupe' }, 'Un instant…')); const lent = setTimeout(() => { const a = $('attente-groupe'); if (a) a.textContent = 'Le séjour arrive. Ton réseau est lent, garde cette page ouverte…'; }, 7000); if (!d.open) d.showModal();
+  try { const S = (await serveur()).groupe, deja = await liens.trouver(l.id); if (deja) return ouvert(deja); const g = await S.rejoindre(l.id, l.code, l.cle), s = await S.sejour(l.id); if (!sain(s)) throw clair('Ce séjour est illisible. Demande un nouveau lien.'); relireProfil().catch(() => {}); const { fait, favori, compte, ...x } = s, neuf = { ...x, id: Date.now(), props: [s.props[0]], fiches: s.fiches?.[0] ? { 0: s.fiches[0] } : {}, groupe: { id: l.id, i: 0, nom: g.nom, chef: false } }; await liens.sauver(neuf); await ouvert(neuf); }
+  catch (e) {
+    if (e.code === 'permission-denied') ecrire(sessionStorage, 'pm-invitation', null);
+    // Réseau : le lien est bon, on recommence d'ici. Sinon, c'est le lien qu'il faut changer.
+    if (e.code === 'unavailable') cadre(d, 'Rejoindre le groupe', el('p', { class: 'alerte' }, 'Le séjour n’est pas arrivé jusqu’ici. Ton lien est toujours bon.'), el('p', {}, 'Vérifie que tu captes, puis réessaie.'), bouton('Réessayer', 'principal', () => rejoindre(l), 'reessayer'));
+    else cadre(d, 'Rejoindre le groupe', el('p', { class: 'alerte' }, enClair(e)), el('p', {}, 'Le lien a peut-être changé. Demande-en un nouveau à la personne qui a créé le groupe.'));
+  } finally { clearTimeout(lent); }
+}
+// ---- Le repère de l'en-tête ----
+// Visible seulement quand un séjour du téléphone a un groupe. Un seul : il s'ouvre. Plusieurs : on choisit.
+export function reperer(l) { const n = l.filter(s => s.groupe).length, b = $('ouvrir-groupes'); if (!b) return; b.hidden = !dispo || !n; $('nombre-groupes').textContent = n; b.setAttribute('aria-label', `Mes groupes : ${n}`); }
+async function mesGroupes() {
+  const l = (await liens.lister()).filter(s => s.groupe); if (!l.length) return; if (l.length === 1) return ouvert(l[0]);
+  const d = $('groupe'); quitterDirect(); cadre(d, 'Mes groupes', el('ul', { class: 'membres', id: 'liste-groupes' }, l.map(s => el('li', {}, el('button', { type: 'button', class: 'second', onclick: () => ouvert(s) }, s.groupe.nom))))); if (!d.open) d.showModal();
 }
 async function ouvert(s) { ecrire(sessionStorage, 'pm-invitation', null); await liens.ouvrir(s.id, s.groupe.i); ouvrirGroupe(s, s.groupe.i); }
 
@@ -75,6 +87,6 @@ export function suivreProches({ id, cle }) {
       el('p', { class: 'note' }, `Ce lien s’arrête le ${jourFr(new Date(g.fin).toISOString().slice(0, 10))}, ou avant si le groupe le coupe.`)].filter(Boolean));
   }, { invite: true, cle });
 }
-export function brancherGroupe(x) { liens = x; if (!dispo) return; $('groupe').addEventListener('click', ev => { if (ev.target === $('groupe')) $('groupe').close(); }); }
+export function brancherGroupe(x) { liens = x; if (!dispo) return; $('ouvrir-groupes').prepend(picto('groupe', 24)); $('ouvrir-groupes').addEventListener('click', () => mesGroupes()); $('groupe').addEventListener('click', ev => { if (ev.target === $('groupe')) $('groupe').close(); }); }
 // Au démarrage, on ne réveille le serveur que si un groupe est attaché au séjour affiché.
 export async function reprendreGroupe(s) { if (!dispo || !s?.groupe || !monProfil()) return; try { await session(); suivreGroupe(s); } catch { /* sans réseau : la carte reste celle du séjour */ } }

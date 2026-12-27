@@ -4,7 +4,7 @@ import { deleteApp, initializeApp } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, linkWithCredential, onAuthStateChanged, reauthenticateWithCredential, sendEmailVerification, sendPasswordResetEmail, signInAnonymously, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, initializeFirestore, onSnapshot, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { finPrevue, nouveauCode, nouvelId, nouvelleCle, positionSaine, resumer } from './groupe.js';
-import { estCle, fermer, fermerJson, ouvrir, ouvrirJson, trousseau, vers64 } from './coffre.js';
+import { estCle, fermer, fermerJson, ouvrir, ouvrirJson, trousseau, vers64, depuis64url } from './coffre.js';
 import { faiblesse } from './profil.js';
 import { jourDe } from './calendrier.js';
 import { profilPropre, rythmeConseille, VIDE } from './profil.js';
@@ -21,13 +21,16 @@ async function deballer(gz, o) { if (gz && !globalThis.DecompressionStream) thro
 const LIMITE = 950000;
 
 // Hors réseau, Firebase garde l'écriture et n'en dit rien : au bout de 15 s on le dit.
-const presser = p => { let m; return Promise.race([p, new Promise((_, non) => { m = setTimeout(() => non(Object.assign(new Error('hors réseau'), { code: 'unavailable' })), 15000); })]).finally(() => clearTimeout(m)); };
-const presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x))]));
+const presser = (p, delai = 15000) => { let m; return Promise.race([p, new Promise((_, non) => { m = setTimeout(() => non(Object.assign(new Error('hors réseau'), { code: 'unavailable' })), delai); })]).finally(() => clearTimeout(m)); };
+// Envoyer ou recevoir un séjour entier prend du temps en montagne : ces trois-là ont leur propre patience.
+const LONGS = { creer: 9e4, rejoindre: 12e4, sejour: 2e5 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
+// Safari garde parfois pour lui ce que Firebase envoie au fil de l'eau : là, on lui demande des réponses entières.
+const safari = () => { const n = globalThis.navigator?.userAgent || ''; return /AppleWebKit/.test(n) && !/Chrome|Chromium|Android/.test(n); };
 const poster1 = async (url, corps, entetes) => { const q = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) }); return { status: q.status, data: await q.json().catch(() => null) }; };
 
 // `poster` : dans l'application, l'envoi passe par le téléphone, car Android ralentit le réseau de la page après 5 minutes écran éteint.
 export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = poster1, cles = trousseau() } = {}) {
-  const app = initializeApp(config, nom), auth = initializeAuth(app, { persistence: globalThis.indexedDB ? [indexedDBLocalPersistence, browserLocalPersistence] : inMemoryPersistence }), db = initializeFirestore(app, {});
+  const app = initializeApp(config, nom), auth = initializeAuth(app, { persistence: globalThis.indexedDB ? [indexedDBLocalPersistence, browserLocalPersistence] : inMemoryPersistence }), db = initializeFirestore(app, safari() ? { experimentalForceLongPolling: true } : {});
   auth.languageCode = 'fr';
   if (essai) { connectAuthEmulator(auth, `http://${essai}:9099`, { disableWarnings: true }); connectFirestoreEmulator(db, essai, 8085); }
   const moi = () => { if (!auth.currentUser) throw clair('Connecte-toi d’abord.'); return auth.currentUser.uid; }, G = (id, ...x) => doc(db, 'groupes', id, ...x);
@@ -80,11 +83,17 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
       const b = writeBatch(db); b.set(G(id), { corps, chef: uid, proches, fin: Timestamp.fromDate(finPrevue(d, jourDe(t, t.etapes.length - 1) + 1)), cree: serverTimestamp() });
       b.set(G(id, 'prive', 'acces'), { code }); b.set(G(id, 'prive', 'sejour'), { gz: e.gz, donnees: Bytes.fromUint8Array(donnees) }); b.set(G(id, 'membres', uid), f); try { await b.commit(); } catch (x) { cles.oublier(id); throw x; } await noterGroupe(id, true); return { id, code, cle };
     },
-    rejoindre: async (id, code, cle) => { const uid = moi(), p = await lireProfil(); if (!p) throw clair('Complète d’abord ton profil.'); cles.noter(id, cle); const deja = await getDoc(G(id, 'membres', uid)).catch(() => null); if (!deja?.exists()) await setDoc(G(id, 'membres', uid), await fiche(id, uid, p, code)).catch(x => { cles.oublier(id); throw x; }); await noterGroupe(id, true); return lireGroupe(await getDoc(G(id))); },
+    // Rejoindre passe par des demandes simples, relancées si le réseau tousse, et non par la connexion en direct : elle peut rester muette au retour d'une autre app.
+    rejoindre: async (id, code, cle) => {
+      await auth.authStateReady(); const uid = moi(), d = await lireSimple(`profils/${uid}`); if (!d.exists()) throw clair('Complète d’abord ton profil.'); const p = profilPropre(d.data()); cles.noter(id, cle);
+      const deja = await lireSimple(`groupes/${id}/membres/${uid}`).catch(e => { if (e.code === 'permission-denied') return null; throw e; });
+      if (!deja?.exists()) { const { corps } = await fiche(id, uid, p, code); await ecrireSimple(`groupes/${id}/membres/${uid}`, { corps: corps.toUint8Array(), code }, 'depuis').catch(x => { if (x.code === 'permission-denied') cles.oublier(id); throw x; }); }
+      const g = await lireGroupe(await lireSimple(`groupes/${id}`)); noterGroupe(id, true).catch(() => {}); return g; // la note au profil peut attendre : elle ne sert qu'au ménage
+    },
     lire: async id => lireGroupe(await getDoc(G(id))),
     code: async id => (await getDoc(G(id, 'prive', 'acces'))).data().code,
     cle: async id => cleDe(id),
-    sejour: async id => { const x = (await getDoc(G(id, 'prive', 'sejour'))).data(); return deballer(x.gz, await ouvrir(cleDe(id), lieuDe.sejour(id), x.donnees.toUint8Array())); },
+    sejour: async id => { const x = (await lireSimple(`groupes/${id}/prive/sejour`, 6e4)).data(); return deballer(x.gz, await ouvrir(cleDe(id), lieuDe.sejour(id), x.donnees.toUint8Array())); },
     ouvrirAuxProches: (id, oui) => updateDoc(G(id), { proches: oui }),
     // Une personne retirée connaît l'ancien code : il change aussitôt.
     retirer: async (id, uid) => { const b = writeBatch(db); b.delete(G(id, 'membres', uid)); b.delete(G(id, 'positions', uid)); b.set(G(id, 'prive', 'acces'), { code: nouveauCode() }); await b.commit(); },
@@ -109,6 +118,12 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const ORIGINE = { jeton: essai ? `http://${essai}:9099/securetoken.googleapis.com` : 'https://securetoken.googleapis.com', base: essai ? `http://${essai}:8085` : 'https://firestore.googleapis.com' }, v = x => (x == null ? { nullValue: null } : typeof x === 'boolean' ? { booleanValue: x } : typeof x === 'number' ? { doubleValue: x } : x instanceof Uint8Array ? { bytesValue: vers64(x) } : { stringValue: x }); let jeton = null;
   async function appeler(url, corps, entetes) { let q; try { q = await poster(url, corps, entetes); } catch { throw Object.assign(new Error('hors réseau'), { code: 'unavailable' }); } if (q.status === 200) return q.data; const m = q.data?.error?.status || q.data?.[0]?.error?.status || ''; throw Object.assign(new Error(m || `Réponse ${q.status}`), { code: q.status === 401 || q.status === 403 || /TOKEN|USER_/.test(q.data?.error?.message || '') ? 'permission-denied' : q.status === 429 ? 'resource-exhausted' : 'unavailable' }); }
   async function lireJeton(uid) { if (jeton?.uid === uid && jeton.fin > Date.now() + 3e5) return jeton.id; const r = await appeler(`${ORIGINE.jeton}/v1/token?key=${config.apiKey}`, { grantType: 'refresh_token', refreshToken: auth.currentUser.refreshToken }); jeton = { uid, id: r.id_token, fin: Date.now() + (+r.expires_in || 3600) * 1000 }; return jeton.id; }
+  // Un document lu ou écrit d'un coup. Trois essais : un réseau qui revient ne doit pas coûter toute l'opération.
+  const RACINE = `projects/${config.projectId}/databases/(default)/documents`, pause = ms => new Promise(ok => setTimeout(ok, ms));
+  const lu = x => { const [k, y] = Object.entries(x)[0]; return k === 'nullValue' ? null : k === 'integerValue' ? +y : k === 'arrayValue' ? (y.values || []).map(lu) : k === 'bytesValue' ? { toUint8Array: () => depuis64url(y) } : k === 'timestampValue' ? { toMillis: () => Date.parse(y) } : y; };
+  async function insister(url, corps, delai = 15000) { for (let i = 0; ; i++) { try { const uid = auth.currentUser?.uid; return await presser((uid ? lireJeton(uid) : Promise.resolve()).then(j => appeler(url, corps, j ? { authorization: `Bearer ${j}` } : {})), delai); } catch (e) { if (e.code !== 'unavailable' || i === 2) throw e; await pause(800 * (i + 1)); } } }
+  async function lireSimple(chemin, delai) { const [r] = await insister(`${ORIGINE.base}/v1/${RACINE}:batchGet`, { documents: [`${RACINE}/${chemin}`] }, delai); return { id: chemin.split('/').pop(), exists: () => !!r.found, data: () => Object.fromEntries(Object.entries(r.found?.fields || {}).map(([k, y]) => [k, lu(y)])) }; }
+  const ecrireSimple = (chemin, champs, heure) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [{ update: { name: `${RACINE}/${chemin}`, fields: Object.fromEntries(Object.entries(champs).map(([k, y]) => [k, v(y)])) }, updateTransforms: [{ fieldPath: heure, setToServerValue: 'REQUEST_TIME' }] }] });
   async function envoyer(id, x) {
     await auth.authStateReady(); // app rouverte à l'instant : la session se relit d'abord
     const uid = moi(), point = { prenom: x.prenom, lat: x.p[1], lon: x.p[0], alt: x.alt == null ? null : Math.round(x.alt), precision: Math.round(x.precision || 0), quand: x.quand, jour: x.jour ?? null, km: x.km ?? null, hors: !!x.hors, fil: x.fil || '', etat: x.etat || 'marche' }; if (!positionSaine(point)) throw clair('Position illisible : elle n’est pas partie.'); const champs = { proches: !!x.proches, corps: await fermerJson(cleDe(id), lieuDe.position(id, uid), point) }, racine = `projects/${config.projectId}/databases/(default)/documents`;
