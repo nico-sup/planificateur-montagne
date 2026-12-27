@@ -1,4 +1,5 @@
 import { NOM } from './nom.js';
+import { natif, partagerFichier } from './natif.js';
 import { dire } from './ui.js';
 const COULEURS = ['#d33f26', '#2437c9', '#0a8558', '#a3309b', '#b16000', '#097e9e', '#c21f5b', '#5f7a00', '#6a3fb4', '#8a4a22'];
 export const couleur = i => COULEURS[i % COULEURS.length];
@@ -34,6 +35,7 @@ export function gpx(t, jour = null) {
 export const gpxPlanB = (p, titre) => `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="${NOM}" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${xml(titre)}</name><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/</license></copyright></metadata>\n<trk><name>${xml(titre)}</name><trkseg>${p.coords.map(c => `<trkpt lat="${f6(c[1])}" lon="${f6(c[0])}"><ele>${Math.round(c[2])}</ele></trkpt>`).join('')}</trkseg></trk>\n</gpx>`;
 export const nomFichier = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'itineraire';
 export async function telecharger(nom, contenu, type) {
+  if (natif) { try { await partagerFichier(nom, contenu, type); } catch { dire('Le fichier n’a pas pu être préparé. Réessaie.'); } return; }
   // App ouverte depuis l'écran d'accueil de l'iPhone : le partage remplace le téléchargement.
   if (navigator.standalone) { const f = new File([contenu], nom, { type }); if (navigator.canShare?.({ files: [f] })) try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; if (e.name === 'NotAllowedError') return dire('Ton fichier est prêt', 'Enregistrer', () => navigator.share({ files: [f] }).catch(() => {})); } }
   const u = URL.createObjectURL(new Blob([contenu], { type })), a = document.createElement('a');

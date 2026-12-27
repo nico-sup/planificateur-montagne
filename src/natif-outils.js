@@ -1,0 +1,26 @@
+// Modules du téléphone, chargés seulement dans l'application.
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { Share } from '@capacitor/share';
+const Gps = registerPlugin('BackgroundGeolocation'), android = Capacitor.getPlatform() === 'android', CANAL = 'ecart';
+
+export async function partager(quoi) { try { await Share.share(quoi); return 'partage'; } catch (e) { if (/cancel/i.test(e?.message || '')) return null; throw e; } }
+const base64 = blob => new Promise((ok, non) => { const l = new FileReader(); l.onload = () => ok(l.result.slice(l.result.indexOf(',') + 1)); l.onerror = () => non(l.error); l.readAsDataURL(blob); });
+export async function partagerFichier(nom, blob) { const { uri } = await Filesystem.writeFile({ path: nom, data: await base64(blob), directory: Directory.Cache }); return partager({ files: [uri] }); }
+
+// Les notifications servent à l'alerte d'écart, et Android en exige une tant que le suivi tourne. Refusées, le suivi marche quand même.
+let permis = null;
+const demander = () => (permis ??= (async () => { const { display } = await LocalNotifications.requestPermissions(); if (android) await LocalNotifications.createChannel({ id: CANAL, name: 'Alerte hors trace', importance: 5, visibility: 1, vibration: true }); return display === 'granted'; })().catch(() => { permis = null; return false; }));
+export async function notifier(titre, texte) { if (await demander()) await LocalNotifications.schedule({ notifications: [{ id: 1, title: titre, body: texte, ...(android ? { channelId: CANAL } : { sound: 'default', interruptionLevel: 'timeSensitive' }) }] }); }
+
+// Une mesure tous les 10 m : assez pour repérer un écart, sans vider la batterie pendant les pauses.
+export async function suivreGps(recu, rate) {
+  await demander();
+  const id = await Gps.addWatcher({ backgroundTitle: 'Suivi de ta trace', backgroundMessage: 'Altisente te prévient si tu t’en éloignes. Arrête le suivi en arrivant.', requestPermissions: true, stale: false, distanceFilter: 10 }, (p, e) => {
+    if (e) return rate({ code: e.code === 'NOT_AUTHORIZED' ? 1 : 2 }); if (!p || p.accuracy < 0) return; // précision négative : mesure à jeter
+    recu({ coords: { longitude: p.longitude, latitude: p.latitude, accuracy: p.accuracy, altitude: p.altitude == null || p.altitudeAccuracy < 0 ? null : p.altitude }, timestamp: p.time });
+  });
+  return () => Gps.removeWatcher({ id }).catch(() => {});
+}
+export const ouvrirReglages = () => Gps.openSettings();

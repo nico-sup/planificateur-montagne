@@ -18,6 +18,7 @@ import { carte, cadrer, choisirFond, cleIgn, curseur, dessiner, fondPays, montre
 import { afficherFiche, alertes, caractere, chiffres, envoyerGpx, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
+import { natif } from './natif.js';
 import { surveiller } from './version.js';
 import { NOM } from './nom.js';
 import { saisonDe } from './saison.js';
@@ -330,7 +331,7 @@ async function listerSejours() {
   const groupe = (t, x) => (x.length ? [el('h2', {}, t), el('ul', { class: 'sejours' }, x.map(ligne))] : []);
   $('vue-sejours').replaceChildren(el('header', { class: 'titre' }, el('h1', {}, 'Mes séjours'), el('p', { class: 'note' }, 'Chaque recherche est enregistrée sur cet appareil, et reste lisible sans réseau.')),
     ...(l.length ? [...groupe('Favoris', l.filter(s => s.favori)), ...groupe('Recherches', l.filter(s => !s.favori))] : [el('div', { class: 'vide' }, el('h2', {}, 'Rien pour l’instant'), el('p', {}, 'Lance une recherche : elle s’enregistrera ici toute seule.'), el('button', { type: 'button', class: 'principal', onclick: () => montrer('form') }, 'Chercher un séjour'))]),
-    ...(l.length && !navigator.standalone && /iPhone|iPad/.test(navigator.userAgent) ? [el('div', { class: 'avis', style: 'max-width:none' }, el('strong', {}, 'Pour ne rien perdre sur iPhone'), el('p', {}, 'Safari peut effacer ces données après 7 jours sans visite. Ajoute l’app à ton écran d’accueil : Partager, puis « Sur l’écran d’accueil ». Fais-le avant ta prochaine recherche, car l’app installée a sa propre mémoire.'))] : []));
+    ...(l.length && !natif && !navigator.standalone && /iPhone|iPad/.test(navigator.userAgent) ? [el('div', { class: 'avis', style: 'max-width:none' }, el('strong', {}, 'Pour ne rien perdre sur iPhone'), el('p', {}, 'Safari peut effacer ces données après 7 jours sans visite. Ajoute l’app à ton écran d’accueil : Partager, puis « Sur l’écran d’accueil ». Fais-le avant ta prochaine recherche, car l’app installée a sa propre mémoire.'))] : []));
 }
 $('ouvrir-sejours').addEventListener('click', () => { etat.course++; montrer('sejours'); dessiner(null); listerSejours(); });
 
@@ -370,5 +371,6 @@ async function demarrer() {
   if (ou?.vue === 'attente' && (etat.criteres.zone || etat.criteres.notes)) { const n = (+lireStock(localStorage, 'pm-reprise') || 0) + 1; if (n <= 2) { dire('La page s’est rechargée : je reprends ta recherche'); chercher(n); } else erreur(new Error('Ton téléphone a fermé la page trois fois pendant le calcul, sans doute par manque de mémoire. Ferme tes autres onglets, ou réduis le rayon à 12 km dans « Affiner », puis relance.')); } if (ou?.vue === 'sejours') { montrer('sejours'); listerSejours(); }
 }
 demarrer(); navigator.storage?.persist?.().catch(() => {});
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-surveiller(() => dire('Une nouvelle version de l’app est prête', 'Recharger', () => location.reload()), () => etat.vue !== 'attente');
+// L'application embarque ses fichiers et se met à jour par l'App Store ou un nouvel APK : ni relais hors réseau, ni recherche de nouvelle version.
+if (!natif && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!natif) surveiller(() => dire('Une nouvelle version de l’app est prête', 'Recharger', () => location.reload()), () => etat.vue !== 'attente');

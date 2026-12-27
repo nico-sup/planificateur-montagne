@@ -4,6 +4,7 @@ import { relief3d } from './univers.js';
 import { peindrePente } from './calques.js';
 import { couleur, reperes } from './export.js';
 import { tuile, URL_RELIEF } from './relief.js';
+import { imageGardee, natif } from './natif.js';
 import { $, el, nb, picto } from './ui.js';
 M.setWorkerUrl(new URL('carte3d-worker.js', document.baseURI).href);
 const ign = (couche, fmt) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${couche}&STYLE=normal&FORMAT=image/${fmt}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
@@ -14,6 +15,7 @@ const FONDS = {
   suisse: { nom: 'Swisstopo', pays: ['ch', 'li'], tuiles: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', max: 17, attribution: '© swisstopo' },
   topo: { nom: 'Topo', tuiles: 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png', max: 16, attribution: '© OpenStreetMap, OpenTopoMap (CC-BY-SA)' },
 };
+if (natif) { FONDS.ign.tuiles = `garde://${FONDS.ign.tuiles}`; M.addProtocol('garde', async ({ url }, stop) => { const u = url.slice(8), b = await imageGardee(u); if (b) return { data: await b.arrayBuffer() }; const r = await fetch(u, { signal: stop.signal }); if (!r.ok) throw new Error(`carte ${r.status}`); return { data: await r.arrayBuffer() }; }); }
 // Le relief vient du même cache que le calcul : les zones déjà cherchées s'ouvrent sans réseau.
 M.addProtocol('relief', async ({ url }, stop) => {
   const u = URL_RELIEF(...url.slice(9).split('/')); let c = null, r = null; try { c = await caches.open('relief-v1'); r = await c.match(u); } catch { /* sans cache */ }

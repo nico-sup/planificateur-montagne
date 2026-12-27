@@ -1,4 +1,5 @@
 // La carte, ses fonds et ses calques. Les données s'affichent directement dessus.
+import { imageGardee, natif } from './natif.js';
 import { precision } from './toit.js';
 import L from 'leaflet';
 import { CouchePente, FIABLE, morceauxFiables, morceauxRaides, NIVEAU_TRAIT, partFiable, PENTES, RAIDEUR } from './calques.js';
@@ -16,10 +17,16 @@ import { $, dire, ecrire, el, km, lireStock, nb, pc, picto, web } from './ui.js'
 const large = matchMedia('(min-width:960px)');
 export const carte = L.map('carte', { zoomControl: false, zoomSnap: .5, attributionControl: true }).setView([45.6, 7.0], 8);
 carte.attributionControl.setPrefix(false); L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
+// Dans l'application, une image IGN préparée pour le séjour est lue sur le téléphone, même sans réseau.
+const CoucheGardee = L.TileLayer.extend({ createTile(c, fait) {
+  const i = document.createElement('img'), u = this.getTileUrl(c); i.alt = ''; let local = null;
+  i.onload = () => { if (local) URL.revokeObjectURL(local); this._tileOnLoad(fait, i); }; i.onerror = e => this._tileOnError(fait, i, e);
+  imageGardee(u).then(b => { i.src = b ? (local = URL.createObjectURL(b)) : u; }); return i;
+} }), coucheIgn = (u, o) => (natif ? new CoucheGardee(u, o) : L.tileLayer(u, o));
 const ign = (couche, fmt, prive) => `https://data.geopf.fr/${prive ? 'private/' : ''}wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${couche}&STYLE=normal&FORMAT=image/${fmt}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}${prive ? `&apikey=${encodeURIComponent(prive)}` : ''}`;
 const FONDS = {
   topo: ['Topo', 'Monde entier', L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { className: 'fond-carte', maxNativeZoom: 17, maxZoom: 18, attribution: '© contributeurs OpenStreetMap, SRTM | OpenTopoMap (CC-BY-SA)' })],
-  ign: ['Plan IGN', 'France', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'png'), { className: 'fond-carte', maxZoom: 18, attribution: '© IGN Géoplateforme' })],
+  ign: ['Plan IGN', 'France', coucheIgn(ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'png'), { className: 'fond-carte', maxZoom: 18, attribution: '© IGN Géoplateforme' })],
   photo: ['Photos IGN', 'France, vue du ciel', L.tileLayer(ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg'), { maxZoom: 18, attribution: '© IGN Géoplateforme' })],
   suisse: ['Swisstopo', 'Suisse et bordures', L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { className: 'fond-carte', maxZoom: 18, attribution: '© swisstopo' })],
 };

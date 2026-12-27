@@ -1,10 +1,11 @@
 // Mettre l'app sur l'écran d'accueil : en un geste quand le téléphone le permet, sinon pas à pas.
 import { $, dire, el, picto } from './ui.js';
 import { NOM } from './nom.js';
+import { natif } from './natif.js';
 const ua = navigator.userAgent, ipad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1, ios = /iPhone|iPad|iPod/.test(ua) || ipad, android = /Android/.test(ua);
 // Fenêtre intégrée à une autre app (Instagram, messagerie…) : l'ajout n'y est pas possible.
 const integre = (ios && !/Safari\//.test(ua)) || /FBAN|FBAV|Instagram|Snapchat|Line\/|; wv\)/.test(ua);
-export const installee = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+export const installee = () => natif || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const memoire = () => (ios ? el('div', { class: 'avis', style: 'max-width:none' }, el('strong', {}, 'À savoir'), el('p', {}, 'L’icône ouvre une app avec sa propre mémoire : tes séjours enregistrés ici n’y seront pas. Fais tes prochaines recherches depuis l’icône.')) : null);
 const pas = (icone, ...texte) => el('li', {}, el('span', { class: 'icone' }, typeof icone === 'string' ? picto(icone) : icone), el('span', {}, ...texte)), b = t => el('strong', {}, t);
 function etapes() {

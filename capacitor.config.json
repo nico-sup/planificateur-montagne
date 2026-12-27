@@ -1,0 +1,23 @@
+{
+  "appId": "io.github.nicosup.altisente",
+  "appName": "Altisente",
+  "webDir": "docs",
+  "backgroundColor": "#f4f6fd",
+  "ios": {
+    "contentInset": "never"
+  },
+  "android": {
+    "useLegacyBridge": true
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_suivi",
+      "iconColor": "#2437C9",
+      "presentationOptions": [
+        "sound",
+        "banner",
+        "list"
+      ]
+    }
+  }
+}
