@@ -38,6 +38,7 @@ it|Ortles|Solda|46.516|10.595
 it|Dolomites, Cortina|Cortina d’Ampezzo|46.537|12.136
 it|Dolomites, Val Gardena|Selva di Val Gardena|46.555|11.757
 it|Dolomites, Pale di San Martino|San Martino di Castrozza|46.262|11.802
+it|Dolomites de Brenta|Molveno|46.142|10.964
 it|Dolomites du Frioul|Forni di Sopra|46.421|12.585
 it|Gran Sasso|Pietracamela|42.523|13.554
 at|Stubai|Neustift im Stubaital|47.109|11.310

@@ -6,9 +6,14 @@ export const ACTIVITES = {
 };
 export const activiteDe = c => (ACTIVITES[c.activite] && ACTIVITES[c.activite].saison === (c.saison === 'hiver' ? 'hiver' : 'ete') ? c.activite : c.saison === 'hiver' ? 'raquettes' : 'rando');
 // Ce que chaque activité accepte sur le chemin. Tout le reste garde les réglages de la rando.
-const RANDO = { sac: 3, eviterCables: true, eviterFerrata: true, eviterGlacier: true };
-export const REGLAGES = { rando: RANDO, trail: RANDO, balade: { ...RANDO, sac: 2 }, raquettes: { ...RANDO, sac: 2 }, skirando: { ...RANDO, sac: 2 }, ferrata: { ...RANDO, eviterCables: false, eviterFerrata: false }, alpi: { sac: 5, eviterCables: false, eviterFerrata: true, eviterGlacier: false } };
+const RANDO = { sac: 3, eviterCables: true, eviterFerrata: true, ferrataDure: false, eviterGlacier: true };
+export const REGLAGES = { rando: RANDO, trail: RANDO, balade: { ...RANDO, sac: 2 }, raquettes: { ...RANDO, sac: 2 }, skirando: { ...RANDO, sac: 2 }, ferrata: { ...RANDO, eviterCables: false, eviterFerrata: false }, alpi: { ...RANDO, sac: 5, eviterCables: false, eviterFerrata: true, eviterGlacier: false } };
 // Ce que l'app sait et ne sait pas faire pour chaque activité. Dit partout où l'activité compte.
+export const CONSEIL_PRO = 'Avant de partir, renseigne-toi auprès d’un guide, du bureau des guides ou du refuge';
+// Via ferrata difficile, choisie exprès : sentiers d'accès jusqu'à T4, passages cotés 3 ou 4 sur 6, ou sans cotation.
+export const FERRATA_DURE = { ...REGLAGES.ferrata, sac: 4, ferrataDure: true };
+export const ALERTE_DURE = `Itinéraire difficile, pour personnes expérimentées ou avec un guide. Passages cotés 3 ou 4 sur 6, ou de difficulté inconnue. ${CONSEIL_PRO} : état des câbles, neige, météo et retraite possible. L’app ne sait pas si la voie est ouverte, et ses horaires ne comptent pas le temps en plus dans les câbles.`;
+export const limiteDe = c => (c.ferrataDure ? ALERTE_DURE : LIMITES[activiteDe(c)]);
 export const LIMITES = {
   ferrata: 'Une via ferrata n’entre dans le tracé que si elle est reliée aux sentiers et cotée facile. Vérifie qu’elle est ouverte.',
   alpi: 'Le tracé reste sur les sentiers connus de la carte. Il ne valide ni une course, ni l’état d’un glacier : prépare-la avec un topo, et avec un guide si tu n’es pas autonome.',

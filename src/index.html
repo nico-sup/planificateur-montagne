@@ -100,6 +100,7 @@
         <fieldset class="champ passages ete"><legend>Tu acceptes</legend>
         <div class="ligne"><div><strong id="l-cables">Câbles et échelles</strong><small>Chaîne, main courante ou barreaux sur un sentier</small></div><div class="segments" role="group" aria-labelledby="l-cables"><label><input type="radio" name="eviterCables" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterCables" value="false"><span>D’accord</span></label></div></div>
         <div class="ligne"><div><strong id="l-ferrata">Via ferrata facile</strong><small>Avec baudrier, longe et casque</small></div><div class="segments" role="group" aria-labelledby="l-ferrata"><label><input type="radio" name="eviterFerrata" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterFerrata" value="false"><span>D’accord</span></label></div></div>
+        <div class="ligne"><div><strong id="l-dure">Via ferrata difficile</strong><small>Cotée 3 ou 4 sur 6, ou de difficulté inconnue. Avec un guide ou une vraie expérience</small></div><div class="segments" role="group" aria-labelledby="l-dure"><label><input type="radio" name="ferrataDure" value="false"><span>Éviter</span></label><label><input type="radio" name="ferrataDure" value="true"><span>D’accord</span></label></div></div>
         <div class="ligne"><div><strong id="l-glacier">Glacier</strong><small>Avec corde et crampons</small></div><div class="segments" role="group" aria-labelledby="l-glacier"><label><input type="radio" name="eviterGlacier" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterGlacier" value="false"><span>D’accord</span></label></div></div>
       </fieldset>
       </div></details>
@@ -125,6 +126,7 @@
     <header class="titre"><h1>L’app choisit pour toi</h1><p class="note">Un pays, des jours : elle compare les massifs, t’en propose deux ou trois, puis trace le séjour.</p></header>
     <form id="form-surprise" novalidate>
       <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites-surprise"></div><p class="note" id="limite-surprise" hidden></p></fieldset>
+      <fieldset class="champ" id="dure-surprise" hidden><legend>Quelle difficulté ?</legend><div class="segments"><label><input type="radio" name="dure" value="" checked><span>Facile</span></label><label><input type="radio" name="dure" value="oui"><span>Difficile</span></label></div><p class="avis" id="alerte-surprise" hidden></p></fieldset>
       <label>Dans quel pays ?<select name="pays"></select></label>
       <label>Quand ?<select name="periode"></select></label>
       <div class="duo">

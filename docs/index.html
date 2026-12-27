@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=2a50d0de92"></script>
-<link rel="modulepreload" href="chunk-R7P5BCHI.js"><link rel="modulepreload" href="chunk-EEQNRGBT.js"><link rel="modulepreload" href="chunk-TZAHBRT7.js"><link rel="modulepreload" href="chunk-6MR6H7IX.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-VTNCS2NK.js"><link rel="modulepreload" href="chunk-OBR2CRVV.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-CAPCWL2R.js"><link rel="modulepreload" href="chunk-EIR45EOE.js"><link rel="stylesheet" href="app.css?v=2a50d0de92">
+<script src="avant.js?v=1acbd2454b"></script>
+<link rel="modulepreload" href="chunk-6DIVVUZB.js"><link rel="modulepreload" href="chunk-EEQNRGBT.js"><link rel="modulepreload" href="chunk-TZAHBRT7.js"><link rel="modulepreload" href="chunk-6MR6H7IX.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-UV4YV3TO.js"><link rel="modulepreload" href="chunk-IVJP75JE.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-DMALDUIN.js"><link rel="modulepreload" href="chunk-EIR45EOE.js"><link rel="stylesheet" href="app.css?v=1acbd2454b">
 </head>
 <body data-vue="form" data-saison="ete">
 <div id="porte">
@@ -100,6 +100,7 @@
         <fieldset class="champ passages ete"><legend>Tu acceptes</legend>
         <div class="ligne"><div><strong id="l-cables">Câbles et échelles</strong><small>Chaîne, main courante ou barreaux sur un sentier</small></div><div class="segments" role="group" aria-labelledby="l-cables"><label><input type="radio" name="eviterCables" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterCables" value="false"><span>D’accord</span></label></div></div>
         <div class="ligne"><div><strong id="l-ferrata">Via ferrata facile</strong><small>Avec baudrier, longe et casque</small></div><div class="segments" role="group" aria-labelledby="l-ferrata"><label><input type="radio" name="eviterFerrata" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterFerrata" value="false"><span>D’accord</span></label></div></div>
+        <div class="ligne"><div><strong id="l-dure">Via ferrata difficile</strong><small>Cotée 3 ou 4 sur 6, ou de difficulté inconnue. Avec un guide ou une vraie expérience</small></div><div class="segments" role="group" aria-labelledby="l-dure"><label><input type="radio" name="ferrataDure" value="false"><span>Éviter</span></label><label><input type="radio" name="ferrataDure" value="true"><span>D’accord</span></label></div></div>
         <div class="ligne"><div><strong id="l-glacier">Glacier</strong><small>Avec corde et crampons</small></div><div class="segments" role="group" aria-labelledby="l-glacier"><label><input type="radio" name="eviterGlacier" value="true"><span>Éviter</span></label><label><input type="radio" name="eviterGlacier" value="false"><span>D’accord</span></label></div></div>
       </fieldset>
       </div></details>
@@ -125,6 +126,7 @@
     <header class="titre"><h1>L’app choisit pour toi</h1><p class="note">Un pays, des jours : elle compare les massifs, t’en propose deux ou trois, puis trace le séjour.</p></header>
     <form id="form-surprise" novalidate>
       <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites-surprise"></div><p class="note" id="limite-surprise" hidden></p></fieldset>
+      <fieldset class="champ" id="dure-surprise" hidden><legend>Quelle difficulté ?</legend><div class="segments"><label><input type="radio" name="dure" value="" checked><span>Facile</span></label><label><input type="radio" name="dure" value="oui"><span>Difficile</span></label></div><p class="avis" id="alerte-surprise" hidden></p></fieldset>
       <label>Dans quel pays ?<select name="pays"></select></label>
       <label>Quand ?<select name="periode"></select></label>
       <div class="duo">
@@ -185,6 +187,6 @@
 <dialog id="moi" class="feuille" aria-labelledby="t-moi"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=2a50d0de92" type="module"></script>
+<script src="app.js?v=1acbd2454b" type="module"></script>
 </body>
 </html>

@@ -3,14 +3,14 @@ import { ecrirePassages, lirePassages } from './passages.js';
 import { cadreDe, cumul, dansAnneau, denivele, distance, distanceLigne, duree, echantillon, heures, presDe } from './geo.js';
 import { altitudesIGN, itineraire } from './services.js';
 import { placer, ressemble, voeuxDe } from './envies.js';
-import { activiteDe } from './sac.js';
+import { CONSEIL_PRO, activiteDe } from './sac.js'; import { DURE_MAX, FACILE_MAX, cote, direCote } from './reseau.js';
 import { beaute, calme, preparerDecor, semblables } from './classement.js';
 import { departager, enBas, examiner, poidsHauts, SANS_TRACE_MAX, tropBas } from './ligne.js';
 import { ecrireNuits, lireNuits, reserveSur, situerNuits } from './nuits.js';
 import { ANCIEN, propres, redites, REPASSER, surSesPas } from './redites.js';
 import { autresLignes, differe, distinguer, nomsSur } from './variantes.js';
 
-export const DEFAUT = { zone: '', arrivee: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', voiture: 'arrivee', budget: 400, date: '', depart: '', kmMin: 10, kmMax: 21, kmTotal: '', denivele: false, dplusMin: 300, dplusMax: 1300, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, eviterGlacier: true, rayonKm: '', notes: '', saison: 'ete', point: '', pointArrivee: '', activite: '', passages: '', nuits: '' };
+export const DEFAUT = { zone: '', arrivee: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', voiture: 'arrivee', budget: 400, date: '', depart: '', kmMin: 10, kmMax: 21, kmTotal: '', denivele: false, dplusMin: 300, dplusMax: 1300, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, ferrataDure: false, eviterGlacier: true, rayonKm: '', notes: '', saison: 'ete', point: '', pointArrivee: '', activite: '', passages: '', nuits: '' };
 const BORNES = { jours: [1, 21], personnes: [1, 20], budget: [0, 10000], kmMin: [0, 97], kmMax: [3, 100], kmTotal: [3, 600], dplusMin: [0, 2800], dplusMax: [200, 3500], rythme: [2.5, 10], sac: [1, 5], rayonKm: [5, 35] };
 export const ECART_DPLUS = 200, ECART_KM = 3; // écart minimum entre les deux bouts de la fourchette
 // Ce que la fourchette de distance veut dire pour le calcul. Dedans, une étape courte et une longue se valent presque : les jours peuvent varier.
@@ -46,7 +46,7 @@ export function nettoyer(c) {
   [o.dplusMin, o.dplusMax] = [Math.min(o.dplusMin, o.dplusMax), Math.max(o.dplusMin, o.dplusMax)]; if (o.dplusMax - o.dplusMin < ECART_DPLUS) o.dplusMin = Math.max(0, o.dplusMax - ECART_DPLUS);
   if (!['refuge', 'tente', 'mixte'].includes(o.mode)) o.mode = 'refuge';
   if (!['ete', 'hiver'].includes(o.saison)) o.saison = 'ete';
-  if (o.saison === 'hiver') { if (o.mode === 'tente') o.mode = 'refuge'; o.eviterCables = o.eviterFerrata = o.eviterGlacier = true; }
+  if (o.saison === 'hiver') { if (o.mode === 'tente') o.mode = 'refuge'; o.eviterCables = o.eviterFerrata = o.eviterGlacier = true; } if (o.eviterFerrata) o.ferrataDure = false;
   if (!['boucle', 'traversee', 'libre'].includes(o.forme)) o.forme = 'boucle'; if (!['arrivee', 'depart', 'sans'].includes(o.voiture)) o.voiture = 'arrivee';
   // Une arrivée différente du départ, c'est une traversée. La même, c'est une boucle.
   if (o.arrivee && o.arrivee.trim().toLowerCase() === o.zone.trim().toLowerCase()) { o.arrivee = o.pointArrivee = ''; o.forme = 'boucle'; } else if (o.arrivee) o.forme = 'traversee'; else o.pointArrivee = '';
@@ -97,7 +97,7 @@ export function mesurer(points, trace, zone, criteres) {
     // Trace calculée sur l'appareil : les étiquettes de chaque tronçon parcouru sont connues exactement.
     const somme = f => segments.reduce((a, s) => a + (f(s.tags) ? s.m : 0), 0), noms = f => [...new Set(segments.filter(s => f(s.tags) && s.tags.name).map(s => s.tags.name))].slice(0, 2).map(n => ` « ${n} »`).join(',');
     const vf = t => t.highway === 'via_ferrata' || t.via_ferrata_scale, cab = t => !vf(t) && ['safety_rope', 'assisted_trail', 'rungs', 'ladder'].some(k => t[k] === 'yes'), dur = t => (SAC[t.sac_scale] || 0) > criteres.sac;
-    if (somme(vf)) alertes.push({ grave: criteres.eviterFerrata, code: 'ferrata', texte: `Via ferrata${noms(vf)} sur la trace` });
+    if (somme(vf)) { const l = segments.filter(s => vf(s.tags)).map(s => cote(s.tags)), n = l.includes(null) && !(Math.max(...l) > FACILE_MAX) ? null : Math.max(...l), dure = n == null || n > FACILE_MAX; alertes.push({ grave: criteres.eviterFerrata, code: 'ferrata', ...(dure ? { dure: true } : {}), texte: `Via ferrata${noms(vf)} sur la trace, ${direCote(n)}${dure ? `. ${CONSEIL_PRO}` : ''}` }); }
     if (somme(cab)) alertes.push({ grave: criteres.eviterCables, code: 'cables', texte: `Passage câblé ou échelles${noms(cab)} sur la trace` });
     if (somme(dur) > 20) alertes.push({ grave: somme(dur) > 300, code: 'difficulte', texte: `Environ ${Math.max(10, Math.round(somme(dur) / 10) * 10)} m plus difficiles que ton niveau maximal (T${criteres.sac})` });
     const st = somme(t => t.trail_visibility === 'no'); if (st > 20) alertes.push({ grave: st > SANS_TRACE_MAX, code: 'sanstrace', texte: `Environ ${Math.max(10, Math.round(st / 10) * 10)} m sans trace au sol : par temps clair seulement, avec la trace GPX. Dans le brouillard, reste sur le chemin du bas (plan B)` });
@@ -109,7 +109,7 @@ export function mesurer(points, trace, zone, criteres) {
   const boites = zone.equipes.map(e => ({ e, b: [Math.min(...e.ligne.map(p => p[0])) - .001, Math.min(...e.ligne.map(p => p[1])) - .001, Math.max(...e.ligne.map(p => p[0])) + .001, Math.max(...e.ligne.map(p => p[1])) + .001] }));
   // Un passage compte s'il est vraiment parcouru : au moins 60 % de sa ligne se trouve à moins de 8 m de la trace, et moins encore s'il est court : une échelle de 15 m qui part sur le côté reste tout entière près du sentier. Une via ferrata voisine, croisée ou qui part du sentier ne compte pas.
   const parcouru = (e, pres) => { if (e.ligne.length < 2) return pres.some(p => distance(p, e.ligne[0]) < 30); const m = cumul(e.ligne).at(-1), l = echantillon(e.ligne, m < 60 ? Math.max(1, m / 8) : Math.max(3, m / 60)), marge = Math.min(8, Math.max(2, m / 5)); return l.filter(p => distanceLigne(p, coords) < marge).length >= l.length * .6; };
-  for (const { e, b } of ech.length ? boites : []) { const pres = ech.filter(p => p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]); if (pres.length && !/^acc[eè]s/i.test(e.nom) && parcouru(e, pres)) alertes.push({ grave: e.type === 'via ferrata' ? criteres.eviterFerrata : e.type === 'passage équipé' && criteres.eviterCables, code: e.type === 'via ferrata' ? 'ferrata' : e.type === 'passage équipé' ? 'cables' : 'delicat', texte: `${e.type === 'via ferrata' ? 'Via ferrata' : e.type === 'passage équipé' ? 'Passage câblé ou échelles' : 'Passage délicat signalé'}${e.nom ? ` « ${e.nom} »` : ''} sur la trace` }); }
+  for (const { e, b } of ech.length ? boites : []) { const pres = ech.filter(p => p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]); if (pres.length && !/^acc[eè]s/i.test(e.nom) && parcouru(e, pres)) alertes.push({ grave: e.type === 'via ferrata' ? criteres.eviterFerrata : e.type === 'passage équipé' && criteres.eviterCables, code: e.type === 'via ferrata' ? 'ferrata' : e.type === 'passage équipé' ? 'cables' : 'delicat', texte: `${e.type === 'via ferrata' ? 'Via ferrata' : e.type === 'passage équipé' ? 'Passage câblé ou échelles' : 'Passage délicat signalé'}${e.nom ? ` « ${e.nom} »` : ''} sur la trace${e.type === 'via ferrata' ? `, ${direCote(cote({ via_ferrata_scale: e.cote }))}${criteres.ferrataDure ? `. ${CONSEIL_PRO}` : ''}` : ''}` }); }
   const cadre = l => [Math.min(...l.map(p => p[0])), Math.min(...l.map(p => p[1])), Math.max(...l.map(p => p[0])), Math.max(...l.map(p => p[1]))], ici = cadre(coords);
   const proches = ech.length ? zone.glaciers.map(a => [a, cadre(a)]).filter(([, b]) => b[0] < ici[2] && b[2] > ici[0] && b[1] < ici[3] && b[3] > ici[1]) : [];
   const g = ech.filter(p => proches.some(([a, b]) => p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3] && dansAnneau(p, a))).length * 25;
@@ -167,7 +167,7 @@ export async function tracerEtape(ids, zone, criteres, dejaPris, via = null) {
   const inconnu = ids.filter((_, i) => !points[i]);
   if (inconnu.length) throw new Error(`Identifiant inconnu : ${inconnu.join(', ')}`);
   if (points.length < 2) throw new Error('Il faut au moins deux points');
-  const xy = points.map(p => p.coord), base = { sac: criteres.sac, ferrata: !criteres.eviterFerrata }, interdits = criteres.eviterCables ? aContourner(zone, xy) : [];
+  const xy = points.map(p => p.coord), base = { sac: criteres.sac, ferrata: criteres.eviterFerrata ? 0 : criteres.ferrataDure ? DURE_MAX : FACILE_MAX }, interdits = criteres.eviterCables ? aContourner(zone, xy) : [];
   let trace, ligne = null;
   if (zone.reseau) {
     const r = zone.reseau, w = zone.poids?.c === criteres ? zone.poids.w : r.poids(criteres, seuilVallee(zone)), deja = dejaPris || new Set(), n = points.map(p => { if (!r.noeudDe.has(p.id)) throw new Error(`« ${p.nom} » n'est relié à aucun sentier de la carte`); return r.noeudDe.get(p.id); });
@@ -516,7 +516,7 @@ function pourquoiPas(zone, c, w) {
   const r = zone.reseau, seuil = seuilVallee(zone), A = departsPossibles(zone, c), B = c.forme === 'boucle' ? A : arriveesPossibles(zone, c), l = [A, ...Array.from({ length: c.jours - 1 }, (_, i) => (zone.nuits.has(i + 1) ? [zone.nuits.get(i + 1)] : null)), B], quoi = (x, j) => (j === 0 ? 'le départ' : j === c.jours ? 'l’arrivée' : `« ${x[0].nom} »`);
   const relie = (p, a, b) => { const but = new Set(b.map(x => r.noeudDe.get(x.id))), k = r.essai(a.map(x => r.noeudDe.get(x.id)).filter(n => n != null), p, LOIN).cout; return [...but].some(n => k[n] < Infinity); };
   for (let j = 0; j < c.jours; j++) { const a = l[j], b = l[j + 1]; if (!a || !b || relie(w, a, b)) continue;
-    const essais = [[{ eviterCables: false }, 'par des câbles ou des échelles : accepte-les dans « Passages difficiles »'], [{ eviterFerrata: false }, 'par une via ferrata : accepte-la dans « Passages difficiles »'], [{ eviterGlacier: false }, 'par un glacier : accepte-le dans « Passages difficiles », avec corde et crampons'], [{ sac: Math.min(6, c.sac + 1) }, `par un sentier plus difficile que T${c.sac} : change la difficulté maximale dans « Passages difficiles »`], [{ sac: 6, eviterCables: false, eviterFerrata: false, eviterGlacier: false }, 'par des passages techniques que tu as demandé d’éviter']];
+    const essais = [[{ eviterCables: false }, 'par des câbles ou des échelles : accepte-les dans « Passages difficiles »'], [{ eviterFerrata: false }, 'par une via ferrata : accepte-la dans « Passages difficiles »'], [{ eviterFerrata: false, ferrataDure: true }, 'par une via ferrata difficile ou sans cotation : à n’accepter dans « Passages difficiles » qu’avec un guide ou une vraie expérience'], [{ eviterGlacier: false }, 'par un glacier : accepte-le dans « Passages difficiles », avec corde et crampons'], [{ sac: Math.min(6, c.sac + 1) }, `par un sentier plus difficile que T${c.sac} : change la difficulté maximale dans « Passages difficiles »`], [{ sac: 6, eviterCables: false, eviterFerrata: false, eviterGlacier: false }, 'par des passages techniques que tu as demandé d’éviter']];
     const t = essais.find(([o]) => relie(r.poids({ ...c, ...o }, seuil), a, b))?.[1]; return new Error(`Jour ${j + 1} : entre ${quoi(a, j)} et ${quoi(b, j + 1)}, ${t ? `le seul chemin connu passe ${t}, ou choisis un autre refuge` : 'aucun chemin de la carte ne convient. Choisis un autre refuge'}.`); }
   return null;
 }

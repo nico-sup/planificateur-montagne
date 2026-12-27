@@ -8,6 +8,12 @@ const UTILES = ['highway', 'name', 'ref', 'sac_scale', 'trail_visibility', 'surf
 const PRIVE = /^(no|private|customers|agricultural|forestry|military)$/;
 export const cables = t => t.safety_rope === 'yes' || t.assisted_trail === 'yes' || t.rungs === 'yes' || t.ladder === 'yes';
 export const ferrata = t => t.highway === 'via_ferrata' || !!t.via_ferrata_scale;
+// Cotation d'une via ferrata, de 0 à 6 : « 3 », « K3 », « C » ou « B/C » (la plus dure compte). null : la carte n'en dit rien.
+export const FACILE_MAX = 2, DURE_MAX = 4, NOMS_COTE = ['très facile', 'facile', 'peu difficile', 'assez difficile', 'difficile', 'très difficile', 'extrêmement difficile'];
+export function cote(t) { const v = String(t.via_ferrata_scale || '').toUpperCase(), l = /^[K\dA-F/+., -]+$/.test(v) && v.match(/\d|[A-F]/g)?.map(x => (/\d/.test(x) ? +x : x.charCodeAt(0) - 64)).filter(n => n <= 6); return l && l.length ? Math.max(...l) : null; }
+export const direCote = n => (n == null ? 'difficulté inconnue' : `cotée ${n} sur 6, ${NOMS_COTE[n]}`);
+// Réglage courant : seulement ce que la carte cote facile. Réglage difficile : jusqu'à 4, et ce qu'elle ne cote pas, toujours signalé.
+export const ferrataPermise = (t, c) => { const n = cote(t); return !c.eviterFerrata && (c.ferrataDure ? n == null || n <= DURE_MAX : n != null && n <= FACILE_MAX); };
 export const praticable = t => {
   if (t.foot ? PRIVE.test(t.foot) : PRIVE.test(t.access || '')) return false;
   if (t.motorroad === 'yes' || (/^(primary|secondary|tertiary)$/.test(t.highway) && t.tunnel === 'yes')) return false;
@@ -131,7 +137,7 @@ export class Reseau {
     this.aretes.forEach((a, i) => {
       const t = this.voies[a.v], s = SAC[t.sac_scale] || 0, h = t.highway || '', route = /^(primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian)$/.test(h); let k = 1;
       if (s > Math.min(6, c.sac + 1) || (!h && !hiver)) k = Infinity; else if (s > c.sac) k *= 12; // un cran au-dessus : seulement si c'est court, et signalé
-      if (ferrata(t) && (c.eviterFerrata || hiver || parseFloat(t.via_ferrata_scale) > 2)) k = Infinity;
+      if (ferrata(t) && (hiver || !ferrataPermise(t, c))) k = Infinity;
       if (cables(t) && c.eviterCables) k = Infinity;
       if (a.glacier > 15 && c.eviterGlacier) k = Infinity;
       if (a.delicat) k *= 1.5;

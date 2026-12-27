@@ -1,6 +1,6 @@
 // Comprendre la description libre, sans IA : lieux cités, altitude à atteindre, départ, refus. Puis les situer sur le réseau de sentiers.
 import { distance, distanceLigne } from './geo.js';
-import { cables, ferrata, SAC } from './reseau.js';
+import { FACILE_MAX, cote, direCote, ferrataPermise, cables, ferrata, SAC } from './reseau.js';
 
 export const simple = t => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’`´]/g, "'").replace(/œ/g, 'oe');
 const mots = t => simple(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -73,18 +73,18 @@ export function groupe(candidats, centre, precis = false) {
 
 // Relie chaque envie aux tronçons qui la satisfont. Le calcul d'itinéraire n'a plus qu'à passer par l'un d'eux, sans aller-retour.
 // L'activité est une envie comme une autre : une sortie via ferrata passe par une via ferrata, une sortie d'alpinisme par du terrain alpin. Sinon, ce serait une rando avec une étiquette.
-// Via ferrata : seulement celles que la carte cote facile (2 au plus), jamais celles dont elle ne dit rien. Alpinisme : sentiers alpins (T4, T5) et passages sur glacier.
+// Via ferrata : celles que la carte cote facile (2 au plus). Au niveau difficile, choisi exprès : celles cotées 3 ou 4, ou sans cotation, et c'est écrit. Alpinisme : sentiers alpins (T4, T5) et passages sur glacier.
 export const QUOI = { ferrata: 'Via ferrata', alpi: 'Terrain alpin' };
 function envieActivite(zone, c, poids) {
   if (!QUOI[c.activite]) return null; const r = zone.reseau, alpi = c.activite === 'alpi', par = new Map(), longs = new Map(); let connus = 0;
   r.aretes.forEach((a, i) => {
-    const t = r.voies[a.v], cote = parseFloat(t.via_ferrata_scale), n = SAC[t.sac_scale] || 0, oui = alpi ? n >= 4 || a.glacier > 100 : ferrata(t) && cote <= 2; if (!oui) return; connus++;
+    const t = r.voies[a.v], n = SAC[t.sac_scale] || 0, oui = alpi ? n >= 4 || a.glacier > 100 : ferrata(t) && ferrataPermise(t, { ...c, eviterFerrata: false }) && (!c.ferrataDure || cote(t) == null || cote(t) > FACILE_MAX); if (!oui) return; connus++;
     if (poids.dir[i] === Infinity || poids.inv[i] === Infinity || (alpi && a.m < 150)) return;
-    const brut = t.name || '', nom = alpi ? (a.glacier > 100 ? 'Passage sur glacier' : `Sentier alpin T${n}`) : !brut ? 'Via ferrata' : /ferrata|klettersteig|ferrada/i.test(brut) ? brut : `Via ferrata ${brut}`; par.set(i, { d: 0, p: { nom, type: 'chemin', coord: a.point(0) } }); longs.set(nom, (longs.get(nom) || 0) + a.m);
+    const brut = t.name || '', nom = alpi ? (a.glacier > 100 ? 'Passage sur glacier' : `Sentier alpin T${n}`) : !brut ? 'Via ferrata' : /ferrata|klettersteig|ferrada/i.test(brut) ? brut : `Via ferrata ${brut}`, plein = alpi ? nom : `${nom}, ${direCote(cote(t))}`; par.set(i, { d: 0, p: { nom: plein, type: 'chemin', coord: a.point(0) } }); longs.set(plein, (longs.get(plein) || 0) + a.m);
   });
   if (!alpi) for (const [i, x] of par) if (longs.get(x.p.nom) < 150) par.delete(i); // un bout d'échelle n'est pas une via ferrata
   // `minimum` : mètres à parcourir vraiment pour que l'envie soit tenue. Cent mètres de T4 ne font pas une sortie d'alpinisme.
-  return { nom: QUOI[c.activite], type: 'activite', minimum: alpi ? 1500 : 150, points: [], nuits: [], aretes: new Set(par.keys()), par, raison: !connus ? (alpi ? 'la carte ne connaît aucun terrain alpin dans ce secteur' : 'la carte ne connaît aucune via ferrata facile dans ce secteur') : !par.size ? 'aucun passage n’est relié à des sentiers conformes à tes critères' : null };
+  return { nom: QUOI[c.activite], type: 'activite', minimum: alpi ? 1500 : 150, points: [], nuits: [], aretes: new Set(par.keys()), par, raison: !connus ? (alpi ? 'la carte ne connaît aucun terrain alpin dans ce secteur' : `la carte ne connaît aucune via ferrata ${c.ferrataDure ? 'de ce niveau' : 'facile'} dans ce secteur`) : !par.size ? 'aucun passage n’est relié à des sentiers conformes à tes critères' : null };
 }
 // Toutes les envies d'une recherche : la description, les points choisis, et l'activité.
 export function voeuxDe(zone, c, envies, poids) { const l = envies ? placer(zone, envies, poids) : [], a = envieActivite(zone, c, poids); if (a) l.push({ ...a, bit: 1 << l.length }); return l; }

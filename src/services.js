@@ -105,7 +105,7 @@ export function lireOverpass(json) {
       glaciers.push(...joindreAnneaux(e.type === 'way' ? [geom(e.geometry)] : (e.members || []).filter(m => m.role !== 'inner').map(m => geom(m.geometry))));
       continue;
     }
-    if (e.type === 'way' && e.geometry) { equipes.push({ nom: t.name || '', type: t.highway === 'via_ferrata' || t.via_ferrata_scale ? 'via ferrata' : 'passage équipé', ligne: geom(e.geometry) }); continue; }
+    if (e.type === 'way' && e.geometry) { equipes.push({ nom: t.name || '', type: t.highway === 'via_ferrata' || t.via_ferrata_scale ? 'via ferrata' : 'passage équipé', ...(t.via_ferrata_scale ? { cote: t.via_ferrata_scale } : {}), ligne: geom(e.geometry) }); continue; }
     if (t.boundary) { if (t.name) parcs.add(t.name); continue; }
     const lon = e.lon ?? e.center?.lon, lat = e.lat ?? e.center?.lat;
     if (lon == null) continue;
@@ -277,7 +277,7 @@ export function urlBrouter(points, { sac, ferrata, interdits = [] }) {
   u.search = new URLSearchParams({ lonlats: points.map(p => p.slice(0, 2).map(v => v.toFixed(6)).join(',')).join('|'), profile: 'hiking-mountain', alternativeidx: '0', format: 'geojson',
     'profile:SAC_scale_limit': String(sac), 'profile:SAC_scale_preferred': String(Math.min(sac, 2)), 'profile:hiking_routes_preference': '0.05', // ne pas ramener vers les grands itinéraires balisés
     'profile:SAC_access_penalty': '40', // quelques mètres trop difficiles ne valent pas 30 km de détour ; ils restent signalés
-    'profile:via_ferrata_scale_limit': ferrata ? '2' : '-1', ...(interdits.length ? { nogos: interdits.map(p => `${p[0].toFixed(6)},${p[1].toFixed(6)},10`).join('|') } : {}) });
+    'profile:via_ferrata_scale_limit': ferrata ? String(ferrata === true ? 2 : ferrata) : '-1', ...(interdits.length ? { nogos: interdits.map(p => `${p[0].toFixed(6)},${p[1].toFixed(6)},10`).join('|') } : {}) });
   return u.href;
 }
 export function itineraire(points, options) {

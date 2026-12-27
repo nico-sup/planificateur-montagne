@@ -10,7 +10,7 @@ export const nomPays = code => new Intl.DisplayNames(['fr'], { type: 'region' })
 // Les activités au choix, été puis hiver. Chaque pays proposé a au moins un massif mesuré pour l'activité choisie.
 export const ACTIVITES_ETE = ['rando', 'trail', 'ferrata', 'alpi'], HIVER = ['raquettes', 'skirando'];
 // La France d'abord, puis les pays où l'app connaît le plus de massifs.
-export function paysProposes(massifs = MASSIFS, activite = 'rando') { const n = {}; for (const m of massifs) if (mesureDe(m, { jours: 4, hiver: HIVER.includes(activite), activite }) != null) n[m.pays] = (n[m.pays] || 0) + 1; return Object.entries(n).map(([code, combien]) => ({ code, nom: nomPays(code), combien })).sort((a, b) => (b.code === 'fr') - (a.code === 'fr') || b.combien - a.combien || a.nom.localeCompare(b.nom, 'fr')); }
+export function paysProposes(massifs = MASSIFS, activite = 'rando', dure = false) { const n = {}; for (const m of massifs) if (mesureDe(m, { jours: 4, hiver: HIVER.includes(activite), activite, dure }) != null) n[m.pays] = (n[m.pays] || 0) + 1; return Object.entries(n).map(([code, combien]) => ({ code, nom: nomPays(code), combien })).sort((a, b) => (b.code === 'fr') - (a.code === 'fr') || b.combien - a.combien || a.nom.localeCompare(b.nom, 'fr')); }
 const iso = d => d.toISOString().slice(0, 10);
 // Été, hiver, ou un des douze mois à venir. Les mois où l'on ne part pas en montagne, comme novembre, ne sont pas proposés.
 export function periodes(depuis = new Date()) {
@@ -20,11 +20,11 @@ export function periodes(depuis = new Date()) {
 }
 export const enHiver = periode => periode === 'hiver' || (/^\d{4}-\d\d$/.test(periode) && [12, 1, 2, 3, 4].includes(+periode.slice(5)));
 // La mesure la plus proche de la durée demandée. Une durée qui n'a rien donné sur place fait baisser le massif, elle ne l'élimine pas.
-const ESSAIS = { trail: [[2, 't2'], [4, 't4']], ferrata: [[2, 'v2']], alpi: [[3, 'a3']], rando: [[2, 'e2'], [4, 'e4'], [7, 'e7']] };
-const essaisDe = (m, { jours, activite = 'rando' }) => (ESSAIS[activite] || ESSAIS.rando).map(([j, k]) => [j, m.notes[k]]).sort((a, b) => Math.abs(a[0] - jours) - Math.abs(b[0] - jours));
-export function mesureDe(m, { jours, hiver, doux, activite }) {
+const ESSAIS = { trail: [[2, 't2'], [4, 't4']], ferrata: [[2, 'v2']], dure: [[2, 'v4']], alpi: [[3, 'a3']], rando: [[2, 'e2'], [4, 'e4'], [7, 'e7']] };
+const essaisDe = (m, { jours, activite = 'rando', dure }) => (ESSAIS[activite === 'ferrata' && dure ? 'dure' : activite] || ESSAIS.rando).map(([j, k]) => [j, m.notes[k]]).sort((a, b) => Math.abs(a[0] - jours) - Math.abs(b[0] - jours));
+export function mesureDe(m, { jours, hiver, doux, activite, dure }) {
   if (hiver) return m.notes.h3 ? m.notes.h3[0] : null;
-  const l = essaisDe(m, { jours, activite }), i = l.findIndex(x => x[1]); if (i < 0) return null;
+  const l = essaisDe(m, { jours, activite, dure }), i = l.findIndex(x => x[1]); if (i < 0) return null;
   // Alpinisme : un massif où l'on foule vraiment du terrain alpin passe devant.
   const n = l[i][1][0] - 12 * i + (activite === 'alpi' ? Math.min(8, (l[i][1][13] || 0) / 2) - 4 : 0); return doux && !/^(trail|ferrata|alpi)$/.test(activite || '') ? (m.notes.d3 ? (n + m.notes.d3[0]) / 2 : n - 15) : n;
 }
@@ -38,14 +38,14 @@ export function meilleurDepart(m, { jours, periode, depuis = new Date() }) {
   return l.reduce((a, x) => (!a || x.note > a.note ? x : a), null);
 }
 // 70 % ce que valent les parcours sur place, 30 % le moment. Du meilleur au moins bon.
-export function classerMassifs({ pays = '', jours = 4, periode = 'ete', doux = false, activite = 'rando', vus = [], depuis = new Date() }, massifs = MASSIFS) {
+export function classerMassifs({ pays = '', jours = 4, periode = 'ete', doux = false, activite = 'rando', dure = false, vus = [], depuis = new Date() }, massifs = MASSIFS) {
   const hiver = enHiver(periode);
-  return massifs.filter(m => convient(m, pays) && !vus.includes(m.lieu)).flatMap(m => { const mesure = mesureDe(m, { jours, hiver, doux, activite }); if (mesure == null) return []; const depart = meilleurDepart(m, { jours, periode, depuis }); return depart ? [{ m, mesure, depart, note: .7 * mesure + 30 * depart.note }] : []; }).sort((a, b) => b.note - a.note);
+  return massifs.filter(m => convient(m, pays) && !vus.includes(m.lieu)).flatMap(m => { const mesure = mesureDe(m, { jours, hiver, doux, activite, dure }); if (mesure == null) return []; const depart = meilleurDepart(m, { jours, periode, depuis }); return depart ? [{ m, mesure, depart, note: .7 * mesure + 30 * depart.note }] : []; }).sort((a, b) => b.note - a.note);
 }
 // ---- Deux ou trois massifs au choix, chacun avec ce qui le distingue ----
 // Les mesures du séjour le plus proche de la demande : sa montée par jour, sa part technique, ses lacs, ses cols...
-export function traitsDe(m, { jours, hiver, doux, activite = 'rando' }) {
-  const n = hiver ? m.notes.h3 : (doux && activite === 'rando' && m.notes.d3) || essaisDe(m, { jours, activite }).find(x => x[1])?.[1]; if (!n) return null;
+export function traitsDe(m, { jours, hiver, doux, activite = 'rando', dure }) {
+  const n = hiver ? m.notes.h3 : (doux && activite === 'rando' && m.notes.d3) || essaisDe(m, { jours, activite, dure }).find(x => x[1])?.[1]; if (!n) return null;
   const [, , calme, , refuges, montee, dur, lacs, cascades, sommets, cols, max, flou, alpin = 0, quoi = []] = n; return { calme, refuges, ...(montee == null ? {} : { montee, dur, lacs, cascades, sommets, cols, max, flou, alpin, quoi }) };
 }
 // Chaque qualité : ce qu'elle mesure, et l'écart à partir duquel on peut dire « le plus ». Quand la carte dit mal la difficulté, on ne compare pas.
@@ -61,7 +61,7 @@ function distinguer(l) {
 }
 // Le mieux noté, puis les deux qui valent presque autant et offrent autre chose.
 export function proposerMassifs(choix, massifs = MASSIFS, combien = 3) {
-  const q = { jours: choix.jours, hiver: enHiver(choix.periode), doux: choix.doux, activite: choix.activite }, tous = classerMassifs(choix, massifs).map((x, i) => ({ ...x, rang: i + 1, traits: traitsDe(x.m, q) })), [un, ...reste] = tous; if (!un) return { liste: [], parmi: 0 };
+  const q = { jours: choix.jours, hiver: enHiver(choix.periode), doux: choix.doux, activite: choix.activite, dure: choix.dure }, tous = classerMassifs(choix, massifs).map((x, i) => ({ ...x, rang: i + 1, traits: traitsDe(x.m, q) })), [un, ...reste] = tous; if (!un) return { liste: [], parmi: 0 };
   const proches = reste.filter(x => x.note >= un.note - 14).slice(0, 10), bons = proches.length >= combien - 1 ? proches : reste.slice(0, combien - 1); let mieux = null;
   const essayer = l => { const d = distinguer(l), k = l.reduce((s, x) => s + x.note, 0) + 7 * d.total; if (!mieux || k > mieux.k) mieux = { k, l, forces: d.forces }; };
   if (bons.length < 2) essayer([un, ...bons]); else for (let i = 0; i < bons.length; i++) for (let j = i + 1; j < bons.length; j++) essayer([un, bons[i], bons[j]]);
@@ -71,7 +71,7 @@ const enumerer = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1
 // Les mêmes lignes pour chaque massif : on compare d'un coup d'œil.
 export function portrait({ m, traits: t, depart }, { jours, mode, activite }) {
   const l = [], n = (v, un, des) => { const k = Math.round(v * jours); return k ? `${k} ${k > 1 ? des : un}` : null; };
-  const noms = (t.quoi || []).filter(x => x !== 'Via ferrata'); if (activite === 'ferrata') l.push(['Ferrata', noms.length ? enumerer(noms.slice(0, 2)) : 'Une via ferrata facile, sans nom sur la carte']);
+  if (activite === 'ferrata' && t.quoi?.length) l.push(['Ferrata', t.quoi.slice(0, 2).join('. ')]);
   if (activite === 'alpi') l.push(['Alpin', `${t.quoi?.includes('Passage sur glacier') ? 'Sentiers alpins et passages sur glacier' : t.quoi?.some(x => /T5/.test(x)) ? 'Sentiers alpins T4 et T5' : 'Sentiers alpins T4'}, ${Math.max(1, t.alpin)} % du chemin`]);
   if (t.montee != null) {
     l.push(['Terrain', t.flou > 55 ? 'Difficulté mal connue de la carte' : t.dur >= 25 ? `Technique : ${t.dur} % du chemin en sentier exigeant` : t.dur >= 8 ? `Quelques passages exigeants, ${t.dur} % du chemin` : 'Peu technique']);
@@ -81,8 +81,8 @@ export function portrait({ m, traits: t, depart }, { jours, mode, activite }) {
   l.push(['Monde', t.calme >= 75 ? 'Peu de monde' : t.calme >= 55 ? 'Fréquentation moyenne' : 'Assez fréquenté']); if (mode !== 'tente' && t.refuges && jours > 1) l.push(['Refuges', `${t.refuges.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} sur 10`]); return l;
 }
 // Rien à proposer : dire pourquoi, et quoi changer.
-export function pourquoiRien({ pays, periode, activite, vus = [] }) {
-  const ou = pays ? ` (${nomPays(pays)})` : '', quoi = { trail: 'de rando course', ferrata: 'avec une via ferrata facile, reliée aux sentiers', alpi: 'en terrain alpin' }[activite]; if (quoi && !vus.length && !enHiver(periode)) return `L’app ne connaît pas encore de séjour ${quoi} pour ce choix${ou}. Change de pays, de mois ou d’activité.`;
+export function pourquoiRien({ pays, periode, activite, dure, vus = [] }) {
+  const ou = pays ? ` (${nomPays(pays)})` : '', quoi = { trail: 'de rando course', ferrata: `avec une via ferrata ${dure ? 'difficile' : 'facile'}, reliée aux sentiers`, alpi: 'en terrain alpin' }[activite]; if (quoi && !vus.length && !enHiver(periode)) return `L’app ne connaît pas encore de séjour ${quoi} pour ce choix${ou}. Change de pays, de mois ou d’activité.`;
   if (vus.length) return `Tu as vu tous les massifs que l’app connaît pour ce choix${ou}. Change de pays, ou de période.`;
   return enHiver(periode) ? `Aucun massif connu${ou} n’a donné de séjour d’hiver à l’écart des pentes raides. Choisis l’été, ou un autre pays.` : `Aucun massif connu${ou} ne convient à cette période. Change de mois, ou de pays.`;
 }

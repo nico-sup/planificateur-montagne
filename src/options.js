@@ -7,7 +7,7 @@ const lireListe = t => { try { return JSON.parse(t || '[]'); } catch { return []
 // Une phrase courte par groupe, avec les mots de tous les jours.
 export function resumes(c) {
   const hiver = c.saison === 'hiver', lieux = lireListe(c.passages).map(x => x.nom), nuits = lireListe(c.nuits).filter(x => x.n < c.jours).sort((a, b) => a.n - b.n).map(x => x.nom), voit = c.notes?.trim();
-  const sans = [c.eviterCables && 'câbles', c.eviterFerrata && 'via ferrata', c.eviterGlacier && 'glacier'].filter(Boolean), avec = [!c.eviterCables && 'câbles', !c.eviterFerrata && 'via ferrata', !c.eviterGlacier && 'glacier'].filter(Boolean);
+  const vf = c.ferrataDure ? 'via ferrata difficile' : 'via ferrata', sans = [c.eviterCables && 'câbles', c.eviterFerrata && 'via ferrata', c.eviterGlacier && 'glacier'].filter(Boolean), avec = [!c.eviterCables && 'câbles', !c.eviterFerrata && vf, !c.eviterGlacier && 'glacier'].filter(Boolean);
   return {
     activite: c.nomActivite || '',
     lieux: lieux.length ? `Passe par ${noms(lieux)}${voit ? ', et ta description' : ''}` : voit ? `« ${voit.length > 42 ? `${voit.slice(0, 40).trim()}…` : voit} »` : 'L’app choisit les plus beaux',
