@@ -3,7 +3,7 @@ import { ressemble, simple } from './envies.js';
 import { distance } from './geo.js';
 import { couchage, ouvertLe } from './toit.js';
 export const NUITS_MAX = 20;
-export const TOITS = { refuge: 'Refuge', cabane: 'Cabane', gite: 'Gîte', camping: 'Camping', village: 'Village', point: 'Point sur la carte' };
+export const TOITS = { refuge: 'Refuge', cabane: 'Cabane', gite: 'Gîte', camping: 'Camping', bivouac: 'Tente', village: 'Village', point: 'Point sur la carte' };
 const ALLONGE = 1.55; // à pied, en montagne, on marche environ une fois et demie la distance à vol d'oiseau
 export function lireNuits(v) {
   try {
@@ -21,6 +21,8 @@ export function poserNuit(l, n, lieu) {
 }
 // Pourquoi l'app n'aurait pas pris cet endroit d'elle-même. Rien à dire : null.
 export function reserveSur(l, { personnes = 1, date = '', n = 1, hiver = false }) {
+  if (l.type === 'bivouac') return l.regle?.etat === 'interdit' ? `« ${l.nom} » : ${l.regle.texte}` : null;
+  if (l.type === 'camping' && l.sansTente) return `« ${l.nom} » n’accepte pas les tentes d’après la carte`;
   if (l.type === 'point' || l.type === 'village') return `« ${l.nom} » : aucun hébergement vérifié ici. Assure-toi de pouvoir y dormir avant de partir`;
   const jour = date && new Date(Date.parse(`${date}T12:00:00Z`) + (n - 1) * 864e5).toISOString().slice(0, 10);
   if (date && !l.hiver && ouvertLe(l.ouverture, jour) === false) return `« ${l.nom} » est indiqué fermé à cette date. Appelle avant de partir, ou change la nuit ${n}`;
@@ -38,12 +40,15 @@ export function situerNuits(zone, c) {
       const [l] = zone.lieux.filter(l => TOITS[l.type] && l.type !== 'village' && (!r || r.noeudDe.has(l.id))).map(l => [l, ressemble(x.nom, l.nom)]).filter(([, f]) => f >= 1).sort((a, b) => b[1] - a[1] || distance(a[0].coord, zone.depart?.coord || a[0].coord) - distance(b[0].coord, zone.depart?.coord || b[0].coord)).map(([l]) => l);
       if (!l) throw new Error(`Nuit ${x.n} : « ${x.nom} » est introuvable dans ce secteur. Choisis le refuge dans la liste ou sur la carte.`); nuits.set(x.n, l); continue;
     }
+    // Sous tente, l'emplacement près du refuge a déjà sa règle. Un point libre reçoit la sienne.
+    const pres = c.mode === 'tente' && x.type === 'bivouac' && zone.tentes?.filter(t => distance(t.coord, x.coord) < 350).sort((a, b) => distance(a.coord, x.coord) - distance(b.coord, x.coord))[0]; if (pres && (!r || r.noeudDe.has(pres.id))) { nuits.set(x.n, pres); continue; }
+    const libre = c.mode === 'tente' && (x.type === 'point' || x.type === 'bivouac') ? zone.reglesLibres?.find(q => distance(q.coord, x.coord) < 5) : null;
     const cout = l => { const d = distance(l.coord, x.coord), f = simple(l.nom) === simple(x.nom) ? 3 : ressemble(x.nom, l.nom); return d > (f >= 2 ? 1500 : 350) ? Infinity : d - (f === 3 ? 2000 : f * 300) + (l.type === x.type ? 0 : 150); };
-    const l = zone.lieux.filter(l => TOITS[l.type] && (l.type !== 'village' || x.type === 'village') && x.type !== 'point').map(l => [l, cout(l)]).filter(([, k]) => k < Infinity).sort((a, b) => a[1] - b[1]).map(([l]) => l).find(l => !r || r.noeudDe.has(l.id));
+    const l = zone.lieux.filter(l => TOITS[l.type] && (l.type !== 'village' || x.type === 'village') && x.type !== 'point' && x.type !== 'bivouac').map(l => [l, cout(l)]).filter(([, k]) => k < Infinity).sort((a, b) => a[1] - b[1]).map(([l]) => l).find(l => !r || r.noeudDe.has(l.id));
     if (l) { nuits.set(x.n, l); continue; }
-    const id = `N${x.coord.join('_')}`, la = zone.lieux.find(q => q.id === id) || { id, type: TOITS[x.type] ? x.type : 'point', nom: x.nom, coord: x.coord, alt: x.alt ?? (zone.relief ? Math.round(zone.relief.alt(...x.coord)) || null : null), places: null };
+    const id = `N${x.coord.join('_')}${libre ? '_t' : ''}`, la = zone.lieux.find(q => q.id === id) || { id, ...(libre ? { regle: libre.regle, hote: 'libre' } : {}), type: libre ? 'bivouac' : TOITS[x.type] ? x.type : 'point', nom: x.nom, coord: x.coord, alt: x.alt ?? (zone.relief ? Math.round(zone.relief.alt(...x.coord)) || null : null), places: null };
     if (r && !r.noeudDe.has(id) && !r.brancher(la, zone)) throw new Error(`Nuit ${x.n} : aucun sentier de la carte ne passe à moins de 600 m de « ${x.nom} ». Choisis un autre endroit.`);
-    if (!zone.lieux.includes(la)) zone.lieux.push(la); nuits.set(x.n, la);
+    if (!zone.lieux.includes(la)) zone.lieux.push(la); if (libre) la.regle = libre.regle; nuits.set(x.n, la);
   }
   return nuits;
 }

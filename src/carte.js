@@ -98,7 +98,7 @@ const ll = c => [c[1], c[0]];
 const pastille = (classe, contenu, t = 30) => L.divIcon({ className: '', html: el('span', { class: `pastille ${classe}` }, contenu), iconSize: [t, t], iconAnchor: [t / 2, t / 2], popupAnchor: [0, -t / 2] });
 const maps = p => web(`https://www.google.com/maps/search/?api=1&query=${p.coord[1]},${p.coord[0]}`, 'Ouvrir dans Maps');
 function infos(p, role, nuit) {
-  const r = ['refuge', 'cabane', 'camping', 'gite'].includes(p.type) ? reserver(p, { ...contexte, nuit })[0] : null;
+  const r = ['refuge', 'cabane', 'camping', 'gite', 'bivouac'].includes(p.type) ? reserver(p, { ...contexte, nuit })[0] : null;
   return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), p.notes ? jauges(p.notes) : null, r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, /^(Départ|Arrivée|Nuit)/.test(role) ? null : boutonPassage(p), maps(p));
 }
 function tracer() {
@@ -167,7 +167,7 @@ const boutonPassage = p => (passerPar ? el('button', { type: 'button', class: 's
 // Nuits choisies sur le formulaire, et refuges proposés quand on choisit sur la carte.
 const gNuits = L.layerGroup().addTo(carte), gLits = L.layerGroup().addTo(carte);
 export function montrerNuits(liste) { gNuits.clearLayers(); for (const x of liste) if (x.coord) L.marker(ll(x.coord), { icon: pastille('nuit', `N${x.n}`, 32), title: `Nuit ${x.n} : ${x.nom}`, zIndexOffset: 650 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, x.nom), el('span', {}, `Nuit ${x.n}`))).addTo(gNuits); }
-export function montrerLits(liste, n, choisir) { gLits.clearLayers(); for (const x of liste) L.marker(ll(x.coord), { icon: pastille(x.bien ? 'refuge-choix' : 'hors', picto(x.type === 'camping' ? 'camping' : 'refuge', 17), 34), title: x.nom, zIndexOffset: x.bien ? 400 : 100 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, x.nom), el('span', {}, x.detail), el('span', {}, x.trajet), el('button', { type: 'button', class: 'principal', onclick: () => { carte.closePopup(); choisir(x); } }, `Dormir ici la nuit ${n}`)), { minWidth: 220 }).addTo(gLits); }
+export function montrerLits(liste, n, choisir) { gLits.clearLayers(); for (const x of liste) L.marker(ll(x.coord), { icon: pastille(x.bien ? 'refuge-choix' : 'hors', picto(x.type === 'camping' || x.type === 'bivouac' ? 'camping' : 'refuge', 17), 34), title: x.nom, zIndexOffset: x.bien ? 400 : 100 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, x.nom), el('span', {}, x.detail), el('span', {}, x.trajet), el('button', { type: 'button', class: 'principal', onclick: () => { carte.closePopup(); choisir(x); } }, `Dormir ici la nuit ${n}`)), { minWidth: 220 }).addTo(gLits); }
 export function montrerPassages(liste, retirer) { gPassages.clearLayers(); liste.forEach((p, i) => L.marker(ll(p.coord), { icon: pastille('passage', String(i + 1), 32), title: `Passage ${i + 1} : ${p.nom}`, zIndexOffset: 600 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, `Point de passage ${i + 1}`), el('button', { type: 'button', class: 'second', onclick: () => { carte.closePopup(); retirer(i); } }, 'Retirer'))).addTo(gPassages)); }
 // Un appui sur la carte d'un séjour déjà tracé : on demande avant d'ajouter.
 // Lieu cherché par son nom : la carte s'y rend, un repère le montre, et la fiche du bas dit quoi en faire. Rien n'est ajouté au séjour sans appui.

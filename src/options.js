@@ -11,7 +11,7 @@ export function resumes(c) {
   return {
     activite: c.nomActivite || '',
     lieux: lieux.length ? `Passe par ${noms(lieux)}${voit ? ', et ta description' : ''}` : voit ? `« ${voit.length > 42 ? `${voit.slice(0, 40).trim()}…` : voit} »` : 'L’app choisit les plus beaux',
-    refuges: `${{ refuge: 'En refuge', tente: 'En camping', mixte: 'Refuge ou camping' }[c.mode]}${nuits.length ? ` : ${noms(nuits)}` : ''}`,
+    refuges: `${{ refuge: 'En refuge', tente: 'Sous tente', mixte: 'Refuge ou camping' }[c.mode]}${nuits.length ? ` : ${noms(nuits)}` : ''}`,
     parcours: c.arrivee ? `Traversée jusqu’à ${c.arrivee}` : c.forme === 'boucle' ? 'Boucle : retour au point de départ' : c.forme === 'traversee' ? 'Traversée : arrivée ailleurs' : 'Boucle ou traversée',
     distance: `${c.nomNiveau || 'Sur mesure'}, ${c.kmTotal ? `environ ${nb(c.kmTotal)} km en tout` : `${c.kmMin} à ${c.kmMax} km par jour`}${c.denivele ? `, ${nb(c.dplusMin)} à ${nb(c.dplusMax)} m de montée` : ', montée libre'}`,
     passages: `${c.technique && !c.ferrataDure ? 'Terrain technique recherché, ' : ''}${c.technique && !c.ferrataDure ? SAC[c.sac].toLowerCase() : SAC[c.sac]} au plus${hiver ? '' : avec.length ? `, ${liste(avec)} d’accord` : `, sans ${sans.slice(0, -1).join(', ')} ni ${sans.at(-1)}`}`,

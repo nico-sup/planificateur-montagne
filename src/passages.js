@@ -2,7 +2,7 @@
 import { distance } from './geo.js';
 import { aPeuPres } from './apeupres.js';
 export const PASSAGES_MAX = 5, PASSAGE_LOIN = 45; // km à vol d'oiseau du départ
-export const LIBELLES = { col: 'Col', sommet: 'Sommet', lac: 'Lac', refuge: 'Refuge', cabane: 'Cabane', gite: 'Gîte', camping: 'Camping', cascade: 'Cascade', 'point de vue': 'Point de vue', village: 'Village', gare: 'Gare', plateau: 'Plateau', lieu: 'Lieu', point: 'Point sur la carte' };
+export const LIBELLES = { col: 'Col', sommet: 'Sommet', lac: 'Lac', refuge: 'Refuge', cabane: 'Cabane', gite: 'Gîte', camping: 'Camping', bivouac: 'Tente', cascade: 'Cascade', 'point de vue': 'Point de vue', village: 'Village', gare: 'Gare', plateau: 'Plateau', lieu: 'Lieu', point: 'Point sur la carte' };
 export function lirePassages(v) {
   try {
     const l = typeof v === 'string' ? JSON.parse(v || '[]') : v;

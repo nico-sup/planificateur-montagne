@@ -12,6 +12,7 @@ import { vuePortion } from './doutes-vue.js';
 import { decouper, traits } from './sections.js';
 import { lirePoint, preparer } from './recherche.js';
 import { ACTIVITES, alerteDe, LIMITES, REGLAGES, TECHNIQUE } from './sac.js';
+import { aVerifier, vitesse } from './tente.js';
 import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ecarterInterdits, ECART_DPLUS, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
 import { choisirNuits } from './nuits-vue.js';
@@ -129,7 +130,7 @@ function appliquerNiveau(i) { const [, a, b, d, r] = niveaux()[i]; form.elements
 let avaitTotal = false;
 function majTotal() {
   const c = lire(), coche = [...form.elements.niveau].findIndex(x => x.checked), n = $('total-note'); if (c.kmTotal) { form.elements.kmMin.value = c.kmMin; form.elements.kmMax.value = c.kmMax; } else if (avaitTotal) appliquerNiveau(coche < 0 ? 1 : coche); avaitTotal = !!c.kmTotal; n.hidden = !c.kmTotal; if (!c.kmTotal) return;
-  const j = c.kmTotal / c.jours, h = duree(j, allure(c).montee, c.rythme * (c.saison === 'hiver' ? .65 : 1)), trop = h > journee(c), km = Math.round(j); n.className = trop ? 'alerte' : 'note';
+  const j = c.kmTotal / c.jours, h = duree(j, allure(c).montee, vitesse(c)), trop = h > journee(c), km = Math.round(j); n.className = trop ? 'alerte' : 'note';
   n.textContent = trop ? `${km} km par jour, c’est trop à ton rythme : environ ${heures(h)} de marche. Ajoute des jours, ou baisse les km.` : c.jours > 1 ? `Soit environ ${km} km par jour, et ${heures(h)} de marche. Les jours peuvent être inégaux.` : `Environ ${heures(h)} de marche.`;
 }
 // Avec une distance totale, la fourchette ne dit plus le niveau : c'est la vitesse de marche qui le dit.
@@ -141,7 +142,7 @@ function majKm(qui) {
   let a = +kmMin.value, b = +kmMax.value; if (b - a < ECART_KM) { if (qui === kmMax) { b = Math.max(ECART_KM, b); a = b - ECART_KM; } else { a = Math.min(100 - ECART_KM, a); b = a + ECART_KM; } kmMin.value = a; kmMax.value = b; }
   ligneKm.style.setProperty('--a', a); ligneKm.style.setProperty('--b', b); $('km-lu').textContent = `${a} à ${b} km`; for (const x of [kmMin, kmMax]) x.setAttribute('aria-valuetext', `${x.value} kilomètres`);
   // Ce que ça donne en heures de marche, montée comprise. Au-delà d'une journée, l'app ne suit pas : elle le dit ici plutôt qu'après la recherche.
-  const c = lire(), v = c.rythme * (c.saison === 'hiver' ? .65 : 1), montee = allure(c).montee, court = duree(a, montee * a / b, v), long = duree(b, montee, v), limite = journee(c), trop = court > limite;
+  const c = lire(), v = vitesse(c), montee = allure(c).montee, court = duree(a, montee * a / b, v), long = duree(b, montee, v), limite = journee(c), trop = court > limite;
   $('km-note').className = trop ? 'alerte' : 'note';
   $('km-note').textContent = trop ? `À ton rythme, même ${a} km font ${heures(court)} de marche. Baisse le minimum, ou choisis une vitesse plus rapide plus bas.` : long > limite ? `Compte ${heures(court)} de marche pour une petite journée. Les longues s’arrêtent à ${limite} h, vers ${Math.round(allure(c).max)} km à ton rythme. Pour aller plus loin, choisis une vitesse plus rapide plus bas.` : `Compte ${heures(court)} à ${heures(long)} de marche par jour, sans les pauses. Les jours peuvent être inégaux.`;
 }
@@ -236,7 +237,7 @@ function enrichir(p, zone, pays, hiver) { for (const e of p.etapes) { e.sections
 // D'où l'on part, et où l'on dort : de quoi choisir sans ouvrir la fiche.
 function resumeTrajet(p, coord) {
   const a = p.etapes[0].points[0], fin = p.etapes.at(-1).points.at(-1), nuits = p.etapes.slice(0, -1).map(e => e.points.at(-1).nom), d = coord && a.coord ? distance(a.coord, coord) / 1000 : 0;
-  return el('dl', { class: 'trajet' }, [['Départ', `${a.nom}${d >= 1.5 ? `, à ${km(d)} km du lieu demandé` : ''}`], p.bilan.estBoucle ? null : ['Arrivée', fin.nom], nuits.length ? [nuits.length > 1 ? 'Nuits' : 'Nuit', nuits.length > 6 ? `${nuits.slice(0, 5).join(', ')} et ${nuits.length - 5} autres` : nuits.join(', ')] : null].filter(Boolean).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
+  return el('dl', { class: 'trajet' }, [['Départ', `${a.nom}${d >= 1.5 ? `, à ${km(d)} km du lieu demandé` : ''}`], p.bilan.estBoucle ? null : ['Arrivée', fin.nom], nuits.length ? [nuits.length > 1 ? 'Nuits' : 'Nuit', nuits.length > 6 ? `${nuits.slice(0, 5).join(', ')} et ${nuits.length - 5} autres` : nuits.join(', ')] : null, aVerifier(p) ? ['Tente', `règle à vérifier pour ${aVerifier(p)} nuit${aVerifier(p) > 1 ? 's' : ''}`] : null].filter(Boolean).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
 }
 // Entre des refuges choisis, les propositions ne changent que par leurs lignes : on dit par où passe chaque jour.
 const lignesDuJour = p => (p.etapes.some(e => e.par?.length) ? el('ol', { class: 'lignes-jour' }, p.etapes.slice(0, 8).map((e, i) => el('li', {}, el('b', {}, `J${i + 1}`), el('span', {}, `${km(e.km)} km${e.par?.length ? `, par ${e.par.length > 1 ? `${e.par.slice(0, -1).join(', ')} et ${e.par.at(-1)}` : e.par[0]}` : ''}`)))) : null);
@@ -257,7 +258,7 @@ async function chercher(reprise, choisi = null) {
     dessiner(null); repere.remove(); repereFin.remove(); montrer('attente'); $('titre-attente').textContent = choisi ? `Direction : ${choisi.massif}` : 'On trace ton séjour'; $('duree').textContent = c.jours > 10 ? 'Séjour long : 1 à 2 minutes la première fois, quelques secondes ensuite.' : 'En général 10 à 40 secondes la première fois, quelques secondes ensuite sur le même secteur.';
     progres(0, 'Recherche du lieu', 4); const pre = await preparer(c, t => { garde(); progres(0, t, 7); }), { lieu, envies } = pre; garde();
     const reel = c.date ? saisonDe(c.date, lieu.coord[1]) : c.saison; fondPays(lieu.pays); carte.setView([lieu.coord[1], lieu.coord[0]], 11, { animate: false });
-    let part = 12, zone = await chargerSecteur(pre.secteur, t => { garde(); progres(0, t, part = Math.min(52, part + 9)); }); garde(); etat.zone = zone; zone.depart = pre.depart; zone.arrivee = pre.arrivee;
+    let part = 12, zone = await chargerSecteur(pre.secteur, t => { garde(); progres(0, t, part = Math.min(52, part + 9)); }); garde(); etat.zone = zone; zone.pays = lieu.pays; zone.depart = pre.depart; zone.arrivee = pre.arrivee;
     const avis = [...(alerteDe(c) ? [alerteDe(c)] : []), ...(zone.avertissements || [])]; if (pre.arrivee) { const l = arriveesPossibles(zone, c), d = Math.min(...l.map(a => distance(a.coord, pre.arrivee.coord))); if (l.length && d > 3000) avis.push(`Aucun accès par la route à moins de ${Math.floor(d / 1000)} km de « ${pre.arrivee.nom} » sur la carte : l’arrivée se fait au plus proche.`); } if (reel !== c.saison) avis.push(`Ta date tombe ${reel === 'hiver' ? 'en hiver' : 'hors de l’hiver'} dans cette région, mais la recherche est en mode ${c.saison === 'hiver' ? 'hiver' : 'été'}.`);
     let props, compris = null;
     if (zone.reseau) {
@@ -266,7 +267,7 @@ async function chercher(reprise, choisi = null) {
       // Peu de séjours : le secteur s'élargit tout seul. Si les serveurs de cartes traînent, on garde ce qu'on a.
       let tard = false; if (!tour && !c.rayonKm && pre.secteur.rayonKm < SECTEUR_LARGE && (rate || (props.length < 5 && !zone.nuits?.size))) try {
         progres(1, `${rate ? 'Rien' : 'Peu de séjours'} tout près : j’élargis la recherche`, 60); const z = await Promise.race([chargerTout(pre.secteur.coord, SECTEUR_LARGE, () => { garde(); if (tard) throw new Error('trop long'); }), new Promise(r => setTimeout(() => { tard = true; r(); }, 30000))]); garde();
-        if (z?.reseau) { z.depart = zone.depart; z.arrivee = zone.arrivee; const l = await calculer(z); garde(); if (rate || l.length > props.length) { zone = etat.zone = z; props = l; rate = null; } }
+        if (z?.reseau) { z.pays = lieu.pays; z.depart = zone.depart; z.arrivee = zone.arrivee; const l = await calculer(z); garde(); if (rate || l.length > props.length) { zone = etat.zone = z; props = l; rate = null; } }
       } catch (e) { if (e instanceof Annule) throw e; console.warn('Secteur élargi indisponible', e); garde(); }
       if (rate) throw rate; if (props.envies?.some(x => x.type === 'activite')) {
         const x = props.envies.find(v => v.type === 'activite'), tient = p => p.envies?.some(v => v.type === 'activite' && v.ok), l = props.filter(tient);

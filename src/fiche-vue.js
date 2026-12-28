@@ -2,7 +2,7 @@
 import { direCroisements } from './redites.js';
 import { alerteDe } from './sac.js';
 import { gpsPossible, partagerTexte } from './natif.js';
-import { avisNuit } from './toit.js';
+import { avisNuit } from './toit.js'; import { MOTS_REGLE } from './tente.js';
 import { FIABLE, partFiable } from './calques.js';
 import { basculer, cadrer, carte, curseur, detailB, gpxB, montrerRisques, montrerSpots, nomB, ouvrirSpot, plein, isoler } from './carte.js';
 import { couleur, gpx, kml, nomFichier, telecharger } from './export.js';
@@ -100,7 +100,7 @@ export function afficherFiche({ t, f, c, s, sauver, relief, suivreIci, redessine
 
   // --- Étapes
   const photosJours = t.etapes.map(() => el('div', {}));
-  const nuitee = (p, i) => { const l = reserver(p, { date: c.date, nuit: jourDe(t, i), personnes: c.personnes, pays: t.pays }); return el('div', { class: 'nuitee' }, el('strong', {}, `Nuit ${i + 1} : ${p.nom}`), el('span', { class: 'note' }, [c.date && jourFr(jourA(i)), p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`, p.type === 'cabane' && 'non gardé', p.etat, hiver && (p.hiver ? 'ouverture d’hiver signalée, à confirmer' : 'ouverture d’hiver non connue')].filter(Boolean).join(', ')), l.length ? el('div', { class: 'rang pleins' }, l.slice(0, 4).map((x, k) => lienBrut(x, k ? 'second' : 'principal'))) : null, l[0]?.note ? el('span', { class: 'note' }, l[0].note) : null, alertes(avisNuit(p, c.personnes, undefined, c.date ? jourA(i) : '').map(texte => ({ texte }))), notesCourtes(p)); };
+  const nuitee = (p, i) => { const l = reserver(p, { date: c.date, nuit: jourDe(t, i), personnes: c.personnes, pays: t.pays }); return el('div', { class: 'nuitee' }, el('strong', {}, `Nuit ${i + 1} : ${p.nom}`), el('span', { class: 'note' }, [c.date && jourFr(jourA(i)), p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`, p.type === 'cabane' && 'non gardé', p.regle && MOTS_REGLE[p.regle.etat].toLowerCase(), p.etat, hiver && (p.hiver ? 'ouverture d’hiver signalée, à confirmer' : 'ouverture d’hiver non connue')].filter(Boolean).join(', ')), l.length ? el('div', { class: 'rang pleins' }, l.slice(0, 4).map((x, k) => lienBrut(x, k ? 'second' : 'principal'))) : null, l[0]?.note ? el('span', { class: 'note' }, l[0].note) : null, alertes(avisNuit(p, c.personnes, undefined, c.date ? jourA(i) : '').map(texte => ({ texte }))), notesCourtes(p)); };
   // Autres lignes du jour : calculées seulement si on ouvre.
   const autresLignes = i => { if (!autres) return null; const zone = el('div', { class: 'zone-autres' }); return el('details', { class: 'planb autres-lignes', ontoggle: ev => { if (ev.target.open && !zone.childElementCount) autres(i, zone, versCarte); } }, el('summary', {}, picto('passage', 20), 'Prendre une autre ligne ce jour-là'), zone); };
   // Plan B du jour : replié pour garder l'étape lisible, et toujours présent, même quand il n'y en a pas.

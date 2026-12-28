@@ -54,7 +54,7 @@ export const fermeLe = (l, date) => !!l && !!date && ouvertLe(l.ouverture, date)
 // Ce qu'il faut savoir avant de compter sur cette nuit.
 // `date` : la nuit prévue, si elle est connue.
 export function avisNuit(l, n = 1, an = new Date().getFullYear(), date = '') {
-  const a = [], libre = l.type === 'cabane' || l.confort?.garde === false; if (l.type === 'camping') return a;
+  const a = [], libre = l.type === 'cabane' || l.confort?.garde === false; if (l.type === 'camping') return ['Emplacement de camping sur la carte. Vérifie ses dates et réserve en été.']; if (l.type === 'bivouac') return [l.regle?.texte || 'Règle de la tente non connue ici : demande avant de partir.', 'Ne compte pas sur un lit : prends de quoi dormir, cuisiner et boire.'];
   if (ouvertLe(l.ouverture, date) === false) a.push(`Fermé à cette date d’après OpenStreetMap (${l.ouverture.slice(0, 60)})${l.hiver ? ' : il peut rester un local ouvert, sans gardien' : ''}. Appelle avant d’y compter.`);
   if (l.signale) a.push(`Signalé sur refuges.info${l.signaleAn ? `, fiche de ${l.signaleAn}` : ''} : « ${l.signale} »`);
   if (l.cle) a.push('Clé à récupérer avant de monter : regarde la fiche du refuge.');

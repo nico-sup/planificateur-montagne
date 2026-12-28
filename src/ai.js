@@ -72,7 +72,7 @@ Ce qui rend un séjour unique, par ordre d'importance :
 La sécurité et les refus de la personne passent toujours avant l'originalité.
 Règles :
 - N'utilise que des identifiants de la liste. Commence et finis à un accès (A...). Une boucle revient au même accès, une traversée finit ailleurs.
-- Chaque étape commence où la précédente finit. Nuits selon le mode : refuges R, lodges et auberges G s'ils sont listés, campings T, cabanes non gardées K seulement en mode mixte. Pas de bivouac sauvage inventé.
+- Chaque étape commence où la précédente finit. Nuits selon le mode : refuges R, lodges et auberges G s'ils sont listés, campings T, emplacements de tente près d'un refuge B, cabanes non gardées K seulement en mode mixte. Pas de bivouac sauvage inventé.
 - En montagne, la distance réelle vaut souvent 1,5 à 2,5 fois le vol d'oiseau, bien plus si une crête ou un glacier sépare deux points.
 - Un col sert à changer de vallée, jamais d'aller-retour pour la vue. Préfère les lignes hautes et variées aux fonds de vallée, sans répéter un tronçon.
 - lieux_demandes, s'il est fourni, passe avant tout le reste sauf la sécurité : fais passer la ligne par ces lieux, dans la continuité du trajet, sans aller-retour. « par » liste des identifiants à placer dans points. Si l'un d'eux est impossible, dis-le dans limites avec sa raison.
@@ -85,7 +85,7 @@ Règles :
 function tableau(zone, c) {
   const r = zone.reseau;
   const nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver', c.personnes, c.date);
-  const lignes = zone.lieux.filter(l => (l.id[0] === 'A' && !l.surplus) || l.type === 'col' || nuits.includes(l)).map(l => [l.id, l.type, l.nom, l.coord[1].toFixed(4), l.coord[0].toFixed(4), l.alt ?? '', l.places ?? '', c.saison === 'hiver' && l.hiver ? 'ouvert l’hiver, à confirmer' : ''].join('\t'));
+  const lignes = [...zone.lieux, ...(c.mode === 'tente' ? zone.tentes || [] : [])].filter(l => (l.id[0] === 'A' && !l.surplus) || l.type === 'col' || nuits.includes(l)).map(l => [l.id, l.type, l.nom, l.coord[1].toFixed(4), l.coord[0].toFixed(4), l.alt ?? '', l.places ?? '', c.saison === 'hiver' && l.hiver ? 'ouvert l’hiver, à confirmer' : ''].join('\t'));
   if (r) {
     const w = zone.poids?.c === c ? zone.poids.w : r.poids(c, seuilVallee(zone)), { cible, haut } = allure(c), loin = Math.max(cible * 1.8, haut * 1.2), l = nuits.filter(n => r.noeudDe.has(n.id)).slice(0, 60).map(a => { const t = r.depuis(r.noeudDe.get(a.id), w, loin); return `${a.id}: ${[...nuits, ...zone.lieux.filter(x => x.id[0] === 'A')].filter(b => b !== a && r.noeudDe.has(b.id)).map(b => [b.id, t.cout[r.noeudDe.get(b.id)]]).filter(x => x[1] < loin).sort((x, y) => x[1] - y[1]).slice(0, 9).map(([i, k]) => `${i} ${k.toFixed(0)}`).join(', ')}`; });
     return `id\ttype\tnom\tlat\tlon\talt\tplaces\n${lignes.join('\n')}\n\nEffort réel par les sentiers autorisés entre hébergements et accès (km + montée/100, majoré si le chemin est bas ou très fréquenté ; vise environ ${cible.toFixed(0)} par jour, avec ${c.kmMin} à ${c.kmMax} km de marche : les journées peuvent être inégales) :\n${l.join('\n')}`;
@@ -98,7 +98,7 @@ export function assembler(brut, etapes, c, zone) {
   return { nom: brut.nom, accroche: brut.accroche, atouts: brut.atouts, limites: brut.limites, etapes: e, bilan: bilan(e, c, zone) };
 }
 export function verifierSuite(it, zone, c) {
-  const pb = [], e = it.etapes, lieu = id => zone.lieux.find(l => l.id === id), nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver', c.personnes, c.date);
+  const pb = [], e = it.etapes, lieu = id => zone.lieux.find(l => l.id === id) || zone.tentes?.find(l => l.id === id), nuits = nuitsPossibles(zone, c.mode, c.jours, c.saison === 'hiver', c.personnes, c.date);
   if (e.length !== c.jours) pb.push(`${e.length} étapes au lieu de ${c.jours}`);
   if (e.some(x => x.points.length < 2)) return [...pb, 'une étape a moins de deux points'];
   const inc = e.flatMap(x => x.points).filter(id => !lieu(id)); if (inc.length) return [...pb, `identifiants inconnus : ${inc}`];

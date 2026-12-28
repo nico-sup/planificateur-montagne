@@ -4,7 +4,7 @@ import { bilan, controler, etapeDe, lignesPossibles } from './planner.js';
 import { distinguer, nomsSur } from './variantes.js';
 // Le secteur a pu être rechargé depuis : le même endroit se retrouve par sa position, pas par son numéro.
 export function retrouver(zone, p) {
-  const r = zone.reseau, bon = l => r.noeudDe.has(l.id), l = zone.lieux.filter(l => bon(l) && distance(l.coord, p.coord) < 150).sort((a, b) => (b.nom === p.nom) - (a.nom === p.nom) || (b.type === p.type) - (a.type === p.type) || distance(a.coord, p.coord) - distance(b.coord, p.coord))[0]; if (l) return l;
+  const r = zone.reseau, bon = l => r.noeudDe.has(l.id), l = zone.lieux.filter(l => bon(l) && distance(l.coord, p.coord) < 150).sort((a, b) => (b.nom === p.nom) - (a.nom === p.nom) || (b.type === p.type) - (a.type === p.type) || distance(a.coord, p.coord) - distance(b.coord, p.coord))[0]; if (l) return p.type === 'bivouac' && l.type !== 'bivouac' ? { ...p, id: l.id } : l;
   const q = { ...p, id: `N${p.coord.map(v => v.toFixed(5)).join('_')}` }; if (r.noeudDe.has(q.id)) return zone.lieux.find(x => x.id === q.id) || q; if (!r.brancher(q, zone)) return null; zone.lieux.push(q); return q;
 }
 // Les tronçons d'une trace gardée sans eux : on la suit point par point sur le réseau. Rend null si un seul bout ne colle plus : la carte a changé.

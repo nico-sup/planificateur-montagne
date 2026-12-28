@@ -1,7 +1,7 @@
 // Ligne haute ou chemin de vallée : la haute passe devant dès qu'elle reste accessible.
 // La difficulté ne se négocie pas : niveau, câbles, glacier, passages sans trace. L'effort, un peu : voir `tenable`.
 // Sinon on garde le chemin du bas, et on dit pourquoi.
-import { SAC, ferrata, cables } from './reseau.js';
+import { vitesse } from './tente.js'; import { SAC, ferrata, cables } from './reseau.js';
 const ROUTE = /^(primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian)$/;
 export const SANS_TRACE_MAX = 500; // mètres sans trace au sol acceptés sur une étape
 // Mêmes interdits que les poids normaux, mais plus on est bas, plus le chemin coûte : plein tarif en vallée, puis de moins en moins jusqu'à 400 m au-dessus. Les routes aussi.
@@ -31,7 +31,7 @@ const nb = n => Math.round(n).toLocaleString('fr-FR'), kmTexte = m => (m / 1000)
 export const EN_PLUS = 1.15, DEBORD = 1.05;
 const tenable = (val, bas, marge, max, hiver) => val <= marge || val <= bas * 1.02 || (!hiver && val <= bas * EN_PLUS && (val <= max * DEBORD || bas > max));
 // Chaque critère de difficulté doit garder de la marge, ou ne pas être pire que par le bas. Rend ce qui coince.
-const heuresDe = (x, c) => (x.m / 1000 + x.haut / 100) / (c.rythme * (c.saison === 'hiver' ? .65 : 1));
+const heuresDe = (x, c) => (x.m / 1000 + x.haut / 100) / vitesse(c);
 export function tropPres(h, b, c, { kmMax, heuresMax }) {
   const l = [], hiver = c.saison === 'hiver', heures = x => heuresDe(x, c), non = (val, bas, max, texte) => { if (val > max && val > bas * 1.02) l.push(texte); }, effort = (val, bas, marge, max, texte) => { if (!tenable(val, bas, marge, max, hiver)) l.push(texte); }, pres = (val, max) => (val > max ? 'au-delà' : 'trop près');
   non(h.dur, b.dur, 0, `${nb(h.dur)} m au-dessus de ton niveau T${c.sac}`);

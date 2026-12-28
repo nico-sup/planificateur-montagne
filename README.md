@@ -42,6 +42,11 @@ Repasser par le même endroit un autre jour compte aussi, même sans refaire le 
 La liste (`src/sac.js`, écran dans `src/sac-vue.js`) dépend de l'activité, du point haut, du mois, du pays, des nuits et de ce que le tracé traverse (`contexteSac` dans `src/fiche.js`). Une nuit en cabane non gardée ajoute un couchage et un réchaud.
 - **Poids** : chaque activité a une cible, eau et nourriture comprises (rando course en refuge : 5 kg, rando : 8 kg). L'app part du niveau de matériel de l'activité, puis allège d'abord ce qui fait gagner le plus, jusqu'à tenir la cible. Les objets marqués `fixe` (veste, habits chauds, lampe, pharmacie, matériel technique) ne sont jamais allégés dans ce but. Les poids et les cibles sont des estimations.
 - **En groupe** : tente, réchaud, pharmacie, corde ou carte se répartissent. Chacun note ce qu'il porte dans sa propre fiche de membre, chiffrée ; les règles du serveur ne changent pas. Pelle, sonde et DVA ne se partagent jamais. Les cases cochées restent sur le téléphone de chacun.
+
+## Dormir sous tente
+
+Le choix « Tente » (`src/tente.js`) utilise les campings de la carte qui acceptent les tentes, et les abords des refuges et des cabanes. Pour ces derniers, une demande à OpenStreetMap donne le pays, la région et le parc, et une table donne la règle : possible sous conditions, à vérifier, ou interdit. L'app ne choisit jamais un endroit interdit. Une règle inconnue, ou une demande sans réponse, reste « à vérifier ». Les règles ont été relues le 28 décembre 2026 et sont à revoir chaque printemps. Un séjour enregistré avec un camping reste lisible : le mode s'appelle toujours `tente`, et le lieu `camping`.
+
 - **Sans réseau** : la dernière répartition connue reste lisible, avec son âge.
 
 ## Refuges nuit par nuit

@@ -1,4 +1,4 @@
-import { aPeuPres } from './apeupres.js';
+import { aPeuPres } from './apeupres.js'; import { lireRegles, requeteRegles } from './tente.js';
 import { etatOsm, etatRi, fusionToit, signalement } from './toit.js';
 import { confortOsm, confortRi } from './confort.js';
 import { lireElements, lireLignes } from './flux.js'; import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
@@ -129,7 +129,7 @@ export function lireOverpass(json) {
     lieux.push({ type, nom: nomLisible(t) || 'Camping sans nom', coord: [lon, lat], alt: Number.isFinite(alt) ? Math.round(alt) : null,
       places: parseInt(t.capacity || t.beds) || null, tel: t.phone || t['contact:phone'] || null, site: lien(t.website || t['contact:website']),
       ouverture: t.opening_hours || null, reserver: lien(t['website:booking'] || t['reservation:website'] || t['booking:website'] || t['contact:booking']), mail: t.email || t['contact:email'] || null, ...(['refuge', 'cabane', 'gite'].includes(type) ? { confort: confortOsm(t), ...etatOsm(t) } : {}),
-      ...(t.winter_room === 'yes' || /24\/7|Dec|Jan|Feb/.test(t.opening_hours || '') ? { hiver: true } : {}), ...(type === 'aéroport' ? { sansRoute: true } : {}), source: `https://www.openstreetmap.org/${e.type}/${e.id}` });
+      ...(t.winter_room === 'yes' || /24\/7|Dec|Jan|Feb/.test(t.opening_hours || '') ? { hiver: true } : {}), ...(type === 'camping' && (/^no$/.test(t.tents || '') || /^(private|no|members)$/.test(t.access || '') || t.group_only === 'yes' || /^(yes|obligatory|designated)$/.test(t.nudism || '') || /\bFKK\b/.test(t.name || '')) ? { sansTente: true } : {}), ...(type === 'aéroport' ? { sansRoute: true } : {}), source: `https://www.openstreetmap.org/${e.type}/${e.id}` });
   }
   return { lieux, equipes, glaciers, spots, parcs: [...parcs].slice(0, 12) };
 }
@@ -218,7 +218,7 @@ const zones = new Map();
 // Zones gardées 30 jours sur l'appareil, pour ménager les serveurs publics.
 async function memoZone(cle, valeur) {
   try {
-    caches.delete('zones-v7'); caches.delete('zones-v8'); caches.delete('zones-v9'); const c = await caches.open('zones-v10'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
+    caches.delete('zones-v7'); caches.delete('zones-v8'); caches.delete('zones-v9'); caches.delete('zones-v10'); const c = await caches.open('zones-v11'), u = `https://zone.invalid/${encodeURIComponent(cle)}`;
     if (valeur) { await c.put(u, new Response(JSON.stringify({ le: Date.now(), valeur }))); return null; }
     const j = await (await c.match(u))?.json(); return j && Date.now() - j.le < 30 * 864e5 ? j.valeur : null;
   } catch { return null; }
@@ -270,6 +270,11 @@ export async function litsAutour(centre, rayonKm, suivre = () => {}) {
     }); lits.set(cle, p); p.catch(() => lits.delete(cle));
   }
   return lits.get(cle);
+}
+// Pays, région et parcs de chaque emplacement de tente. Gardé 30 jours. Au-delà de 25 s, on s'en passe : les règles sont alors « à vérifier ».
+export async function reglesAutour(points) {
+  const cle = `tente|${points.map(p => p.map(v => v.toFixed(4)))}`, garde = await memoZone(cle); if (garde) return garde;
+  const l = lireRegles(await Promise.race([overpass(requeteRegles(points)), pause(25000).then(() => { throw new Error('pas de réponse à temps'); })]), points.length); if (l.some(Boolean)) memoZone(cle, l); return l;
 }
 // BRouter : calcul d'itinéraire libre, sur les sentiers OpenStreetMap. Une seule demande à la fois.
 const memoire = new Map(); let file = Promise.resolve();
