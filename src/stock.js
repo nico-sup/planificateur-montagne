@@ -2,6 +2,7 @@
 import { oublierCarte } from './horsreseau.js';
 import { enCours } from './sejour.js';
 import { uidGarde } from './mien.js';
+import { plier } from './collection.js';
 let base = null; const memoire = new Map();
 const ouvrir = () => base ??= new Promise((ok, non) => { const r = indexedDB.open('sejours', 1); r.onupgradeneeded = () => r.result.createObjectStore('sejours', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => non(r.error); });
 const faire = async (mode, f) => { const d = await ouvrir(); return new Promise((ok, non) => { const t = d.transaction('sejours', mode), r = f(t.objectStore('sejours')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => non(t.error); }); };
@@ -18,7 +19,8 @@ export async function rendre(uid) { if (!uid) return; for (const s of await tous
 export async function garder(s) { const x = { ...s, compte: uidGarde(), props: s.props.map(alleger) }; memoire.set(s.id, x); try { await faire('readwrite', o => o.put(x)); } catch { return false; } menage(); return true; }
 export async function lister() { return (await tous()).filter(aMoi).sort((a, b) => b.id - a.id); }
 export async function lire(id) { let s; try { s = await faire('readonly', o => o.get(id)); } catch { /* mémoire seule */ } s ||= memoire.get(id); return s && aMoi(s) ? s : null; }
-export async function oublier(id) { memoire.delete(id); oublierCarte(id); try { await faire('readwrite', o => o.delete(id)); } catch { /* déjà absent */ } }
+// Ce qui a été marché reste dans la collection, même sans le séjour.
+export async function oublier(id) { const s = await lire(id); if (s) try { plier(s); } catch { /* séjour ancien ou abîmé : on l'efface quand même */ } memoire.delete(id); oublierCarte(id); try { await faire('readwrite', o => o.delete(id)); } catch { /* déjà absent */ } }
 export async function vider() { memoire.clear(); try { await faire('readwrite', o => o.clear()); } catch { /* rien à effacer */ } }
 // Au-delà de 40 recherches, les plus anciennes s'effacent, jamais les favoris, les séjours réalisés, gardés hors ligne ou en cours.
-async function menage() { const l = (await lister()).filter(s => !s.favori && !s.fait && !Object.keys(s.pret || {}).length && enCours()?.id !== s.id); for (const s of l.slice(40)) await oublier(s.id); }
+async function menage() { const l = (await lister()).filter(s => !s.favori && !s.fait && !s.marche && !s.groupe && !Object.keys(s.pret || {}).length && enCours()?.id !== s.id); for (const s of l.slice(40)) await oublier(s.id); }

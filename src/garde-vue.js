@@ -3,15 +3,15 @@ import { completerVoyage } from './trajet.js';
 import { gpsPossible } from './natif.js';
 import { preparer } from './horsreseau.js';
 import { garderPanorama } from './panorama-donnees.js';
-import { aujourdhui, commencer, enCours, jourEnCours, terminer, verifierApp } from './sejour.js';
+import { ajouterJours, aujourdhui, commencer, enCours, jourEnCours, terminer, verifierApp } from './sejour.js';
 import { refugesAppelables } from './urgence.js';
-import { etapeDuJour } from './calendrier.js';
+import { dureeSejour, etapeDuJour } from './calendrier.js';
 import { installee, ios } from './installer.js';
 import { dire, el, jourFr, km, nb, pc, picto } from './ui.js';
 const jourHeure = t => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 // Ce qui empêche vraiment de partir sans réseau, et ce qui peut manquer sans gravité.
 export const pretPour = x => !!x && !x.rates && x.app === true;
-export function carteGarde({ t, s, c, sauver, detours, met, suivreIci, redessiner, changerDate, installer }) {
+export function carteGarde({ t, s, c, sauver, detours, met, suivreIci, redessiner, changerDate, installer, raconter }) {
   s.pret ||= {}; const cle = t.nom, i = s.props.indexOf(t), boite = el('section', { class: 'garde', id: 'garde', 'aria-label': 'Sans réseau' }); let encours = false;
   const lignes = x => [
     [x.app === true, 'L’application', x.app === true ? 'Elle s’ouvre en mode avion' : 'Incomplète : relance en Wi-Fi'],
@@ -42,6 +42,9 @@ export function carteGarde({ t, s, c, sauver, detours, met, suivreIci, redessine
         el('div', { class: 'rang pleins' }, gpsPossible() ? el('button', { type: 'button', class: 'principal', id: 'reprendre', onclick: suivreIci }, 'Me guider') : null, el('button', { type: 'button', class: 'second', id: 'terminer', onclick: async () => { await terminer(); redessiner('Séjour terminé'); dire('Séjour terminé', 'Annuler', () => { commencer(s, i); redessiner('Le séjour continue'); }); } }, 'Terminer le séjour')),
         liste(x, deplie)); return;
     }
+    // Le séjour a eu lieu et rien n'est noté : on le demande avant tout le reste.
+    const passe = raconter && c.date && ajouterJours(c.date, dureeSejour(t) - 1) < aujourdhui() && !s.fait?.[t.nom] && !s.marche?.[t.nom];
+    if (passe) { boite.className = 'garde pret'; poser(el('div', { class: 'tete-garde' }, picto('collection', 24), el('div', {}, el('strong', {}, 'Tu l’as marché ?'), el('p', {}, 'Dis quels jours tu as faits : ils comptent dans ta collection.'))), el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'principal', id: 'raconter', onclick: raconter }, 'Noter ce que j’ai marché'), el('button', { type: 'button', class: 'second', id: 'garder-hors', onclick: garder }, 'Garder hors ligne'))); return; }
     boite.className = `garde${pret ? ' pret' : ''}`;
     poser(el('div', { class: 'tete-garde' }, picto(pret ? 'fiable' : 'telecharger', 24), el('div', {}, el('strong', {}, pret ? 'Prêt sans réseau' : x ? `Il manque ${manque} chose${manque > 1 ? 's' : ''}` : 'Emporte-le sans réseau'), el('p', {}, pret ? `Gardé sur ce téléphone le ${jourHeure(x.quand)}.` : x ? 'Relance en Wi-Fi avant de partir.' : 'Carte, étapes, plans B, météo et numéros, gardés sur ton téléphone. À faire en Wi-Fi avant de partir.'))),
       ios && !installee() ? el('p', { class: 'note' }, 'Sur iPhone, Safari peut effacer ce séjour après 7 jours sans l’ouvrir. Mets d’abord l’app sur ton écran d’accueil, et refais ta recherche depuis l’icône. ', el('button', { type: 'button', class: 'lien', onclick: installer }, 'Comment faire')) : null,

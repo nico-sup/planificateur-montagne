@@ -170,6 +170,20 @@ Les étapes 2 à 5 se font aussi d'un coup : `npx firebase-tools login`, puis `s
 
 `npx firebase-tools emulators:start --project demo-altisente` (Java 25), puis `node tests/serveur.mjs` pour les droits d'accès. Pour l'écran : `ESSAI=127.0.0.1 SORTIE=/tmp/essai node build.mjs`, puis `RACINE=/tmp/essai node tests/navigateur.mjs porte /tmp` (écran d'entrée) et `groupe`.
 
+### Voter pour un séjour
+
+« Faire voter le groupe » propose deux ou trois séjours, de la même recherche ou de plusieurs. Chaque membre a une voix, qu'il peut changer. La personne qui a créé le vote retient un séjour, même en cas d'égalité, et il remplace les options sur tous les téléphones. Les options sont chiffrées comme le séjour, et chaque voix est dans la fiche chiffrée de la personne : `firestore.rules` ne change pas. Une version plus ancienne de l'app ne sait pas ouvrir un lien de vote et dit que le séjour est illisible. Calculs : `src/vote.js`, essai : `node tests/navigateur.mjs vote`.
+
+## La collection
+
+Des cartes gagnées en marchant (`src/collection.js`), jamais en planifiant. Trois preuves : un GPX avec ses horaires, le suivi « Me guider sur place », ou les jours cochés dans « Stats », « Après le séjour ». Aucune carte ne récompense la vitesse ni le danger.
+
+- Un col ou un refuge compte une fois. Seuls les cols nommés du tracé sont reconnus.
+- Un jour coché compte comme prévu : c'est la parole de la personne.
+- « Demi-tour malin » se déclare, l'app ne peut pas le deviner. « Lever de soleil au col » et « La marmotte » demandent un GPX ou le suivi.
+- Les cartes de groupe comptent les membres du groupe, pas ceux qui ont vraiment marché.
+- Tout reste sur le téléphone. Un séjour supprimé laisse ses cartes (`pm-carnet`).
+
 ## Application iPhone et Android
 
 Le site et l'application partagent le même code : Capacitor met `docs/` dans une vraie application (`ios/`, `android/`). Ce qui change dans l'application passe par `src/natif.js`, et les modules du téléphone ne sont jamais chargés sur le site.

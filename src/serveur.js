@@ -7,6 +7,7 @@ import { finPrevue, nouveauCode, nouvelId, nouvelleCle, positionSaine, resumer }
 import { estCle, fermer, fermerJson, ouvrir, ouvrirJson, trousseau, vers64, depuis64url } from './coffre.js';
 import { faiblesse } from './profil.js';
 import { ecrirePrises, lirePrises } from './sac.js';
+import { lireVoix, lireVote, resumeOption } from './vote.js';
 import { jourDe } from './calendrier.js';
 import { profilPropre, rythmeConseille, VIDE } from './profil.js';
 
@@ -24,7 +25,7 @@ const LIMITE = 950000;
 // Hors réseau, Firebase garde l'écriture et n'en dit rien : au bout de 15 s on le dit.
 const presser = (p, delai = 15000) => { let m; return Promise.race([p, new Promise((_, non) => { m = setTimeout(() => non(Object.assign(new Error('hors réseau'), { code: 'unavailable' })), delai); })]).finally(() => clearTimeout(m)); };
 // Envoyer ou recevoir un séjour entier prend du temps en montagne : ces trois-là ont leur propre patience.
-const LONGS = { creer: 9e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
+const LONGS = { creer: 9e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4, voter: 6e4, proposer: 9e4, retenir: 9e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
 // Safari garde parfois pour lui ce que Firebase envoie au fil de l'eau : là, on lui demande des réponses entières.
 const safari = () => { const n = globalThis.navigator?.userAgent || ''; return /AppleWebKit/.test(n) && !/Chrome|Chromium|Android/.test(n); };
 const poster1 = async (url, corps, entetes) => { const q = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) }); return { status: q.status, data: await q.json().catch(() => null) }; };
@@ -72,18 +73,29 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const cleDe = id => { const c = cles.lire(id); if (!estCle(c)) throw clair('Ce téléphone n’a pas la clé de ce groupe. Rouvre le lien d’invitation ici.'); return c; }, lieuDe = { groupe: id => `${id}|groupe`, sejour: id => `${id}|sejour`, membre: (id, uid) => `${id}|membre|${uid}`, position: (id, uid) => `${id}|position|${uid}` }, boite = async (id, ou, x) => Bytes.fromUint8Array(await fermerJson(cleDe(id), ou, x)), lireBoite = (id, ou, b) => ouvrirJson(cleDe(id), ou, b.toUint8Array());
   // Illisible ou bancale : la position est ignorée, elle ne casse pas la carte des autres.
   const lirePosition = async (id, d) => { try { const b = d.data({ serverTimestamps: 'estimate' }), x = await lireBoite(id, lieuDe.position(id, d.id), b.corps), recu = date(b.recu); if (!positionSaine(x)) return null; return { uid: d.id, prenom: x.prenom, p: [x.lon, x.lat], alt: x.alt, precision: x.precision, quand: Math.min(x.quand, recu), recu, jour: x.jour, km: x.km, hors: !!x.hors, proches: b.proches, fil: x.fil, etat: x.etat }; } catch { return null; } };
-  const lireMembre = async (id, d) => { try { const x = await lireBoite(id, lieuDe.membre(id, d.id), d.data().corps); return { uid: d.id, prenom: String(x.prenom || '?').slice(0, 30), rythme: x.rythme >= 2 && x.rythme <= 12 ? x.rythme : 4, sac: ecrirePrises(lirePrises(x.sac)) }; } catch { return { uid: d.id, prenom: 'Inconnu', rythme: NaN }; } };
-  const lireGroupe = async d => { const b = d.data(), x = await lireBoite(d.id, lieuDe.groupe(d.id), b.corps); return { id: d.id, nom: String(x.nom), chef: b.chef, proches: b.proches, debut: x.debut, fin: date(b.fin), jours: x.jours, trace: x.trace }; };
+  const lireMembre = async (id, d) => { try { const x = await lireBoite(id, lieuDe.membre(id, d.id), d.data().corps); return { uid: d.id, prenom: String(x.prenom || '?').slice(0, 30), rythme: x.rythme >= 2 && x.rythme <= 12 ? x.rythme : 4, sac: ecrirePrises(lirePrises(x.sac)), vote: lireVoix(x.vote) }; } catch { return { uid: d.id, prenom: 'Inconnu', rythme: NaN, vote: null }; } };
+  const lireGroupe = async d => { const b = d.data(), x = await lireBoite(d.id, lieuDe.groupe(d.id), b.corps); return { id: d.id, nom: String(x.nom), chef: b.chef, proches: b.proches, debut: x.debut, fin: date(b.fin), jours: x.jours, trace: x.trace, vote: lireVote(x.vote) }; };
   const fiche = async (id, uid, p, code) => ({ corps: await boite(id, lieuDe.membre(id, uid), { prenom: p.prenom, rythme: rythmeConseille(p.sport) || 4 }), code, depuis: serverTimestamp() });
+  // Un séjour trop lourd part sans ses à-côtés, que chaque téléphone sait retrouver.
+  const alleger = s => { const { refuges, ...x } = s, { planB, autour, photos, risques, ...t } = s.props[0]; return { ...x, props: [t] }; }, TROP = 'Ce séjour est trop long pour être partagé.';
+  const resume = s => { const t = s.props[0], d = s.criteres.date || '', r = resumer(t, d); return { corps: { nom: (t.nom || s.nom || 'Séjour').slice(0, 80), debut: d, jours: r.jours, trace: r.trace }, fin: finPrevue(d, jourDe(t, t.etapes.length - 1) + 1) }; };
+  async function fonder({ corps, fin }, e, proches) {
+    const uid = moi(), p = await lireProfil(); if (!p) throw clair('Complète d’abord ton profil.'); const id = nouvelId(), code = nouveauCode(), cle = nouvelleCle(); cles.noter(id, cle);
+    const [c, donnees, f] = await Promise.all([boite(id, lieuDe.groupe(id), corps), fermer(cle, lieuDe.sejour(id), e.octets), fiche(id, uid, p, code)]), b = writeBatch(db); b.set(G(id), { corps: c, chef: uid, proches, fin: Timestamp.fromDate(fin), cree: serverTimestamp() });
+    b.set(G(id, 'prive', 'acces'), { code }); b.set(G(id, 'prive', 'sejour'), { gz: e.gz, donnees: Bytes.fromUint8Array(donnees) }); b.set(G(id, 'membres', uid), f); try { await b.commit(); } catch (x) { cles.oublier(id); throw x; } await noterGroupe(id, true); return { id, code, cle };
+  }
+  const empaqueter = async (plein, leger) => { let e = await emballer(plein); if (e.octets.length > LIMITE) e = await emballer(leger()); if (e.octets.length > LIMITE) throw clair(TROP); return e; };
+  // Ma propre fiche chiffrée, changée d'un coup, sans file d'attente : on sait si c'est parti.
+  const changerFiche = async (id, plus) => { const uid = moi(), chemin = `groupes/${id}/membres/${uid}`, d = await lireSimple(chemin); if (!d.exists()) throw Object.assign(new Error('parti'), { code: 'permission-denied' }); const x = await lireBoite(id, lieuDe.membre(id, uid), d.data().corps), corps = await fermerJson(cleDe(id), lieuDe.membre(id, uid), { ...x, ...plus }); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [{ update: { name: `${RACINE}/${chemin}`, fields: { corps: v(corps) } }, updateMask: { fieldPaths: ['corps'] }, currentDocument: { exists: true } }] }); };
   const groupe = {
     // `sejour` : l'enregistrement complet, avec la seule proposition partagée.
-    creer: async (sejour, { proches = false } = {}) => {
-      const uid = moi(), p = await lireProfil(); if (!p) throw clair('Complète d’abord ton profil.'); const t = sejour.props[0], d = sejour.criteres.date || '', id = nouvelId(), code = nouveauCode(), cle = nouvelleCle(), r = resumer(t, d); cles.noter(id, cle);
-      let e = await emballer(sejour); if (e.octets.length > LIMITE) { const { planB, autour, photos, risques, ...leger } = t; e = await emballer({ ...sejour, props: [leger] }); } if (e.octets.length > LIMITE || r.trace.length > 2e5) throw clair('Ce séjour est trop long pour être partagé.');
-      const [corps, donnees, f] = await Promise.all([boite(id, lieuDe.groupe(id), { nom: (t.nom || sejour.nom || 'Séjour').slice(0, 80), debut: d, jours: r.jours, trace: r.trace }), fermer(cle, lieuDe.sejour(id), e.octets), fiche(id, uid, p, code)]);
-      const b = writeBatch(db); b.set(G(id), { corps, chef: uid, proches, fin: Timestamp.fromDate(finPrevue(d, jourDe(t, t.etapes.length - 1) + 1)), cree: serverTimestamp() });
-      b.set(G(id, 'prive', 'acces'), { code }); b.set(G(id, 'prive', 'sejour'), { gz: e.gz, donnees: Bytes.fromUint8Array(donnees) }); b.set(G(id, 'membres', uid), f); try { await b.commit(); } catch (x) { cles.oublier(id); throw x; } await noterGroupe(id, true); return { id, code, cle };
-    },
+    creer: async (sejour, { proches = false } = {}) => { const r = resume(sejour); if (r.corps.trace.length > 2e5) throw clair(TROP); return fonder(r, await empaqueter(sejour, () => alleger(sejour)), proches); },
+    // Un vote : deux ou trois séjours complets, et leur résumé dans le groupe. Rien n'est ouvert aux proches tant que rien n'est choisi.
+    proposer: async (nom, options) => fonder({ corps: { nom, debut: '', jours: [], trace: '', vote: { options: options.map(resumeOption) } }, fin: new Date(Math.max(...options.map(o => +resume(o).fin))) }, await empaqueter({ vote: 1, options }, () => ({ vote: 1, options: options.map(alleger) })), false),
+    // Une voix par personne, dans sa propre fiche : personne ne vote pour un autre.
+    voter: (id, choix) => changerFiche(id, { vote: lireVoix(choix) }),
+    // Le séjour retenu remplace les options pour tout le monde, d'un seul coup.
+    retenir: async (id, sejour) => { moi(); const r = resume(sejour); if (r.corps.trace.length > 2e5) throw clair(TROP); const e = await empaqueter(sejour, () => alleger(sejour)), [corps, donnees] = await Promise.all([boite(id, lieuDe.groupe(id), r.corps), fermer(cleDe(id), lieuDe.sejour(id), e.octets)]), b = writeBatch(db); b.update(G(id), { corps, fin: Timestamp.fromDate(r.fin) }); b.set(G(id, 'prive', 'sejour'), { gz: e.gz, donnees: Bytes.fromUint8Array(donnees) }); await b.commit(); },
     // Rejoindre passe par des demandes simples, relancées si le réseau tousse, et non par la connexion en direct : elle peut rester muette au retour d'une autre app.
     rejoindre: async (id, code, cle) => {
       await auth.authStateReady(); const uid = moi(), d = await lireSimple(`profils/${uid}`); if (!d.exists()) throw clair('Complète d’abord ton profil.'); const p = profilPropre(d.data()); cles.noter(id, cle);
@@ -91,8 +103,8 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
       if (!deja?.exists()) { const { corps } = await fiche(id, uid, p, code); await ecrireSimple(`groupes/${id}/membres/${uid}`, { corps: corps.toUint8Array(), code }, 'depuis').catch(x => { if (x.code === 'permission-denied') cles.oublier(id); throw x; }); }
       const g = await lireGroupe(await lireSimple(`groupes/${id}`)); noterGroupe(id, true).catch(() => {}); return g; // la note au profil peut attendre : elle ne sert qu'au ménage
     },
-    // Ce que je porte pour tous, dans ma propre fiche chiffrée. Écrit d'un coup, sans file d'attente : on sait si c'est parti.
-    porter: async (id, sac) => { const uid = moi(), chemin = `groupes/${id}/membres/${uid}`, d = await lireSimple(chemin); if (!d.exists()) throw Object.assign(new Error('parti'), { code: 'permission-denied' }); const x = await lireBoite(id, lieuDe.membre(id, uid), d.data().corps), corps = await fermerJson(cleDe(id), lieuDe.membre(id, uid), { ...x, sac: ecrirePrises(lirePrises(sac)) }); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [{ update: { name: `${RACINE}/${chemin}`, fields: { corps: v(corps) } }, updateMask: { fieldPaths: ['corps'] }, currentDocument: { exists: true } }] }); },
+    // Ce que je porte pour tous.
+    porter: (id, sac) => changerFiche(id, { sac: ecrirePrises(lirePrises(sac)) }),
     lire: async id => lireGroupe(await getDoc(G(id))),
     code: async id => (await getDoc(G(id, 'prive', 'acces'))).data().code,
     cle: async id => cleDe(id),
