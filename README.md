@@ -30,6 +30,8 @@ Une activité, un pays, un nombre de jours, une période, boucle ou traversée, 
 ## Pas de retour sur ses pas
 Un aller-retour, une boucle en « raquette » ou un sentier repris un autre jour comptent comme des redites (`src/redites.js`). L'app cherche d'abord un vrai détour, écarte les séjours qui se répètent trop, et n'en garde que si rien d'autre n'existe.
 
+Repasser par le même endroit un autre jour compte aussi, même sans refaire le chemin : c'est un croisement. À un col, il suffit de passer à 120 m. Revenir à un carrefour déjà traversé coûte 3 km d'effort dans la recherche, un croisement retire 12 points au séjour et 20 à un col, et les séjours qui se croisent sortent dès qu'il y a assez d'autres choix. Le départ d'une boucle et la sortie d'un refuge ne comptent pas. Quand un croisement reste, la fiche le dit, avec le col et les jours.
+
 ## Distance souhaitée
 « Pour tout le séjour » donne la distance totale : la fourchette par jour en découle, et les séjours les plus proches passent devant. À plus de 15 %, l'app le dit.
 

@@ -13,6 +13,7 @@ export const FACILE_MAX = 2, DURE_MAX = 4, NOMS_COTE = ['très facile', 'facile'
 export function cote(t) { const v = String(t.via_ferrata_scale || '').toUpperCase(), l = /^[K\dA-F/+., -]+$/.test(v) && v.match(/\d|[A-F]/g)?.map(x => (/\d/.test(x) ? +x : x.charCodeAt(0) - 64)).filter(n => n <= 6); return l && l.length ? Math.max(...l) : null; }
 export const direCote = n => (n == null ? 'difficulté inconnue' : `cotée ${n} sur 6, ${NOMS_COTE[n]}`);
 // Réglage courant : seulement ce que la carte cote facile. Réglage difficile : jusqu'à 4, et ce qu'elle ne cote pas, toujours signalé.
+const CROISER = 3; // km-effort ajoutés pour revenir à un carrefour ou à un col déjà traversé : un détour raisonnable passe devant
 export const ferrataPermise = (t, c) => { const n = cote(t); return !c.eviterFerrata && (c.ferrataDure ? n == null || n <= DURE_MAX : n != null && n <= FACILE_MAX); };
 export const praticable = t => {
   if (t.foot ? PRIVE.test(t.foot) : PRIVE.test(t.access || '')) return false;
@@ -164,24 +165,24 @@ export class Reseau {
     return this.calculer(n, w, max, malus, but, facteur, ...this.ardoise);
   }
   calculer(n, w, max, malus, but, facteur, cout, par) {
-    const { dir, inv } = w; cout.fill(Infinity); const t = this.tas.vider(), { debut, liens, vers } = this;
+    const { dir, inv } = w, revus = malus?.noeuds; cout.fill(Infinity); const t = this.tas.vider(), { debut, liens, vers } = this;
     if (but >= 0 && !Array.isArray(n)) return this.viser(n, w, max, malus, but, facteur, cout, par);
     for (const x of Array.isArray(n) ? n : [n]) { cout[x] = 0; t.mettre(0, x); }
     while (t.taille) {
       const u = t.prendre(), k = t.cle; if (k > cout[u]) continue; if (k > max || u === but) break;
-      for (let q = debut[u]; q < debut[u + 1]; q++) { const s = liens[q], v = vers[q], i = (s > 0 ? s : -s) - 1; let x = s > 0 ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; x = Math.fround(x + k); if (x < cout[v]) { cout[v] = x; par[v] = s; t.mettre(x, v); } }
+      for (let q = debut[u]; q < debut[u + 1]; q++) { const s = liens[q], v = vers[q], i = (s > 0 ? s : -s) - 1; let x = s > 0 ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; else if (revus?.has(v) && v !== but) x += CROISER; x = Math.fround(x + k); if (x < cout[v]) { cout[v] = x; par[v] = s; t.mettre(x, v); } }
     }
     return { cout, par, de: n };
   }
   // Vers un but connu : on explore d'abord ce qui s'en approche. Ce qui reste n'est jamais surestimé (le tronçon le moins cher du réseau, en ligne droite), donc le trajet trouvé reste le meilleur.
   viser(n, w, max, malus, but, facteur, cout, par) {
-    const { dir, inv } = w, t = this.tas, { debut, liens, vers, px, py } = this;
+    const { dir, inv } = w, revus = malus?.noeuds, t = this.tas, { debut, liens, vers, px, py } = this;
     if (w.mini == null) { let m = Infinity; this.aretes.forEach((a, i) => { const x = Math.min(dir[i], inv[i]) / a.m; if (x < m) m = x; }); w.mini = Math.min(m, .01) * .995; }
     const by = py[but], bx = px[but], ky = 110500 * w.mini, kx = ky * Math.cos(Math.min(89, Math.abs(by) + 1.5) * Math.PI / 180), reste = v => { const x = (px[v] - bx) * kx, y = (py[v] - by) * ky; return Math.sqrt(x * x + y * y); };
     cout[n] = 0; t.mettre(reste(n), n); const fait = this.fait?.length === this.nb ? this.fait.fill(0) : (this.fait = new Uint8Array(this.nb));
     while (t.taille) {
       const u = t.prendre(); if (fait[u]) continue; fait[u] = 1; if (t.cle > max || u === but) break; const k = cout[u];
-      for (let q = debut[u]; q < debut[u + 1]; q++) { const s = liens[q], v = vers[q]; if (fait[v]) continue; const i = (s > 0 ? s : -s) - 1; let x = s > 0 ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; x = Math.fround(x + k); if (x < cout[v]) { cout[v] = x; par[v] = s; t.mettre(x + reste(v), v); } }
+      for (let q = debut[u]; q < debut[u + 1]; q++) { const s = liens[q], v = vers[q]; if (fait[v]) continue; const i = (s > 0 ? s : -s) - 1; let x = s > 0 ? dir[i] : inv[i]; if (malus?.has(i)) x *= facteur; else if (revus?.has(v) && v !== but) x += CROISER; x = Math.fround(x + k); if (x < cout[v]) { cout[v] = x; par[v] = s; t.mettre(x + reste(v), v); } }
     }
     return { cout, par, de: n };
   }
@@ -201,6 +202,11 @@ export class Reseau {
   repete(chemin) { const vus = new Set(); let m = 0; for (const s of chemin) { const i = Math.abs(s) - 1; if (vus.has(i)) m += this.aretes[i].m; else vus.add(i); } return m; }
   // Pareil, en comptant aussi ce qui a été marché les jours d'avant.
   dejaVu(chemin, pris) { let m = this.repete(chemin); for (const i of new Set(chemin.map(s => Math.abs(s) - 1))) if (pris.has(i)) m += this.aretes[i].m; return m; }
+  // Carrefours déjà traversés où ce trajet revient par un autre sentier. Un col compte double.
+  croise(chemin, pris) { const l = pris.noeuds; if (!l?.size) return 0; let n = 0; chemin.forEach((s, k) => { if (k === chemin.length - 1 || pris.has(Math.abs(s) - 1)) return; const a = this.aretes[Math.abs(s) - 1], v = s > 0 ? a.a : a.de; if (l.has(v)) n += this.pres?.has(v) ? 2 : 1; }); return n; }
+  // Les carrefours d'un même col vont ensemble : passer à côté, c'est y repasser.
+  situerCols(cols) { if (this.pres) return; this.pres = new Map(); const { px, py } = this; for (const c of cols) { const ky = 110570, kx = 111320 * Math.cos(c.coord[1] * Math.PI / 180), g = []; for (let i = 0; i < this.nb; i++) if (Math.abs(py[i] - c.coord[1]) * ky < 120 && Math.hypot((px[i] - c.coord[0]) * kx, (py[i] - c.coord[1]) * ky) < 120) g.push(i); for (const i of g) this.pres.set(i, [...(this.pres.get(i) || []), ...g]); } }
+  passer(chemin, noeuds) { for (const s of chemin) { const a = this.aretes[Math.abs(s) - 1]; for (const v of [a.de, a.a]) { noeuds.add(v); for (const q of this.pres?.get(v) || []) noeuds.add(q); } } }
   // Même forme qu'une réponse du serveur : coordonnées, tronçons et étiquettes, plus fiabilité et pente pour la carte.
   trace(chemin) {
     const coords = [], segments = [], qualite = [];

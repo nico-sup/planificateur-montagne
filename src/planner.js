@@ -7,7 +7,7 @@ import { CONSEIL_PRO, TECHNIQUE, activiteDe } from './sac.js'; import { DURE_MAX
 import { beaute, calme, preparerDecor, semblables } from './classement.js';
 import { departager, enBas, examiner, poidsHauts, SANS_TRACE_MAX, tropBas } from './ligne.js';
 import { ecrireNuits, lireNuits, reserveSur, situerNuits } from './nuits.js';
-import { ANCIEN, propres, redites, REPASSER, surSesPas } from './redites.js';
+import { ANCIEN, COUT_CROISEMENT, enCroisant, propres, redites, REPASSER, revient, surSesPas } from './redites.js';
 import { autresLignes, differe, distinguer, nomsSur } from './variantes.js';
 
 export const DEFAUT = { zone: '', arrivee: '', jours: 4, personnes: 2, mode: 'refuge', forme: 'boucle', voiture: 'arrivee', budget: 400, date: '', depart: '', kmMin: 10, kmMax: 21, kmTotal: '', denivele: false, dplusMin: 300, dplusMax: 1300, rythme: 4, sac: 3, eviterCables: true, eviterFerrata: true, ferrataDure: false, eviterGlacier: true, technique: false, rayonKm: '', notes: '', saison: 'ete', point: '', pointArrivee: '', activite: '', passages: '', nuits: '' };
@@ -172,21 +172,25 @@ export async function tracerEtape(ids, zone, criteres, dejaPris, via = null) {
   let trace, ligne = null;
   if (zone.reseau) {
     const r = zone.reseau, w = zone.poids?.c === criteres ? zone.poids.w : r.poids(criteres, seuilVallee(zone)), deja = dejaPris || new Set(), n = points.map(p => { if (!r.noeudDe.has(p.id)) throw new Error(`« ${p.nom} » n'est relié à aucun sentier de la carte`); return r.noeudDe.get(p.id); });
-    const tracerA = (facteur, poids, plafond) => { const pris = new Set(deja), l = []; for (let i = 1; i < n.length; i++) {
+    r.situerCols(zone.lieux.filter(x => x.type === 'col'));
+    // Carrefours des jours d'avant, sauf autour du départ et de l'arrivée du jour : sortir du refuge n'est pas un croisement.
+    const revus = new Set(), bords = [n[0], n.at(-1)], kx = 111320 * Math.cos(r.py[n[0]] * Math.PI / 180); for (const v of deja.noeuds || []) if (bords.every(b => Math.hypot((r.px[v] - r.px[b]) * kx, (r.py[v] - r.py[b]) * 110570) > 400)) revus.add(v); deja.noeuds ??= new Set();
+    const vus = Object.assign(new Set(deja), { noeuds: revus }), gene = l => r.dejaVu(l, deja) + 700 * r.croise(l, vus);
+    const tracerA = (facteur, poids, plafond) => { const pris = new Set(deja), l = []; if (facteur !== ANCIEN) pris.noeuds = revus; for (let i = 1; i < n.length; i++) {
       const ch = via?.length || n[i - 1] === n[i] ? r.enPassant(n[i - 1], n[i], via || [], poids, plafond, pris, facteur) : r.chemin(r.essai(n[i - 1], poids, plafond, pris, n[i], facteur), n[i]); if (!ch?.length) return i;
       for (const s of ch) pris.add(Math.abs(s) - 1); l.push(...ch);
     } return l; };
     // Revenir sur ses pas ne se fait qu'en dernier recours : on cherche d'abord un vrai détour, et on le garde s'il tient dans la journée.
     const A = allure(criteres), effort = l => { let m = 0, haut = 0; for (const s of l) { const e = r.aretes[Math.abs(s) - 1]; m += e.m; haut += s > 0 ? e.haut : e.bas; } return { km: m / 1000, haut }; };
     const tracer = (poids, plafond = 400) => {
-      const l = tracerA(ANCIEN, poids, plafond); if (!Array.isArray(l)) return l; const revu = r.dejaVu(l, deja); if (revu < 200) return l; const x = effort(l);
-      for (const f of REPASSER) { const q = tracerA(f, poids, plafond * 2); if (!Array.isArray(q) || r.dejaVu(q, deja) > revu * .8) continue; const y = effort(q); if ((y.km <= Math.max(A.max, x.km) && y.haut <= Math.max(criteres.dplusJour, x.haut))) return q; }
+      const l = tracerA(ANCIEN, poids, plafond); if (!Array.isArray(l)) return l; const revu = gene(l); if (revu < 200) return l; const x = effort(l);
+      for (const f of REPASSER) { const q = tracerA(f, poids, plafond * 2); if (!Array.isArray(q) || gene(q) > revu * .8) continue; const y = effort(q); if ((y.km <= Math.max(A.max, x.km) && y.haut <= Math.max(criteres.dplusJour, x.haut))) return q; }
       return l;
     };
     let l = tracer(w); if (!Array.isArray(l)) throw new Error(`Aucun chemin conforme à tes critères entre « ${points[l - 1].nom} » et « ${points[l].nom} »`);
     // Trop de vallée ou de route : on regarde si une ligne plus haute tient largement dans les critères.
-    const seuil = seuilVallee(zone), marge = margeHaute(zone); if (tropBas(examiner(r, l, seuil, criteres, marge), criteres)) { const hw = hautsDe(zone, w), h = tracer(hw, prixDe(l, hw, deja) + .01), x = Array.isArray(h) && r.dejaVu(h, deja) <= r.dejaVu(l, deja) + 150 ? departager(r, l, h, seuil, criteres, limites(criteres), marge) : null; if (x) { ligne = Object.defineProperty({ ...x }, 'chemins', { value: [h, l] }); if (x.prise) l = h; } }
-    for (const s of l) deja.add(Math.abs(s) - 1);
+    const seuil = seuilVallee(zone), marge = margeHaute(zone); if (tropBas(examiner(r, l, seuil, criteres, marge), criteres)) { const hw = hautsDe(zone, w), h = tracer(hw, prixDe(l, hw, deja) + .01), x = Array.isArray(h) && gene(h) <= gene(l) + 150 ? departager(r, l, h, seuil, criteres, limites(criteres), marge) : null; if (x) { ligne = Object.defineProperty({ ...x }, 'chemins', { value: [h, l] }); if (x.prise) l = h; } }
+    for (const s of l) deja.add(Math.abs(s) - 1); r.passer(l, deja.noeuds);
     return etapeDe(l, points, zone, criteres, ligne);
   }
   if (interdits.length) try { trace = await itineraire(xy, { ...base, interdits }); } catch (e) { if (/surchargé/.test(e.message)) throw e; } // aucun autre chemin : on trace quand même, et on le signale
@@ -201,7 +205,7 @@ export const partAlpine = b => (b.difficulte['T4 et plus'] || 0) / 1000 / Math.m
 export function bilan(etapes, criteres, zone) {
   const s = k => etapes.reduce((a, e) => a + e[k], 0), sol = {}, difficulte = {};
   for (const e of etapes) { for (const k in e.terrain.sol) sol[k] = (sol[k] || 0) + e.terrain.sol[k]; for (const k in e.terrain.difficulte) difficulte[k] = (difficulte[k] || 0) + e.terrain.difficulte[k]; }
-  const revu = redites(etapes.map(e => e.coords)), repete = revu.m;
+  const revu = redites(etapes.map(e => e.coords), zone?.lieux?.filter(l => l.type === 'col')), repete = revu.m;
   // Au-dessus de 3 000 m, on ne gagne pas plus de 500 m d'une nuit à l'autre sans repos.
   const mal = etapes.slice(0, -1).flatMap((e, i) => { const n = e.coords.at(-1)[2], avant = i ? Math.max(2500, etapes[i - 1].coords.at(-1)[2]) : 2500; return n > 3000 && n - avant > 550 ? [{ jour: i + 1, grave: true, code: 'altitude', texte: `nuit à ${Math.round(n)} m, montée trop rapide pour s'acclimater. Ajoute une nuit plus bas ou un jour de repos` }] : []; });
   const debut = etapes[0].coords[0], fin = etapes.at(-1).coords.at(-1);
@@ -209,7 +213,7 @@ export function bilan(etapes, criteres, zone) {
   const nuits = etapes.slice(0, -1).map(e => e.coords.at(-1)[2]), partBalisee = etapes.reduce((a, e) => a + (e.terrain.balise || 0), 0) / metres, partRoute = (sol.route || 0) / metres;
   // Sert seulement à classer les propositions entre elles.
   const caractere = 40 * h.partHaute + 25 * Math.max(0, 1 - h.descentes / Math.max(1, etapes.length - 1)) + 20 * (1 - partBalisee) + 10 * Math.max(0, 1 - repete / 1000 / Math.max(1, s('km')) * 3) + 5 * (1 - partRoute);
-  return { seuil, ...h, partBalisee, nuitMoyenne: nuits.length ? Math.round(nuits.reduce((a, b) => a + b, 0) / nuits.length) : null, caractere, km: s('km'), dplus: s('dplus'), dmoins: s('dmoins'), heures: s('heures'), max: Math.max(...etapes.map(e => e.max)), min: Math.min(...etapes.map(e => e.min)), repeteKm: repete / 1000, demiTourKm: revu.long / 1000, estBoucle: distance(debut, fin) < 500, sol, difficulte, graves: [...etapes.flatMap((e, i) => e.alertes.filter(a => a.grave).map(a => ({ jour: i + 1, ...a }))), ...mal] };
+  return { seuil, ...h, partBalisee, nuitMoyenne: nuits.length ? Math.round(nuits.reduce((a, b) => a + b, 0) / nuits.length) : null, caractere, km: s('km'), dplus: s('dplus'), dmoins: s('dmoins'), heures: s('heures'), max: Math.max(...etapes.map(e => e.max)), min: Math.min(...etapes.map(e => e.min)), repeteKm: repete / 1000, demiTourKm: revu.long / 1000, croisements: revu.croisements.map(({ de, jour, col }) => ({ de, jour, col })), estBoucle: distance(debut, fin) < 500, sol, difficulte, graves: [...etapes.flatMap((e, i) => e.alertes.filter(a => a.grave).map(a => ({ jour: i + 1, ...a }))), ...mal] };
 }
 export function nuitsPossibles(zone, mode, jours = 2, hiver = false, personnes = 1, date = '', tous = false) {
   const fin = date && new Date(Date.parse(`${date}T12:00:00Z`) + (jours - 1) * 864e5).toISOString().slice(0, 10), ferme = l => !!date && !l.hiver && ouvertLe(l.ouverture, date) === false && ouvertLe(l.ouverture, fin) === false, ici = l => (tous || !l.surplus) && couchage(l, personnes) && !ferme(l) && !(l.type === 'cabane' && l.doute); // cabane peut-être fermée ou réservée au berger : jamais la seule nuit prévue
@@ -259,6 +263,9 @@ export function enchainements(zone, c, combien = 3, connus = new Map(), exclus =
   const largeur = c.jours > 8 ? 1500 : 3000, voisins = new Map(), jumeaux = new Map();
   // Un refuge et son aire de bivouac à deux pas, c'est le même endroit : y revenir dormir ne se fait que faute de mieux.
   const deja = (s, n) => { let g = jumeaux.get(n); if (!g) jumeaux.set(n, g = nuits.filter(x => x !== n && distance(x.coord, n.coord) < 400)); return g.length && s.some((x, i) => i && g.includes(x)) ? 1.2 : 0; };
+  // Deux journées dont les lignes droites se coupent : le séjour repassera sans doute au même endroit.
+  const cote = (a, b, p) => Math.sign((b.coord[0] - a.coord[0]) * (p.coord[1] - a.coord[1]) - (b.coord[1] - a.coord[1]) * (p.coord[0] - a.coord[0]));
+  const coupe = (s, n) => { const u = s.at(-1); let k = 0; for (let i = 1; i < s.length - 1; i++) { const a = s[i - 1], b = s[i]; if (a !== n && cote(a, b, u) * cote(a, b, n) < 0 && cote(u, n, a) * cote(u, n, b) < 0) k += .5; } return k; };
   const suivants = l => { if (!voisins.has(l)) voisins.set(l, nuits.flatMap(n => (n === l ? [] : choix(l, n)).flatMap(({ x, mask, via }) => (x < .95 ? [{ n, x, via, mask: mask | nuitVoulue(n), k: x * x + (n.places || n.type === 'camping' ? 0 : .3) + (n.recoupe || n.type === 'camping' ? 0 : .15) + (n.type === 'gite' ? .1 : 0) + (n.cle ? .4 : 0) + (n.doute ? .6 : 0) + (c.saison === 'hiver' && !n.hiver && n.type !== 'cabane' ? .15 : 0) + bas(n) * .8 + (n.alt > 3000 && n.alt - Math.max(2500, l.alt || 2500) > 550 ? 1.5 : 0) }] : [])))); return voisins.get(l); }; // capacité inconnue : hébergement douteux ; +1,5 : montée trop rapide pour s'acclimater
   // Chaque combinaison d'envies satisfaites garde sa place dans la recherche : une ligne qui passe partout n'est pas évincée par une ligne plus facile.
   const elaguer = l => { l.sort((a, b) => a.k - b.k); if (!connus.variantes) return l.slice(0, largeur); const g = new Map(); for (const f of l) { let x = g.get(f.mask); if (!x) g.set(f.mask, x = []); x.push(f); } const part = Math.max(150, Math.floor(largeur / g.size)); return [...g.values()].flatMap(x => x.slice(0, part)); };
@@ -270,7 +277,7 @@ export function enchainements(zone, c, combien = 3, connus = new Map(), exclus =
     for (const f of faisceau) for (const { n, k, mask, via } of suivants(f.s.at(-1))) {
       if (fixe ? n !== fixe || f.s.at(-1) === n : choisies.has(n)) continue; // nuit choisie : celle-là et pas une autre
       if ((!fixe && f.s.includes(n)) || (c.forme === 'boucle' && !proche(n, f.s[0], j, retour)) || (visee && !versArrivee(n, j, retour))) continue;
-      suite.push({ s: [...f.s, n], v: [...f.v, via], mask: f.mask | mask, k: f.k + k + deja(f.s, n) });
+      suite.push({ s: [...f.s, n], v: [...f.v, via], mask: f.mask | mask, k: f.k + k + deja(f.s, n) + coupe(f.s, n) });
     }
     faisceau = elaguer(suite);
   }
@@ -279,8 +286,8 @@ export function enchainements(zone, c, combien = 3, connus = new Map(), exclus =
     const [a] = f.s;
     if (c.jours === 1) { if (c.forme !== 'boucle') for (const b of arrivees) if (b !== a) finis.push({ s: [a, b], v: [], mask: 0, k: cout(a, b) ** 2 });
       if (c.forme !== 'traversee') for (const v of zone.lieux.filter(l => l.type === 'col' || l.type === 'refuge')) finis.push({ s: [a, v, a], v: [], mask: 0, k: ((distance(a.coord, v.coord) * 2 - cible) / cible) ** 2 }); continue; }
-    const fin = f.s.at(-1); if (c.forme !== 'traversee') for (const v of choix(fin, a)) if (!connus.dirige || v.x <= .95) finis.push({ s: [...f.s, a], v: [...f.v, v.via], mask: f.mask | v.mask, k: f.k + v.x ** 2 });
-    if (c.forme !== 'boucle') for (const b of arrivees) if (distance(a.coord, b.coord) > (visee ? 800 : 4000)) for (const v of choix(fin, b)) if (!connus.dirige || v.x <= .95) finis.push({ s: [...f.s, b], v: [...f.v, v.via], mask: f.mask | v.mask, k: f.k + v.x ** 2 + bas(b) * .4 });
+    const fin = f.s.at(-1); if (c.forme !== 'traversee') for (const v of choix(fin, a)) if (!connus.dirige || v.x <= .95) finis.push({ s: [...f.s, a], v: [...f.v, v.via], mask: f.mask | v.mask, k: f.k + v.x ** 2 + coupe(f.s, a) });
+    if (c.forme !== 'boucle') for (const b of arrivees) if (distance(a.coord, b.coord) > (visee ? 800 : 4000)) for (const v of choix(fin, b)) if (!connus.dirige || v.x <= .95) finis.push({ s: [...f.s, b], v: [...f.v, v.via], mask: f.mask | v.mask, k: f.k + v.x ** 2 + bas(b) * .4 + coupe(f.s, b) });
   }
   finis.sort((a, b) => a.k - b.k);
   const choisis = [], cles = exclus.map(s => new Set(s));
@@ -419,8 +426,8 @@ export async function chercherLocal(zone, c, suivre, envies = null, combien = 8)
 
   const mesures = new Map(), mesure = async cj => { const k = `${cj.forme === 'boucle'}|${!!zone.depart?.strict}|${!!zone.arrivee && !zone.arrivee.libre}`; if (!mesures.has(k)) mesures.set(k, await mesurer1(cj, false)); return mesures.get(k); };
   // Trace et compare les enchaînements d'un jeu de critères. `larges` : de combien on accepte de dépasser l'allure choisie.
-  const comparer = async (cj, { etude, departs, aller, venir }, larges, combienSuites) => {
-    const props = [];
+  const comparer = async (cj, { etude, departs, aller, venir }, larges, combienSuites, profond) => {
+    const props = []; let loin = !profond;
     if (cj.jours === 1) {
       const but1 = zone.lieux.filter(l => r.noeudDe.has(l.id) && /col|refuge|cabane/.test(l.type)), l = [];
       if (cj.forme !== 'traversee') for (const a of departs) {
@@ -432,8 +439,11 @@ export async function chercherLocal(zone, c, suivre, envies = null, combien = 8)
       l.sort((a, b) => b.n - a.n || a.k - b.k); const vus = new Map(), choisis = []; for (const n of [2, 1, 0]) choisis.push(...l.filter(x => x.n === n || (n === 2 && x.n > 2)).slice(0, n ? 60 : 160));
       for (const { s, via } of choisis) { const k = via ? `${s}|${via}` : s[1]; if ((vus.get(k) || 0) > (via ? 0 : 1)) continue; vus.set(k, (vus.get(k) || 0) + 1); try { props.push(former([titrer(await tracerEtape(s, zone, c, new Set(), via))])); } catch { /* étape impossible */ } if (props.length % 8 === 0) await souffle(); }
     } else for (const large of larges) {
-      const suites = enchainements(zone, cj, combienSuites, connus(etude, large), [], cj.jours > 3 ? .7 : .5);
-      for (const [i, s] of suites.entries()) { suivre(`Itinéraires comparés : ${i + 1} sur ${suites.length}`); try { props.push(former(await tracerSuite(s))); } catch { /* étape impossible */ } if (i % 3 === 0) await souffle(); }
+      // Trop peu de séjours sans croisement : on regarde plus loin dans la liste avant d'élargir l'allure.
+      const vues = new Set(); let plus = 0; const nets = () => complets(props).filter(p => !p.bilan.graves.length && !revient(p.bilan) && !enCroisant(p.bilan)).length;
+      for (const tour of [1, 3]) { if (tour > 1 && (cj.jours > 7 || loin || nets() >= 12)) break; if (tour > 1) loin = true;
+      const suites = enchainements(zone, cj, combienSuites * tour, connus(etude, large), [], tour > 1 ? .85 : cj.jours > 3 ? .7 : .5).filter(s => { const k = s.map(x => `${x}|${x.via || ''}`).join(); return !vues.has(k) && vues.add(k); });
+      for (const [i, s] of suites.entries()) { if (tour > 1 && ++plus % 10 === 0 && (plus > 220 || nets() >= 24)) break; suivre(`Itinéraires comparés : ${i + 1} sur ${suites.length}`); try { props.push(former(await tracerSuite(s))); } catch { /* étape impossible */ } if (i % 3 === 0) await souffle(); } }
       if (complets(props).filter(p => !p.bilan.graves.length).length >= (cj.jours > 7 ? 1 : 2)) break;
     }
     return props.sort((a, b) => b.note - a.note);
@@ -459,8 +469,8 @@ export async function chercherLocal(zone, c, suivre, envies = null, combien = 8)
     return pris;
   };
   suivre('Étapes possibles mesurées'); let compares = 0;
-  const essais = async (cj, libre, larges, n) => { const avant = zone.depart, fin = zone.arrivee; if (libre === 'depart' && avant) zone.depart = { ...avant, strict: false }; if (libre === 'arrivee' && fin) zone.arrivee = { ...fin, libre: true }; try { const l = await comparer(cj, await mesure(cj), larges, n); compares += l.length; return l; } finally { zone.depart = avant; zone.arrivee = fin; } };
-  let props = [], echec = null; try { props = await essais(c, false, [1.3, 1.6, 2.2], c.jours > 7 ? 40 : 110); } catch (e) { if (e.name === 'Annule' || !(e instanceof Error) || !/hébergement|camping|village|parking/i.test(e.message) || !zone.depart?.strict) throw e; echec = e; }
+  const essais = async (cj, libre, larges, n, profond = false) => { const avant = zone.depart, fin = zone.arrivee; if (libre === 'depart' && avant) zone.depart = { ...avant, strict: false }; if (libre === 'arrivee' && fin) zone.arrivee = { ...fin, libre: true }; try { const l = await comparer(cj, await mesure(cj), larges, n, profond); compares += l.length; return l; } finally { zone.depart = avant; zone.arrivee = fin; } };
+  let props = [], echec = null; try { props = await essais(c, false, [1.3, 1.6, 2.2], c.jours > 7 ? 40 : 110, true); } catch (e) { if (e.name === 'Annule' || !(e instanceof Error) || !/hébergement|camping|village|parking/i.test(e.message) || !zone.depart?.strict) throw e; echec = e; }
   // Les séjours qui reviennent trop sur leurs pas sortent dès qu'il y a assez d'autres choix.
   const reussis = p => (p.envies || []).filter(x => x.ok).length;
   if (choisies.size) { if (!props.length && !echec) echec = pourquoiPas(zone, c, w); props = diversifier(props.slice(0, toutesChoisies(zone, c) ? 4 : 5)); }
@@ -483,7 +493,7 @@ export async function chercherLocal(zone, c, suivre, envies = null, combien = 8)
   for (const p of pistes) {
     const manque = mieux() < actifs.length; if (choisis.length >= voulu && !manque) break; if (p.plus > 1 && !manque) continue; if (choisis.length >= combien + (manque ? 2 : 0)) break;
     suivre(`Autres pistes : ${p.texte.toLowerCase()}`); await souffle(); let nv = []; try { nv = await essais(p.cj, p.libre, p.large ? [1.3, 1.6] : [1.3], p.large ? 110 : c.jours > 7 ? 15 : 45); } catch (e) { if (e.name === 'Annule' || e.constructor !== Error) throw e; continue; }
-    const avant = mieux(); let n = 0; if (imposes.length) { partiels.push(...nv.filter(x => !tient(x)).map(x => Object.assign(x, { piste: p }))); nv = nv.filter(tient); } nv = propres(nv, reussis, 0).filter(x => (!c.kmTotal || Math.abs(x.bilan.km - c.kmTotal) <= c.kmTotal * .15) && demesure(x) <= (reussis(x) > avant ? 1.75 : 1.35) && x.bilan.graves.every(a => /long|raide/.test(a.code)) && (p.cj.forme !== 'traversee' || !x.bilan.estBoucle) && (!p.plus || p.plus < 2 || reussis(x) > avant)); // un ou deux jours de plus : seulement si ça sert
+    const avant = mieux(); let n = 0; if (imposes.length) { partiels.push(...nv.filter(x => !tient(x)).map(x => Object.assign(x, { piste: p }))); nv = nv.filter(tient); } nv = propres(nv, reussis, 0).filter(x => (enCroisant(x.bilan) <= COUT_CROISEMENT.autre || reussis(x) > avant || !choisis.length) && (!c.kmTotal || Math.abs(x.bilan.km - c.kmTotal) <= c.kmTotal * .15) && demesure(x) <= (reussis(x) > avant ? 1.75 : 1.35) && x.bilan.graves.every(a => /long|raide/.test(a.code)) && (p.cj.forme !== 'traversee' || !x.bilan.estBoucle) && (!p.plus || p.plus < 2 || reussis(x) > avant)); // un ou deux jours de plus : seulement si ça sert
     for (const x of nv) { if (n >= (choisis.length < 4 ? 3 : 2)) break; x.variante = p.texte + (p.libre ? ` : ${(p.libre === 'arrivee' ? x.etapes.at(-1).points.at(-1) : x.etapes[0].points[0]).nom}` : ''); if (prendre(x, reussis(x) > avant ? combien + 2 : combien)) n++; else delete x.variante; }
   }
   // Petit massif : plutôt que de n'en montrer qu'une ou deux, on accepte des lignes un peu plus proches les unes des autres.

@@ -1,4 +1,5 @@
 // Affichage d'un séjour : aperçu, étapes, stats et Strava, période, budget, sac, sécurité.
+import { direCroisements } from './redites.js';
 import { alerteDe } from './sac.js';
 import { gpsPossible, partagerTexte } from './natif.js';
 import { avisNuit } from './toit.js';
@@ -94,7 +95,7 @@ export function afficherFiche({ t, f, c, s, sauver, relief, suivreIci, redessine
     beaux.length ? bloc('Beaux spots sur le chemin', el('ul', { class: 'spots' }, beaux.slice(0, 14).map(x => el('li', {}, el('button', { type: 'button', 'aria-pressed': 'false', onclick: ev => montrerSpot(x, ev.currentTarget) }, picto(x.type, 18), `J${x.jour} ${x.nom}`)))), detailSpot, el('p', { class: 'note' }, 'Touche un nom pour voir les photos prises sur place. Ils sont aussi sur la carte.')) : null,
     refugesTrace(),
     bloc('Terrain', el('h3', {}, 'Sol'), repartition(t.bilan.sol, SOL), el('h3', {}, 'Difficulté'), repartition(t.bilan.difficulte, DIFF), fia ? el('h3', {}, 'Fiabilité du chemin') : null, fia ? repartition(Object.fromEntries(fia.km.map((v, i) => [i, v])), Object.fromEntries([2, 1, 0].map(k => [k, FIABLE[k]]))) : null,
-      el('p', { class: 'note' }, `${km(t.bilan.repeteKm)} km parcourus deux fois. Échelle suisse de T1 (facile) à T6 (alpin). La fiabilité dit si le chemin est bien décrit sur OpenStreetMap, pas s’il est en bon état.`), fia ? el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => { basculer('fiable', true); cadrer(t); }) }, 'Voir la fiabilité sur la carte'), el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => { basculer('pente', true); cadrer(t); }) }, 'Voir les pentes')) : null),
+      el('p', { class: 'note' }, `${km(t.bilan.repeteKm)} km parcourus deux fois. ${direCroisements(t.bilan) || (t.bilan.croisements ? 'Aucun croisement en route.' : '')} Échelle suisse de T1 (facile) à T6 (alpin). La fiabilité dit si le chemin est bien décrit sur OpenStreetMap, pas s’il est en bon état.`), fia ? el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => { basculer('fiable', true); cadrer(t); }) }, 'Voir la fiabilité sur la carte'), el('button', { type: 'button', class: 'second', onclick: () => versCarte(() => { basculer('pente', true); cadrer(t); }) }, 'Voir les pentes')) : null),
     bloc(t.bilan.estBoucle ? 'Départ et arrivée' : 'Accès', el('p', {}, maps(debut)), t.bilan.estBoucle ? null : el('p', {}, maps(fin)))];
 
   // --- Étapes
