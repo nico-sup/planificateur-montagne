@@ -1,6 +1,6 @@
 // Points de passage choisis sur la carte : l'itinéraire doit passer par chacun d'eux.
-import { simple } from './envies.js';
 import { distance } from './geo.js';
+import { aPeuPres } from './apeupres.js';
 export const PASSAGES_MAX = 5, PASSAGE_LOIN = 45; // km à vol d'oiseau du départ
 export const LIBELLES = { col: 'Col', sommet: 'Sommet', lac: 'Lac', refuge: 'Refuge', cabane: 'Cabane', gite: 'Gîte', camping: 'Camping', cascade: 'Cascade', 'point de vue': 'Point de vue', village: 'Village', gare: 'Gare', plateau: 'Plateau', lieu: 'Lieu', point: 'Point sur la carte' };
 export function lirePassages(v) {
@@ -19,10 +19,10 @@ export function ajouter(l, p) {
 }
 // Pour le moteur : des lieux exacts, à ne confondre avec aucun homonyme.
 export const enEnvies = l => l.map(p => ({ nom: p.nom, nuit: false, impose: true, points: [{ ...p, force: 3 }] }));
-// Lieux du secteur déjà chargé dont le nom commence comme le texte tapé : réponse immédiate, même sans réseau.
+// Lieux du secteur déjà chargé dont le nom commence comme le texte tapé, à une faute de frappe près : réponse immédiate, même sans réseau.
 export function trouverDans(zone, texte, centre) {
-  const mots = t => simple(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean), c = mots(texte).filter(m => m.length > 1); if (!zone || !c.length) return [];
-  return [...zone.lieux.filter(x => x.type !== 'parking'), ...(zone.spots || []).filter(x => x.type !== 'eau')].filter(l => l.nom && c.every(m => mots(l.nom).some(n => n.startsWith(m)))).map(l => ({ l, d: distance(l.coord, centre) / 1000 })).sort((a, b) => a.d - b.d).slice(0, 6).map(({ l, d }) => ({ nom: l.nom, type: LIBELLES[l.type] ? l.type : 'lieu', coord: l.coord, detail: `${LIBELLES[l.type] || 'Lieu'}${l.alt ? `, ${Math.round(l.alt).toLocaleString('fr-FR')} m` : ''}, à ${d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)} km du départ` }));
+  if (!zone) return [];
+  return [...zone.lieux.filter(x => x.type !== 'parking'), ...(zone.spots || []).filter(x => x.type !== 'eau')].map(l => ({ l, r: l.nom ? aPeuPres(texte, l.nom) : 0 })).filter(x => x.r).map(x => ({ ...x, d: distance(x.l.coord, centre) / 1000 })).sort((a, b) => b.r - a.r || a.d - b.d).slice(0, 6).map(({ l, d }) => ({ nom: l.nom, type: LIBELLES[l.type] ? l.type : 'lieu', coord: l.coord, detail: `${LIBELLES[l.type] || 'Lieu'}${l.alt ? `, ${Math.round(l.alt).toLocaleString('fr-FR')} m` : ''}, à ${d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)} km du départ` }));
 }
 // Le lieu connu le plus proche d'un point touché, s'il est vraiment dessous.
 export function lieuTouche(coord, zone, m = 180) {

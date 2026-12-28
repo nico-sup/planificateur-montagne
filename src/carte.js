@@ -170,6 +170,15 @@ export function montrerNuits(liste) { gNuits.clearLayers(); for (const x of list
 export function montrerLits(liste, n, choisir) { gLits.clearLayers(); for (const x of liste) L.marker(ll(x.coord), { icon: pastille(x.bien ? 'refuge-choix' : 'hors', picto(x.type === 'camping' ? 'camping' : 'refuge', 17), 34), title: x.nom, zIndexOffset: x.bien ? 400 : 100 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, x.nom), el('span', {}, x.detail), el('span', {}, x.trajet), el('button', { type: 'button', class: 'principal', onclick: () => { carte.closePopup(); choisir(x); } }, `Dormir ici la nuit ${n}`)), { minWidth: 220 }).addTo(gLits); }
 export function montrerPassages(liste, retirer) { gPassages.clearLayers(); liste.forEach((p, i) => L.marker(ll(p.coord), { icon: pastille('passage', String(i + 1), 32), title: `Passage ${i + 1} : ${p.nom}`, zIndexOffset: 600 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, `Point de passage ${i + 1}`), el('button', { type: 'button', class: 'second', onclick: () => { carte.closePopup(); retirer(i); } }, 'Retirer'))).addTo(gPassages)); }
 // Un appui sur la carte d'un séjour déjà tracé : on demande avant d'ajouter.
+// Lieu cherché par son nom : la carte s'y rend, un repère le montre, et la fiche du bas dit quoi en faire. Rien n'est ajouté au séjour sans appui.
+let repereLieu = null;
+export function quitterLieu() { repereLieu?.remove(); repereLieu = null; $('lieu-cherche').hidden = true; }
+export function allerVoir(p, actions) {
+  quitterLieu(); carte.closePopup(); const pt = ll(p.coord); carte.setView(pt, Math.max(/sommet|col|refuge|lac|gare/.test(p.type) ? 14 : 12, carte.getZoom()), { animate: false });
+  repereLieu = L.marker(pt, { icon: pastille('bout', picto('lieu', 18), 36), title: p.nom, interactive: false, zIndexOffset: 700 }).addTo(carte);
+  $('lieu-cherche').replaceChildren(el('div', { class: 'tete-lieu' }, el('div', {}, el('strong', {}, p.nom), p.detail ? el('span', {}, p.detail) : null), el('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: quitterLieu }, picto('fermer', 18))),
+    el('div', { class: 'choix-lieu' }, ...actions.map(([nom, faire], i) => el('button', { type: 'button', class: i ? 'second' : 'principal', 'aria-label': `${nom} : ${p.nom}`, onclick: () => { quitterLieu(); faire(p); } }, nom)))); $('lieu-cherche').hidden = false;
+}
 export const proposerPassage = p => L.popup({ minWidth: 200 }).setLatLng(ll(p.coord)).setContent(el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), boutonPassage(p))).openOn(carte);
 // Les refuges du secteur, avec leur note écrite sur la carte.
 const gNotes = L.layerGroup().addTo(carte);
@@ -195,7 +204,7 @@ export function montrerMoi(p, precision = 0, proche = null, hors = false) {
 }
 
 // ---- Commandes de la carte ----
-export function plein(oui) { if (!oui) fermerPortion(); document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); if (oui && carte._popup?.isOpen()) carte._popup.update(); }
+export function plein(oui) { if (!oui) { fermerPortion(); quitterLieu(); } document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); if (oui && carte._popup?.isOpen()) carte._popup.update(); }
 $('plein').append(picto('plein')); $('ouvrir-fonds').append(picto('fond'));
 $('plein').addEventListener('click', () => { plein(!document.body.classList.contains('carte-pleine')); if (sejour) cadrer(sejour, seule); });
 $('ouvrir-fonds').addEventListener('click', () => { $('fonds').hidden = !$('fonds').hidden; });

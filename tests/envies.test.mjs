@@ -28,7 +28,13 @@ test('trajets : hors de France, la distance est annoncée comme estimée', async
 test('fiche : la liste et les limites suivent l’activité', async () => { const { l, c } = await chercher({}); const f = ficheBase({ ...l[0], pays: 'fr' }, { ...c, activite: 'alpi' }); assert.match(JSON.stringify(f.materiel), /Piolet/); assert.match(f.risques[0], /ne valide ni une course/); });
 
 test('suggestions : les deux services, sans doublon, avec le pays', async () => { const l = await suggerer('Hame'); assert.deepEqual(l.map(x => x.pays).sort(), ['fr', 'it']); assert.ok(l.every(x => x.detail && x.coord.length === 2)); });
+test('suggestions : une faute de frappe ne cache pas le bon lieu', async () => { assert.equal((await suggerer('aigulle rouge'))[0].nom, 'Aiguilles Rouges'); });
 test('suggestions : un service coupé n’empêche pas l’autre, et il est laissé de côté', async () => { sansPhoton = true; const vus = []; assert.deepEqual((await suggerer('le ham', undefined, null, l => vus.push(l.length))).map(x => x.pays), ['fr']); assert.deepEqual(vus, [1]); sansPhoton = false; const n = appels.filter(u => /photon/.test(u)).length; await suggerer('le hame'); assert.equal(appels.filter(u => /photon/.test(u)).length, n); });
+test('ressemblance : une faute passe, un autre nom non', async () => {
+  const { aPeuPres } = await import('../src/apeupres.js');
+  for (const [t, n] of [['aigulle rouge', 'Aiguilles Rouges'], ['aigulle rou', 'Aiguille Rouge'], ['chamonnix', 'Chamonix-Mont-Blanc'], ['refgue', 'Refuge du Goûter'], ['matterhron', 'Matterhorn']]) assert.equal(aPeuPres(t, n), 1, t);
+  assert.equal(aPeuPres('rouge aig', 'Aiguilles Rouges'), 2); for (const [t, n] of [['aigulle rouge', 'Maison-Rouge'], ['col', 'Cos'], ['mont', 'Pont'], ['', 'Pont']]) assert.equal(aPeuPres(t, n), 0, t);
+});
 test('suggestions : recherche mondiale, sur demande', async () => { const [x] = await chercherPartout('Le Hameau'); assert.equal(x.nom, 'Le Hameau'); assert.equal(x.pays, 'it'); assert.equal(x.detail, 'Village'); });
 test('suggestion choisie : oubliée dès que le texte change', () => { const point = JSON.stringify({ nom: 'Le Hameau', coord: [7.1, 45.55], pays: 'it' }); assert.deepEqual(lirePoint({ zone: 'Le Hameau', point }).coord, [7.1, 45.55]); assert.equal(lirePoint({ zone: 'Ailleurs', point }), null); assert.equal(lirePoint({ zone: 'Le Hameau', point: 'x{' }), null); });
 test('second contrôle : une via ferrata voisine n’est pas signalée, une via ferrata suivie l’est toujours', async () => {

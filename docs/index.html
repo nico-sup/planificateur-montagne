@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=028b637706"></script>
-<link rel="modulepreload" href="chunk-JJTW5VJ3.js"><link rel="modulepreload" href="chunk-EEQNRGBT.js"><link rel="modulepreload" href="chunk-TZAHBRT7.js"><link rel="modulepreload" href="chunk-6MR6H7IX.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-CHWGK2WP.js"><link rel="modulepreload" href="chunk-MJ6CNH63.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-KN7PLNWY.js"><link rel="modulepreload" href="chunk-EIR45EOE.js"><link rel="stylesheet" href="app.css?v=028b637706">
+<script src="avant.js?v=a3edb091ec"></script>
+<link rel="modulepreload" href="chunk-YFHGTHX2.js"><link rel="modulepreload" href="chunk-EEQNRGBT.js"><link rel="modulepreload" href="chunk-TZAHBRT7.js"><link rel="modulepreload" href="chunk-6MR6H7IX.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-TDT5KRKH.js"><link rel="modulepreload" href="chunk-MJ6CNH63.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-I46EHI4D.js"><link rel="modulepreload" href="chunk-EIR45EOE.js"><link rel="stylesheet" href="app.css?v=a3edb091ec">
 </head>
 <body data-vue="form" data-saison="ete">
 <div id="porte">
@@ -38,7 +38,7 @@
   <div id="carte" aria-label="Carte"></div>
   <p class="aide-carte" id="aide-carte">Touche la carte pour choisir ton secteur</p>
   <div class="carte-haut" id="carte-haut">
-    <div class="recherche" id="recherche-carte"><input id="passage-carte" name="passage" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Passer par un col, un lac…" aria-label="Ajouter un point de passage" role="combobox" aria-expanded="false" aria-controls="suggestions-carte" aria-autocomplete="list"><ul id="suggestions-carte" class="suggestions" role="listbox" aria-label="Lieux proches proposés" hidden></ul></div>
+    <div class="recherche" id="recherche-carte"><input id="passage-carte" name="passage" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Chercher un sommet, un village…" aria-label="Chercher un lieu sur la carte" role="combobox" aria-expanded="false" aria-controls="suggestions-carte" aria-autocomplete="list"><ul id="suggestions-carte" class="suggestions" role="listbox" aria-label="Lieux proches proposés" hidden></ul></div>
     <div class="segments viser" id="viser" role="radiogroup" aria-label="Ce que tu places en touchant la carte"><label><input type="radio" name="vise" value="zone"><span>Départ</span></label><label><input type="radio" name="vise" value="passage"><span>Passage</span></label><label><input type="radio" name="vise" value="arrivee"><span>Arrivée</span></label></div>
   </div>
   <div class="calques" id="calques" role="group" aria-label="Données à afficher sur la carte"></div>
@@ -49,6 +49,7 @@
   <button type="button" class="principal valider" id="valider-point" hidden>Valider</button>
   <section class="terrain" id="terrain" aria-label="Ma position" hidden></section>
   <section class="terrain portion" id="portion" aria-label="Ce passage et son détour" aria-live="polite" hidden></section>
+  <section class="lieu-cherche" id="lieu-cherche" aria-label="Lieu trouvé" aria-live="polite" hidden></section>
   <div class="recalcul" id="recalcul" role="status" hidden><span id="recalcul-texte"></span><button type="button" class="principal" id="recalculer">Recalculer</button></div>
 </div>
 <main class="panneau" id="panneau">
@@ -189,6 +190,6 @@
 <dialog id="moi" class="feuille" aria-labelledby="t-moi"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=028b637706" type="module"></script>
+<script src="app.js?v=a3edb091ec" type="module"></script>
 </body>
 </html>

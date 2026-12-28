@@ -71,7 +71,7 @@ Quatre ambiances originales (Classique, Sorciers, Quête, Armure), chacune en cl
 Tout est dans `src/univers.js` (mots, pictogrammes, 3D), `src/univers.css` (couleurs, formes) et `src/decors.js` (dessins). Polices de titre : Almendra, Fondamento et Chakra Petch, sous licence OFL.
 
 ## Points de passage
-Une recherche sur la carte, ou un appui sur un spot, ajoute un point de passage. Chaque proposition passe par tous les points demandés, ou dit pourquoi elle n'y arrive pas.
+En créant l'itinéraire, la barre de recherche de la carte propose des lieux pendant la frappe, même avec une faute (« aigulle rouge »), puis centre la carte sur le lieu choisi, à prendre comme départ, passage ou arrivée. Sur un séjour déjà tracé, une recherche sur la carte, ou un appui sur un spot, ajoute un point de passage. Chaque proposition passe par tous les points demandés, ou dit pourquoi elle n'y arrive pas.
 
 ## Passages, difficulté et chemins bis
 Chaque journée est découpée en montées, descentes et traversées, avec une couleur et un symbole : facile, moyen, difficile, très difficile. La cotation vient d'OpenStreetMap ; sans cotation, elle est estimée d'après la pente et marquée comme telle.

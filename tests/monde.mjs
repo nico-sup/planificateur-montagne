@@ -62,6 +62,7 @@ export function repondre(u, corps = '') {
   const m = u.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/); if (m) return { type: 'image/png', corps: tuileRelief(+m[1], +m[2], +m[3]) };
   const j = o => ({ type: 'application/json', corps: Buffer.from(JSON.stringify(o)) }), q = decodeURIComponent(corps.replace(/\+/g, ' '));
   if (/geocodage\/completion/.test(u)) return j({ results: /ham/i.test(decodeURIComponent(u)) ? [{ fulltext: 'Le Hameau, 73000 Le Hameau', names: ['Le Hameau'], poiType: ['commune'], zipcode: '73000', x: 5.9, y: 45.6, metropole: true }] : [] });
+  if (/photon\.komoot/.test(u) && /aigu/i.test(decodeURIComponent(u))) return j({ features: [['Maison-Rouge', 'place', 'village', [3.15, 48.55]], ['Aiguilles Rouges', 'place', 'region', [6.8633, 45.9587]]].map(([name, osm_key, osm_value, coordinates]) => ({ geometry: { coordinates }, properties: { name, osm_key, osm_value, state: 'Auvergne-Rhône-Alpes', country: 'France', countrycode: 'FR' } })) });
   if (/photon\.komoot/.test(u)) return j({ features: /ham/i.test(decodeURIComponent(u)) ? [{ geometry: { coordinates: CENTRE }, properties: { name: 'Le Hameau', osm_key: 'place', osm_value: 'village', state: 'Vallée d’Aoste', country: 'Italie', countrycode: 'IT' } }] : [] });
   if (/brouter\.de.*car-fast/.test(u)) return j({ features: [{ properties: { 'track-length': '26600', 'total-time': '2820' } }] });
   if (/navigation\/itineraire/.test(u)) return j({ distance: 337, duration: 263 });

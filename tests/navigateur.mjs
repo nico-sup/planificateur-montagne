@@ -1,4 +1,4 @@
-// De bout en bout, services simulés : node tests/navigateur.mjs <tel|tablette|bureau|ia|horsligne|description|passages|nuits|detours|journees|transports|etapes|meteo|risques|terrain|refuges|univers|relief|urgence|encours|sommets|surprise|sac> <dossier des captures>
+// De bout en bout, services simulés : node tests/navigateur.mjs <tel|tablette|bureau|ia|horsligne|description|passages|recherche|nuits|detours|journees|transports|etapes|meteo|risques|terrain|refuges|univers|relief|urgence|encours|sommets|surprise|sac> <dossier des captures>
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { repondre, sentierDuBas, secondeRoute } from './monde.mjs';
 const { chromium, devices } = createRequire('/')('playwright'), [,, quoi = 'tel', out = '/tmp'] = process.argv, racine = process.env.RACINE || fileURLToPath(new URL('../docs', import.meta.url)), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -299,6 +299,20 @@ const parcours = {
     await p.screenshot({ path: `${out}/sac-entier.png`, fullPage: true });
   },
   // Barre de recherche, description, tri, plans B, sac et dossier PDF.
+  // Sur la carte ouverte en créant l'itinéraire : un nom mal tapé, la carte s'y rend, puis départ, passage ou arrivée.
+  async recherche() {
+    for (const appareil of [devices['iPhone 14'], { viewport: { width: 1360, height: 850 } }]) {
+      const p = await ouvrir(appareil), nom = appareil.viewport.width < 600 ? 'tel' : 'bureau', bulle = p.locator('#lieu-cherche'); if (nom === 'tel') { await p.click('#sur-carte'); await p.waitForSelector('body.carte-pleine'); } await p.waitForTimeout(300);
+      const taper = async t => { await p.locator('#passage-carte').pressSequentially(t, { delay: 40 }); await p.waitForSelector('#suggestions-carte li[role=option]:not(.partout)'); };
+      await taper('aigulle rouge'); assert.match(await p.locator('#suggestions-carte li').first().textContent(), /^Aiguilles Rouges/); assert.ok(await p.locator('#viser input[value=zone]').isChecked(), 'chercher ne change pas ce que place un appui'); await photo(p, `${nom}-1-frappe`); await large(p, `recherche ${nom}`);
+      await p.locator('#suggestions-carte li').first().click(); await bulle.waitFor(); await p.waitForTimeout(300); await photo(p, `${nom}-2-lieu`); assert.match(await bulle.textContent(), /Aiguilles Rouges/); assert.ok(await p.locator('#suggestions-carte').isHidden()); assert.equal(await p.inputValue('#zone'), '', 'rien n’est choisi sans appui');
+      // Le lieu est au milieu de la carte, à découvert.
+      const [c, m, b] = await p.evaluate(() => ['#carte', '.leaflet-marker-icon .bout', '#lieu-cherche'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, haut: r.top, bas: r.bottom }; })); assert.ok(Math.abs(m.x - c.x) < 3 && Math.abs(m.y - c.y) < 3 && m.bas < b.haut, JSON.stringify([c, m, b])); await large(p, `lieu ${nom}`); assert.deepEqual(await p.evaluate(contraste), []);
+      await bulle.getByRole('button', { name: 'Départ' }).click(); assert.equal(await p.inputValue('#zone'), 'Aiguilles Rouges'); const depart = JSON.parse(await p.inputValue('[name=point]')); assert.deepEqual(depart.coord, [6.8633, 45.9587]); assert.equal(depart.pays, 'fr'); assert.ok(await bulle.isHidden());
+      await taper('hame'); await p.keyboard.press('Enter'); await bulle.waitFor(); await bulle.getByRole('button', { name: 'Passage' }).click(); assert.match(await p.textContent('#liste-passages'), /Le Hameau/); assert.equal(await p.inputValue('#zone'), 'Aiguilles Rouges');
+      await taper('hame'); await p.locator('#suggestions-carte li').first().click(); await bulle.getByRole('button', { name: 'Arrivée' }).click(); assert.equal(await p.inputValue('#arrivee'), 'Le Hameau'); assert.ok(await p.locator('#criteres [name=forme][value=traversee]').isChecked()); await taper('aigu'); await p.keyboard.press('Enter'); await bulle.waitFor(); await bulle.getByRole('button', { name: 'Fermer' }).click(); assert.ok(await bulle.isHidden()); assert.equal(await p.inputValue('#zone'), 'Aiguilles Rouges'); await p.context().close();
+    }
+  },
   // Points de passage : par le nom, en touchant la carte, sur un séjour déjà tracé. Puis remise à zéro.
   async passages() {
     const p = await ouvrir(devices['iPhone 14']); await p.locator('#zone').pressSequentially('hame', { delay: 40 }); await p.locator('#suggestions li', { hasText: 'Italie' }).click();
