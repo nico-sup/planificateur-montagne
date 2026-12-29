@@ -25,4 +25,4 @@ export function liensLieu(p, classe) {
   const exact = web(pointMaps(p.coord), aFiche(p) ? 'Point exact dans Maps' : 'Ouvrir dans Maps', classe); if (!aFiche(p)) return [exact];
   const fiche = web(ficheMaps(p), 'Fiche Maps : photos, avis', classe); communeDe(p.coord).then(v => { if (v) fiche.href = ficheMaps(p, v); }); return [fiche, exact];
 }
-export const liensPassage = c => el('div', { class: 'liens-passage' }, web(pointMaps(c), 'Voir dans Maps', 'second'), web(vueGoogle(c), 'Vue Google 360°', 'second'));
+export const liensPassage = c => el('div', { class: 'liens-passage' }, web(pointMaps(c), 'Voir dans Maps', 'second'), web(vueGoogle(c), 'Vue Google', 'second'));
