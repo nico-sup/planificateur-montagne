@@ -20,7 +20,7 @@ function dessiner() {
   d.scrollTop = y; if (actif) d.querySelector(`[data-choix="${actif}"]`)?.focus();
 }
 // Les pictogrammes déjà à l'écran prennent le dessin de l'univers.
-const mots = () => { const u = UNIVERS[reglage().univers]; $('titre-affiche').textContent = u.titre; $('sous-affiche').textContent = u.sous; $('titre-porte').textContent = u.titre; $('sous-porte').textContent = u.sous; if (!$('chercher').disabled) $('chercher').textContent = u.bouton; $('titre-attente').textContent = u.attente; $('nom-univers').textContent = u.nom === 'Classique' ? 'Univers' : u.nom; };
+const mots = () => { const u = UNIVERS[reglage().univers]; $('titre-affiche').textContent = u.titre; $('sous-affiche').textContent = u.sous; $('titre-porte').textContent = u.titre; $('sous-porte').textContent = u.sous; if (!$('chercher').disabled) $('chercher').textContent = u.bouton; $('titre-attente').textContent = u.attente; };
 export function couleurBarre() { document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--ciel1').trim() || '#ff7a4d'; }
 export function vetir() {
   mots(); couleurBarre(); for (const s of document.querySelectorAll('svg.picto[data-p]')) s.replaceWith(picto(s.dataset.p, +s.getAttribute('width'))); if ($('univers').open) dessiner();

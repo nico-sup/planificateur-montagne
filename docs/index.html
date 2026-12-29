@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=0ffede16cd"></script>
-<link rel="modulepreload" href="chunk-EA7VUML5.js"><link rel="modulepreload" href="chunk-DWBYZUDK.js"><link rel="modulepreload" href="chunk-222VCBSO.js"><link rel="modulepreload" href="chunk-6MR6H7IX.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-72E64HDA.js"><link rel="modulepreload" href="chunk-MJ6CNH63.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-XHEXXCER.js"><link rel="modulepreload" href="chunk-XJTI65CO.js"><link rel="stylesheet" href="app.css?v=0ffede16cd">
+<script src="avant.js?v=99e4ec96dd"></script>
+<link rel="modulepreload" href="chunk-LGJ5OI7T.js"><link rel="modulepreload" href="chunk-G34JW7DQ.js"><link rel="modulepreload" href="chunk-YOOOONQY.js"><link rel="modulepreload" href="chunk-6MR6H7IX.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-Q5LY34GS.js"><link rel="modulepreload" href="chunk-MJ6CNH63.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-UL34M64C.js"><link rel="modulepreload" href="chunk-BZ4PGRWK.js"><link rel="stylesheet" href="app.css?v=99e4ec96dd">
 </head>
 <body data-vue="form" data-saison="ete">
 <div id="porte">
@@ -28,9 +28,9 @@
   <nav class="pages" id="barre" aria-label="Pages">
   <button type="button" class="rond repere" id="ouvrir-creer" aria-current="page"><span class="court">Créer</span></button>
   <button type="button" class="rond repere" id="ouvrir-sejours"><span class="court">Séjours</span><b id="compte" hidden></b></button>
+  <button type="button" class="rond repere" id="ouvrir-demarrer"><i></i><span class="court">Démarrer</span></button>
   <button type="button" class="rond repere" id="ouvrir-groupes" aria-label="Mes groupes" hidden><span class="court">Groupes</span><b id="nombre-groupes" aria-hidden="true" hidden></b></button>
   <button type="button" class="rond repere" id="ouvrir-collection" aria-label="Ma collection"><span class="court">Collection</span><b id="nombre-cartes" aria-hidden="true" hidden></b></button>
-  <button type="button" class="rond repere" id="ouvrir-moi" aria-label="Mon compte" hidden><span class="court">Compte</span></button>
   </nav>
   <button type="button" class="rond repere" id="ouvrir-reglages" aria-label="Réglages"><span class="court">Réglages</span></button>
   <button type="button" class="sos" id="ouvrir-urgence" aria-label="Urgence : appeler les secours">SOS</button>
@@ -65,7 +65,7 @@
         <div class="champ"><label for="jours">Jours</label><div class="pas"><button type="button" data-pas="-1" aria-label="Un jour de moins">−</button><input id="jours" name="jours" type="number" inputmode="numeric" min="1" max="21"><button type="button" data-pas="1" aria-label="Un jour de plus">+</button></div></div>
         <div class="champ"><label for="personnes">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
       </div>
-      <div class="avis hiver"><strong>En hiver, l’app écarte d’office</strong><p>les pentes de 30° et plus, les câbles, les via ferrata et les glaciers. Le bulletin d’avalanche ne change pas le tracé : lis-le le matin même. En France et en Suisse, l’encart « Risques » de chaque étape l’affiche.</p></div>
+      <div class="avis hiver"><strong>Lis le bulletin d’avalanche le matin même</strong><p>Il ne change pas le tracé. L’app écarte déjà les pentes de 30° et plus, les câbles, les via ferrata et les glaciers.</p></div>
       <section class="options" id="ton-trajet" aria-labelledby="t-ton-trajet"><div class="titre-options"><h2 id="t-ton-trajet">Ton trajet</h2><p class="note">Déjà réglé pour toi. Touche une ligne pour changer.</p></div>
       <details class="option" data-groupe="activite"><summary><span><strong>Activité</strong><small></small></span></summary><div class="contenu">
       <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites"></div><p class="note" id="limite" hidden></p></fieldset>
@@ -114,7 +114,6 @@
         <label>Rayon de recherche en km<input name="rayonKm" type="number" inputmode="numeric" min="5" max="35" placeholder="Auto"></label>
       </div></details>
       </section>
-      <div class="raccourcis bas"><button type="button" id="ouvrir-univers"><span id="nom-univers">Univers</span></button><button type="button" id="mettre-accueil" hidden>Écran d’accueil</button></div>
       <div class="action"><button type="button" class="vider" id="vider">Réinitialiser</button><button type="submit" class="principal" id="chercher">Trouver mes itinéraires</button></div>
     </form>
     <div id="chat" class="carton" hidden>
@@ -122,7 +121,6 @@
       <div id="fil" aria-live="polite"></div>
       <form id="form-chat"><label class="cache" for="message">Ton message</label><textarea id="message" rows="2" placeholder="4 jours en refuge, sauvage, départ de Clermont"></textarea><button type="submit" class="second" data-attend>Envoyer</button></form>
     </div>
-    <p id="sans-cle" class="note">Envie de décrire ton projet avec tes mots ? Un assistant IA existe, <button type="button" class="lien" id="ajouter-cle">avec ta propre clé</button>. L’app marche entière sans lui.</p>
   </section>
   <section id="vue-surprise" class="vue" hidden>
     <div class="segments boutons" role="group" aria-label="Qui choisit le lieu ?"><button type="button" aria-pressed="false" id="fermer-surprise">Je sais où</button><button type="button" aria-pressed="true">Propose-moi</button></div>
@@ -155,6 +153,7 @@
   <section id="vue-choix" class="vue" hidden><header class="titre"><h1 id="t-choix"></h1><p class="note" id="s-choix"></p></header><div id="liste"></div></section>
   <article id="vue-fiche" class="vue" hidden></article>
   <section id="vue-suivi" class="vue" hidden></section>
+  <section id="vue-demarrer" class="vue" hidden></section>
   <section id="vue-sejours" class="vue" hidden></section>
   <section id="vue-groupes" class="vue" hidden></section>
   <section id="vue-collection" class="vue" hidden></section>
@@ -163,6 +162,7 @@
 <dialog id="reglages" aria-labelledby="t-reglages"><form method="dialog" id="form-reglages">
   <div class="tete-feuille"><h2 id="t-reglages">Réglages</h2><button type="button" class="rond" id="fermer-reglages" aria-label="Fermer"></button></div>
   <ul class="menu">
+    <li><button type="button" id="ouvrir-moi" hidden><strong>Mon compte</strong><small>Ton profil, ton allure, ta connexion</small></button></li>
     <li><button type="button" id="reglages-aide"><strong>Comment ça marche</strong><small>Les couleurs, les mots de la montagne, les secours</small></button></li>
     <li><button type="button" id="reglages-univers"><strong>Univers et couleurs</strong><small>Clair, sombre, et trois mondes à thème</small></button></li>
     <li id="ligne-accueil"><button type="button" id="reglages-accueil" hidden><strong>Mettre sur l’écran d’accueil</strong><small>L’app s’ouvre comme les autres</small></button></li>
@@ -193,6 +193,6 @@
 <dialog id="carte-collection" class="feuille" aria-label="Carte de collection"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=0ffede16cd" type="module"></script>
+<script src="app.js?v=99e4ec96dd" type="module"></script>
 </body>
 </html>

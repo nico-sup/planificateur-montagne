@@ -108,7 +108,8 @@ Un encart « Risques » dans chaque étape (`src/risques.js`, écran dans `src/r
 
 ## Sur le sentier
 - **Ma position** : place sur la trace, ce qui reste, prochain passage, abris les plus proches, alerte si l'on s'écarte. Sur le site, le suivi s'arrête quand l'écran s'éteint ; dans l'application, il continue.
-- **Activité du jour** : à lancer chaque matin (`src/activite.js`, écran dans `src/activite-vue.js`). Temps, kilomètres, montée, temps en marche, et le point sur la carte et sur le profil. Pause, reprise, puis un bilan par jour dans « Stats », avec un GPX à envoyer à Strava.
+- **Démarrer** : le bouton rond au milieu de la barre, présent sur toutes les pages. Il ouvre une page (`src/depart-vue.js`) avec le séjour du moment, le jour à marcher et un seul bouton. L'ordre des séjours et le jour proposé se calculent dans `src/depart.js` : séjour en cours, puis date du jour, puis séjour déjà commencé. Pendant une activité, le même bouton y ramène.
+- **Activité du jour** : lancée depuis « Démarrer » (`src/activite.js`, écran dans `src/activite-vue.js`). Temps, kilomètres, montée, temps en marche, et le point sur la carte et sur le profil. Pause, reprise, puis un bilan par jour dans « Stats », avec un GPX à envoyer à Strava.
   - Écran verrouillé ou autre app : l'application continue, le site non. Au retour, si la personne est encore sur la même étape à une allure de marche, le trou est rempli avec la trace et compté « estimé ». Il reste vide dans le GPX.
   - App fermée par le téléphone : l'activité est gardée sur l'appareil et reprend à l'ouverture. Oubliée, elle s'arrête au dernier mouvement.
   - Au-delà de 25 km/h (90 à ski), c'est un véhicule : rien n'est compté.

@@ -24,6 +24,6 @@ export async function installer() {
     el('div', { class: 'rang pleins' }, integre ? el('button', { type: 'button', class: 'principal', onclick: async () => { try { await navigator.clipboard.writeText(lien); dire('Lien copié'); } catch { prompt('Copie ce lien :', lien); } } }, 'Copier le lien') : el('button', { type: 'button', class: 'principal', onclick: () => d.close() }, 'Compris')));
   d.showModal();
 }
-export const majInstaller = () => { for (const id of ['mettre-accueil', 'reglages-accueil']) $(id).hidden = installee(); };
+export const majInstaller = () => { $('reglages-accueil').hidden = installee(); };
 addEventListener('appinstalled', () => { globalThis.invitation = null; majInstaller(); dire('L’app est sur ton écran d’accueil'); });
 $('installer').addEventListener('click', ev => { if (ev.target === $('installer')) $('installer').close(); });

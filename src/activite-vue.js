@@ -84,13 +84,13 @@ export function blocActivite(s, i, prevu) {
 }
 // Carte fermée, l'activité reste visible en bas de l'écran, et un appui y ramène.
 let bouton = null;
-function pastille() { if (!vif) { bouton?.remove(); bouton = null; return; } if (!bouton) document.body.append(bouton = el('button', { type: 'button', id: 'pastille-activite', onclick: () => vif && liens.ouvrir(vif.a) })); direPastille(); }
+function pastille() { $('ouvrir-demarrer').querySelector('.court').textContent = vif ? 'En cours' : 'Démarrer'; if (!vif) { bouton?.remove(); bouton = null; return; } if (!bouton) document.body.append(bouton = el('button', { type: 'button', id: 'pastille-activite', onclick: () => vif && liens.ouvrir(vif.a) })); direPastille(); }
 function direPastille() { if (!bouton || !vif) return; const { a } = vif; bouton.replaceChildren(picto('position', 18), el('span', {}, `J${a.j + 1}${enPause(a) ? ' en pause' : ''}`), el('strong', {}, chrono(secondes(a))), el('span', {}, `${km(a.km)} km`)); }
 const tic = () => { vue?.battre(); direPastille(); }, maj = () => { vue?.dessiner(); direPastille(); };
 
 // ---- Après la marche ----
 export function bilanJournees({ s, t, sauver: garder, refaire }) {
-  const l = s.activites?.[t.nom] || [], tout = journee(l), boite = el('section', { class: 'bloc', id: 'journees' }, el('h2', {}, 'Tes journées')); if (!tout) { boite.append(el('p', {}, 'Lance ton activité chaque matin dans « Me guider sur place » : ton temps, tes kilomètres et ta montée s’affichent ici.')); return boite; }
+  const l = s.activites?.[t.nom] || [], tout = journee(l), boite = el('section', { class: 'bloc', id: 'journees' }, el('h2', {}, 'Tes journées')); if (!tout) { boite.append(el('p', {}, 'Touche « Démarrer » chaque matin : ton temps, tes kilomètres et ta montée s’affichent ici.')); return boite; }
   const cel = (x, n = true) => el('td', { class: n ? 'n' : null }, x), ligne = (nom, x, e) => el('tr', {}, cel(nom, false), cel(temps(x.duree)), cel([`${km(x.km)} km`, e ? el('small', {}, `prévu ${km(e.km)}`) : null]), cel([`${nb(x.dplus)} m`, e ? el('small', {}, `prévu ${nb(e.dplus)}`) : null]), cel(temps(x.mouvement))), jours = t.etapes.flatMap((e, j) => { const x = journee(l, j); return x ? [ligne(`J${j + 1}`, x, e)] : []; });
   const heure = q => new Date(q).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const supprimer = (x, ev) => { const b = ev.currentTarget; if (!b.dataset.sur) { b.dataset.sur = '1'; b.textContent = 'Confirmer'; return; } s.activites = { ...s.activites, [t.nom]: l.filter(y => y !== x) }; if (!s.activites[t.nom].length) delete s.activites[t.nom]; garder(); refaire(); dire('Journée supprimée', 'Annuler', () => { s.activites = { ...s.activites, [t.nom]: l }; garder(); refaire(); }); };

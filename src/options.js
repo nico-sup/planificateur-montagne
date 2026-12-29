@@ -23,9 +23,9 @@ const groupes = () => [...document.querySelectorAll('.option')], CLE = 'pm-ouver
 export function majOptions(c, base) { const r = resumes(c), b = resumes(base); for (const g of groupes()) { const k = g.dataset.groupe, x = g.querySelector('summary small'); if (x.textContent !== r[k]) x.textContent = r[k]; g.classList.toggle('change', r[k] !== b[k]); } }
 // Un groupe ouvert le reste si la page se recharge, le temps de la visite.
 export function brancherOptions() {
-  const ouverts = new Set((lireStock(sessionStorage, CLE) || '').split(',')); for (const g of groupes()) { const s = g.querySelector('summary'); s.addEventListener('click', () => { if (!g.open) seule(g, s); }); s.prepend(el('i', {}, picto(PICTOS[g.dataset.groupe], 22))); g.open = ouverts.has(g.dataset.groupe); g.addEventListener('toggle', () => ecrire(sessionStorage, CLE, groupes().filter(x => x.open).map(x => x.dataset.groupe).join())); }
+  const ouverts = new Set((lireStock(sessionStorage, CLE) || '').split(',')); for (const g of groupes()) { const s = g.querySelector('summary'); s.addEventListener('click', ev => { if (g.open) return; ev.preventDefault(); seule(g, s); }); s.prepend(el('i', {}, picto(PICTOS[g.dataset.groupe], 22))); g.open = ouverts.has(g.dataset.groupe); g.addEventListener('toggle', () => ecrire(sessionStorage, CLE, groupes().filter(x => x.open).map(x => x.dataset.groupe).join())); }
 }
 // Une seule ligne ouverte à la fois : la page reste courte. La ligne touchée ne bouge pas sous le doigt.
-function seule(g, s) { const avant = s.getBoundingClientRect().top; for (const x of groupes()) if (x !== g) x.open = false; const d = s.getBoundingClientRect().top - avant, p = document.getElementById('panneau'); if (d) (getComputedStyle(p).overflowY === 'auto' ? p : window).scrollBy(0, d); }
+function seule(g, s) { const avant = s.getBoundingClientRect().top; for (const x of groupes()) x.open = x === g; const d = s.getBoundingClientRect().top - avant, p = document.getElementById('panneau'); if (d) (getComputedStyle(p).overflowY === 'auto' ? p : window).scrollBy(0, d); }
 export const deplier = x => { const d = x?.closest('details'); if (d) d.open = true; };
 export function ouvrirReglage(nom) { for (const g of groupes()) g.open = g.dataset.groupe === nom; document.querySelector(`.option[data-groupe="${nom}"]`).scrollIntoView({ block: 'start' }); }
