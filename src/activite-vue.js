@@ -84,7 +84,7 @@ export function blocActivite(s, i, prevu) {
 }
 // Carte fermée, l'activité reste visible en bas de l'écran, et un appui y ramène.
 let bouton = null;
-function pastille() { $('ouvrir-demarrer').querySelector('.court').textContent = vif ? 'En cours' : 'Démarrer'; if (!vif) { bouton?.remove(); bouton = null; return; } if (!bouton) document.body.append(bouton = el('button', { type: 'button', id: 'pastille-activite', onclick: () => vif && liens.ouvrir(vif.a) })); direPastille(); }
+function pastille() { $('ouvrir-demarrer').querySelector('.court').textContent = vif ? 'En cours' : 'Démarrer'; for (const b of document.querySelectorAll('[data-lancer]')) b.lastChild.textContent = vif ? 'Voir mon activité' : b.dataset.lancer; if (!vif) { bouton?.remove(); bouton = null; return; } if (!bouton) document.body.append(bouton = el('button', { type: 'button', id: 'pastille-activite', onclick: () => vif && liens.ouvrir(vif.a) })); direPastille(); }
 function direPastille() { if (!bouton || !vif) return; const { a } = vif; bouton.replaceChildren(picto('position', 18), el('span', {}, `J${a.j + 1}${enPause(a) ? ' en pause' : ''}`), el('strong', {}, chrono(secondes(a))), el('span', {}, `${km(a.km)} km`)); }
 const tic = () => { vue?.battre(); direPastille(); }, maj = () => { vue?.dessiner(); direPastille(); };
 
