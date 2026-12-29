@@ -11,7 +11,7 @@ import { dire, el, jourFr, km, nb, pc, picto } from './ui.js';
 const jourHeure = t => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 // Ce qui empêche vraiment de partir sans réseau, et ce qui peut manquer sans gravité.
 export const pretPour = x => !!x && !x.rates && x.app === true;
-export function carteGarde({ t, s, c, sauver, detours, met, suivreIci, redessiner, changerDate, installer, raconter }) {
+export function carteGarde({ t, s, c, sauver, detours, met, suivreIci, lancerJour, enMarche, redessiner, changerDate, installer, raconter }) {
   s.pret ||= {}; const cle = t.nom, i = s.props.indexOf(t), boite = el('section', { class: 'garde', id: 'garde', 'aria-label': 'Sans réseau' }); let encours = false;
   const lignes = x => [
     [x.app === true, 'L’application', x.app === true ? 'Elle s’ouvre en mode avion' : 'Incomplète : relance en Wi-Fi'],
@@ -39,7 +39,7 @@ export function carteGarde({ t, s, c, sauver, detours, met, suivreIci, redessine
     if (ici) {
       const n = jourEnCours(ec), j = etapeDuJour(t, n - 1), e = t.etapes[j];
       boite.className = 'garde encours'; poser(el('div', { class: 'tete-garde' }, picto('position', 24), el('div', {}, el('strong', {}, `Séjour en cours, jour ${n} sur ${ec.jours}`), e ? el('p', {}, `${e.points[0].nom} → ${e.points.at(-1).nom} : ${km(e.km)}\u00a0km, ${nb(e.dplus)}\u00a0m de montée.`) : null, el('p', { class: 'note' }, 'L’app reste sur ce séjour jusqu’au retour : pas de mise à jour, pas de déconnexion, rien ne s’efface.'))),
-        el('div', { class: 'rang pleins' }, gpsPossible() ? el('button', { type: 'button', class: 'principal', id: 'reprendre', onclick: suivreIci }, 'Me guider') : null, el('button', { type: 'button', class: 'second', id: 'terminer', onclick: async () => { await terminer(); redessiner('Séjour terminé'); dire('Séjour terminé', 'Annuler', () => { commencer(s, i); redessiner('Le séjour continue'); }); } }, 'Terminer le séjour')),
+        el('div', { class: 'rang pleins' }, gpsPossible() && lancerJour ? el('button', { type: 'button', class: 'principal', id: 'lancer-encours', onclick: lancerJour }, enMarche?.()?.sejour === s.id ? 'Voir mon activité' : `Démarrer le jour ${j + 1}`) : null, gpsPossible() ? el('button', { type: 'button', class: 'second', id: 'reprendre', onclick: suivreIci }, 'Me guider') : null, el('button', { type: 'button', class: 'second', id: 'terminer', onclick: async () => { await terminer(); redessiner('Séjour terminé'); dire('Séjour terminé', 'Annuler', () => { commencer(s, i); redessiner('Le séjour continue'); }); } }, 'Terminer le séjour')),
         liste(x, deplie)); return;
     }
     // Le séjour a eu lieu et rien n'est noté : on le demande avant tout le reste.

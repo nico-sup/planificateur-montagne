@@ -23,4 +23,4 @@ export async function lire(id) { let s; try { s = await faire('readonly', o => o
 export async function oublier(id) { const s = await lire(id); if (s) try { plier(s); } catch { /* séjour ancien ou abîmé : on l'efface quand même */ } memoire.delete(id); oublierCarte(id); try { await faire('readwrite', o => o.delete(id)); } catch { /* déjà absent */ } }
 export async function vider() { memoire.clear(); try { await faire('readwrite', o => o.clear()); } catch { /* rien à effacer */ } }
 // Au-delà de 40 recherches, les plus anciennes s'effacent, jamais les favoris, les séjours réalisés, gardés hors ligne ou en cours.
-async function menage() { const l = (await lister()).filter(s => !s.favori && !s.fait && !s.marche && !s.groupe && !Object.keys(s.pret || {}).length && enCours()?.id !== s.id); for (const s of l.slice(40)) await oublier(s.id); }
+async function menage() { const l = (await lister()).filter(s => !s.favori && !s.fait && !s.marche && !s.activites && !s.groupe && !Object.keys(s.pret || {}).length && enCours()?.id !== s.id); for (const s of l.slice(40)) await oublier(s.id); }

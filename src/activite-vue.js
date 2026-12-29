@@ -1,0 +1,99 @@
+// L'activité du jour à l'écran : le chrono, les kilomètres et le point sur le profil, puis le bilan de chaque journée. L'enregistrement vit ici, même quand la carte est fermée.
+import { auBout, avancer, chrono, continuer, creer, enPause, gpxActivite, journee, morceaux, oubliee, pauser, secondes, temps, terminer } from './activite.js';
+import { montrerParcouru } from './carte.js';
+import { couleur, nomFichier, telecharger } from './export.js';
+import { cumul } from './geo.js';
+import { gpsPossible, natif, notifier, suivreGps } from './natif.js';
+import { $, dire, ecrire, el, km, lireStock, nb, picto, svg } from './ui.js';
+const CLE = 'pm-activite', CLE_ECRAN = 'pm-ecran'; let vif = null, liens = null, vue = null, verrou = null;
+// `lire(a)` rend { s, t }, `deposer(a, x)` range la journée finie dans son séjour, `ouvrir(a)` ramène à la carte, `finie(a)` montre le bilan.
+export const brancherActivite = l => { liens = l; };
+export const enMarche = () => vif?.a || null;
+const sauver = () => { if (vif) { vif.garde = Date.now(); vif.neufs = 0; ecrire(localStorage, CLE, JSON.stringify(vif.a)); } };
+addEventListener('pagehide', sauver);
+
+// Sur le site, le téléphone coupe la position dès que l'écran s'éteint. On peut demander qu'il reste allumé.
+const ecranPossible = () => !natif && !!navigator.wakeLock, ecranVoulu = () => lireStock(localStorage, CLE_ECRAN) === '1';
+async function ecran() { const oui = !!vif && !enPause(vif.a) && ecranPossible() && ecranVoulu() && document.visibilityState === 'visible'; if (oui && !verrou) { try { const x = await navigator.wakeLock.request('screen'); x.addEventListener('release', () => { if (verrou === x) verrou = null; }); verrou = x; } catch { /* batterie faible : le téléphone refuse */ } } else if (!oui && verrou) { verrou.release().catch(() => {}); verrou = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sauver(); else maj(); ecran(); });
+
+// L'heure de la mesure, sauf si le téléphone en donne une absurde.
+const heureDe = pos => (Math.abs(pos.timestamp - Date.now()) < 6e5 ? pos.timestamp : Date.now());
+function lancer(a, t) {
+  vif = { a, t, neufs: 0, garde: 0 }; sauver(); ecran();
+  vif.arret = suivreGps(pos => {
+    if (!vif) return; const c = pos.coords, { a: x, t: tr } = vif; vif.souci = null; if (!avancer(x, tr, { p: [c.longitude, c.latitude], precision: c.accuracy, alt: c.altitude ?? null, quand: heureDe(pos) })) return maj();
+    if (++vif.neufs >= 10 || Date.now() - vif.garde > 3e4) sauver();
+    if (!x.arrivee && auBout(x, tr)) { x.arrivee = true; sauver(); notifier('Tu es arrivé', `Fin du jour ${x.j + 1}. Pense à terminer ton activité.`); dire('Tu es arrivé : pense à terminer ton activité'); }
+    maj();
+  }, e => { if (vif && (e.code === 1 || !vif.a.la)) { vif.souci = e.code === 1 ? 'Position bloquée : le temps tourne, mais les kilomètres ne comptent pas. Autorise-la dans les réglages.' : 'Je cherche encore ta position.'; maj(); } });
+  vif.tic = setInterval(() => { if (document.visibilityState === 'visible') tic(); }, 1000); pastille(); maj();
+}
+export function demarrer(s, i, j) { if (vif || !gpsPossible()) return; const t = s.props[i]; lancer(creer({ sejour: s.id, i, nom: t.nom, j, type: liens.type(s) }), t); dire(`Jour ${j + 1} lancé. Bonne marche`); }
+function lacher() { if (!vif) return; vif.arret?.(); clearInterval(vif.tic); vif = null; ecran(); montrerParcouru(null); pastille(); maj(); }
+// Tout est effacé du téléphone : l'activité aussi.
+export function abandonner() { lacher(); ecrire(localStorage, CLE, null); }
+async function finir() {
+  const { a } = vif, x = terminer(a); sauver(); const ok = await liens.deposer(a, x); if (!ok) return dire('Ta journée n’a pas pu être enregistrée. Elle est gardée : réessaie.');
+  abandonner(); liens.finie(a); dire(`J${a.j + 1} enregistré : ${km(x.km)} km en ${temps(x.duree)}${x.recale ? '. Fin comptée à ton dernier mouvement' : ''}`);
+}
+// Au démarrage : le téléphone avait fermé l'app, l'activité reprend. Oubliée depuis plus de douze heures, elle est rangée telle quelle.
+export async function reprendre() {
+  if (vif) return vif.a; let a = null; try { a = JSON.parse(lireStock(localStorage, CLE)); } catch { /* illisible */ } if (!a?.debut || !Array.isArray(a.pts)) return null;
+  const r = await liens.lire(a); if (!r) return null;
+  if (oubliee(a)) { if (await liens.deposer(a, terminer(a))) { ecrire(localStorage, CLE, null); setTimeout(() => dire(`Ton jour ${a.j + 1} n’était pas terminé : je l’ai enregistré jusqu’à ton dernier mouvement`), 600); } return null; }
+  lancer(a, r.t); return a;
+}
+// Une journée change de ligne en route : la suite se place sur la nouvelle trace.
+export function changerTrace(sejour, avant, t) { if (vif?.a.sejour === sejour && vif.a.nom === avant) { vif.t = t; vif.a.nom = t.nom; vif.a.la = vif.a.la && { ...vif.a.la, sur: false }; sauver(); maj(); } }
+
+// ---- Pendant la marche ----
+const tuile = (nom, d) => el('div', {}, el('dt', {}, nom), d);
+// Le profil de l'étape, avec le chemin déjà fait et le point où l'on est.
+function profilJour(e, j) {
+  const W = 320, H = 74, d = cumul(e.coords), tot = d.at(-1) || 1, z = e.coords.map(c => c[2]), lo = Math.min(...z), hi = Math.max(...z, lo + 100), X = m => 8 + m / tot * (W - 16), Y = v => H - 8 - (v - lo) / (hi - lo) * (H - 24), q = Math.max(1, Math.floor(z.length / 160));
+  const pts = e.coords.map((c, k) => [d[k], c[2]]).filter((_, k, l) => k % q === 0 || k === l.length - 1), ligne = l => l.map(([m, v]) => `${X(m).toFixed(1)},${Y(v).toFixed(1)}`).join(' '), fait = svg('polyline', { fill: 'none', stroke: couleur(j), 'stroke-width': 4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }), point = svg('circle', { r: 7, fill: '#1c63c4', stroke: '#fff', 'stroke-width': 3, visibility: 'hidden' });
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'profil-jour', role: 'img', 'aria-label': `Profil du jour ${j + 1}` }, svg('polygon', { points: `${X(0)},${H - 4} ${ligne(pts)} ${X(tot)},${H - 4}`, fill: couleur(j), opacity: .16 }), svg('polyline', { points: ligne(pts), fill: 'none', stroke: couleur(j), 'stroke-width': 2, opacity: .55 }), fait, point);
+  return { s, placer(k) { if (k == null) { point.setAttribute('visibility', 'hidden'); fait.setAttribute('points', ''); return; } const m = Math.min(tot, k * 1000), n = d.findIndex(v => v >= m), a = Math.max(0, n - 1), u = n > 0 && d[n] > d[a] ? (m - d[a]) / (d[n] - d[a]) : 0, v = z[a] + ((z[n] ?? z[a]) - z[a]) * u; fait.setAttribute('points', ligne([...pts.filter(([x]) => x < m), [m, v]])); point.setAttribute('cx', X(m)); point.setAttribute('cy', Y(v)); point.setAttribute('visibility', 'visible'); } };
+}
+// Le bloc posé dans « Me guider ». `prevu` : le jour que la date donne, s'il y en a un.
+export function blocActivite(s, i, prevu) {
+  const t = s.props[i], boite = el('section', { class: 'activite', id: 'activite', 'aria-label': 'Activité du jour' }), faits = j => journee(s.activites?.[t.nom], j), libre = t.etapes.findIndex((_, j) => !faits(j)); let j = prevu ?? Math.max(0, libre), touche = false, mode = '', haut = null, sur = null;
+  const ici = () => vif && vif.a.sejour === s.id && vif.a.nom === s.props[i].nom;
+  function repos() {
+    const e = t.etapes[j], f = faits(j), choix = t.etapes.length > 1 ? el('select', { id: 'jour-activite', 'aria-label': 'Jour à marcher', onchange: ev => { touche = true; j = +ev.target.value; mode = ''; dessiner(); } }, t.etapes.map((x, k) => el('option', { value: k, selected: k === j }, `J${k + 1}, ${x.titre}`))) : null;
+    boite.replaceChildren(...[el('strong', {}, 'Ton activité du jour'), choix, el('p', { class: 'note' }, f ? `Déjà enregistré ce jour-là : ${km(f.km)} km en ${temps(f.duree)}. La suite s’y ajoute.` : `Prévu : ${km(e.km)} km et ${nb(e.dplus)} m de montée. J’enregistre ton temps, tes kilomètres et ton point sur la trace.`), el('button', { type: 'button', class: 'principal', id: 'demarrer-activite', onclick: () => demarrer(s, i, j) }, picto('position', 20), f ? 'Reprendre ce jour' : `Démarrer le jour ${j + 1}`)].filter(Boolean));
+  }
+  function marche() {
+    const { a, t: tr } = vif, e = tr.etapes[a.j], dd = () => el('dd', {}), p = profilJour(e, a.j); let demande = false;
+    const h = { temps: el('strong', { class: 'chrono', id: 'chrono' }), etat: el('span', { class: 'note' }), km: dd(), dplus: dd(), mouv: dd(), allure: dd(), ou: el('p', { class: 'note' }), souci: el('p', { class: 'alerte', hidden: true }), p, rang: el('div', { class: 'rang' }) };
+    h.boutons = () => { const x = enPause(vif.a); h.rang.replaceChildren(...(demande ? [el('span', { class: 'question' }, 'Terminer cette journée ?'), el('button', { type: 'button', class: 'principal', id: 'oui-terminer', onclick: async ev => { ev.currentTarget.disabled = true; await finir(); if (vif) { demande = false; h.boutons(); } } }, 'Oui, terminer'), el('button', { type: 'button', class: 'second', onclick: () => { demande = false; h.boutons(); } }, 'Continuer')] : [el('button', { type: 'button', class: x ? 'principal' : 'second', id: 'pause-activite', onclick: () => { (x ? continuer : pauser)(vif.a); sauver(); ecran(); h.boutons(); maj(); } }, x ? 'Reprendre' : 'Pause'), el('button', { type: 'button', class: x ? 'second' : 'principal', id: 'fin-activite', onclick: () => { demande = true; h.boutons(); $('oui-terminer').focus(); } }, 'Terminer')])); };
+    const allume = ecranPossible() ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'ecran-allume', checked: ecranVoulu(), onchange: ev => { ecrire(localStorage, CLE_ECRAN, ev.target.checked ? '1' : null); ecran(); } }), el('span', {}, 'Garder l’écran allumé', el('small', {}, 'Use plus de batterie'))) : null;
+    boite.replaceChildren(...[el('div', { class: 'tete-activite' }, h.temps, h.etat), el('dl', { class: 'chiffres' }, tuile('Parcouru', h.km), tuile('Montée', h.dplus), tuile('En marche', h.mouv), tuile('Allure', h.allure)), p.s, h.rang, h.souci, h.ou, el('p', { class: 'note' }, natif ? 'L’activité continue écran verrouillé et dans une autre app. Ne ferme pas Altisente en la balayant : l’enregistrement s’arrêterait.' : 'Sur le site, l’enregistrement s’arrête quand l’écran s’éteint ou que tu changes d’app. En revenant, je complète le trou avec la trace si tu l’as suivie.'), allume].filter(Boolean)); h.boutons(); haut = h; sur = vif;
+  }
+  function dessiner() {
+    const m = !vif ? 'repos' : ici() ? 'marche' : 'ailleurs'; if (m !== mode || (m === 'marche' && sur !== vif)) { mode = m; haut = null; boite.classList.toggle('en-cours', m === 'marche'); if (m === 'repos') repos(); else if (m === 'marche') marche(); else boite.replaceChildren(el('strong', {}, 'Une activité tourne déjà sur un autre séjour'), el('button', { type: 'button', class: 'second', onclick: () => liens.ouvrir(vif.a) }, 'La retrouver')); }
+    if (m !== 'marche') return; const { a, t: tr, souci } = vif, h = haut, e = tr.etapes[a.j], la = a.la, bon = la?.sur && la.j === a.j; battre();
+    h.km.textContent = `${km(a.km)} km`; h.dplus.textContent = `${nb(a.dplus)} m`; h.mouv.textContent = temps(a.mouvement); h.allure.textContent = a.mouvement > 120 ? `${km(a.km / a.mouvement * 3600)} km/h` : '–'; h.p.placer(bon ? la.km : null);
+    h.ou.textContent = !la ? 'J’attends ta position.' : bon ? `Km ${km(la.km)} sur ${km(e.km)} du J${a.j + 1}, encore ${km(Math.max(0, e.km - la.km))} km.${a.estime > .05 ? ` Dont ${km(a.estime)} km estimés.` : ''}` : la.sur ? `Tu es sur le J${la.j + 1}. Tes kilomètres comptent quand même.` : 'Tu es hors de la trace. Tes kilomètres comptent quand même.'; h.souci.hidden = !souci; h.souci.textContent = souci || '';
+    montrerParcouru(morceaux(a));
+  }
+  const battre = () => { if (haut && vif) { haut.temps.textContent = chrono(secondes(vif.a)); haut.etat.textContent = enPause(vif.a) ? 'En pause' : `J${vif.a.j + 1} en cours`; } };
+  vue = { boite, dessiner, battre }; dessiner();
+  return { boite, situer(x) { if (vif || prevu != null || touche || x.ecart > 5000 || x.j === j) return; j = x.j; mode = ''; dessiner(); }, fermer() { if (vue?.boite === boite) vue = null; montrerParcouru(null); if (vif) dire('Ton activité continue. Carte fermée, rien ne te prévient si tu quittes la trace'); pastille(); } };
+}
+// Carte fermée, l'activité reste visible en bas de l'écran, et un appui y ramène.
+let bouton = null;
+function pastille() { if (!vif) { bouton?.remove(); bouton = null; return; } if (!bouton) document.body.append(bouton = el('button', { type: 'button', id: 'pastille-activite', onclick: () => vif && liens.ouvrir(vif.a) })); direPastille(); }
+function direPastille() { if (!bouton || !vif) return; const { a } = vif; bouton.replaceChildren(picto('position', 18), el('span', {}, `J${a.j + 1}${enPause(a) ? ' en pause' : ''}`), el('strong', {}, chrono(secondes(a))), el('span', {}, `${km(a.km)} km`)); }
+const tic = () => { vue?.battre(); direPastille(); }, maj = () => { vue?.dessiner(); direPastille(); };
+
+// ---- Après la marche ----
+export function bilanJournees({ s, t, sauver: garder, refaire }) {
+  const l = s.activites?.[t.nom] || [], tout = journee(l), boite = el('section', { class: 'bloc', id: 'journees' }, el('h2', {}, 'Tes journées')); if (!tout) { boite.append(el('p', {}, 'Lance ton activité chaque matin dans « Me guider sur place » : ton temps, tes kilomètres et ta montée s’affichent ici.')); return boite; }
+  const cel = (x, n = true) => el('td', { class: n ? 'n' : null }, x), ligne = (nom, x, e) => el('tr', {}, cel(nom, false), cel(temps(x.duree)), cel([`${km(x.km)} km`, e ? el('small', {}, `prévu ${km(e.km)}`) : null]), cel([`${nb(x.dplus)} m`, e ? el('small', {}, `prévu ${nb(e.dplus)}`) : null]), cel(temps(x.mouvement))), jours = t.etapes.flatMap((e, j) => { const x = journee(l, j); return x ? [ligne(`J${j + 1}`, x, e)] : []; });
+  const heure = q => new Date(q).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const supprimer = (x, ev) => { const b = ev.currentTarget; if (!b.dataset.sur) { b.dataset.sur = '1'; b.textContent = 'Confirmer'; return; } s.activites = { ...s.activites, [t.nom]: l.filter(y => y !== x) }; if (!s.activites[t.nom].length) delete s.activites[t.nom]; garder(); refaire(); dire('Journée supprimée', 'Annuler', () => { s.activites = { ...s.activites, [t.nom]: l }; garder(); refaire(); }); };
+  boite.append(...[el('div', { class: 'defile' }, el('table', {}, el('thead', {}, el('tr', {}, ['Jour', 'Temps', 'Distance', 'Montée', 'En mouvement'].map((x, k) => el('th', { class: k ? 'n' : null }, x)))), el('tbody', {}, jours, jours.length > 1 ? ligne('Total', tout) : null))),
+    tout.estime > .05 ? el('p', { class: 'note' }, `Dont ${km(tout.estime)} km estimés, pendant que le téléphone ne mesurait pas ta position.`) : null, el('details', { class: 'plus' }, el('summary', {}, 'Chaque enregistrement'), el('ul', { class: 'enregistrements' }, l.map(x => el('li', {}, el('span', {}, `J${x.j + 1}, le ${heure(x.debut)} : ${km(x.km)} km`), el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => telecharger(`${nomFichier(t.nom)}_j${x.j + 1}_marche.gpx`, gpxActivite(x, `${t.nom}, J${x.j + 1}`), 'application/gpx+xml') }, 'GPX pour Strava'), el('button', { type: 'button', class: 'second', onclick: ev => supprimer(x, ev) }, 'Supprimer'))))), el('p', { class: 'note' }, 'Supprimer un enregistrement ne retire pas les cartes déjà gagnées dans ta collection.'))].filter(Boolean)); return boite;
+}

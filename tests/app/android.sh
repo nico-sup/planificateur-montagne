@@ -13,6 +13,7 @@ dire "ouverture"; adb shell am start -W -n $ID/.MainActivity; sleep 9; adb exec-
 for i in 1 2 3 4 5 6 7; do ici "$P1"; sleep 3; done; adb exec-out screencap -p > $OUT/android-2-suivi.png
 for p in $(node tests/app/points.mjs trace); do ici "$p"; sleep 3; done; adb exec-out screencap -p > $OUT/android-3-trace.png
 dire "écran éteint"; adb shell input keyevent 223; sleep 4; adb shell dumpsys power | grep -m1 mWakefulness=
+for p in $(node tests/app/points.mjs marche); do ici "$p"; sleep 3; done
 for p in $(node tests/app/points.mjs ecart) $(node tests/app/points.mjs ecart); do ici "$p"; sleep 3; done
 adb shell dumpsys notification --noredact | grep -E "android.title=|android.text=" | sort -u | tee $OUT/android-notifications.txt
 adb shell input keyevent 224; sleep 2; adb exec-out screencap -p > $OUT/android-4-ecran-verrouille.png

@@ -11,7 +11,7 @@ import { nomFichier, telecharger } from './export.js';
 import { vuePortion } from './doutes-vue.js';
 import { decouper, traits } from './sections.js';
 import { lirePoint, preparer } from './recherche.js';
-import { ACTIVITES, alerteDe, LIMITES, REGLAGES, TECHNIQUE } from './sac.js';
+import { ACTIVITES, activiteDe, alerteDe, LIMITES, REGLAGES, TECHNIQUE } from './sac.js';
 import { aVerifier, vitesse } from './tente.js';
 import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ecarterInterdits, ECART_DPLUS, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
@@ -24,7 +24,8 @@ import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
 import { gpsPossible, natif, suivreGps } from './natif.js';
 import { surveiller } from './version.js';
-import { aCommencer, commencer, enCours as sejourEnCours, guidait, guider } from './sejour.js';
+import { aCommencer, aujourdhui, commencer, enCours as sejourEnCours, guidait, guider, jourEnCours } from './sejour.js';
+import { etapeDuJour } from './calendrier.js';
 import { ouvrirUrgence, urgenceEnCours } from './urgence-vue.js';
 import { NOM } from './nom.js';
 import { saisonDe } from './saison.js';
@@ -45,6 +46,8 @@ import { niveauConseille } from './profil.js';
 import { brancherGroupe, listerGroupes, ouvrirGroupe, proposerVote, quitterDirect, rejoindre, reperer, reprendreGroupe, suivreProches } from './groupe-vue.js';
 import { lireLien } from './groupe.js';
 import { garderAcquis, noterPas } from './collection.js';
+import { verser } from './activite.js';
+import { abandonner, blocActivite, brancherActivite, changerTrace, demarrer as demarrerJour, enMarche, reprendre } from './activite-vue.js';
 import { poserChoix } from './vote.js';
 import { brancherCollection, listerCollection, majCollection } from './collection-vue.js';
 import { dispo } from './nuage.js';
@@ -356,7 +359,18 @@ async function relief(jour = null) {
   catch (e) { if (document.body.classList.contains('avec-3d')) module3d.fermer3d(); erreur(/import|fetch|module/i.test(e.message) ? new Error('La carte en relief n’a pas pu se charger. Réessaie avec du réseau.') : e); } finally { b.disabled = false; }
 }
 $('ouvrir-3d').addEventListener('click', () => relief(jourSeul() ?? undefined));
-const suivreIci = () => { const t = etat.vue === 'fiche' && etat.s?.props[etat.i]; if (t && sejourEnCours()?.id === etat.s.id) guider(true); if (t) suivre(t, { date: etat.s.criteres.date, groupe: etat.s.groupe?.i === etat.i ? etat.s.groupe.id : null, ...marcheur(etat.s, t) }); };
+const suivreIci = () => { const t = etat.vue === 'fiche' && etat.s?.props[etat.i]; if (t && sejourEnCours()?.id === etat.s.id) guider(true); if (t) suivre(t, { date: etat.s.criteres.date, groupe: etat.s.groupe?.i === etat.i ? etat.s.groupe.id : null, journee: gpsPossible() ? blocActivite(etat.s, etat.i, jourPrevu(etat.s, t)) : null, ...marcheur(etat.s, t) }); };
+// Le jour à marcher aujourd'hui : celui du séjour en cours, sinon celui que donne la date de départ.
+function jourPrevu(s, t) { const x = sejourEnCours(), n = x?.id === s.id ? jourEnCours(x) - 1 : s.criteres.date ? Math.round((Date.parse(aujourdhui()) - Date.parse(s.criteres.date)) / 864e5) : -1, j = n < 0 ? -1 : etapeDuJour(t, n); return j < 0 ? null : j; }
+// Lancer la journée : la carte s'ouvre, et le jour démarre tout de suite quand on sait lequel c'est.
+const lancerJour = () => { const s = etat.s, t = s?.props[etat.i]; if (!t) return; if (!enMarche() && sejourEnCours()?.id === s.id) demarrerJour(s, etat.i, jourPrevu(s, t) ?? 0); suivreIci(); $('activite')?.scrollIntoView({ block: 'nearest' }); $('demarrer-activite')?.focus({ preventScroll: true }); };
+const sejourDe = async a => (etat.s?.id === a.sejour ? etat.s : await lireSejour(a.sejour)), traceDe = (s, a) => s?.props.find(t => t.nom === a.nom) || s?.props[a.i];
+const ramener = async a => { if (etat.vue !== 'fiche' || etat.s?.id !== a.sejour || etat.s.props[etat.i]?.nom !== a.nom) { const s = await lireSejour(a.sejour), i = s ? Math.max(0, s.props.findIndex(t => t.nom === a.nom)) : -1; if (i < 0 || !await ouvrir(a.sejour, i)) return false; } return true; };
+brancherActivite({
+  type: s => activiteDe(s.criteres), lire: async a => { const s = await sejourDe(a), t = traceDe(s, a); return t ? { s, t } : null; },
+  deposer: async (a, x) => { const s = await sejourDe(a), t = traceDe(s, a); if (!t) return false; verser((s.marche ||= {})[t.nom] ||= {}, t, a); s.activites = { ...s.activites, [t.nom]: [...(s.activites?.[t.nom] || []).filter(y => y.id !== x.id), x] }; const ok = await garder(s); compter(); return ok; },
+  ouvrir: async a => { if (await ramener(a)) suivreIci(); }, finie: async a => { arreterTerrain(); guider(false); if (!await ramener(a)) return; plein(false); afficherFiche.garde = true; montrerFiche(false, true); $('o4').click(); $('journees')?.scrollIntoView({ block: 'center' }); },
+});
 // Ce qui est marché pendant le suivi va dans le séjour, une fois par minute au plus, puis en arrêtant.
 function marcheur(s, t) { let quand = 0, reste = false; const garde = () => { reste = false; quand = Date.now(); garder(s).then(compter); }; return { pas: x => { if (noterPas((s.marche ||= {})[t.nom] ||= {}, t, x)) reste = true; if (reste && Date.now() - quand > 6e4) garde(); }, fin: () => { if (reste) garde(); } }; }
 // Le bouton rouge : avec le séjour affiché, sinon celui en cours, sinon le dernier ouvert. Sans séjour, il marche aussi.
@@ -383,7 +397,8 @@ async function poserLigne(i, x, z, b, texte) {
     const p = await changerLigne(t, i, x, z, s.criteres, s.pays === 'fr', s.envies), e = p.etapes[i], seul = p.etapes.map((y, j) => (j === i ? y : { ...y, chemin: [] })); if (!ici()) return;
     e.sections = decouper(e, z.lieux, z.spots || [], hiver); if (e.segments) e.traits = traits(e, hiver); cheminsBis({ etapes: [e] }, z, s.criteres); contourner({ etapes: [e] }, z, s.criteres); if (t.planB) p.planB = t.planB.map((y, j) => (j === i ? plansB({ ...p, etapes: seul }, z, s.criteres)[i] : y));
     p.spots = spotsSurTrace(p.etapes, z.spots || []); p.autour = refugesAutour(p, z.lieux); p.cols = colsFranchis(p.etapes, z.lieux); situerSpots(p, z.lieux); if (valide(z, p)) { p.beaute = beaute(p, z); p.calme = calme(p, z); } delete p.photos; delete p.meteo; delete p.atout; nommer([p]);
-    const mAvant = s.marche && { ...s.marche }, avant = [t, s.fiches[k], mAvant], poser = (a, f, m) => { s.props[k] = a; if (m) s.marche = m; if (f) s.fiches[k] = f; else delete s.fiches[k]; if (s.refuges) accrocher(s.props, s.refuges); sauver(); if (ici()) { afficherFiche.garde = true; montrerFiche(false, true); } };
+    const vive = enMarche(); if (vive?.sejour === s.id && vive.nom === t.nom) verser((s.marche ||= {})[t.nom] ||= {}, t, vive); // ce qui est déjà marché se compte sur l'ancienne ligne
+    const mAvant = s.marche && { ...s.marche }, avant = [t, s.fiches[k], mAvant], poser = (a, f, m) => { const { nom: de } = s.props[k]; s.props[k] = a; if (de !== a.nom && s.activites?.[de]) { const { [de]: l, ...x } = s.activites; s.activites = { ...x, [a.nom]: l }; } changerTrace(s.id, de, a); if (m) s.marche = m; if (f) s.fiches[k] = f; else delete s.fiches[k]; if (s.refuges) accrocher(s.props, s.refuges); sauver(); if (ici()) { afficherFiche.garde = true; montrerFiche(false, true); } };
     poser(p, null, mAvant?.[t.nom] && { ...Object.fromEntries(Object.entries(mAvant).filter(([n]) => n !== t.nom)), [p.nom]: garderAcquis(mAvant[t.nom], t, i) }); const perdus = (p.envies || []).filter((x, j) => !x.ok && t.envies[j]?.ok).map(x => x.nom); dire(`Ligne du J${i + 1} changée${perdus.length ? `. Elle ne passe plus par ${perdus.join(', ')}` : ''}`, 'Annuler', () => poser(...avant));
   } catch (err) { b.disabled = false; b.textContent = texte; dire(expliquer(err)); }
 }
@@ -421,7 +436,7 @@ async function choisir(i) {
 }
 function montrerFiche(historique = true, surPlace = false) {
   const s = etat.s, t = s.props[etat.i], f = s.fiches[etat.i] ??= ficheBase(t, s.criteres);
-  afficherFiche({ t, f, c: s.criteres, s, sauver, relief, suivreIci, autres, groupe: dispo ? () => ouvrirGroupe(s, etat.i) : null, detours: surDetours, urgence: () => sos(), redessiner: m => { afficherFiche.garde = true; montrerFiche(false, true); dire(m); }, iaEnCours: enCours === t, changerDate: d => { s.criteres = { ...s.criteres, date: d }; etat.criteres = s.criteres; remplir(s.criteres); brouillon(); sauver(); afficherFiche.garde = true; montrerFiche(false, true); dire(`Départ le ${jourFr(d)}`); } });
+  afficherFiche({ t, f, c: s.criteres, s, sauver, relief, suivreIci, lancerJour, autres, groupe: dispo ? () => ouvrirGroupe(s, etat.i) : null, detours: surDetours, urgence: () => sos(), redessiner: m => { afficherFiche.garde = true; montrerFiche(false, true); dire(m); }, iaEnCours: enCours === t, changerDate: d => { s.criteres = { ...s.criteres, date: d }; etat.criteres = s.criteres; remplir(s.criteres); brouillon(); sauver(); afficherFiche.garde = true; montrerFiche(false, true); dire(`Départ le ${jourFr(d)}`); } });
   if (!surPlace) montrer('fiche', historique); dessiner(t, contexte(), !surPlace); if (s.groupe?.vote || s.groupe?.i === etat.i) reprendreGroupe(s);
 }
 
@@ -435,7 +450,7 @@ async function listerSejours() {
   const l = await lister(), quand = s => new Date(s.id).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
   const ligne = s => { const p = s.props[0], c = s.criteres; return el('li', {}, el('button', { type: 'button', class: 'ouvrir', onclick: () => ouvrir(s.id) }, el('strong', {}, `${s.nom}${s.versNom ? ` vers ${s.versNom}` : ''}, ${c.jours} jour${c.jours > 1 ? 's' : ''}`), el('span', { class: 'note' }, `${c.saison === 'hiver' ? 'Hiver' : 'Été'}, ${s.props.length} proposition${s.props.length > 1 ? 's' : ''}, à partir de ${km(Math.min(...s.props.map(x => x.bilan.km)))} km`), el('span', { class: 'note' }, `${c.date ? `Départ le ${jourFr(c.date)}. ` : ''}Cherché le ${quand(s)}${s.fait ? '. Réalisé' : ''}`)),
     el('button', { type: 'button', class: 'rond etoile', 'aria-pressed': String(!!s.favori), 'aria-label': `Garder ${s.nom} en favori`, onclick: async () => { s.favori = !s.favori; await garder(s); if (etat.s?.id === s.id) etat.s.favori = s.favori; listerSejours(); } }, picto('etoile')),
-    el('div', { class: 'rang' }, dispo && s.groupe ? el('button', { type: 'button', class: 'second du-groupe', onclick: async () => { await ouvrir(s.id, s.groupe.i); ouvrirGroupe(s, s.groupe.i); } }, picto('groupe', 20), s.groupe.vote ? 'Voir le vote' : 'Voir le groupe') : null, el('button', { type: 'button', class: 'second', onclick: () => ouvrir(s.id) }, 'Ouvrir'), el('button', { type: 'button', class: 'second', onclick: () => { etat.criteres = nettoyer(c); remplir(etat.criteres); montrer('form'); } }, 'Modifier la recherche'), el('button', { type: 'button', class: 'second', onclick: async () => { if (sejourEnCours()?.id === s.id) return dire('Ce séjour est en cours : termine-le avant de le supprimer', 'L’ouvrir', () => ouvrir(s.id, sejourEnCours().i)); await oublier(s.id); compter(); listerSejours(); dire(`${s.nom} supprimé`, 'Annuler', async () => { await garder(s); compter(); listerSejours(); }); } }, 'Supprimer'))); };
+    el('div', { class: 'rang' }, dispo && s.groupe ? el('button', { type: 'button', class: 'second du-groupe', onclick: async () => { await ouvrir(s.id, s.groupe.i); ouvrirGroupe(s, s.groupe.i); } }, picto('groupe', 20), s.groupe.vote ? 'Voir le vote' : 'Voir le groupe') : null, el('button', { type: 'button', class: 'second', onclick: () => ouvrir(s.id) }, 'Ouvrir'), el('button', { type: 'button', class: 'second', onclick: () => { etat.criteres = nettoyer(c); remplir(etat.criteres); montrer('form'); } }, 'Modifier la recherche'), el('button', { type: 'button', class: 'second', onclick: async () => { if (enMarche()?.sejour === s.id) return dire('Une activité tourne sur ce séjour : termine-la avant de le supprimer'); if (sejourEnCours()?.id === s.id) return dire('Ce séjour est en cours : termine-le avant de le supprimer', 'L’ouvrir', () => ouvrir(s.id, sejourEnCours().i)); await oublier(s.id); compter(); listerSejours(); dire(`${s.nom} supprimé`, 'Annuler', async () => { await garder(s); compter(); listerSejours(); }); } }, 'Supprimer'))); };
   const groupe = (t, x) => (x.length ? [el('h2', {}, t), el('ul', { class: 'sejours' }, x.map(ligne))] : []);
   $('vue-sejours').replaceChildren(el('header', { class: 'titre' }, el('h1', {}, 'Mes séjours'), el('p', { class: 'note' }, 'Chaque recherche est enregistrée sur cet appareil, et reste lisible sans réseau.')),
     ...(l.length ? [...groupe('Favoris', l.filter(s => s.favori)), ...groupe('Recherches', l.filter(s => !s.favori))] : [el('div', { class: 'vide' }, el('h2', {}, 'Rien pour l’instant'), el('p', {}, 'Lance une recherche : elle s’enregistrera ici toute seule.'), el('button', { type: 'button', class: 'principal', onclick: () => montrer('form') }, 'Chercher un séjour'))]),
@@ -465,7 +480,7 @@ $('ouvrir-reglages').addEventListener('click', () => $('reglages').showModal());
 $('ouvrir-aide').hidden = lireStock(localStorage, 'pm-aide') === '1'; $('ouvrir-aide').addEventListener('click', ouvrirAide); $('reglages-aide').addEventListener('click', () => { $('reglages').close(); ouvrirAide(); }); $('aide').addEventListener('click', ev => { if (ev.target === $('aide')) $('aide').close(); });
 $('exporter-donnees').addEventListener('click', async () => telecharger(`mes_donnees_${new Date().toISOString().slice(0, 10)}.json`, await mesDonnees(), 'application/json'));
 $('effacer-donnees').addEventListener('click', () => { $('effacer-compte').hidden = !monProfil(); $('effacer-sejour').hidden = !sejourEnCours(); $('confirmer-effacer').hidden = false; $('effacer-non').focus(); }); $('effacer-non').addEventListener('click', () => { $('confirmer-effacer').hidden = true; });
-$('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = true; etat.course++; if (partage()) await Promise.race([cacher(), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}); oublierPartage(); arreterTerrain(); quitterDirect(); await quitterCompte(); await toutEffacer(); location.replace(location.pathname); });
+$('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = true; etat.course++; if (partage()) await Promise.race([cacher(), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}); oublierPartage(); arreterTerrain(); abandonner(); quitterDirect(); await quitterCompte(); await toutEffacer(); location.replace(location.pathname); });
 $('form-reglages').addEventListener('submit', () => { const cle = $('cle').value.trim() || null, g = $('garder').checked; ecrire(sessionStorage, 'pm-cle', cle); ecrire(localStorage, 'pm-cle', g ? cle : null); ecrire(localStorage, 'pm-modele', $('modele').value); ecrire(localStorage, 'pm-ign', $('cle-ign').value.trim() || null); appliquer(); if (etat.vue === 'choix') montrerChoix(false); });
 $('effacer').addEventListener('click', () => { for (const s of [sessionStorage, localStorage]) for (const k of ['pm-cle', 'pm-ign']) ecrire(s, k, null); appliquer(); $('reglages').close(); });
 
@@ -490,8 +505,9 @@ async function demarrer() {
   etat.criteres = nettoyer(c || {}); remplir(etat.criteres); appliquer();
   // Dernière fiche de l'ancienne version : elle rejoint l'historique.
   try { const v = JSON.parse(lireStock(localStorage, 'pm-fiche')); if (v?.t) { await garder({ id: Date.now(), nom: v.c?.zone || v.t.nom, criteres: nettoyer(v.c || {}), pays: v.t.pays, avis: ['Séjour créé avec une ancienne version : relance la recherche pour profiter des nouveaux contrôles.'], props: [v.t], fiches: { 0: v.f } }); ecrire(localStorage, 'pm-fiche', null); } } catch { ecrire(localStorage, 'pm-fiche', null); }
-  compter(); const recu = dispo && lireLien(location.hash); const invite = recu || (dispo && lireLien(lireStock(sessionStorage, 'pm-invitation'))); if (invite) { lireLienRecu(invite); return; } 
+  compter(); const activite = await reprendre().catch(() => null); const recu = dispo && lireLien(location.hash); const invite = recu || (dispo && lireLien(lireStock(sessionStorage, 'pm-invitation'))); if (invite) { lireLienRecu(invite); return; } 
   // Un séjour en cours passe avant tout le reste : c'est lui qui s'ouvre, avec le guidage là où il en était.
+  if (activite && await ouvrir(activite.sejour, activite.i)) { await memoSejour(); suivreIci(); return; }
   let ec = sejourEnCours(); if (!ec) { const x = aCommencer(await lister()); if (x) { ec = commencer(x.s, x.i); setTimeout(() => dire('Ton séjour commence : l’app reste dessus jusqu’au retour'), 400); } } await memoSejour();
   if (ec && await ouvrir(ec.id, ec.i)) { if (guidait()) suivreIci(); return; }
   if (ou?.id && ['choix', 'fiche'].includes(ou.vue)) { if (await ouvrir(ou.id, ou.vue === 'fiche' ? ou.i : -1)) return; }
@@ -518,4 +534,4 @@ const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (
 navigator.storage?.persist?.().catch(() => {});
 // L'application embarque ses fichiers et se met à jour par l'App Store ou un nouvel APK : ni relais hors réseau, ni recherche de nouvelle version.
 if (!natif && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (!natif) surveiller(() => dire('Une nouvelle version de l’app est prête', 'Recharger', () => location.reload()), () => etat.vue !== 'attente' && !sejourEnCours());
+if (!natif) surveiller(() => dire('Une nouvelle version de l’app est prête', 'Recharger', () => location.reload()), () => etat.vue !== 'attente' && !sejourEnCours() && !enMarche());

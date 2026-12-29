@@ -13,7 +13,15 @@ export async function partagerTexte(texte) {
 export const partagerFichier = async (nom, contenu, type) => (await outils()).partagerFichier(nom, new Blob([contenu], { type }));
 
 // Suivi de la position. Dans l'application, il continue écran éteint ; dans un navigateur, il s'arrête avec l'écran. Rend de quoi l'arrêter.
+// Une seule écoute du téléphone pour tous ceux qui en ont besoin (guidage, activité du jour, urgence) : ils voient les mêmes points, et la batterie ne paie qu'une fois.
+const ecoutes = new Set(); let source = null, derniere = null, refus = null;
 export function suivreGps(recu, rate, muet = () => {}) {
+  const x = { recu, rate, muet }; ecoutes.add(x); if (refus) { source?.(); source = refus = null; } // permission redonnée entre-temps : on redemande
+  if (!source) { derniere = null; source = ouvrirGps(p => { derniere = p; for (const y of [...ecoutes]) y.recu(p); }, e => { if (e.code === 1) refus = e; for (const y of [...ecoutes]) y.rate(e); }, () => { for (const y of [...ecoutes]) y.muet(); }); }
+  else if (derniere && Date.now() - derniere.timestamp < 6e4) { const p = derniere; queueMicrotask(() => { if (ecoutes.has(x)) x.recu(p); }); }
+  return () => { if (!ecoutes.delete(x) || ecoutes.size) return; source?.(); source = derniere = refus = null; };
+}
+function ouvrirGps(recu, rate, muet) {
   if (!natif) { const id = navigator.geolocation.watchPosition(recu, rate, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }); return () => navigator.geolocation.clearWatch(id); }
   let arret = null, fini = false;
   outils().then(o => o.suivreGps(p => { if (!fini) recu(p); }, e => { if (!fini) rate(e); }, () => { if (!fini) muet(); })).then(a => { arret = a; if (fini) a(); }, () => { if (!fini) rate({ code: 2 }); });

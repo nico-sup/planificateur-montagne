@@ -197,11 +197,15 @@ export function souligner(l, boite = null) {
 export function cadrer(t, jour, plus = []) { const p = [...(jour == null ? t.etapes : [t.etapes[jour]]).flatMap(e => e.coords.map(ll)), ...plus.map(ll)]; const pleine = document.body.classList.contains('carte-pleine'); carte.fitBounds(p, { paddingTopLeft: [28, large.matches ? 28 : pleine ? 200 : 64], paddingBottomRight: [large.matches ? 150 : pleine ? 78 : 28, 36], animate: false }); }
 
 // Ma position : le point, sa précision, et le trait le plus court vers la trace si l'on s'en écarte.
-const gMoi = L.layerGroup().addTo(carte);
+const gMoi = L.layerGroup().addTo(carte); carte.createPane('moi').style.zIndex = 450; // toujours au-dessus du chemin parcouru
 export function montrerMoi(p, precision = 0, proche = null, hors = false) {
-  gMoi.clearLayers(); if (!p) return; const c = hors ? '#c92a2a' : '#1c63c4'; if (precision > 15) L.circle(ll(p), { radius: precision, color: c, weight: 1, fillColor: c, fillOpacity: .12, interactive: false }).addTo(gMoi); if (proche) L.polyline([ll(p), ll(proche)], { color: c, weight: 4, dashArray: '2 9', interactive: false }).addTo(gMoi);
-  L.circleMarker(ll(p), { radius: 9, color: '#fff', weight: 4, fillColor: c, fillOpacity: 1, interactive: false }).addTo(gMoi);
+  gMoi.clearLayers(); if (!p) return; const c = hors ? '#c92a2a' : '#1c63c4'; if (precision > 15) L.circle(ll(p), { radius: precision, color: c, weight: 1, fillColor: c, fillOpacity: .12, interactive: false, pane: 'moi' }).addTo(gMoi); if (proche) L.polyline([ll(p), ll(proche)], { color: c, weight: 4, dashArray: '2 9', interactive: false, pane: 'moi' }).addTo(gMoi);
+  L.circleMarker(ll(p), { radius: 9, color: '#fff', weight: 4, fillColor: c, fillOpacity: 1, interactive: false, pane: 'moi' }).addTo(gMoi);
 }
+
+// Le chemin vraiment marché pendant l'activité du jour, sous le point de position.
+const gParcouru = L.layerGroup().addTo(carte); carte.createPane('parcouru').style.zIndex = 440; // au-dessus de la trace, même redessinée
+export function montrerParcouru(l) { gParcouru.clearLayers(); for (const x of l || []) { const p = x.map(ll); L.polyline(p, { color: '#0f1840', weight: 7, opacity: .9, interactive: false, pane: 'parcouru' }).addTo(gParcouru); L.polyline(p, { color: '#ffc42e', weight: 4, interactive: false, pane: 'parcouru' }).addTo(gParcouru); } }
 
 // ---- Commandes de la carte ----
 export function plein(oui) { if (!oui) { fermerPortion(); quitterLieu(); } document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); if (oui && carte._popup?.isOpen()) carte._popup.update(); }

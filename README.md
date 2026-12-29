@@ -107,7 +107,13 @@ Un encart « Risques » dans chaque étape (`src/risques.js`, écran dans `src/r
 - `node scripts/massifs-avalanche.mjs` refait les contours des massifs français si Météo-France les change.
 
 ## Sur le sentier
-- **Ma position** : place sur la trace, ce qui reste, prochain passage, abris les plus proches, alerte si l'on s'écarte. Le suivi s'arrête quand l'écran s'éteint.
+- **Ma position** : place sur la trace, ce qui reste, prochain passage, abris les plus proches, alerte si l'on s'écarte. Sur le site, le suivi s'arrête quand l'écran s'éteint ; dans l'application, il continue.
+- **Activité du jour** : à lancer chaque matin (`src/activite.js`, écran dans `src/activite-vue.js`). Temps, kilomètres, montée, temps en marche, et le point sur la carte et sur le profil. Pause, reprise, puis un bilan par jour dans « Stats », avec un GPX à envoyer à Strava.
+  - Écran verrouillé ou autre app : l'application continue, le site non. Au retour, si la personne est encore sur la même étape à une allure de marche, le trou est rempli avec la trace et compté « estimé ». Il reste vide dans le GPX.
+  - App fermée par le téléphone : l'activité est gardée sur l'appareil et reprend à l'ouverture. Oubliée, elle s'arrête au dernier mouvement.
+  - Au-delà de 25 km/h (90 à ski), c'est un véhicule : rien n'est compté.
+  - Ses points passent par le même carnet que « Me guider » (`noterPas`) : la collection ne compte jamais deux fois un kilomètre, et un GPX importé pour ce jour le remplace. Un chemin fait hors de la trace compte dans le bilan du jour, pas dans la collection.
+  - Le parcours marché ne part jamais avec un séjour partagé.
 - **Garder hors ligne** : un seul bouton en haut du séjour. L'app, la trace, les plans B et détours calculés, le relief, le Plan IGN en France (couloir autour du parcours, 700 images au plus), la météo, les trajets et les numéros. Chaque morceau est vérifié, « Prêt sans réseau » ne s'affiche que si l'app et la carte sont complètes.
 - **Séjour en cours** : lancé par le bouton, ou tout seul le jour du départ si le séjour est gardé hors ligne. Il dure jusqu'au lendemain de l'arrivée prévue, ou jusqu'à « Terminer ». Pendant ce temps l'app s'ouvre sur l'étape du jour depuis l'appareil, sans attendre le réseau, reprend le guidage si le téléphone l'a fermée, ne se met pas à jour, et demande confirmation avant une déconnexion ou un effacement (`src/sejour.js`, `src/sw.js`).
 - **Prévenir quelqu'un** : message avec dates, refuges, heure d'arrivée et consigne sans nouvelles.
@@ -176,7 +182,7 @@ Les étapes 2 à 5 se font aussi d'un coup : `npx firebase-tools login`, puis `s
 
 ## La collection
 
-Des cartes gagnées en marchant (`src/collection.js`), jamais en planifiant. Trois preuves : un GPX avec ses horaires, le suivi « Me guider sur place », ou les jours cochés dans « Stats », « Après le séjour ». Aucune carte ne récompense la vitesse ni le danger.
+Des cartes gagnées en marchant (`src/collection.js`), jamais en planifiant. Trois preuves : un GPX avec ses horaires, le suivi « Me guider sur place » ou l'activité du jour, ou les jours cochés dans « Stats », « Après le séjour ». Aucune carte ne récompense la vitesse ni le danger.
 
 - Un col ou un refuge compte une fois. Seuls les cols nommés du tracé sont reconnus.
 - Un jour coché compte comme prévu : c'est la parole de la personne.
