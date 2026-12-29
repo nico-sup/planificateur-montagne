@@ -11,3 +11,7 @@ test('une réponse incomplète ne met pas un serveur en tête', async () => {
   const vrai = globalThis.fetch, appels = []; globalThis.fetch = async u => { const h = new URL(u).host; appels.push(h); return new Response(JSON.stringify(/api\.de/.test(h) ? { remark: 'runtime error: Query timed out', elements: [] } : { elements: [] })); };
   try { await overpass('f'); appels.length = 0; await overpass('g'); assert.deepEqual(appels, ['overpass.private.coffee']); } finally { globalThis.fetch = vrai; }
 });
+test('une coupure d’un instant ne fait pas échouer la recherche du lieu', async () => {
+  const { chercherLieu } = await import('../src/services.js'), vrai = globalThis.fetch; let n = 0; globalThis.fetch = async () => { if (++n < 3) throw new TypeError('coupé'); return new Response(JSON.stringify([{ display_name: 'Ceillac', lon: '6.77', lat: '44.66', address: { country_code: 'fr' } }])); };
+  try { assert.equal((await chercherLieu('Ceillac')).pays, 'fr'); assert.equal(n, 3); n = -9; await assert.rejects(chercherLieu('Ceillac'), /injoignable/); } finally { globalThis.fetch = vrai; }
+});

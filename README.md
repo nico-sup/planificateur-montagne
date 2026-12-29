@@ -119,6 +119,16 @@ Un encart « Risques » dans chaque étape (`src/risques.js`, écran dans `src/r
 - **Séjour en cours** : lancé par le bouton, ou tout seul le jour du départ si le séjour est gardé hors ligne. Il dure jusqu'au lendemain de l'arrivée prévue, ou jusqu'à « Terminer ». Pendant ce temps l'app s'ouvre sur l'étape du jour depuis l'appareil, sans attendre le réseau, reprend le guidage si le téléphone l'a fermée, ne se met pas à jour, et demande confirmation avant une déconnexion ou un effacement (`src/sejour.js`, `src/sw.js`).
 - **Prévenir quelqu'un** : message avec dates, refuges, heure d'arrivée et consigne sans nouvelles.
 
+## Peu de réseau
+`src/reserve.js`. L'app garde ce que la personne a déjà regardé, et ne télécharge rien d'avance en dehors de « Garder hors ligne ».
+- **Cartes** : un morceau vu reste 30 jours sur l'appareil (1 200 au plus) et sert encore au-delà si le réseau manque. Un morceau sorti de l'écran n'est plus téléchargé. OpenTopoMap refuse les téléchargements en masse : seuls les morceaux regardés sont gardés.
+- **Photos** : 330 points de large, chargées à l'approche de l'écran, gardées 180 jours (300 au plus). Celles du chemin sont cherchées en arrivant au profil ou aux étapes. Légendes gardées 30 jours.
+- **Réseau faible** : reconnu quand les derniers fichiers arrivent tous à moins de 15 Ko/s, ou quand deux serveurs différents échouent. Les photos attendent alors un appui, et le relief de secours n'utilise que ce qui est sur l'appareil.
+- **Coupures** : les demandes de lieux et de refuges sont refaites deux fois. Sans réseau, la recherche attend 15 secondes puis le dit. « Garder hors ligne » repasse une fois sur les morceaux ratés.
+- **Météo et risques** : jamais dans cette réserve. Ils gardent leur heure de lecture avec le séjour, et se relisent au retour du réseau s'ils ont plus d'une heure.
+- **Mise à jour du site** : les fichiers inchangés sont repris sur l'appareil, d'après leur empreinte (`SIGNES` dans `src/sw.js`).
+- **Ce qui pèse encore** : le relief, environ 137 Ko par carreau, soit 6 à 7 Mo la première fois qu'on cherche dans un secteur. Il est ensuite gardé.
+
 ## Liens Google Maps
 `src/lieu-maps.js`, sans clé ni compte.
 - **Refuges, cols, lacs, sommets** : « Fiche Maps » cherche le nom et la commune (Nominatim, sinon Photon). Le nom seul mène à des homonymes, jusqu'à 270 km plus loin. Sans commune, un col garde son point exact. « Point exact » reste toujours à côté : Google ne connaît pas tous les cols, et se trompe parfois.

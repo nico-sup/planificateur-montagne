@@ -2,6 +2,7 @@
 // Règle : une donnée absente ne vaut jamais « favorable », et on quitte les hauteurs une heure avant le premier risque.
 import { jourDe } from './calendrier.js';
 import { cumul } from './geo.js';
+import { horsLigne } from './reserve.js';
 import { duréeJour } from './saison.js';
 import { fermeLe } from './toit.js';
 export const PAUSES = 1.2, MARGE = 1, JOURS = 7;
@@ -19,7 +20,7 @@ export function soleil(jour, lever, coucher, lat) {
 // Une seule demande pour toutes les étapes utiles.
 export async function lirePrevisions(etapes, premier = 0) {
   const l = etapes.slice(premier, premier + JOURS).map(pointHaut), u = new URL('https://api.open-meteo.com/v1/forecast'); u.search = new URLSearchParams({ latitude: l.map(c => c[1].toFixed(3)).join(), longitude: l.map(c => c[0].toFixed(3)).join(), elevation: l.map(c => Math.round(c[2])).join(), hourly: Object.keys(HORAIRES).join(), daily: 'sunrise,sunset', forecast_days: JOURS, timezone: 'auto' });
-  const r = await fetch(u, { signal: AbortSignal.timeout(20000) }).catch(() => { throw new Error('Pas de réseau, ou le service météo ne répond pas.'); }); if (r.status === 429) throw new Error('Le quota météo gratuit du jour est atteint sur cette connexion.'); if (!r.ok) throw new Error('Le service météo ne répond pas. Réessaie dans un moment.');
+  const lire = () => fetch(u, { signal: AbortSignal.timeout(20000) }), r = await lire().catch(e => { if (horsLigne()) throw e; return lire(); }).catch(() => { throw new Error('Pas de réseau, ou le service météo ne répond pas.'); }); if (r.status === 429) throw new Error('Le quota météo gratuit du jour est atteint sur cette connexion.'); if (!r.ok) throw new Error('Le service météo ne répond pas. Réessaie dans un moment.');
   const j = await r.json(), p = Array.isArray(j) ? j : [j]; if (p.length !== l.length || p.some(x => !x.hourly?.time?.length)) throw new Error('Prévision incomplète. Réessaie dans un moment.');
   return { lu: Date.now(), premier, debut: p[0].hourly.time[0].slice(0, 10), decalage: p[0].utc_offset_seconds || 0, points: p.map((x, i) => { const s = Array.from({ length: JOURS }, (_, k) => soleil(new Date(Date.parse(p[0].hourly.time[0].slice(0, 10)) + k * JOUR).toISOString().slice(0, 10), x.daily?.sunrise?.[k], x.daily?.sunset?.[k], l[i][1])); return { z: Math.round(l[i][2]), lever: s.map(v => v[0]), coucher: s.map(v => v[1]), ...Object.fromEntries(Object.entries(HORAIRES).map(([k, v]) => [v, x.hourly[k] || []])) }; }) };
 }

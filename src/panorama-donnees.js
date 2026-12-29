@@ -3,6 +3,7 @@ import { nomCache } from './horsreseau.js';
 import { nomLisible, overpass } from './services.js';
 import { PALIERS, Terrain, tuilesAutour } from './panorama.js';
 import { tuile } from './relief.js';
+import { horsLigne } from './reserve.js';
 const CACHE = 'panorama-v1', HOTE = 'https://panorama.invalid/', KM = 30, LOIN = 85, TYPES = ['sommet', 'col', 'refuge'];
 const elargir = (b, km) => { const y = km / 111.32, x = y / Math.cos((b.sud + b.nord) / 2 * Math.PI / 180); return { ouest: b.ouest - x, sud: b.sud - y, est: b.est + x, nord: b.nord + y }; };
 export const zoneDe = l => ({ ouest: Math.min(...l.map(c => c[0])), sud: Math.min(...l.map(c => c[1])), est: Math.max(...l.map(c => c[0])), nord: Math.max(...l.map(c => c[1])) });
@@ -25,7 +26,7 @@ async function garde(quoi, p, marge) { try { for (const n of [CACHE, ...(await c
 async function chercher(quoi, b, nom, suivre) { const l = lirePanorama(await overpass((quoi === 'pres' ? requetePres : requeteLoin)(b), suivre)); try { const c = await caches.open(nom); await c.put(cle(quoi, b), new Response(JSON.stringify(l))); if (nom === CACHE) for (const q of (await c.keys()).slice(0, -12)) await c.delete(q); } catch { /* sans réserve, la vue marche quand même */ } return l; }
 // Une vue gardée sert si l'on est à moins de 8 km de l'endroit prévu ; sans réseau, on accepte jusqu'à 20 km. `ajouter` reçoit les sommets lointains, plus tard ou jamais.
 export async function lieuxAutour(p, suivre, ajouter = null) {
-  const b = { ouest: p[0], est: p[0], sud: p[1], nord: p[1] }, lire = async (quoi, pres, max) => { const l = await garde(quoi, p, pres); if (l) return deplier(l); try { return deplier(await chercher(quoi, b, CACHE, quoi === 'pres' ? suivre : null)); } catch (e) { const vieux = await garde(quoi, p, max); if (vieux) return deplier(vieux); throw e; } };
+  const b = { ouest: p[0], est: p[0], sud: p[1], nord: p[1] }, lire = async (quoi, pres, max) => { const l = await garde(quoi, p, pres) || (horsLigne() ? await garde(quoi, p, max) : null); if (l) return deplier(l); try { return deplier(await chercher(quoi, b, CACHE, quoi === 'pres' ? suivre : null)); } catch (e) { const vieux = await garde(quoi, p, max); if (vieux) return deplier(vieux); throw e; } };
   const l = await lire('pres', 8, 20); if (ajouter) lire('loin', 25, 50).then(ajouter, () => {}); return l;
 }
 async function lot(l, faire) { const q = [...l]; await Promise.all(Array.from({ length: 8 }, async () => { for (let x; (x = q.shift());) await faire(x); })); }

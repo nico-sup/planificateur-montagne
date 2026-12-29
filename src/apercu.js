@@ -2,6 +2,7 @@
 // Wikidata relie un lieu à son image en une seule demande pour tout le secteur ; Wikimedia Commons donne l'auteur et la licence. Tout est libre, sans clé.
 import { banal, photosAutour, photosNommees } from './spots.js';
 import { distance } from './geo.js';
+import { reponse } from './reserve.js';
 const simple = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const VIDES = new Set('refuge refuges rifugio rifugi hutte huette cabane cabanes capanna chalet gite bivouac bivacco abri refugio refugi koca dom hytte chata schronisko col colle passo pas pass passage collet joch lac lacs lago laghi lake see pointe punta pic piz mont monte mount tete aiguille cime cima cascade cascata point vue de du des d l la le les di del della dei delle do da a au aux the der die das den am im zum zur sur sous et e y san saint sainte grand grande petit petite haut haute bas'.split(' '));
 // Les mots qui désignent vraiment le lieu : « Refuge du Col de la Croix du Bonhomme » se reconnaît à « croix » et « bonhomme ».
@@ -38,7 +39,7 @@ const secteurs = [], dedans = (a, b) => a[0] >= b[0] - 1e-6 && a[1] >= b[1] - 1e
 function lieuxIllustres(cadre) {
   const deja = secteurs.find(s => dedans(cadre, s.cadre)); if (deja) return deja.lieux;
   const [x0, y0, x1, y1] = cadre.map(v => v.toFixed(4)), u = new URL('https://query.wikidata.org/sparql'); u.search = new URLSearchParams({ format: 'json', query: `SELECT ?i ?iLabel ?img ?c ?tLabel WHERE { SERVICE wikibase:box { ?i wdt:P625 ?c. bd:serviceParam wikibase:cornerSouthWest "Point(${x0} ${y0})"^^geo:wktLiteral; wikibase:cornerNorthEast "Point(${x1} ${y1})"^^geo:wktLiteral. } ?i wdt:P18 ?img; wdt:P31 ?t. SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,mul,it,de,es,en,sl,sk,pl,no". } } LIMIT 2500` });
-  const s = { cadre, lieux: (async () => { const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('Images indisponibles'); return lireLieux(await r.json()); })() }; secteurs.push(s); s.lieux.catch(() => secteurs.splice(secteurs.indexOf(s), 1)); return s.lieux;
+  const s = { cadre, lieux: (async () => { const r = await reponse(u, { delai: 20000, bonne: x => !!x.results }); if (!r.ok) throw new Error('Images indisponibles'); return lireLieux(r.j); })() }; secteurs.push(s); s.lieux.catch(() => secteurs.splice(secteurs.indexOf(s), 1)); return s.lieux;
 }
 // Le même endroit : le même nom à côté, ou la même sorte de lieu au même point.
 export function illustrer(lieu, lieux) {

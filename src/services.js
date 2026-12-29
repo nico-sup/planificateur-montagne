@@ -2,7 +2,7 @@ import { aPeuPres } from './apeupres.js'; import { lireRegles, requeteRegles } f
 import { etatOsm, etatRi, fusionToit, signalement } from './toit.js';
 import { confortOsm, confortRi } from './confort.js';
 import { lireElements, lireLignes } from './flux.js'; import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
-import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
+import { horsLigne } from './reserve.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
 
 export class ErreurService extends Error {
   constructor(service, detail) { super(`${service} : ${detail}`); this.service = service; }
@@ -10,10 +10,17 @@ export class ErreurService extends Error {
 // Écran verrouillé ou autre app ouverte : le téléphone coupe les téléchargements. On attend le retour, puis on redemande.
 let masquee = 0; globalThis.document?.addEventListener?.('visibilitychange', () => { if (document.hidden) masquee = Date.now(); });
 async function revenue(debut) { if (!globalThis.document || !(document.hidden || masquee >= debut)) return false; while (document.hidden) await pause(400); await pause(500); return true; }
-async function appeler(service, url, options = {}, delai = 70000, encore = 3) {
-  let r; const debut = Date.now();
+// Le réseau coupe en pleine recherche : on attend un peu qu'il revienne au lieu d'user les essais, puis on le dit franchement. L'attente compte depuis la coupure, pas à chaque demande.
+let coupe = horsLigne() ? Date.now() : 0; globalThis.addEventListener?.('offline', () => { coupe = Date.now(); });
+async function capter(suivre) {
+  if (!horsLigne()) return; coupe ||= Date.now(); suivre?.('Pas de réseau : je reprends dès que ça capte'); while (horsLigne() && Date.now() - coupe < 15000) await pause(500);
+  if (horsLigne()) throw new ErreurService('Réseau', 'pas de connexion. Réessaie quand ça capte : ce qui est déjà chargé est gardé.');
+}
+// Une coupure d'un instant ne doit pas faire échouer toute une recherche : deux nouveaux essais, espacés d'au moins une seconde comme le demande Nominatim.
+async function appeler(service, url, options = {}, delai = 70000, encore = 3, coups = 2) {
+  await capter(); let r; const debut = Date.now();
   try { r = await fetch(url, { ...options, signal: AbortSignal.timeout(delai) }); }
-  catch (e) { if (encore && await revenue(debut)) return appeler(service, url, options, delai, encore - 1); throw new ErreurService(service, e.name === 'TimeoutError' ? 'pas de réponse à temps' : 'injoignable depuis ce navigateur'); }
+  catch (e) { if (encore && await revenue(debut)) return appeler(service, url, options, delai, encore - 1); if (coups && e.name !== 'TimeoutError') { await pause(1300 * (3 - coups)); return appeler(service, url, options, delai, encore, coups - 1); } throw new ErreurService(service, e.name === 'TimeoutError' ? 'pas de réponse à temps' : 'injoignable depuis ce navigateur'); }
   if (!r.ok) {
     const texte = (await r.text().catch(() => '')).slice(0, 160);
     const e = new ErreurService(service, r.status === 429 ? 'trop de demandes, attends une minute' : `erreur ${r.status} ${texte.replace(/<[^>]*>?/g, ' ').trim()}`.trim());
@@ -177,7 +184,7 @@ export async function overpass(requete, suivre, recevoir = null) {
   for (let k = 0; k < attentes.length; k++) {
     const attente = attentes[k], debut = Date.now();
     if (attente > 15000) for (let s = attente / 1000; s > 0; s -= 5) { suivre?.(`Serveurs de cartes saturés : nouvel essai dans ${s} s`); await pause(5000); } else if (attente) { suivre?.('Serveurs de cartes chargés, on patiente'); await pause(attente); }
-    let fini = false, commence = false; const corps = new URLSearchParams({ data: requete }), stop = new AbortController();
+    await capter(suivre); let fini = false, commence = false; const corps = new URLSearchParams({ data: requete }), stop = new AbortController();
     const [un, deux] = ordre, gagne = (u, r) => { if (u !== ordre[0]) ordre = [u, ...OVERPASS.filter(x => x !== u)]; return r; }, essai = async (u, retard) => {
       if (retard) { await Promise.race([pause(retard), echec]); if (commence && !fini) await echec; } if (fini) throw new Error('inutile'); // le second serveur n'est dérangé que si le premier refuse ou se tait
       const r = await fetch(u, { method: 'POST', body: corps, signal: AbortSignal.any ? AbortSignal.any([stop.signal, AbortSignal.timeout(95000)]) : stop.signal }).catch(e => { throw new ErreurService('OpenStreetMap', e.name === 'TimeoutError' ? 'pas de réponse à temps' : 'injoignable'); });

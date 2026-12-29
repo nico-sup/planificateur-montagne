@@ -1,4 +1,5 @@
 // Liens vers Google Maps : la fiche du lieu (photos, avis, téléphone) quand il a un nom, le point exact sinon, et les vues prises au sol. Aucune clé n'est nécessaire.
+import { reponse } from './reserve.js';
 import { banal } from './spots.js';
 import { el, web } from './ui.js';
 const NOMMES = ['refuge', 'cabane', 'gite', 'camping', 'col', 'sommet', 'lac', 'cascade', 'village', 'gare'], MAPS = 'https://www.google.com/maps';
@@ -16,7 +17,7 @@ export function ficheMaps(p, commune = null) {
 const communes = new Map();
 export function communeDe(c) {
   const cle = c.slice(0, 2).map(v => v.toFixed(4)).join(); if (communes.has(cle)) return communes.get(cle);
-  const lire = async (u, v) => { const r = await fetch(u, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error('Commune indisponible'); return v(await r.json()) || null; }, o = c[0].toFixed(5), a = c[1].toFixed(5);
+  const lire = async (u, v) => { const r = await reponse(u, { jours: 180, delai: 8000, bonne: j => !!v(j) }); if (!r.ok) throw new Error('Commune indisponible'); return v(r.j) || null; }, o = c[0].toFixed(5), a = c[1].toFixed(5);
   // Un seul appel par lieu touché, gardé ensuite. Photon refuse vite les demandes rapprochées : il ne sert que de secours.
   const x = lire(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=fr&lat=${a}&lon=${o}`, j => { const y = j.address || {}; return y.city || y.town || y.village || y.municipality; }).catch(() => lire(`https://photon.komoot.io/reverse?lon=${o}&lat=${a}&lang=fr&limit=1`, j => j.features?.[0]?.properties?.city)).catch(() => { communes.delete(cle); return null; }); communes.set(cle, x); return x;
 }

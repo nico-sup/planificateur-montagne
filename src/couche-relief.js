@@ -1,3 +1,4 @@
+// `local` : en secours sur un réseau faible, seulement le relief déjà sur l'appareil, car il pèse plus lourd que la carte qu'il remplace.
 // Fond de carte dessiné sur l'appareil à partir du relief déjà chargé : ombrage, teintes d'altitude et courbes de niveau. Marche sans réseau.
 import L from 'leaflet';
 import { tuile, Z } from './relief.js';
@@ -13,11 +14,11 @@ export function peindreRelief(alt, metresParPixel, data, pas = 50) {
   }
 }
 export const CoucheRelief = L.GridLayer.extend({
-  options: { minZoom: 10, maxZoom: 18, attribution: 'Relief : SRTM, EU-DEM et autres (Mapzen, AWS)', className: 'fond-carte' },
+  options: { local: false, minZoom: 10, maxZoom: 18, attribution: 'Relief : SRTM, EU-DEM et autres (Mapzen, AWS)', className: 'fond-carte' },
   createTile(c, fini) {
     const t = document.createElement('canvas'); t.width = t.height = N; const e = 2 ** (Z - c.z), x0 = c.x * N * e, y0 = c.y * N * e, l = new Map();
     // Une rangée de plus autour, pour que les bords se raccordent. Une tuile manquante laisse un blanc, jamais une erreur.
-    const a = Math.floor((x0 - 2) / N), b = Math.floor((x0 + N * e + 2) / N), d = Math.floor((y0 - 2) / N), f = Math.floor((y0 + N * e + 2) / N), attendre = []; for (let i = a; i <= b; i++) for (let j = d; j <= f; j++) attendre.push(tuile(Z, i, j).then(h => l.set(i * 1e6 + j, h), () => {}));
+    const a = Math.floor((x0 - 2) / N), b = Math.floor((x0 + N * e + 2) / N), d = Math.floor((y0 - 2) / N), f = Math.floor((y0 + N * e + 2) / N), attendre = []; for (let i = a; i <= b; i++) for (let j = d; j <= f; j++) attendre.push(tuile(Z, i, j, undefined, this.options.local).then(h => l.set(i * 1e6 + j, h), () => {}));
     Promise.all(attendre).then(() => {
       if (!l.size) { fini(new Error('relief absent'), t); return; } const px = (i, j) => { const h = l.get(Math.floor(i / N) * 1e6 + Math.floor(j / N)); return h ? h[(j & 255) * N + (i & 255)] : NaN; };
       const alt = e > 1 ? (x, y) => px(Math.floor(x0 + (x + .5) * e), Math.floor(y0 + (y + .5) * e)) : (x, y) => { const u = x0 + (x + .5) * e - .5, v = y0 + (y + .5) * e - .5, i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j; return (px(i, j) * (1 - p) + px(i + 1, j) * p) * (1 - q) + (px(i, j + 1) * (1 - p) + px(i + 1, j + 1) * p) * q; };

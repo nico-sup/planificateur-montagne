@@ -1,8 +1,9 @@
 // Un beau spot : ce que c'est, les photos prises sur place, et où chercher plus.
 import { imagesEnLigne, photosSpot } from './spots.js';
 import { liensLieu } from './lieu-maps.js';
+import { photo } from './reserve.js';
 import { el, nb, web } from './ui.js';
-export const galerie = (l, legende = f => `${f.auteur}, ${f.licence}`) => el('div', { class: 'photos' }, l.map(f => el('a', { href: f.page, target: '_blank', rel: 'noopener noreferrer' }, el('img', { src: f.vignette, alt: f.nom, loading: 'lazy' }), el('span', {}, legende(f)))));
+export const galerie = (l, legende = f => `${f.auteur}, ${f.licence}`) => el('div', { class: 'photos' }, l.map(f => el('a', { href: f.page, target: '_blank', rel: 'noopener noreferrer' }, photo(el('img', { alt: f.nom }), f.vignette), el('span', {}, legende(f)))));
 export function vueSpot(s, change = () => {}, ...plus) {
   const zone = el('div', { class: 'photos-spot', 'aria-live': 'polite' }), dire = t => zone.replaceChildren(el('span', {}, t)), images = imagesEnLigne(s);
   if (s.type !== 'eau') { dire('Recherche de photos prises ici…');
