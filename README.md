@@ -124,6 +124,13 @@ Un encart « Risques » dans chaque étape (`src/risques.js`, écran dans `src/r
 - **Refuges, cols, lacs, sommets** : « Fiche Maps » cherche le nom et la commune (Nominatim, sinon Photon). Le nom seul mène à des homonymes, jusqu'à 270 km plus loin. Sans commune, un col garde son point exact. « Point exact » reste toujours à côté : Google ne connaît pas tous les cols, et se trompe parfois.
 - **Portions « ! »** : point dans Maps, vue Google 360° la plus proche, et photos libres de Wikimedia Commons prises à moins de 1,6 km. Savoir d'avance s'il existe une vue Google demande une clé avec facturation : sans elle, l'écran reste vide quand il n'y en a pas. Dans Safari sur iPhone, certaines vues prises par des randonneurs ne s'ouvrent pas ; l'app Google Maps n'a pas été essayée.
 
+## Images pour choisir un séjour
+Chaque massif proposé, chaque séjour, chaque refuge noté et l'aperçu de la fiche montrent leurs beaux endroits en photo : refuges des nuits, lacs, cascades, sommets, cols. Calculs dans `src/apercu.js`, écran dans `src/apercu-vue.js`.
+- **Séjours et refuges** : une seule demande à Wikidata pour tout le secteur donne les lieux et leur image, une seconde à Wikimedia Commons donne auteurs et licences. Un lieu n'est illustré que si son nom ou sa nature correspond au même endroit. S'il manque des images, l'app cherche quelques photos prises sur place ; celles qui ne nomment pas le lieu portent « Près de ». Un lieu sans photo libre n'en montre pas.
+- **Massifs** : quatre photos au plus par massif, choisies à l'œil et rangées dans `src/massifs-photos.js`, avec auteur et licence.
+- **Droits** : seulement des licences libres qui permettent un usage payant, avec auteur, licence et lien vers la page de l'image. Une photo sans auteur connu est écartée. Aucune clé, aucun service payant.
+- Les images se chargent quand on s'en approche. Sans réseau, le reste de l'écran ne change pas.
+
 ## Le nom des sommets
 « Sommets autour de moi » à l'accueil, l'icône de montagne sur la carte en plein écran, ou « Sommets » dans « Ma position ». La caméra montre le paysage, l'app écrit le nom des sommets, des cols et des refuges par-dessus. Toucher un nom ouvre sa fiche : altitude, distance, direction, écart de hauteur, place sur l'itinéraire, photos prises sur place, article s'il existe.
 - **Seulement ce qui se voit** : la ligne de vue est calculée sur le relief (Mapzen, carreaux de 26 m à 5 km, 54 m à 18 km, puis plus larges), avec la courbure de la Terre. Un sommet caché par une crête n'est pas nommé. La forêt et les bâtiments ne sont pas connus.
