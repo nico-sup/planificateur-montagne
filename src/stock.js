@@ -12,6 +12,7 @@ const allegerTrace = l => l.map(c => [arrondi(c[0]), arrondi(c[1]), Math.round(c
 export const alleger = p => ({ ...p, ...(p.planB ? { planB: p.planB.map(j => j.map(b => ({ ...b, coords: allegerTrace(b.coords) }))) } : {}), etapes: p.etapes.map(({ segments, chemin, ...e }) => ({ ...e, coords: allegerTrace(e.coords) })) });
 // Un séjour sans compte a été créé avant la connexion : le premier compte ouvert ici le reprend.
 const aMoi = s => !s?.compte || s.compte === uidGarde(), tous = async () => { try { return await faire('readonly', o => o.getAll()); } catch { return [...memoire.values()]; } };
+export const idsGardes = async () => new Set((await tous()).map(s => s.id));
 export const sansCompte = async () => (await tous()).filter(s => !s.compte).length;
 export async function adopter(uid) { for (const s of await tous()) if (!s.compte) { const x = { ...s, compte: uid }; memoire.set(s.id, x); try { await faire('readwrite', o => o.put(x)); } catch { /* gardé en mémoire */ } } }
 // Un invité s'en va : ses séjours restent sur le téléphone sans propriétaire, détachés de leur groupe. Le prochain compte ouvert ici les reprend.
