@@ -122,7 +122,7 @@ Un encart « Risques » dans chaque étape (`src/risques.js`, écran dans `src/r
 ## Liens Google Maps
 `src/lieu-maps.js`, sans clé ni compte.
 - **Refuges, cols, lacs, sommets** : « Fiche Maps » cherche le nom et la commune (Nominatim, sinon Photon). Le nom seul mène à des homonymes, jusqu'à 270 km plus loin. Sans commune, un col garde son point exact. « Point exact » reste toujours à côté : Google ne connaît pas tous les cols, et se trompe parfois.
-- **Portions « ! »** : point dans Maps, vue Google 360° la plus proche, et photos libres de Wikimedia Commons prises à moins de 1,6 km. Savoir d'avance s'il existe une vue Google demande une clé avec facturation : sans elle, l'écran est noir quand il n'y en a pas.
+- **Portions « ! »** : point dans Maps, vue Google 360° la plus proche, et photos libres de Wikimedia Commons prises à moins de 1,6 km. Savoir d'avance s'il existe une vue Google demande une clé avec facturation : sans elle, l'écran reste vide quand il n'y en a pas. Dans Safari sur iPhone, certaines vues prises par des randonneurs ne s'ouvrent pas ; l'app Google Maps n'a pas été essayée.
 
 ## Le nom des sommets
 « Sommets autour de moi » à l'accueil, l'icône de montagne sur la carte en plein écran, ou « Sommets » dans « Ma position ». La caméra montre le paysage, l'app écrit le nom des sommets, des cols et des refuges par-dessus. Toucher un nom ouvre sa fiche : altitude, distance, direction, écart de hauteur, place sur l'itinéraire, photos prises sur place, article s'il existe.

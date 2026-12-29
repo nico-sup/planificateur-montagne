@@ -4,7 +4,7 @@ import { el, web } from './ui.js';
 const NOMMES = ['refuge', 'cabane', 'gite', 'camping', 'col', 'sommet', 'lac', 'cascade', 'village', 'gare'], MAPS = 'https://www.google.com/maps';
 const ici = c => `${c[1].toFixed(6)},${c[0].toFixed(6)}`, chercher = q => `${MAPS}/search/?api=1&query=${encodeURIComponent(q)}`, simple = s => s.trim().toLowerCase();
 export const pointMaps = c => chercher(ici(c));
-// Vue à 360° la plus proche. Google ne dit pas sans clé payante s'il y en a une : l'écran est noir quand il n'a rien.
+// Vue à 360° la plus proche. Google ne dit pas sans clé payante s'il y en a une : l'écran est noir quand il n'a rien, et Maps dans Safari sur iPhone dit « Aucun résultat » même pour certaines vues prises par des randonneurs, visibles sur ordinateur.
 export const vueGoogle = c => `${MAPS}/@?api=1&map_action=pano&viewpoint=${ici(c)}`;
 export const aFiche = p => NOMMES.includes(p.type) && !!p.nom && !banal({ nom: p.nom.replace(/\s*\([^)]*\)$/, '') });
 // Le nom seul mène parfois à un homonyme : « Col du Bonhomme » ouvre celui des Vosges depuis le Beaufortain. La commune lève presque toujours le doute.

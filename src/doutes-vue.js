@@ -37,7 +37,7 @@ export const milieu = (e, x) => { const d = cumul(e.coords), m = (x.km0 + x.km1)
 // À quoi ça ressemble : Maps, la vue Google la plus proche, et les photos libres prises autour, s'il y en a.
 function apercu(e, x, photos) {
   const p = milieu(e, x), zone = el('div', { class: 'photos-spot' }); if (photos) photosSpot({ coord: p }, 4).then(l => { if (l.length) zone.replaceChildren(galerie(l, f => `à ${nb(Math.round(f.ecart / 10) * 10)} m, ${f.auteur}, ${f.licence}`)); }, () => {});
-  return el('div', { class: 'apercu-portion' }, liensPassage(p), el('p', { class: 'note' }, 'Vue Google la plus proche, parfois à 2 ou 3 km. Écran noir : Google n’en a pas ici.'), photos ? zone : null);
+  return el('div', { class: 'apercu-portion' }, liensPassage(p), el('p', { class: 'note' }, 'Vue Google la plus proche, parfois à 2 ou 3 km. Rien ne s’affiche ? Google n’a pas de vue à montrer ici.'), photos ? zone : null);
 }
 // Un appui sur la trace, n'importe où : la portion délicate s'il y en a une, sinon le passage et son chemin bis.
 export function vuePortion(t, j, v, actions = {}) {
