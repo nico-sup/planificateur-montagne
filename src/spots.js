@@ -4,7 +4,7 @@ import { cumul, distance, distanceLigne, echantillon } from './geo.js';
 const RAYON = { lac: 400, cascade: 400, 'point de vue': 400, sommet: 600, eau: 120 };
 // Beaucoup de points de vue et de cascades n'ont pas de vrai nom sur la carte : « Point de vue », « Viewpoint »...
 const BANAL = /^(?:le |la |les |l['’]|il )?(?:point de vue|view ?point|panorama|punto panoramico|aussichtspunkt|aussicht|mirador|belv[ée]d[èe]re|cascade|cascata|waterfall|wasserfall|table d['’]orientation|eau potable)$/i;
-const banal = s => BANAL.test(s.nom.trim());
+export const banal = s => BANAL.test(s.nom.trim());
 // On leur donne le lieu connu le plus proche, dans le nom affiché et dans la recherche d'images. Un spot nommé garde son nom, précisé par le secteur.
 export function situerSpots(t, lieux = []) {
   const reperes = [...lieux.filter(l => ['col', 'refuge', 'cabane', 'sommet', 'village'].includes(l.type)), ...(t.cols || []), ...t.etapes.flatMap(e => e.points), ...(t.autour || []), ...(t.spots || []).filter(s => s.type !== 'eau' && !s.situe && !banal(s))].filter(l => l.nom && l.coord && l.type !== 'parking' && !banal(l));

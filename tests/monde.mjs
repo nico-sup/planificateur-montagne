@@ -74,6 +74,7 @@ export function repondre(u, corps = '') {
   if (/overpass/.test(u) && /"wikidata"/.test(q)) return j({ elements: [] });
   if (/overpass/.test(u)) return j(/piste:type/.test(q) ? SENTIERS : LIEUX);
   if (/nominatim.*Clermont/.test(u)) return j([{ display_name: 'Clermont-Ferrand, France', lon: '3.0870', lat: '45.7772', address: { country_code: 'fr' } }]);
+  if (/nominatim.*reverse.*zoom=10/.test(u)) return j({ address: { village: 'Commune-Essai', country_code: 'it' } });
   if (/nominatim/.test(u)) return j([{ name: 'Le Hameau', category: 'place', type: 'village', display_name: 'Le Hameau, Italie', lon: String(CENTRE[0]), lat: String(CENTRE[1]), address: { country_code: 'it' } }]);
   if (/api\.open-meteo\.com.*hourly/.test(decodeURIComponent(u))) return j(previsions(new URL(u).searchParams));
   if (/refuges\.info/.test(u)) return j({ features: [] }); if (/archive-api/.test(u)) return j(archive());

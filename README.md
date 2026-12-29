@@ -119,6 +119,11 @@ Un encart « Risques » dans chaque étape (`src/risques.js`, écran dans `src/r
 - **Séjour en cours** : lancé par le bouton, ou tout seul le jour du départ si le séjour est gardé hors ligne. Il dure jusqu'au lendemain de l'arrivée prévue, ou jusqu'à « Terminer ». Pendant ce temps l'app s'ouvre sur l'étape du jour depuis l'appareil, sans attendre le réseau, reprend le guidage si le téléphone l'a fermée, ne se met pas à jour, et demande confirmation avant une déconnexion ou un effacement (`src/sejour.js`, `src/sw.js`).
 - **Prévenir quelqu'un** : message avec dates, refuges, heure d'arrivée et consigne sans nouvelles.
 
+## Liens Google Maps
+`src/lieu-maps.js`, sans clé ni compte.
+- **Refuges, cols, lacs, sommets** : « Fiche Maps » cherche le nom et la commune (Nominatim, sinon Photon). Le nom seul mène à des homonymes, jusqu'à 270 km plus loin. Sans commune, un col garde son point exact. « Point exact » reste toujours à côté : Google ne connaît pas tous les cols, et se trompe parfois.
+- **Portions « ! »** : point dans Maps, vue Google 360° la plus proche, et photos libres de Wikimedia Commons prises à moins de 1,6 km. Savoir d'avance s'il existe une vue Google demande une clé avec facturation : sans elle, l'écran est noir quand il n'y en a pas.
+
 ## Le nom des sommets
 « Sommets autour de moi » à l'accueil, l'icône de montagne sur la carte en plein écran, ou « Sommets » dans « Ma position ». La caméra montre le paysage, l'app écrit le nom des sommets, des cols et des refuges par-dessus. Toucher un nom ouvre sa fiche : altitude, distance, direction, écart de hauteur, place sur l'itinéraire, photos prises sur place, article s'il existe.
 - **Seulement ce qui se voit** : la ligne de vue est calculée sur le relief (Mapzen, carreaux de 26 m à 5 km, 54 m à 18 km, puis plus larges), avec la courbure de la Terre. Un sommet caché par une crête n'est pas nommé. La forêt et les bâtiments ne sont pas connus.
