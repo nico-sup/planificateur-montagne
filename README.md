@@ -66,6 +66,14 @@ Le choix « Tente » (`src/tente.js`) utilise les campings de la carte qui accep
 
 Choisis le départ, l'arrivée et le refuge de chaque nuit (liste, carte ou description : « nuit 1 au refuge du Goléon »). L'app relie le tout par plusieurs lignes, et « Prendre une autre ligne ce jour-là » change une seule journée.
 
+## Deux chemins, un seul refuge
+
+En haut des « Étapes », « Préparer les deux chemins » cherche pour chaque jour une version tranquille et une sportive, du même départ à la même arrivée. L'une des deux est toujours la trace du séjour. L'autre passe les mêmes contrôles : difficulté choisie, distance par jour, aucune alerte grave, et le moins possible de retour sur un autre jour. « Tranquille » n'est jamais plus court mais plus dur, et la sportive ne dépasse pas une fois et demie la durée de la tranquille. Sans ligne assez différente, l'app dit que le groupe marche ensemble ce jour-là.
+
+Chacun choisit pour tout le séjour, jour par jour, ou sur la page « Démarrer ». La carte, le GPX, le mode hors ligne et l'activité suivent ce choix, et l'échange marche sans réseau. Dans un groupe, le choix de chacun s'affiche avec sa durée à son allure ; il voyage dans sa fiche chiffrée. Prépare les deux chemins avant de créer le groupe : ils partent avec le séjour.
+
+Code : `src/duo.js` (calcul et échange), `src/duo-garde.js` (lecture de `t.duo`), `src/duo-vue.js` (écran). `t.etapes` garde une seule trace par jour. Une journée préparée s'efface d'elle-même si sa trace ou son refuge change. Essais : `chemins`, et `chemins-groupe` avec le serveur local.
+
 ## Refuges notés
 L'onglet « Refuges notés » classe les refuges du secteur. Trois notes sur 10, avec leurs raisons :
 - **Qualité** : le confort, d'après OpenStreetMap et refuges.info, cases cochées et texte des fiches (gardien, repas, eau, toilettes, douche, chambres, taille, état du bâtiment). « Pas de douche » compte comme une absence, et ce qui concerne le local d'hiver est ignoré. Une cabane suit un barème plus bas qu'un refuge tenu.

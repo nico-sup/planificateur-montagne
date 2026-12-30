@@ -7,7 +7,7 @@ import { contourner } from './doutes.js';
 import { AUTRE, cleDe, duoDuJour } from './duo-garde.js';
 import { ficheBase } from './fiche.js';
 import { distance, distanceLigne } from './geo.js';
-import { bilan, controler, hauteur, lignesPossibles, margeHaute, seuilVallee } from './planner.js';
+import { bilan, controler, hauteur, lignesPossibles, margeHaute, metresDe, seuilVallee } from './planner.js';
 import { plansB } from './planb.js';
 import { decouper, niveauJour, traits } from './sections.js';
 import { colsFranchis, refugesAutour, situerSpots, spotsSurTrace } from './spots.js';
@@ -17,7 +17,9 @@ export const ECART_MIN = .5, ECART_PART = .1; // heures, et part de la journée 
 export const PLUS_LONG = 1.5; // la sportive ne dépasse jamais une fois et demie la tranquille : le groupe se retrouve le soir
 const leger = ({ segments, chemin, ...e }) => ({ ...e, coords: e.coords.map(c => [Math.round(c[0] * 1e5) / 1e5, Math.round(c[1] * 1e5) / 1e5, Math.round(c[2])]) });
 const REDITE_MAX = 4000; // mètres déjà parcourus un autre jour, en plus de ceux de la trace actuelle
-const niveau = e => niveauJour(e)?.n ?? 1, sansGrave = e => !e.alertes.some(a => a.grave);
+// Le niveau « très difficile » réunit T4, T5 et T6 : ici on les départage, sinon « tranquille » pourrait cacher le plus engagé des deux.
+const niveau = e => { const n = niveauJour(e)?.n ?? 1, d = e.terrain?.difficulte; return n < 3 || !d ? n : metresDe(d, 6) > 30 ? 5 : metresDe(d, 5) > 30 ? 4 : 3; }, 
+  sansGrave = e => !e.alertes.some(a => a.grave);
 
 // Rend [tranquille, sportive], ou null si l'une n'est pas nettement plus facile que l'autre. Un chemin plus court mais plus dur n'est jamais « tranquille ».
 export function ranger(a, b) {

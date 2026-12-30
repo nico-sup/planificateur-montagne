@@ -13,6 +13,7 @@ const faux = (heures, n = 2, o = {}) => ({ heures, max: 2000, km: 10, alertes: [
 test('tranquille ne veut jamais dire plus court mais plus dur', () => {
   const niv = e => niveauJour(e)?.n; assert.ok(niv(faux(4, 4)) > niv(faux(4, 2)), 'la maquette parle bien au vrai calcul de niveau');
   const a = faux(4), b = faux(5.5); assert.deepEqual(ranger(b, a), [a, b]); assert.equal(ranger(faux(4), faux(4.2)), null, 'deux chemins équivalents'); assert.equal(ranger(faux(4, 4), faux(5.5, 2)), null, 'plus court mais plus dur'); assert.equal(ranger(faux(4), faux(4 * PLUS_LONG + .5)), null, 'trop d’écart pour se retrouver');
+  const alpin = (h, T) => faux(h, 3, { terrain: { sol: {}, difficulte: { [`T${T}`]: 400 } } }); assert.equal(ranger(alpin(4, 6), alpin(5, 4)), null, 'T6 plus court que T4 : pas tranquille'); assert.ok(ranger(alpin(4, 4), alpin(4, 5)));
 });
 test('une ligne avec une alerte grave, ou qui refait un autre jour, n’est jamais proposée', () => {
   const e = faux(4); assert.equal(classerPaires(e, [faux(5)]).length, 1); assert.deepEqual(classerPaires(e, [faux(5, 2, { alertes: [{ grave: true }] })]), []); assert.deepEqual(classerPaires(e, [faux(5)], () => 5000), []);
