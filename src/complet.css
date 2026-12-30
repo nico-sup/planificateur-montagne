@@ -1,0 +1,3 @@
+/* « Refuge complet » : les choix de remplacement sous une nuit. */
+.complet{display:grid;gap:.4rem}.complet .refuge-complet{margin:0}.complet summary{min-height:44px}.zone-complet{display:grid;gap:.7rem}.zone-complet>*{margin:0}
+.zone-complet .lignes-jour li{display:grid;grid-template-columns:2.3rem minmax(0,1fr);gap:.5rem;padding:0;background:none;border-radius:0}.zone-complet .lignes-jour small{display:block}.zone-complet .lien{justify-self:start;min-height:44px}

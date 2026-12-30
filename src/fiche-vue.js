@@ -21,6 +21,7 @@ import { messageProche } from './proche.js';
 import { carteGarde } from './garde-vue.js';
 import { installer } from './installer.js';
 import { niveauJour, NIVEAUX } from './sections.js';
+import { blocComplet } from './complet-vue.js';
 import { frequentation, lireClimat, meilleurs, prevision } from './moments.js';
 import { reserver } from './resa.js';
 import { COMMENT, jauges, notesCourtes, pastilleNote } from './refuge-vue.js';
@@ -84,7 +85,7 @@ const source = (nom, ok, badge, texte, ...liens) => el('li', {}, el('strong', {}
 const lienBrut = (x, classe) => web(x.url, x.texte, classe) || (/^(tel|mailto):/.test(x.url) ? el('a', { href: x.url, class: classe }, x.texte) : null);
 const versCarte = f => { if (!matchMedia('(min-width:960px)').matches) plein(true); f(); };
 
-export function afficherFiche({ t, f, c, s, sauver, relief, suivreIci, lancerJour, redessiner, changerDate, autres, iaEnCours, groupe, detours, urgence, garder, enregistrer }) {
+export function afficherFiche({ t, f, c, s, sauver, relief, suivreIci, lancerJour, redessiner, changerDate, autres, complet, iaEnCours, groupe, detours, urgence, garder, enregistrer }) {
   daterPlansB(t, c.date);
   const nuits = t.etapes.slice(0, -1).map((e, i) => ({ p: e.points.at(-1), i })), n = t.etapes.length, st = statsSejour(t), hiver = c.saison === 'hiver', nom = nomFichier(t.nom);
   // Cases cochées gardées avec le séjour : la liste du sac et les réservations se retrouvent telles quelles.
@@ -109,7 +110,7 @@ export function afficherFiche({ t, f, c, s, sauver, relief, suivreIci, lancerJou
 
   // --- Étapes
   const photosJours = t.etapes.map(() => el('div', {}));
-  const nuitee = (p, i) => { const l = reserver(p, { date: c.date, nuit: jourDe(t, i), personnes: c.personnes, pays: t.pays }); return el('div', { class: 'nuitee' }, el('strong', {}, `Nuit ${i + 1} : ${p.nom}`), el('span', { class: 'note' }, [c.date && jourFr(jourA(i)), p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`, p.type === 'cabane' && 'non gardé', p.regle && MOTS_REGLE[p.regle.etat].toLowerCase(), p.etat, hiver && (p.hiver ? 'ouverture d’hiver signalée, à confirmer' : 'ouverture d’hiver non connue')].filter(Boolean).join(', ')), l.length ? el('div', { class: 'rang pleins' }, l.slice(0, 4).map((x, k) => lienBrut(x, k ? 'second' : 'principal'))) : null, l[0]?.note ? el('span', { class: 'note' }, l[0].note) : null, alertes(avisNuit(p, c.personnes, undefined, c.date ? jourA(i) : '').map(texte => ({ texte }))), notesCourtes(p)); };
+  const nuitee = (p, i) => { const l = reserver(p, { date: c.date, nuit: jourDe(t, i), personnes: c.personnes, pays: t.pays }); return el('div', { class: 'nuitee' }, el('strong', {}, `Nuit ${i + 1} : ${p.nom}`), el('span', { class: 'note' }, [c.date && jourFr(jourA(i)), p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`, p.type === 'cabane' && 'non gardé', p.regle && MOTS_REGLE[p.regle.etat].toLowerCase(), p.etat, hiver && (p.hiver ? 'ouverture d’hiver signalée, à confirmer' : 'ouverture d’hiver non connue')].filter(Boolean).join(', ')), l.length ? el('div', { class: 'rang pleins' }, l.slice(0, 4).map((x, k) => lienBrut(x, k ? 'second' : 'principal'))) : null, l[0]?.note ? el('span', { class: 'note' }, l[0].note) : null, alertes(avisNuit(p, c.personnes, undefined, c.date ? jourA(i) : '').map(texte => ({ texte }))), notesCourtes(p), complet && !(c.date && jourA(i) < aujourdhui()) ? blocComplet({ t, c, i, chercher: complet, versCarte }) : null); };
   // Autres lignes du jour : calculées seulement si on ouvre.
   const autresLignes = i => { if (!autres) return null; const zone = el('div', { class: 'zone-autres' }); return el('details', { class: 'planb autres-lignes', ontoggle: ev => { if (ev.target.open && !zone.childElementCount) autres(i, zone, versCarte); } }, el('summary', {}, picto('passage', 20), 'Prendre une autre ligne ce jour-là'), zone); };
   // Plan B du jour : replié pour garder l'étape lisible, et toujours présent, même quand il n'y en a pas.
