@@ -36,7 +36,7 @@ export const estCarnet = c => /^[a-z2-7]{20}$/.test(c || '');
 export const filDe = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
 
 // ---- À peu près où ----
-// Le téléphone ne garde que le carreau de la carte, d'environ 11 km de côté. L'adresse et la commune ne partent jamais.
+// Le téléphone ne garde que le carreau de la carte, d'environ 11 km de côté. L'adresse n'est jamais demandée ; la commune sert à trouver le carreau et n'est pas publiée.
 const DLAT = .1, DLON = .15;
 export const carreau = ([lon, lat]) => `${Math.floor(lat / DLAT + 1e-9)}_${Math.floor(lon / DLON + 1e-9)}`;
 const lire = z => String(z).split('_').map(Number);
