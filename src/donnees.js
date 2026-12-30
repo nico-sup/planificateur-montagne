@@ -10,7 +10,7 @@ export async function mesDonnees() {
   return JSON.stringify({ fait: new Date().toISOString(), reglages, sejours: (await lister()).map(({ groupe, compte, ...s }) => ({ ...s, ...(groupe ? { groupe: { nom: groupe.nom } } : {}) })), activites: (await lireApart()).map(({ compte, ...a }) => a) }, null, 1);
 }
 // Reprendre un fichier « mes données », par exemple dans une nouvelle installation. Rien de ce qui est déjà ici n'est remplacé ; le groupe et le compte ne suivent pas.
-const REPRIS = ['theme', 'univers', 'mode', 'carte-vraie', 'aide', 'criteres', 'calques', 'cartes-vues', 'sejour'], objet = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const REPRIS = ['theme', 'univers', 'mode', 'carte-vraie', 'aide', 'criteres', 'calques', 'cartes-vues', 'materiel', 'sejour'], objet = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const sain = s => objet(s) && Number.isFinite(s.id) && Array.isArray(s.props) && s.props.length > 0 && s.props.every(p => objet(p) && Array.isArray(p.etapes) && p.etapes.length > 0 && p.etapes.every(e => objet(e) && Array.isArray(e.coords) && e.coords.every(c => Array.isArray(c) && c.length >= 3 && c.every(Number.isFinite))));
 export function lireFichier(texte) {
   let d; try { d = JSON.parse(texte); } catch { return null; }

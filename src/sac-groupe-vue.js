@@ -3,16 +3,16 @@ import { cadre } from './compte-vue.js';
 import { NOM_MAX, nomPropre, POIDS_MAX } from './sac-groupe.js';
 import { direPoids } from './sac.js';
 import { $, el } from './ui.js';
-const champ = (nom, titre, i) => { i.id = `obj-${nom}`; return el('div', { class: 'champ' }, el('label', { for: i.id }, titre), i); };
+export const champ = (nom, titre, i) => { i.id = `obj-${nom}`; return el('div', { class: 'champ' }, el('label', { for: i.id }, titre), i); };
 // Moins, un nombre, plus.
 function pas(nom, val, min, max, vu = () => {}) {
   const x = el('output', { 'aria-live': 'polite' }, String(val)), moins = el('button', { type: 'button', 'aria-label': `Un de moins : ${nom}`, onclick: () => poser(val - 1) }, '−'), plus = el('button', { type: 'button', 'aria-label': `Un de plus : ${nom}`, onclick: () => poser(val + 1) }, '+');
   const poser = v => { val = Math.max(min, Math.min(max, v)); x.textContent = val; moins.disabled = val <= min; plus.disabled = val >= max; vu(val); }; poser(val); return el('div', { class: 'pas compte' }, moins, x, plus);
 }
 // `envoyer` rend vrai quand le serveur a accepté. Sinon la feuille reste ouverte, avec ce qui a été rempli.
-function feuille(titre, texte, envoyer, ...x) {
+export function feuille(titre, texte, envoyer, ...x) {
   const d = $('materiel'), alerte = el('p', { class: 'alerte', role: 'alert', hidden: true }), b = el('button', { type: 'submit', class: 'principal' }, texte);
-  const f = el('form', { class: 'pile', novalidate: true, onsubmit: async ev => { ev.preventDefault(); if (b.disabled) return; b.disabled = true; alerte.hidden = true; try { await envoyer(); if (f.isConnected) d.close(); } catch (e) { alerte.textContent = e.dit || e.message; alerte.hidden = false; } finally { b.disabled = false; } } }, ...x, alerte, b);
+  const f = el('form', { class: 'pile', novalidate: true, onsubmit: async ev => { ev.preventDefault(); if (b.disabled) return; b.disabled = true; alerte.hidden = true; try { await envoyer(); if (f.isConnected) d.close(); } catch (e) { alerte.textContent = e.dit || e.message; alerte.hidden = false; } finally { b.disabled = false; } } }, ...x.filter(Boolean), alerte, b);
   cadre(d, titre, f); if (!d.open) d.showModal(); d.scrollTop = 0;
 }
 export function direCeQueJai(l, ai, envoyer) {

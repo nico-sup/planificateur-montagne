@@ -2,6 +2,8 @@
 import { monProfil, quiSuisJe } from './compte-vue.js';
 import { contexteSac } from './fiche.js';
 import { porterAuGroupe, surSac } from './groupe-vue.js';
+import { comparer, lireMateriel, nomObjet, nomType, pourGroupe, TYPES } from './materiel.js';
+import { allerMateriel, jeLAi } from './materiel-vue.js';
 import { conseils } from './profil.js';
 import { ACTIVITES, activiteDe, direPoids, ecrirePrises, LIMITES, lirePrises, preparer, raisons } from './sac.js';
 import { ajouterObjet, direCeQueJai } from './sac-groupe-vue.js';
@@ -11,11 +13,20 @@ import { dire, el, picto } from './ui.js';
 const bloc = (titre, ...x) => el('section', { class: 'bloc' }, el('h2', {}, titre), ...x), kilos = g => `${(g / 1000).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
 
 export function ongletSac({ t, f, c, s, sauver, groupe, allerAuSac }) {
-  const mien = activiteDe(c), boite = el('div', { class: 'pan' }), numero = s.props.indexOf(t), coches = (s.coches ||= {}), pourMoi = conseils(monProfil() || {}); let envoi = false, direct = false;
+  const mien = activiteDe(c), boite = el('div', { class: 'pan' }), numero = s.props.indexOf(t), coches = (s.coches ||= {}), pourMoi = conseils(monProfil() || {}); let envoi = false, direct = false, essaye = null, deplie = null;
   const choisie = () => (ACTIVITES[f.sac] && ACTIVITES[f.sac].saison === ACTIVITES[mien].saison ? f.sac : mien), dedans = () => !!s.groupe && s.groupe.i === numero, gens = () => (dedans() ? s.groupe.sac?.gens || [] : []);
   const coche = o => { const k = `${t.nom}|sac|${o.id}`; return el('input', { type: 'checkbox', checked: !!coches[k], onchange: ev => { if (ev.target.checked) coches[k] = 1; else delete coches[k]; sauver(); } }); };
   const nomDe = o => (o.n > 1 ? `${o.nom} (il en faut ${o.n})` : o.nom);
-  const ligne = o => el('li', {}, el('label', {}, coche(o), el('span', {}, nomDe(o), o.allege ? el('small', { class: 'allege' }, 'Allégé pour tenir le poids') : null), o.g && !o.soi ? el('span', { class: 'gr' }, direPoids(o.g * o.n)) : null));
+  // `m` : mon matériel comparé à ce sac. Un objet que j'ai est montré avec son nom et son vrai poids.
+  let m = { ai: {}, manque: [], ecart: 0 };
+  const ligne = o => { const l = m.ai[o.id], g = l && !o.commun && l[0].g ? l[0].g : o.g * o.n; return el('li', {}, el('label', {}, coche(o), el('span', {}, nomDe(o), l ? el('small', { class: 'mien-sac' }, `Tu l’as${l.some(x => x.nom) ? ` : ${l.map(nomObjet).join(' ou ')}` : ''}. ${TYPES[o.id].verifier || ''}`.trim()) : o.allege ? el('small', { class: 'allege' }, 'Allégé pour tenir le poids') : null), o.g && !o.soi ? el('span', { class: 'gr' }, direPoids(g)) : null)); };
+  // Ce que mon profil change à ce sac. En groupe, le matériel commun a déjà sa liste « À trouver ».
+  function monMateriel(r, k, seul) {
+    const vu = r.objets.filter(o => TYPES[o.id] && (seul || !o.commun)), manque = vu.filter(o => !m.ai[o.id]), n = vu.length - manque.length, b = (classe, texte) => el('button', { type: 'button', class: classe, id: 'vers-materiel', onclick: () => allerMateriel(k) }, texte);
+    if (!lireMateriel().length) return el('section', { class: 'bloc', id: 'mon-sac' }, el('h2', {}, 'Ce que tu as déjà'), el('p', {}, 'Note ton matériel une fois dans ton profil : chaque sac te dira ce qu’il te manque.'), b('second', 'Noter mon matériel'));
+    return el('section', { class: 'bloc', id: 'mon-sac' }, el('h2', {}, 'Ce que tu as déjà'), el('p', {}, manque.length ? `Tu as ${n} objet${n > 1 ? 's' : ''} sur ${vu.length}, d’après ton profil.` : 'Tu as tout ce qu’il faut, d’après ton profil.'), el('div', { class: 'jauge', 'aria-hidden': 'true' }, el('i', { style: `width:${n / Math.max(1, vu.length) * 100}%` })),
+      manque.length ? el('details', { class: 'plus', open: deplie ?? manque.length < 7, ontoggle: ev => { deplie = ev.target.open; } }, el('summary', {}, `À trouver : ${manque.length} objet${manque.length > 1 ? 's' : ''}`), el('ul', { class: 'a-trouver' }, manque.map(o => el('li', {}, el('span', {}, o.nom), el('button', { type: 'button', class: 'second', 'aria-label': `Je l’ai : ${nomType(o.id, k)}`, onclick: () => jeLAi(o.id, k, dessiner) }, 'Je l’ai'))))) : null, b('second', 'Voir mon matériel'));
+  }
 
   // Changer ma fiche dans le groupe. On n'affiche que ce que le serveur a accepté.
   const mienne = () => gens().find(p => p.uid === quiSuisJe()?.uid);
@@ -24,6 +35,11 @@ export function ongletSac({ t, f, c, s, sauver, groupe, allerAuSac }) {
   // Prendre ou laisser un objet, ou plusieurs d'un coup : { te: 1, ph: 1 }.
   function porter(l, quoi) { const x = mienne(); if (!x) return; const p = sansPerdus(lirePrises(x.sac), l); for (const [id, d] of Object.entries(quoi)) p[id] = Math.max(0, (p[id] || 0) + d); return tenter({ sac: ecrirePrises(p) }); }
   function direMien(l) { const x = mienne(); if (x) direCeQueJai(l, sansPerdus(lirePrises(x.ai), l), async ai => { await noter({ ai: ecrirePrises(ai) }); dire('C’est noté, le groupe le voit'); }); }
+  // Tant que je n'ai pas répondu pour ce groupe, mon profil parle pour moi. « ? » en tête : la question reste posée pour le reste. Une réponse donnée à la main n'est jamais changée.
+  function completer() {
+    const y = mienne(); if (!direct || envoi || !y || aRepondu(y)) return; const communs = preparer(mien, { ...contexteSac(t, c), personnes: Math.max(c.personnes || 1, gens().length) }).objets.filter(o => o.commun), avant = lirePrises(y.ai), x = Object.fromEntries(Object.entries(avant).filter(([id]) => !TYPES[id])), ai = `?${ecrirePrises({ ...x, ...pourGroupe(communs, lireMateriel()) })}`;
+    if (ai === (y.ai || '?') || ai === essaye) return; essaye = ai; noter({ ai }).then(() => dire('Le groupe voit ce que tu as, d’après ton profil')).catch(() => {});
+  }
   function ajouter(l) {
     const x = mienne(); if (!x) return; if (lirePlus(x.plus).length >= MAX_PLUS) return dire(`Tu as déjà ajouté ${MAX_PLUS} objets. Un autre membre peut ajouter la suite.`);
     ajouterObjet(async (o, jai) => { const y = mienne(); if (!y) return; const id = nouveauRepere([...listeCommune([], gens()).map(z => z.id), ...gens().flatMap(z => Object.keys({ ...lirePrises(z.sac), ...lirePrises(z.ai) }))]), ai = `${aRepondu(y) ? '' : '?'}${ecrirePrises({ ...sansPerdus(lirePrises(y.ai), l), [id]: o.n })}`; await noter({ plus: ecrirePlus([...lirePlus(y.plus), { id, ...o }]), ...(jai ? { ai } : {}) }); dire(`Ajouté : ${o.nom}`); });
@@ -57,13 +73,13 @@ export function ongletSac({ t, f, c, s, sauver, groupe, allerAuSac }) {
   function majCarte() { const x = resume(gens()); carte.hidden = !x; if (x) carte.replaceChildren(el('h2', { id: 't-carte-sac' }, picto('sac', 24), 'Le sac du groupe'), ...x, el('button', { type: 'button', class: 'principal', id: 'ouvrir-sac-groupe', onclick: allerAuSac }, 'Voir qui porte quoi')); }
   const direPoids0 = g => (g ? direPoids(g) : 'rien');
   function dessiner() {
-    const k = choisie(), G = gens(), x = { ...contexteSac(t, c), personnes: Math.max(c.personnes || 1, G.length) }, r = preparer(k, x), l = listeCommune(objets = r.objets, G), moi = quiSuisJe()?.uid || s.groupe?.sac?.moi, porte = poidsDe(lirePrises(G.find(p => p.uid === moi)?.sac), l), choisi = G.some(p => Object.keys(lirePrises(p.sac)).length), total = r.propre + (choisi ? porte : r.part), trop = total - r.cible, cats = [...new Set(r.objets.filter(o => !o.commun).map(o => o.cat))];
+    const k = choisie(), G = gens(), x = { ...contexteSac(t, c), personnes: Math.max(c.personnes || 1, G.length) }, r = preparer(k, x), l = listeCommune(objets = r.objets, G), moi = quiSuisJe()?.uid || s.groupe?.sac?.moi, porte = poidsDe(lirePrises(G.find(p => p.uid === moi)?.sac), l), choisi = G.some(p => Object.keys(lirePrises(p.sac)).length); m = comparer(r.objets, lireMateriel(), k); const total = r.propre + m.ecart + (choisi ? porte : r.part), trop = total - r.cible, cats = [...new Set(r.objets.filter(o => !o.commun).map(o => o.cat))];
     const foyer = boite.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || document.activeElement.dataset.activite : null;
     boite.replaceChildren(...[el('h2', { class: 'cache' }, 'Le sac'), el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Type de séjour' }, Object.entries(ACTIVITES).filter(([, a]) => a.saison === ACTIVITES[mien].saison).map(([q, a]) => el('button', { type: 'button', 'data-activite': q, 'aria-pressed': String(q === k), onclick: () => { f.sac = q; sauver(); dessiner(); } }, a.nom))), LIMITES[k] ? el('p', { class: 'note' }, LIMITES[k]) : null, dedans() && G.length ? partage(r, l) : null,
       el('section', { class: `poids-sac${trop > 50 ? ' trop' : ''}`, id: 'poids-sac' }, el('h2', {}, 'Ton sac'), el('p', { class: 'grand' }, el('strong', {}, kilos(total)), el('span', {}, `pour ${kilos(r.cible)} au plus`)), el('div', { class: 'jauge', 'aria-hidden': 'true' }, el('i', { style: `width:${Math.min(100, total / r.cible * 100).toFixed(0)}%` })), el('p', {}, r.regle), r.gain > 300 ? el('p', {}, `${kilos(r.gain)} de moins qu’avec du matériel classique.`) : null, trop > 50 ? el('p', { class: 'alerte' }, `Encore ${direPoids(trop)} de trop. ${r.part && r.personnes > 1 ? 'Répartis mieux ce qui se partage, ou prévois' : 'Prévois'} un ravitaillement en route. Ne retire rien de ce qui te protège.`) : null,
         el('ul', { class: 'caractere' }, raisons(k, x).map(y => el('li', {}, y))),
         el('details', {}, el('summary', {}, 'Comment ce poids est calculé'), el('p', {}, 'Les poids sont estimés, avec l’eau et la nourriture, sans ce que tu portes sur toi. Pèse ton sac avant de partir.'), el('p', {}, 'L’app part du matériel qui convient au type de séjour. Si le sac dépasse la limite, elle allège d’abord ce qui fait gagner le plus. Elle n’allège jamais dans ce but ce qui te protège : veste, habits chauds, lampe, pharmacie, matériel technique.'), x.nuits && x.nuitAlt ? el('p', {}, 'La température de nuit est une moyenne d’après le mois et l’altitude. Regarde la météo avant de choisir ton couchage.') : null)),
-      dedans() && G.length ? null : partage(r, l), pourMoi.length ? bloc('Pour toi', el('ul', {}, pourMoi.map(y => el('li', {}, y)))) : null,
+      monMateriel(r, k, !(dedans() && G.length)), dedans() && G.length ? null : partage(r, l), pourMoi.length ? bloc('Pour toi', el('ul', {}, pourMoi.map(y => el('li', {}, y)))) : null,
       el('div', { class: 'listes' }, cats.map(q => el('div', {}, el('h3', {}, q), el('ul', { class: 'coches' }, r.objets.filter(o => o.cat === q && !o.commun).map(ligne))))),
       r.laisse.length ? bloc('Laisse à la maison', el('ul', {}, r.laisse.map(y => el('li', {}, y)))) : null,
       f.parIA && f.materiel?.length ? el('details', { class: 'plus' }, el('summary', {}, 'Les conseils de l’IA pour ce séjour'), f.materiel.map(m => el('div', {}, el('h3', {}, m.nom), el('ul', {}, m.objets.map(o => el('li', {}, o)))))) : null].filter(Boolean));
@@ -75,7 +91,7 @@ export function ongletSac({ t, f, c, s, sauver, groupe, allerAuSac }) {
     if (!dedans() || id !== s.groupe.id) { if (direct || boite.querySelector('#sac-commun') || dedans()) { direct = false; dessiner(); } return; }
     if (!e.groupe || !e.membres.length) { if (direct) { direct = false; dessiner(); } return; }
     const l = e.membres.map(m => ({ uid: m.uid, prenom: m.prenom, sac: m.sac || '', ai: m.ai ?? null, plus: m.plus || '' })).sort((a, b) => (a.uid < b.uid ? -1 : 1)), avant = s.groupe.sac, change = JSON.stringify(avant?.gens) !== JSON.stringify(l), relie = e.enLigne !== false; if (relie) s.groupe.sac = { quand: Date.now(), moi: quiSuisJe()?.uid, gens: l };
-    if (change && relie) sauver(); if ((change && relie) || relie !== direct) { direct = relie; dessiner(); }
+    if (change && relie) sauver(); if ((change && relie) || relie !== direct) { direct = relie; dessiner(); } completer();
   }, resume);
   return Object.assign(boite, { carte });
 }

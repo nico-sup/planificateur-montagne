@@ -59,6 +59,8 @@ import { garderAcquis, noterPas } from './collection.js';
 import { verser } from './activite.js';
 import { doubler, fiche as ficheActivite, garderApart, lireApart, rassembler, retirer as retirerActivite } from './journal.js';
 import { montrerActivite, montrerJournal, onglets } from './journal-vue.js';
+import { brancherMateriel, listerMateriel } from './materiel-vue.js';
+import { hautProfil, majHautProfil } from './profil-vue.js';
 import { morceaux } from './activite.js';
 import { abandonner, blocActivite, brancherActivite, changerTrace, demarrer as demarrerJour, enMarche, reprendre } from './activite-vue.js';
 import { jourDuCalendrier, tracePrevue } from './depart.js';
@@ -80,26 +82,55 @@ class Annule extends Error {}
 const contexte = () => ({ date: etat.criteres.date, personnes: etat.criteres.personnes, pays: etat.s?.pays });
 
 // ---- Écrans : le bouton retour du téléphone fonctionne, et un rechargement ne perd rien ----
-const VUES = ['form', 'entrainement', 'tracer', 'surprise', 'massifs', 'attente', 'choix', 'fiche', 'demarrer', 'sejours', 'activites', 'activite', 'groupes', 'collection', 'suivi'], lienSuivi = () => { const l = dispo && lireLien(location.hash); return l?.type === 'suivre' ? l : null; };
+const VUES = ['form', 'entrainement', 'tracer', 'surprise', 'massifs', 'attente', 'choix', 'fiche', 'demarrer', 'sejours', 'activites', 'materiel', 'activite', 'groupes', 'collection', 'suivi'], lienSuivi = () => { const l = dispo && lireLien(location.hash); return l?.type === 'suivre' ? l : null; };
 // Entré, ou pas : sans compte, seule la page de suivi des proches s'affiche. Une fois ouverte, l'app le reste jusqu'au prochain démarrage.
 let entre = dedans();
+// « Créer » garde un seul haut de page pour ses trois écrans : seul le contenu dessous change, en glissant du côté de l'onglet touché.
+const TETE = ['form', 'surprise', 'entrainement'], CREER = [...TETE, 'tracer', 'massifs', 'attente'], partie = v => (CREER.includes(v) ? 'creer' : ['choix', 'fiche'].includes(v) ? etat.dans || '' : v);
+function majTete(vue, avant) {
+  $('tete-creer').hidden = !TETE.includes(vue); $('modes').hidden = vue === 'entrainement'; if (!TETE.includes(vue)) return; if (vue !== 'entrainement') etat.mode = vue;
+  for (const [id, oui] of [['vers-sejour', vue !== 'entrainement'], ['ouvrir-entrainement', vue === 'entrainement'], ['fermer-surprise', vue !== 'surprise'], ['ouvrir-surprise', vue === 'surprise']]) $(id).setAttribute('aria-pressed', String(oui));
+  if (!TETE.includes(avant) || avant === vue) return;
+  for (const x of [$(`vue-${vue}`), ...(avant === 'entrainement' ? [$('modes')] : [])]) { x.classList.remove('glisse'); x.style.setProperty('--de', TETE.indexOf(vue) > TETE.indexOf(avant) ? '1' : '-1'); void x.offsetWidth; x.classList.add('glisse'); }
+}
+$('panneau').addEventListener('animationend', ev => { if (ev.animationName === 'glisse') ev.target.classList.remove('glisse'); });
+const defilement = () => [scrollY, $('panneau').scrollTop];
+// L'onglet « Profil » et ses pages.
+const PROFIL = ['activites', 'activite', 'materiel', 'collection'], haut = k => () => hautProfil(k, allerRange);
 function montrer(vue, historique = true) {
   if (!entre && vue !== 'suivi') { if (!fermee()) location.replace(location.pathname + location.search); return; }
   document.body.classList.toggle('invite', !entre); if (!entre && fermee()) laisserPorte();
   if (historique && vue !== etat.vue) history[vue === 'attente' || etat.vue === 'attente' ? 'replaceState' : 'pushState']({ vue }, '', vue === 'suivi' || !lienSuivi() ? undefined : location.pathname + location.search);
-  quitterLieu(); etat.vue = vue; document.body.dataset.vue = vue; if (vue !== 'tracer') traceur.quitter(); $('passage-carte').placeholder = vue === 'form' ? 'Chercher un sommet, un village…' : 'Passer par un col, un lac…'; $('passage-carte').setAttribute('aria-label', vue === 'form' ? 'Chercher un lieu sur la carte' : 'Ajouter un point de passage'); for (const v of VUES) $(`vue-${v}`).hidden = v !== vue;
-  $('retour').hidden = ['form', 'entrainement', 'surprise', 'attente', 'demarrer', 'sejours', 'activites', 'groupes', 'collection'].includes(vue); for (const [id, v] of [['ouvrir-creer', 'form'], ['ouvrir-demarrer', 'demarrer'], ['ouvrir-sejours', 'sejours'], ['ouvrir-groupes', 'groupes'], ['ouvrir-collection', 'collection']]) { if (v === (['entrainement', 'tracer', 'surprise', 'massifs'].includes(vue) ? 'form' : ['activites', 'activite'].includes(vue) ? 'sejours' : vue)) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); } $('erreur').hidden = true; arreterTerrain(); quitterDirect(); montrerParcouru(null); plein(false); curseur.remove(); $('panneau').scrollTop = 0; scrollTo(0, 0); noter(); marquer();
+  // On quitte « Créer » pour un autre onglet : retenir l'endroit exact, pour y revenir d'un appui.
+  const avant = etat.vue, de = partie(avant), vers = partie(vue), surPlace = avant !== vue && TETE.includes(avant) && TETE.includes(vue); if (de === 'creer' && vers !== 'creer') etat.lieu = { vue: avant, id: etat.s?.id, i: etat.i, vu: etat.vu, onglet: afficherFiche.onglet, c: lire(), fini: fini(), haut: defilement() }; else if (vers === 'creer') etat.lieu = null; etat.dans = vers;
+  quitterLieu(); etat.vue = vue; document.body.dataset.vue = vue; if (vue !== 'tracer') traceur.quitter(); $('passage-carte').placeholder = vue === 'form' ? 'Chercher un sommet, un village…' : 'Passer par un col, un lac…'; $('passage-carte').setAttribute('aria-label', vue === 'form' ? 'Chercher un lieu sur la carte' : 'Ajouter un point de passage'); for (const v of VUES) $(`vue-${v}`).hidden = v !== vue; majTete(vue, avant);
+  $('retour').hidden = ['form', 'entrainement', 'surprise', 'attente', 'demarrer', 'sejours', 'activites', 'materiel', 'groupes', 'collection'].includes(vue); for (const [id, v] of [['ouvrir-creer', 'form'], ['ouvrir-demarrer', 'demarrer'], ['ouvrir-sejours', 'sejours'], ['ouvrir-groupes', 'groupes'], ['ouvrir-profil', 'profil']]) { if (v === (vers === 'creer' ? 'form' : PROFIL.includes(vue) ? 'profil' : vue)) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); } $('erreur').hidden = true; arreterTerrain(); quitterDirect(); montrerParcouru(null); plein(false); curseur.remove(); if (!surPlace) { $('panneau').scrollTop = 0; scrollTo(0, 0); } noter(); marquer();
   if (vue === 'attente') { noterFini(false); $('reprendre-recherche').hidden = true; } else if (['choix', 'fiche'].includes(vue)) { if (!etat.s?.traceur) noterFini(true); } else if (vue === 'form' && fini()) repartir();
 }
 // Droit à ce que le groupe se partage, quelle que soit la page d'où l'on vient.
 function allerAuSac() { $('o6')?.click(); const b = $('sac-commun'); if (!b) return; const p = $('panneau'), l = getComputedStyle(p).overflowY === 'auto', h = l ? p.getBoundingClientRect().top : document.querySelector('.haut').getBoundingClientRect().bottom; (l ? p : window).scrollBy(0, b.getBoundingClientRect().top - (document.querySelector('.rubrique')?.offsetHeight || 0) - h - 12); }
-const noter = () => ecrire(localStorage, 'pm-ou', JSON.stringify({ vue: etat.vue, id: etat.s?.id ?? null, i: etat.i }));
+const noter = () => ecrire(localStorage, 'pm-ou', JSON.stringify({ vue: etat.vue, id: etat.s?.id ?? null, i: etat.i, dans: etat.dans }));
 // Retour ferme d'abord la carte en plein écran, sans quitter la page.
 addEventListener('popstate', ev => { if (fermee()) return; if (document.body.classList.contains('avec-3d')) { module3d?.fermer3d(); return; } const v = ev.state?.vue; if (document.body.classList.contains('carte-pleine')) { plein(false); dortoir.finCarte(); history.pushState({ vue: etat.vue }, ''); return; } etat.course++; aller((v === 'choix' && !etat.s) || (v === 'fiche' && !(etat.i >= 0)) || (v === 'suivi' && !lienSuivi()) || !v || v === 'attente' ? 'form' : v); });
-function aller(v) { montrer(v, false); if (v === 'choix') montrerChoix(false); if (v === 'fiche') montrerFiche(false); if (v === 'entrainement') { dessiner(null); majEntrainement(); } if (v === 'tracer') { dessiner(null); traceur.entrer(false); } if (v === 'surprise') { dessiner(null); surpriseVue.preparer(); } if (v === 'massifs') { dessiner(null); surpriseVue.lister(); } if (v === 'sejours') listerSejours(); if (v === 'activites') { dessiner(null); listerActivites(); } if (v === 'activite') voirActivite(etat.activite, false); if (v === 'demarrer') { dessiner(null); preparerDepart(); } if (v === 'groupes') { dessiner(null); listerGroupes(); } if (v === 'collection') { dessiner(null); listerCollection(); } if (v === 'suivi') { dessiner(null); suivreProches(lienSuivi()); } if (v === 'form') { dessiner(null); marquer(); } }
+function aller(v) { montrer(v, false); if (v === 'choix') montrerChoix(false); if (v === 'fiche') montrerFiche(false); if (v === 'entrainement') { dessiner(null); majEntrainement(); } if (v === 'tracer') { dessiner(null); traceur.entrer(false); } if (v === 'surprise') { dessiner(null); surpriseVue.preparer(); } if (v === 'massifs') { dessiner(null); surpriseVue.lister(); } if (v === 'sejours') listerSejours(); if (v === 'activites') { dessiner(null); listerActivites(); } if (v === 'materiel') { dessiner(null); listerMateriel(); } if (v === 'activite') voirActivite(etat.activite, false); if (v === 'demarrer') { dessiner(null); preparerDepart(); } if (v === 'groupes') { dessiner(null); listerGroupes(); } if (v === 'collection') { dessiner(null); listerCollection(); } if (v === 'suivi') { dessiner(null); suivreProches(lienSuivi()); } if (v === 'form') { dessiner(null); marquer(); } }
 $('retour').append(picto('retour', 24)); $('ouvrir-reglages').prepend(picto('reglages')); $('reprendre-recherche').prepend(picto('historique', 20)); $('ouvrir-sejours').prepend(picto('historique')); $('ouvrir-creer').prepend(picto('col')); $('ouvrir-demarrer').firstChild.append(picto('depart', 26)); $('sur-carte').append(picto('carte')); $('arrivee-carte').append(picto('carte')); $('passage-sur-carte').append(picto('carte')); $('ouvrir-passage').append(picto('passage')); $('vider').prepend(picto('vider', 22)); $('s-ete').prepend(picto('soleil', 28)); $('s-hiver').prepend(picto('neige', 28));
-$('retour').addEventListener('click', () => { const v = etat.vue === 'fiche' ? (etat.s?.traceur ? 'entrainement' : 'choix') : etat.vue === 'tracer' || (etat.vue === 'choix' && etat.s?.classique) ? 'entrainement' : etat.vue === 'choix' && etat.s?.surprise ? 'massifs' : etat.vue === 'massifs' ? 'surprise' : 'form'; history.replaceState({ vue: v }, ''); aller(v); });
-for (const id of ['accueil', 'ouvrir-creer', 'fermer-surprise']) $(id).addEventListener('click', ev => { ev.preventDefault(); etat.course++; montrer('form'); dessiner(null); marquer(); });
+$('retour').addEventListener('click', () => { const v = etat.vue === 'fiche' ? (etat.s?.traceur ? 'entrainement' : 'choix') : etat.vue === 'tracer' || (etat.vue === 'choix' && etat.s?.classique) ? 'entrainement' : etat.vue === 'choix' && etat.s?.surprise ? 'massifs' : etat.vue === 'massifs' ? 'surprise' : etat.vue === 'activite' ? 'activites' : 'form'; history.replaceState({ vue: v }, ''); aller(v); });
+function allerForm() { etat.course++; montrer('form'); dessiner(null); marquer(); }
+for (const id of ['accueil', 'fermer-surprise']) $(id).addEventListener('click', ev => { ev.preventDefault(); if (id === 'accueil' || etat.vue !== 'form') allerForm(); });
+$('vers-sejour').addEventListener('click', () => { if (etat.vue !== 'entrainement') return; if (etat.mode === 'surprise') { etat.course++; surpriseVue.ouvrir(); } else allerForm(); });
+// « Créer » depuis un autre onglet : la recherche, ses résultats ou le séjour ouvert, là où on les avait laissés. Un second appui repart du début.
+$('ouvrir-creer').addEventListener('click', async () => {
+  const l = etat.lieu; if (!l || partie(etat.vue) === 'creer' || (l.vue === etat.vue && l.id === etat.s?.id)) return allerForm(); const moi = ++etat.course;
+  if (['choix', 'fiche'].includes(l.vue)) {
+    const s = await lireSejour(l.id); if (moi !== etat.course) return; if (!s?.props?.length) return allerForm();
+    etat.dans = 'creer'; if (l.vue === 'fiche') { afficherFiche.onglet = l.onglet; afficherFiche.garde = true; } await ouvrir(l.id, l.vue === 'fiche' ? l.i : -1); if (l.vue === 'choix' && etat.s.props[l.vu]) voir(l.vu);
+  } else {
+    // Un séjour ouvert entre-temps a rempli le formulaire avec ses propres réglages : on remet ceux de la personne.
+    if (!l.fini) { noterFini(false); etat.criteres = nettoyer(l.c); remplir(etat.criteres); brouillon(); }
+    if (l.vue === 'attente') { $('annuler').click(); return; } if (l.vue === 'form') allerForm(); else { montrer(l.vue); aller(l.vue); }
+  }
+  if (moi === etat.course || l.vue === 'form') { scrollTo(0, l.haut[0]); $('panneau').scrollTop = l.haut[1]; }
+});
 
 // ---- Choix du secteur sur la carte ----
 const form = $('criteres'), repere = L.circleMarker([0, 0], { radius: 10, color: '#1c2b23', weight: 3, fillColor: '#ffd95e', fillOpacity: 1, interactive: false }), repereFin = L.circleMarker([0, 0], { radius: 10, color: '#fff', weight: 3, fillColor: '#1c2b23', fillOpacity: 1, interactive: false });
@@ -240,8 +271,8 @@ function maPosition(faire) {
 }
 const chercheur = pres => (champ, sugg, choisi) => { const b = barre(champ, sugg, {}, choisi, pres, null, () => true); champ.addEventListener('input', () => b.proposer()); champ.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.defaultPrevented) sugg.querySelector('li[role=option]')?.click(); }); };
 const traceur = ecranTrace({ chercher: chercheur(() => vue()), ici: maPosition, voir: () => { montrer('tracer'); dessiner(null); traceur.entrer(false); }, finir: ouvrirTrace });
-const entrainement = ecranEntrainement({ sejour: () => { etat.course++; montrer('form'); dessiner(null); marquer(); }, chercher: chercheur(() => null), sorties: x => sortiesIci(x), tracer: allerTracer, enregistrees: () => allerRange('sorties'), pres: gpsPossible() ? () => maPosition(coord => sortiesIci({ nom: 'Ma position', coord })) : null });
-for (const id of ['ouvrir-entrainement', 'surprise-entrainement']) $(id).addEventListener('click', allerEntrainement);
+const entrainement = ecranEntrainement({ chercher: chercheur(() => null), sorties: x => sortiesIci(x), tracer: allerTracer, enregistrees: () => allerRange('sorties'), pres: gpsPossible() ? () => maPosition(coord => sortiesIci({ nom: 'Ma position', coord })) : null });
+$('ouvrir-entrainement').addEventListener('click', () => { if (etat.vue !== 'entrainement') allerEntrainement(); });
 // Déjà marchée, partagée ou en cours : l'ancienne sortie reste, le nouveau tracé en fait une autre.
 async function ouvrirTrace(p, trace, c, id, depart) {
   const vieux = id && await lireSejour(id), libre = vieux?.traceur && !vieux.groupe && !vieux.fait && !Object.values(vieux.activites || {}).some(l => l.length) && !Object.keys(vieux.marche || {}).length && sejourEnCours()?.id !== id && enMarche()?.sejour !== id;
@@ -468,7 +499,7 @@ async function preparerDepart(voulu = null) {
   redireDepart = null;
   $('vue-demarrer').replaceChildren(); // jamais le jour d'avant, même un instant
   const l = (await lister()).filter(s => s.props?.length); if (voulu && !l.some(s => s.id === voulu.id)) { const s = await lireSejour(voulu.id); if (s?.props?.length) l.push(s); } if (etat.vue !== 'demarrer') return; // l'itinéraire ouvert peut partir sans avoir été enregistré avant
-  redireDepart = montrerDepart(l, { voulu, groupe: groupeDe, partis, jourLance, ditPartis, creer: () => $('ouvrir-creer').click(), proposer: () => { $('ouvrir-creer').click(); $('ouvrir-surprise').click(); }, entrainement: allerEntrainement, sejours: () => $('ouvrir-sejours').click(), voir: (s, i) => ouvrir(s.id, i ?? -1), version: (s, i, j, v) => changerChemin(etat.s?.id === s.id ? (etat.s = s) : s, i, [j], v),
+  redireDepart = montrerDepart(l, { voulu, groupe: groupeDe, partis, jourLance, ditPartis, creer: allerForm, proposer: () => { allerForm(); $('ouvrir-surprise').click(); }, entrainement: allerEntrainement, sejours: () => $('ouvrir-sejours').click(), voir: (s, i) => ouvrir(s.id, i ?? -1), version: (s, i, j, v) => changerChemin(etat.s?.id === s.id ? (etat.s = s) : s, i, [j], v),
     partir: partirJour });
 }
 // Lancer un jour d'ici ou d'un appel du groupe. `ensemble` : ma position se partage jusqu'à la fin de la journée.
@@ -619,8 +650,8 @@ async function listerSejours(quoi = null) {
 $('ouvrir-sejours').addEventListener('click', async () => { etat.course++; montrer('sejours'); dessiner(null); const l = [...await lister(), ...await recentes()]; listerSejours(l.length && l.every(s => s.classique) ? 'sorties' : 'sejours'); });
 
 // ---- Mes activités : les journées terminées, avec leur trace ----
-const allerRange = k => { etat.course++; montrer(k === 'sorties' ? 'sejours' : k); dessiner(null); return k === 'activites' ? listerActivites() : listerSejours(k); };
-async function listerActivites() { const l = rassembler(await lister(), await lireApart()); montrerJournal(l, { ouvrir: a => voirActivite(a.id), aller: allerRange, demarrer: () => $('ouvrir-demarrer').click() }); }
+const allerRange = k => { etat.course++; montrer(k === 'sorties' ? 'sejours' : k); dessiner(null); return k === 'activites' ? listerActivites() : k === 'materiel' ? listerMateriel() : k === 'collection' ? listerCollection() : listerSejours(k); };
+async function listerActivites() { const l = rassembler(await lister(), await lireApart()); montrerJournal(l, { ouvrir: a => voirActivite(a.id), haut: haut('activites'), demarrer: () => $('ouvrir-demarrer').click() }); }
 async function voirActivite(id, historique = true) {
   const course = ++etat.course, a = rassembler(await lister(), await lireApart()).find(y => y.id === id); if (course !== etat.course) return; if (!a) { montrer('activites', false); dessiner(null); return listerActivites(); }
   const s = await lireSejour(a.sejour), i = s ? s.props.findIndex(t => t.nom === a.nom) : -1, l = morceaux(a.x); if (course !== etat.course) return; etat.activite = id; montrer('activite', historique);
@@ -677,7 +708,8 @@ brancherGroupe({ sauver: async s => { let x = s; if (etat.s?.id === s.id && etat
   // Le vote est clos : le séjour retenu prend la place des options, sans couper un guidage en cours.
   remplacer: async s => { await garder(s); compter(); if (etat.s?.id !== s.id || document.body.classList.contains('sur-terrain')) return; etat.s = s; etat.i = 0; if (['choix', 'fiche'].includes(etat.vue)) await ouvrir(s.id, 0, false); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, enMarche, demarrer: s => allerDemarrer({ id: s.id, i: s.groupe.i }), sac: allerAuSac, chemins: () => $('o1')?.click(), lister, page: () => { etat.course++; montrer('groupes'); dessiner(null); }, sejours: () => $('ouvrir-sejours').click(), trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
 brancherEnsemble({ lister, enMarche, change: () => { if (etat.vue === 'demarrer') redireDepart?.(); }, rejoindre: (s, j) => partirJour(s, s.groupe.i, s.props[s.groupe.i].etapes[j] ? j : jourPrevu(s, s.props[s.groupe.i]) ?? 0, true) });
-brancherCollection({ existe: id => !!compter.ids?.has(id), page: () => { etat.course++; montrer('collection'); dessiner(null); listerCollection(); }, sejours: () => $('ouvrir-sejours').click(), ouvrir: async (id, nom) => { const s = await lireSejour(id), i = s?.props.findIndex(t => t.nom === nom); if (s) ouvrir(id, i >= 0 ? i : null); } });
+brancherMateriel({ page: () => allerRange('materiel'), haut: haut('materiel') }); $('moi').addEventListener('close', majHautProfil);
+brancherCollection({ existe: id => !!compter.ids?.has(id), page: () => allerRange('activites'), cartes: () => allerRange('collection'), haut: haut('collection'), sejours: () => $('ouvrir-sejours').click(), ouvrir: async (id, nom) => { const s = await lireSejour(id), i = s?.props.findIndex(t => t.nom === nom); if (s) ouvrir(id, i >= 0 ? i : null); } });
 addEventListener('hashchange', () => { const l = dispo && lireLien(location.hash); if (l) lireLienRecu(l); });
 
 // ---- Démarrage : on reprend exactement où on en était ----
@@ -690,13 +722,14 @@ async function demarrer() {
   // Dernière fiche de l'ancienne version : elle rejoint l'historique.
   try { const v = JSON.parse(lireStock(localStorage, 'pm-fiche')); if (v?.t) { await garder({ id: Date.now(), nom: v.c?.zone || v.t.nom, criteres: nettoyer(v.c || {}), pays: v.t.pays, avis: ['Séjour créé avec une ancienne version : relance la recherche pour profiter des nouveaux contrôles.'], props: [v.t], fiches: { 0: v.f } }); ecrire(localStorage, 'pm-fiche', null); } } catch { ecrire(localStorage, 'pm-fiche', null); }
   compter(); lister().then(doubler).catch(() => {}); const activite = await reprendre().catch(() => null); const recu = dispo && lireLien(location.hash); const invite = recu || (dispo && lireLien(lireStock(sessionStorage, 'pm-invitation'))); if (invite) { lireLienRecu(invite); return; } 
+  etat.dans = '';
   // Un séjour en cours passe avant tout le reste : c'est lui qui s'ouvre, avec le guidage là où il en était.
   if (activite && await ouvrir(activite.sejour, activite.i)) { await memoSejour(); suivreIci(); return; }
   let ec = sejourEnCours(); if (!ec) { const x = aCommencer(await lister()); if (x) { ec = commencer(x.s, x.i); setTimeout(() => dire('Ton séjour commence : l’app reste dessus jusqu’au retour'), 400); } } await memoSejour();
   if (ec && await ouvrir(ec.id, ec.i)) { if (guidait()) suivreIci(); return; }
-  if (ou?.id && ['choix', 'fiche'].includes(ou.vue)) { if (await ouvrir(ou.id, ou.vue === 'fiche' ? ou.i : -1)) return; }
+  if (ou?.id && ['choix', 'fiche'].includes(ou.vue)) { etat.dans = ou.dans || ''; if (await ouvrir(ou.id, ou.vue === 'fiche' ? ou.i : -1)) return; }
   let sortie = null; try { sortie = JSON.parse(lireStock(localStorage, SORTIE_EN_COURS)); } catch { /* rien en cours */ } ecrire(localStorage, SORTIE_EN_COURS, null); if (ou?.vue === 'attente' && sortie?.nom) { sessionStorage['pm-sortie-reprise'] ? erreur(new Error('La recherche de sorties s’est interrompue. Relance-la.')) : (sessionStorage['pm-sortie-reprise'] = '1', sortiesIci(sortie)); return; }
-  if (ou?.vue === 'attente' && (etat.criteres.zone || etat.criteres.notes)) { const n = (+lireStock(localStorage, 'pm-reprise') || 0) + 1; if (n <= 2) { dire('La page s’est rechargée : je reprends ta recherche'); chercher(n, encours()); } else erreur(new Error('Ton téléphone a fermé la page trois fois pendant le calcul, sans doute par manque de mémoire. Ferme tes autres onglets, ou réduis le rayon à 12 km dans « Date, budget et route », puis relance.')); } if (['demarrer', 'sejours', 'activites', 'groupes', 'collection', 'surprise', 'massifs', 'entrainement', 'tracer'].includes(ou?.vue)) aller(ou.vue);
+  if (ou?.vue === 'attente' && (etat.criteres.zone || etat.criteres.notes)) { const n = (+lireStock(localStorage, 'pm-reprise') || 0) + 1; if (n <= 2) { dire('La page s’est rechargée : je reprends ta recherche'); chercher(n, encours()); } else erreur(new Error('Ton téléphone a fermé la page trois fois pendant le calcul, sans doute par manque de mémoire. Ferme tes autres onglets, ou réduis le rayon à 12 km dans « Date, budget et route », puis relance.')); } if (['demarrer', 'sejours', 'activites', 'materiel', 'groupes', 'collection', 'surprise', 'massifs', 'entrainement', 'tracer'].includes(ou?.vue)) aller(ou.vue);
   else if (etat.vue === 'form' && !urgenceEnCours()) proposerTuto();
 }
 // L'allure et les nuits choisies en créant le compte remplissent la première recherche.
