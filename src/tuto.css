@@ -1,0 +1,13 @@
+#tuto{gap:1.1rem;align-content:start}#tuto .tete-feuille{align-items:center}#tuto h2{outline:none;font-size:1.5rem}
+.tuto-scene{display:grid;gap:.9rem;align-content:start;min-height:25rem}.tuto-image{display:grid;gap:1rem;place-items:center;align-content:center;height:13rem;padding:1rem;border-radius:var(--rc);background:var(--teinte);color:var(--encre);overflow:hidden}
+.tuto-choix{display:flex;gap:.3rem;padding:.3rem;border-radius:var(--r);background:var(--papier)}.tuto-choix>*{padding:.55rem .9rem;border-radius:12px;font-weight:650}.tuto-choix b{background:var(--p);color:var(--sur-p)}
+.tuto-champ{width:min(17rem,100%);padding:.75rem 1rem;border-radius:var(--r);background:var(--papier);border:2px solid var(--bord);color:var(--doux)}
+.tuto-bouton{display:inline-flex;align-items:center;gap:.5rem;padding:.75rem 1.3rem;border-radius:var(--r);background:var(--p);color:var(--sur-p);font-weight:750}.tuto-bouton.du-groupe{background:var(--g);color:var(--sur-g)}
+.tuto-trace{width:min(15rem,100%);height:auto}.tuto-trace path{fill:none;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.tuto-trace .fond{stroke:var(--bord)}.tuto-trace .fait{stroke:var(--p)}.tuto-trace circle{fill:var(--a);stroke:var(--papier);stroke-width:3}
+.tuto-rond{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--a);color:var(--sur-a)}.tuto-rond .picto{fill:currentColor}
+.tuto-gens{display:flex}.tuto-gens b{display:grid;place-items:center;width:60px;height:60px;margin-inline:-6px;border-radius:50%;border:3px solid var(--teinte);background:var(--g);color:var(--sur-g);font-size:1.3rem}
+.tuto-sos{display:grid;place-items:center;width:112px;height:112px;border-radius:50%;background:#c92a2a;color:#fff;font-size:1.9rem;font-weight:800}
+#tuto .tuto-image .picto{color:inherit}.tuto-points{display:flex;justify-content:center;gap:.5rem}.tuto-points i{width:9px;height:9px;border-radius:9px;background:var(--bord)}.tuto-points .ici{width:26px;background:var(--p)}
+@media(prefers-reduced-motion:no-preference){.tuto-scene{animation:tuto .22s ease-out}.tuto-scene.avant{--de:-24px}@keyframes tuto{from{opacity:0;transform:translateX(var(--de,24px))}}}
+.garder{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}.garder.fait,.garder.fait:hover:enabled{background:var(--vert);color:var(--sur-vert);border-color:transparent}#recentes>.note{margin-bottom:.7rem}
+#lancer-jour:has(+.garder){flex:1 1 9rem;min-width:0;padding-inline:.6rem}#lancer-jour+.garder{min-height:62px;padding-inline:.6rem}

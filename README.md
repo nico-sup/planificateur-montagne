@@ -4,6 +4,8 @@ Site statique qui prépare un séjour de marche en montagne, l'été à pied ou 
 
 L'accueil demande l'essentiel : où, combien de jours, combien de personnes, quel niveau. Tout tient sur une seule page, sans onglets : le lieu, la saison et la durée, puis une ligne par réglage du trajet. Chaque ligne affiche ce qui est choisi, s'ouvre au toucher et referme les autres ; une ligne changée ressort en couleur. « Réinitialiser » et le bouton de recherche restent toujours visibles. Dans un séjour, les huit rubriques (Aperçu, Étapes, Trajets…) se voient d'un coup, et un titre collé en haut dit où l'on est. Une barre mène aux pages Créer, Séjours, Groupes et Compte ; les groupes ont leur propre couleur (`--g`) dans chaque ambiance. « Comment ça marche » explique les couleurs, les boutons de la carte et les mots de la montagne.
 
+Au premier lancement, un tuto de cinq écrans explique l'app (`src/tuto.js`). On peut le passer, et le revoir dans **Réglages > Revoir le tuto**.
+
 ## Principe
 L'app charge une fois tous les sentiers et le relief du secteur, puis compare des milliers d'étapes sur l'appareil. Elle classe les itinéraires selon la part en altitude, le nombre de redescentes en vallée, la part sur de grands itinéraires balisés (GR, Alta Via) et les kilomètres parcourus deux fois.
 Les exclusions (câbles, via ferrata, glacier, cotation trop haute, accès privé, pentes d'avalanche en hiver) sont strictes : le tronçon est retiré du calcul, puis la trace est contrôlée une seconde fois par la géométrie.
@@ -264,7 +266,7 @@ La clé IGN ne sert qu'à la carte SCAN 25. Le Plan IGN est libre.
 Ce sont des serveurs publics partagés : usage personnel et modéré.
 
 ## Ce que l'app garde
-Les 40 dernières recherches, les favoris et les activités importées restent dans le navigateur (IndexedDB). Rien n'est envoyé. Safari peut effacer ces données après 7 jours sans visite, sauf si l'app est ajoutée à l'écran d'accueil.
+Une recherche n'entre dans « Mes séjours » que si la personne touche « Enregistrer » (`src/enregistrer.js`). Démarrer, suivre, préparer hors ligne, partir en groupe, cocher son sac ou mettre en favori enregistre aussi. Les 3 dernières recherches pas enregistrées restent dans « Dernières recherches » ; un séjour enregistré ne s'efface jamais tout seul. Tout reste dans le navigateur (IndexedDB). Rien n'est envoyé. Safari peut effacer ces données après 7 jours sans visite, sauf si l'app est ajoutée à l'écran d'accueil.
 Dans **Réglages > Mes données** : « Exporter » donne un fichier lisible, sans aucune clé, et « Tout effacer » vide l'appareil.
 
 ## Ce que les mesures veulent dire
