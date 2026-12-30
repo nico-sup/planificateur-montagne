@@ -4335,5 +4335,7 @@
   "Lire, exclure, rétablir": "Read, ban, restore",
   "Cette liste reste sur ton téléphone, sauf le type des objets que tu choisis de prêter. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…": "This list stays on your phone, except the type of items you choose to lend. In a group, the others only see what is shared: tent, stove, first aid kit…",
   "Ton accès au prêt est arrêté depuis le {0}. Raison : {1}. Pour contester, écris à {2}.": "Your access to lending has been stopped since {0}. Reason: {1}. To contest this, write to {2}.",
-  "Ton profil visible a été retiré le {0}. Raison : {1}. Pour contester, écris à {2}.": "Your visible profile was removed on {0}. Reason: {1}. To contest this, write to {2}."
+  "Ton profil visible a été retiré le {0}. Raison : {1}. Pour contester, écris à {2}.": "Your visible profile was removed on {0}. Reason: {1}. To contest this, write to {2}.",
+  "Un séjour est déjà sur ce téléphone. Crée ton compte : tu le retrouves derrière, rangé à ton nom.": "One trip is already on this phone. Create your account: you will find it again afterwards, stored under your name.",
+  "{0} séjours sont déjà sur ce téléphone. Crée ton compte : tu les retrouves derrière, rangés à ton nom.": "{0} trips are already on this phone. Create your account: you will find them again afterwards, stored under your name."
 }
