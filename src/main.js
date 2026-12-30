@@ -9,6 +9,8 @@ import { beaute, calme, etiqueter, plusHauts, TRIS } from './classement.js';
 import { comprendre } from './envies.js';
 import { plansB } from './planb.js';
 import { cheminsBis } from './bis.js';
+import { basculer, preparerDuo } from './duo.js';
+import { duoDuJour, joursDoubles, VERSIONS } from './duo-garde.js';
 import { contourner, ligneDetour } from './doutes.js';
 import { nomFichier, telecharger } from './export.js';
 import { vuePortion } from './doutes-vue.js';
@@ -435,7 +437,7 @@ function allerDemarrer(voulu = null) { etat.course++; montrer('demarrer'); dessi
 async function preparerDepart(voulu = null) {
   $('vue-demarrer').replaceChildren(); // jamais le jour d'avant, même un instant
   const l = (await lister()).filter(s => s.props?.length); if (voulu && !l.some(s => s.id === voulu.id)) { const s = await lireSejour(voulu.id); if (s?.props?.length) l.push(s); } if (etat.vue !== 'demarrer') return; // l'itinéraire ouvert peut partir sans avoir été enregistré avant
-  montrerDepart(l, { voulu, creer: () => $('ouvrir-creer').click(), proposer: () => { $('ouvrir-creer').click(); $('ouvrir-surprise').click(); }, sejours: () => $('ouvrir-sejours').click(), voir: (s, i) => ouvrir(s.id, i ?? -1),
+  montrerDepart(l, { voulu, creer: () => $('ouvrir-creer').click(), proposer: () => { $('ouvrir-creer').click(); $('ouvrir-surprise').click(); }, sejours: () => $('ouvrir-sejours').click(), voir: (s, i) => ouvrir(s.id, i ?? -1), version: (s, i, j, v) => changerChemin(etat.s?.id === s.id ? (etat.s = s) : s, i, [j], v),
     partir: async (s, i, j) => { if (enMarche()) return allerActivite(); if (!await ouvrir(s.id, i)) return dire('Ce séjour n’a pas pu s’ouvrir. Réessaie.'); demarrerJour(etat.s, etat.i, j); surActivite(); } });
 }
 $('ouvrir-demarrer').addEventListener('click', () => { if (enMarche()) return allerActivite(); allerDemarrer(['choix', 'fiche'].includes(etat.vue) && etat.s && etat.i >= 0 ? { id: etat.s.id, i: etat.i } : null); });
@@ -478,6 +480,24 @@ async function poserLigne(i, x, z, b, texte) {
     poser(p, null, mAvant?.[t.nom] && { ...Object.fromEntries(Object.entries(mAvant).filter(([n]) => n !== t.nom)), [p.nom]: garderAcquis(mAvant[t.nom], t, i) }); const perdus = (p.envies || []).filter((x, j) => !x.ok && t.envies[j]?.ok).map(x => x.nom); dire(`Ligne du J${i + 1} changée${perdus.length ? `. Elle ne passe plus par ${perdus.join(', ')}` : ''}`, 'Annuler', () => poser(...avant));
   } catch (err) { b.disabled = false; b.textContent = texte; dire(expliquer(err)); }
 }
+// Deux chemins par jour (src/duo.js) : préparés à la demande, puis échangés sur le téléphone, même sans réseau.
+async function preparerChemins(b) {
+  const s = etat.s, k = etat.i, t = s.props[k], ici = () => etat.s === s && s.props[k] === t && etat.vue === 'fiche'; b.disabled = true; b.textContent = 'Un instant…';
+  try {
+    const z = await zoneDe(s, x => { b.textContent = `${x}…`; }); if (!z.reseau) throw new Error('Le réseau de sentiers n’est pas disponible pour le moment. Réessaie avec du réseau.'); if (!rattacher(z, t)) throw new Error('Les sentiers de la carte ont changé depuis cette recherche. Relance-la pour avoir les deux chemins.');
+    const duo = await preparerDuo(z, s.criteres, t, { fr: s.pays === 'fr', envies: s.envies, souffler, suivre: x => { b.textContent = `${x}…`; } }); if (s.props[k] !== t) return; t.duo = duo; const n = joursDoubles(t).length;
+    if (n) { enregistrer(s, k); if (s.pret) delete s.pret[t.nom]; } if (etat.s === s) await sauver(); else await garderAncien(s); if (ici()) { afficherFiche.garde = true; montrerFiche(false, true); dire(n ? `Deux chemins prêts pour ${n} jour${n > 1 ? 's' : ''}` : 'Pas de second chemin avec tes critères'); }
+  } catch (e) { b.disabled = false; b.textContent = 'Réessayer'; dire(expliquer(e)); }
+}
+// La trace du jour devient l'autre version. Ce qui est déjà marché reste acquis, une activité en cours continue sur la nouvelle.
+function changerChemin(s, k, jours, v) {
+  const avant = s.props[k], vive = enMarche(); let t = avant, f = s.fiches?.[k] || null, m = s.marche?.[t.nom];
+  if (vive?.sejour === s.id && vive.nom === t.nom) { m = (s.marche ||= {})[t.nom] ||= {}; verser(m, t, vive); }
+  for (const i of jours) { if (duoDuJour(t, i)?.mien === v) continue; const x = basculer(t, i, s.criteres, { fiche: f }); if (!x) continue; if (m) m = garderAcquis(m, t, i); t = x.t; f = x.fiche; } if (t === avant) return;
+  s.props[k] = t; if (f) s.fiches[k] = f; if (m) s.marche = { ...s.marche, [t.nom]: m }; if (s.refuges) accrocher(s.props, s.refuges); changerTrace(s.id, avant.nom, t); if (etat.s === s) sauver(); else garder(s).then(compter);
+}
+const surVersions = { preparer: preparerChemins, changer: (jours, v) => { changerChemin(etat.s, etat.i, jours, v); afficherFiche.garde = true; montrerFiche(false, true); dire(`${jours.length > 1 ? 'Séjour' : `Jour ${jours[0] + 1}`} : version ${VERSIONS[v].toLowerCase()}`); },
+  retirer: () => { const s = etat.s, k = etat.i, t = s.props[k], { duo } = t, poser = x => { if (x) s.props[k].duo = x; else delete s.props[k].duo; sauver(); if (etat.s === s && etat.i === k && etat.vue === 'fiche') { afficherFiche.garde = true; montrerFiche(false, true); } }; poser(null); dire('Un seul chemin par jour', 'Annuler', () => poser(duo)); } };
 async function prendreDetour(j, x, b) {
   const s = etat.s, t = s.props[etat.i]; b.disabled = true; b.textContent = 'Un instant…';
   try { const z = await zoneDe(s, () => {}); if (!z.reseau) throw new Error('Il faut du réseau pour changer la trace. Le détour, lui, reste visible sur la carte.'); if (!rattacher(z, t)) throw new Error('Les sentiers de la carte ont changé depuis cette recherche. Relance-la.'); const ch = ligneDetour(t.etapes[j], z, s.criteres, x.km0); if (!ch) throw new Error('Ce détour n’est plus possible sur la carte actuelle.'); if (etat.s === s && s.props[etat.i] === t) { await poserLigne(j, { chemin: ch, par: [...new Set(x.detour.pas.map(p => p.nom).filter(Boolean))].slice(0, 2) }, z, b, 'Prendre ce détour'); } } catch (e) { b.disabled = false; b.textContent = 'Prendre ce détour'; dire(expliquer(e)); }
@@ -539,7 +559,7 @@ async function choisir(i) {
 }
 function montrerFiche(historique = true, surPlace = false) {
   const s = etat.s, t = s.props[etat.i], f = s.fiches[etat.i] ??= ficheBase(t, s.criteres); if (s.ouverte !== t.nom) { s.ouverte = t.nom; sauver(); } // « Démarrer » repart de l'itinéraire ouvert en dernier
-  afficherFiche({ t, f, c: s.criteres, s, sauver, relief, suivreIci, lancerJour, garder: boutonGarder(s, etat.i), enregistrer: () => { enregistrer(s, etat.i); majGarder(s); }, autres, complet: s.groupe?.vote ? null : refugeComplet, groupe: dispo ? () => ouvrirGroupe(s, etat.i) : null, detours: surDetours, urgence: () => sos(), redessiner: m => { afficherFiche.garde = true; montrerFiche(false, true); dire(m); }, iaEnCours: enCours === t, changerDate: d => { s.criteres = { ...s.criteres, date: d }; etat.criteres = s.criteres; remplir(s.criteres); brouillon(); sauver(); afficherFiche.garde = true; montrerFiche(false, true); dire(`Départ le ${jourFr(d)}`); } });
+  afficherFiche({ t, f, c: s.criteres, s, sauver, relief, suivreIci, lancerJour, garder: boutonGarder(s, etat.i), enregistrer: () => { enregistrer(s, etat.i); majGarder(s); }, autres, complet: s.groupe?.vote ? null : refugeComplet, versions: surVersions, groupe: dispo ? () => ouvrirGroupe(s, etat.i) : null, detours: surDetours, urgence: () => sos(), redessiner: m => { afficherFiche.garde = true; montrerFiche(false, true); dire(m); }, iaEnCours: enCours === t, changerDate: d => { s.criteres = { ...s.criteres, date: d }; etat.criteres = s.criteres; remplir(s.criteres); brouillon(); sauver(); afficherFiche.garde = true; montrerFiche(false, true); dire(`Départ le ${jourFr(d)}`); } });
   if (!surPlace) montrer('fiche', historique); dessiner(t, contexte(), !surPlace); if (s.groupe?.vote || s.groupe?.i === etat.i) reprendreGroupe(s);
 }
 
@@ -621,7 +641,7 @@ brancherCompte({ ouvrir: lireLienRecu, regler: n => { if (etat.vue !== 'form') m
   porte: ({ pourquoi, ensuite, ecran }) => ouvrirPorte({ pourquoi, ecran, ensuite, retour: () => {}, allure: allureDe, entrer: r => { if (r) reglerSur(r); entre = true; ensuite?.(); } }) });
 brancherGroupe({ sauver: async s => { let x = s; if (etat.s?.id === s.id && etat.s !== s) { x = etat.s; for (const k of ['groupe', 'equipe']) if (s[k]) x[k] = s[k]; else delete x[k]; } await garder(x); compter(); if (etat.vue === 'fiche' && etat.s?.id === s.id) $('en-groupe')?.replaceChildren(picto('groupe', 20), s.groupe?.vote ? 'Voir le vote' : s.groupe ? 'Voir le groupe' : 'Partir en groupe'); },
   // Le vote est clos : le séjour retenu prend la place des options, sans couper un guidage en cours.
-  remplacer: async s => { await garder(s); compter(); if (etat.s?.id !== s.id || document.body.classList.contains('sur-terrain')) return; etat.s = s; etat.i = 0; if (['choix', 'fiche'].includes(etat.vue)) await ouvrir(s.id, 0, false); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, sac: () => $('o6')?.click(), lister, page: () => { etat.course++; montrer('groupes'); dessiner(null); }, sejours: () => $('ouvrir-sejours').click(), trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
+  remplacer: async s => { await garder(s); compter(); if (etat.s?.id !== s.id || document.body.classList.contains('sur-terrain')) return; etat.s = s; etat.i = 0; if (['choix', 'fiche'].includes(etat.vue)) await ouvrir(s.id, 0, false); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, sac: () => $('o6')?.click(), chemins: () => $('o1')?.click(), lister, page: () => { etat.course++; montrer('groupes'); dessiner(null); }, sejours: () => $('ouvrir-sejours').click(), trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
 brancherCollection({ existe: id => !!compter.ids?.has(id), page: () => { etat.course++; montrer('collection'); dessiner(null); listerCollection(); }, sejours: () => $('ouvrir-sejours').click(), ouvrir: async (id, nom) => { const s = await lireSejour(id), i = s?.props.findIndex(t => t.nom === nom); if (s) ouvrir(id, i >= 0 ? i : null); } });
 addEventListener('hashchange', () => { const l = dispo && lireLien(location.hash); if (l) lireLienRecu(l); });
 

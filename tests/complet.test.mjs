@@ -38,3 +38,13 @@ test('la nuit imposée dans la recherche suit, et le nom ne ment pas', async () 
 test('un souhait perdu est dit avant de choisir', async () => {
   const z = await secteur(), c = crit(trois), t = { ...await sejour(z, c), envies: [{ nom: 'dormir à la Crête', type: 'refuge', ok: true, jour: 3, nuit: true }, { nom: 'jour 1', type: 'lieu', ok: true, jour: 1 }] }, [o] = (await remplacer(z, c, t, 2)).options; assert.deepEqual(o.perdus, ['dormir à la Crête']); const q = await changerNuits(t, o, z, c, false); assert.deepEqual(q.envies.map(x => x.ok), [false, true]);
 });
+test('avec deux chemins par jour : la paire des jours changés s’efface, les autres restent', async () => {
+  const { duoDuJour, prepare } = await import('../src/duo-garde.js'), { basculer, preparerDuo } = await import('../src/duo.js'), z = await secteur(), c = crit(trois), brut = await sejour(z, c), t = { ...brut, spots: [], cols: [], autour: [], duo: await preparerDuo(z, c, brut) }; assert.ok(prepare(t));
+  const [o] = (await remplacer(z, c, t, 2)).options, q = await changerNuits(t, o, z, c, false); for (const j of [0, 1]) assert.deepEqual(duoDuJour(q, j), duoDuJour(t, j)); for (const j of [2, 3]) assert.equal(duoDuJour(q, j), null); assert.equal(prepare(q), false, 'l’app propose de compléter');
+  const neuf = await preparerDuo(z, c, q); assert.ok(prepare({ ...q, duo: neuf })); for (const x of neuf.jours) if (x.autre) assert.ok(x.autre.e.coords.length > 1);
+  // Après un échange, la trace du jour n'a plus ses tronçons : elle se rattache à la carte, et la recherche marche encore.
+  const i = [0, 1, 2, 3].find(j => duoDuJour(t, j).autre); if (i != null) { const { t: b } = basculer(t, i, c); assert.ok(rattacher(z, b)); const l = (await remplacer(z, c, b, 2)).options; assert.ok(l.length); assert.equal((await changerNuits(b, l[0], z, c, false)).etapes[0], b.etapes[0]); }
+});
+test('un lieu mis de côté par l’autre chemin est rejugé sur la nouvelle trace', async () => {
+  const z = await secteur(), c = crit(trois), t = { ...await sejour(z, c), envies: [{ nom: 'Départ', type: 'lieu', ok: false, jour: 4, duo: 3 }, { nom: 'Inconnu', type: 'lieu', ok: false, jour: 4, duo: 3 }] }, e = { lieux: [{ nom: 'Départ', points: [{ coord: CENTRE }] }] }, [o] = (await remplacer(z, c, t, 2, { envies: e })).options, q = await changerNuits(t, o, z, c, false, e); assert.deepEqual(q.envies.map(x => [x.ok, x.duo]), [[true, undefined], [false, undefined]]); assert.deepEqual(o.perdus, []);
+});

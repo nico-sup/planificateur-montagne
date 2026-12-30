@@ -47,9 +47,9 @@ export async function remplacer(zone, c, t, i, { suivre = () => {}, envies = nul
       // Un même refuge ce soir-là ne revient pas trois fois avec des suites différentes.
       const vus = new Map(), pris = suites.filter(s => { const q = vus.get(s.l[0].id) || 0; vus.set(s.l[0].id, q + 1); return q < 2; }).slice(0, 8);
       for (const s of pris) { await souffle(); const o = await tracer(zone, c, t, i, s.l, envies); if (!o) continue; o.note = s.k * .5 + o.gene; const l = o.tendue ? tendues : bonnes; if (!l.some(x => x.nuits[0].id === o.nuits[0].id)) l.push(o); }
-      if (bonnes.length >= DE_SUITE) break;
+      if (bonnes.length >= DE_SUITE) break; // assez de choix : inutile de toucher à une nuit de plus
     }
-    const tri = l => l.sort((a, b) => a.nuits.length - b.nuits.length || a.note - b.note); return bonnes.length ? tri(bonnes).slice(0, OPTIONS) : tri(tendues).slice(0, DE_SUITE);
+    const net = l => { const x = l.filter(o => o.nuits.length === 1 || o.gene < 1.5); return x.length ? x : l; }, tri = l => net(l).sort((a, b) => a.nuits.length - b.nuits.length || a.note - b.note); return bonnes.length ? tri(bonnes).slice(0, OPTIONS) : tri(tendues).slice(0, DE_SUITE);
   };
   const options = await chercher(false); if (c.mode !== 'refuge' || options.some(o => !o.tendue)) return { options, large: false };
   const plus = await chercher(true); return plus.some(o => !o.tendue) || !options.length ? { options: plus, large: plus.length > 0 } : { options, large: false };
@@ -66,7 +66,9 @@ async function tracer(zone, c, t, i, nuits, envies) {
 }
 // Ce qui avait été demandé, revérifié sur les seules journées changées.
 function revoir(voeux, etapes, i, k, envies) {
-  return voeux?.map(x => {
+  return voeux?.map(v => {
+    // Un lieu que « deux chemins » avait mis de côté ce jour-là (src/duo.js) : la paire s'efface, il se juge donc sur la nouvelle trace.
+    let x = v; if (v.duo >= i && v.duo <= i + k) { const { duo, ...y } = v; if (!envies?.lieux?.some(l => l.nom === v.nom && l.points?.length)) return y; x = { ...y, ok: true }; }
     if (!x.ok || !(x.jour > i && x.jour <= i + k + 1)) return x; if (x.nuit) return x.jour <= i + k ? { ...x, ok: false } : x;
     if (x.type === 'altitude') { const j = etapes.findIndex(e => e.max >= x.voulu - 60); return j < 0 ? { ...x, ok: false } : { ...x, jour: j + 1, alt: Math.round(etapes[j].max), juste: etapes[j].max < x.voulu }; }
     const l = envies?.lieux?.find(y => y.nom === x.nom)?.points || []; if (!l.length) return x; const j = etapes.findIndex(e => l.some(q => distanceLigne(q.coord, e.coords) < 400)); return j < 0 ? { ...x, ok: false } : { ...x, jour: j + 1 };

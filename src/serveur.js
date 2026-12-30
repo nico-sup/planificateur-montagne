@@ -6,6 +6,7 @@ import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, ge
 import { finPrevue, nouveauCode, nouvelId, nouvelleCle, positionSaine, resumer } from './groupe.js';
 import { estCle, fermer, fermerJson, ouvrir, ouvrirJson, trousseau, vers64, depuis64url } from './coffre.js';
 import { faiblesse } from './profil.js';
+import { allegerDuo, lireChoix } from './duo-garde.js';
 import { ecrirePrises, lirePrises } from './sac.js';
 import { lireVoix, lireVote, resumeOption } from './vote.js';
 import { jourDe } from './calendrier.js';
@@ -73,11 +74,11 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const cleDe = id => { const c = cles.lire(id); if (!estCle(c)) throw clair('Ce téléphone n’a pas la clé de ce groupe. Rouvre le lien d’invitation ici.'); return c; }, lieuDe = { groupe: id => `${id}|groupe`, sejour: id => `${id}|sejour`, membre: (id, uid) => `${id}|membre|${uid}`, position: (id, uid) => `${id}|position|${uid}` }, boite = async (id, ou, x) => Bytes.fromUint8Array(await fermerJson(cleDe(id), ou, x)), lireBoite = (id, ou, b) => ouvrirJson(cleDe(id), ou, b.toUint8Array());
   // Illisible ou bancale : la position est ignorée, elle ne casse pas la carte des autres.
   const lirePosition = async (id, d) => { try { const b = d.data({ serverTimestamps: 'estimate' }), x = await lireBoite(id, lieuDe.position(id, d.id), b.corps), recu = date(b.recu); if (!positionSaine(x)) return null; return { uid: d.id, prenom: x.prenom, p: [x.lon, x.lat], alt: x.alt, precision: x.precision, quand: Math.min(x.quand, recu), recu, jour: x.jour, km: x.km, hors: !!x.hors, proches: b.proches, fil: x.fil, etat: x.etat }; } catch { return null; } };
-  const lireMembre = async (id, d) => { try { const x = await lireBoite(id, lieuDe.membre(id, d.id), d.data().corps); return { uid: d.id, prenom: String(x.prenom || '?').slice(0, 30), rythme: x.rythme >= 2 && x.rythme <= 12 ? x.rythme : 4, sac: ecrirePrises(lirePrises(x.sac)), vote: lireVoix(x.vote) }; } catch { return { uid: d.id, prenom: 'Inconnu', rythme: NaN, vote: null }; } };
+  const lireMembre = async (id, d) => { try { const x = await lireBoite(id, lieuDe.membre(id, d.id), d.data().corps); return { uid: d.id, prenom: String(x.prenom || '?').slice(0, 30), rythme: x.rythme >= 2 && x.rythme <= 12 ? x.rythme : 4, sac: ecrirePrises(lirePrises(x.sac)), vote: lireVoix(x.vote), chemins: lireChoix(x.chemins) }; } catch { return { uid: d.id, prenom: 'Inconnu', rythme: NaN, vote: null }; } };
   const lireGroupe = async d => { const b = d.data(), x = await lireBoite(d.id, lieuDe.groupe(d.id), b.corps); return { id: d.id, nom: String(x.nom), chef: b.chef, proches: b.proches, debut: x.debut, fin: date(b.fin), jours: x.jours, trace: x.trace, vote: lireVote(x.vote) }; };
   const fiche = async (id, uid, p, code) => ({ corps: await boite(id, lieuDe.membre(id, uid), { prenom: p.prenom, rythme: rythmeConseille(p.sport) || 4 }), code, depuis: serverTimestamp() });
   // Un séjour trop lourd part sans ses à-côtés, que chaque téléphone sait retrouver.
-  const alleger = s => { const { refuges, ...x } = s, { planB, autour, photos, risques, ...t } = s.props[0]; return { ...x, props: [t] }; }, TROP = 'Ce séjour est trop long pour être partagé.';
+  const alleger = s => { const { refuges, ...x } = s, { planB, autour, photos, risques, ...t } = s.props[0]; if (t.duo) t.duo = allegerDuo(t.duo); return { ...x, props: [t] }; }, TROP = 'Ce séjour est trop long pour être partagé.';
   const resume = s => { const t = s.props[0], d = s.criteres.date || '', r = resumer(t, d); return { corps: { nom: (t.nom || s.nom || 'Séjour').slice(0, 80), debut: d, jours: r.jours, trace: r.trace }, fin: finPrevue(d, jourDe(t, t.etapes.length - 1) + 1) }; };
   async function fonder({ corps, fin }, e, proches) {
     const uid = moi(), p = await lireProfil(); if (!p) throw clair('Complète d’abord ton profil.'); const id = nouvelId(), code = nouveauCode(), cle = nouvelleCle(); cles.noter(id, cle);
@@ -105,6 +106,8 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     },
     // Ce que je porte pour tous.
     porter: (id, sac) => changerFiche(id, { sac: ecrirePrises(lirePrises(sac)) }),
+    // Le chemin que je prends chaque jour : tranquille ou sportif.
+    choisirChemins: (id, choix) => changerFiche(id, { chemins: lireChoix(choix) }),
     lire: async id => lireGroupe(await getDoc(G(id))),
     code: async id => (await getDoc(G(id, 'prive', 'acces'))).data().code,
     cle: async id => cleDe(id),
