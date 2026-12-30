@@ -13,10 +13,10 @@ test('phrases, nombres, dates et heures', () => {
 test('les noms de lieux et les messages écrits par des gens restent tels quels', () => { for (const s of ['Refuge du Goûter', 'Col de la Croix du Bonhomme', 'Névache', 'Camille', 'On se retrouve chez moi pour le café demain']) assert.equal(t(s), s); });
 test('un texte très long ne bloque jamais la page', () => { const d = Date.now(); t('le lac et le col, puis un refuge ; '.repeat(120)); assert.ok(Date.now() - d < 1500); });
 const memoire = o => ({ getItem: k => o[k] ?? null, setItem: (k, v) => { o[k] = String(v); }, removeItem: k => { delete o[k]; } });
-test('la langue se demande une seule fois, à la toute première ouverture', async () => {
+test('la langue se demande une seule fois, à la première ouverture ou après une mise à jour, jamais pendant un séjour', async () => {
   const o = {}; globalThis.localStorage = memoire(o); const l = await import('../src/langue.js');
   assert.equal(l.premiereFois(), true); assert.equal(l.langue(), 'fr'); l.noterLangue('en'); assert.equal(l.premiereFois(), false); assert.equal(l.langue(), 'en');
-  delete o['pm-langue']; o['pm-profil'] = '{}'; assert.equal(l.premiereFois(), false); assert.equal(l.langue(), 'fr'); o['pm-langue'] = 'xx'; assert.equal(l.langue(), 'fr');
+  delete o['pm-langue']; o['pm-profil'] = '{}'; assert.equal(l.premiereFois(), true); assert.equal(l.langue(), 'fr'); o['pm-sejour'] = '{}'; assert.equal(l.premiereFois(), false); o['pm-langue'] = 'xx'; assert.equal(l.langue(), 'fr');
 });
 test('description libre en anglais : comprise comme en français', async () => {
   const { enTournures, comprendre } = await import('../src/envies.js'); const e = comprendre(enTournures('Starting from La Grave, via Lac du Goléon, night 1 at Refuge du Goléon, avoid glaciers, stay below 3,000 m'));

@@ -4,7 +4,7 @@ Site statique qui prépare un séjour de marche en montagne, l'été à pied ou 
 
 L'accueil demande l'essentiel : où, combien de jours, combien de personnes, quel niveau. Tout tient sur une seule page, sans onglets : le lieu, la saison et la durée, puis une ligne par réglage du trajet. Chaque ligne affiche ce qui est choisi, s'ouvre au toucher et referme les autres ; une ligne changée ressort en couleur. « Réinitialiser » et le bouton de recherche restent toujours visibles. Dans un séjour, les huit rubriques (Aperçu, Étapes, Trajets…) se voient d'un coup, et un titre collé en haut dit où l'on est. Une barre mène aux pages Créer, Séjours, Démarrer, Groupes et Profil ; les groupes ont leur propre couleur (`--g`) dans chaque ambiance. « Comment ça marche » explique les couleurs, les boutons de la carte et les mots de la montagne.
 
-Au premier lancement, un tuto de cinq écrans explique l'app (`src/tuto.js`). On peut le passer, et le revoir dans **Réglages > Revoir le tuto**.
+Au premier lancement, on choisit sa langue, on crée son compte, on répond aux questions du profil, puis un tuto de neuf écrans explique l'app (`src/tuto.js`). On peut le passer, et le revoir dans **Réglages > Revoir le tuto**.
 
 Après un séjour affiché, revenir à l'accueil remet tout par défaut, « Propose-moi » compris. « Reprendre ma dernière recherche » rend les anciens réglages. Une recherche pas encore lancée n'est jamais vidée.
 
@@ -399,7 +399,7 @@ L'app travaille en français : les textes du code, les séjours gardés et ce qu
 - `src/traduire.js` : le moteur. Il cherche la phrase entière, puis un modèle, puis morceau par morceau. Ce qu'il ne connaît pas (noms de lieux, messages des gens) reste tel quel.
 - `src/anglais.js` : devient `en.js`, chargé avant la page par `avant.js`. Il traduit chaque texte avant qu'il soit peint. `translate="no"` protège un élément. En français, rien n'est chargé en plus.
 - `src/langue.js` : la langue choisie, et `dit()` pour ce qui ne passe pas par la page (PDF, notifications, messages à partager).
-- `src/langue-vue.js` : la question à la toute première ouverture, avant le compte et le tuto, et le choix dans les réglages.
+- `src/langue-vue.js` : la question à la première ouverture, avant le compte et le tuto (et une fois à qui utilisait l'app avant cette question), et le choix dans les réglages.
 
 **Après avoir ajouté ou changé un texte** : `node scripts/textes-a-traduire.mjs` donne les lignes à compléter dans `src/anglais.json` (un essai le vérifie). Un nom propre va dans `scripts/textes-sans-traduction.json`. Pour relire ce qui s'affiche vraiment : `TEXTES=/tmp/t.txt node tests/navigateur.mjs tel /tmp`, puis `node scripts/textes-a-traduire.mjs /tmp/t.txt`. Parcours en anglais : `node tests/navigateur.mjs langue /tmp`.
 

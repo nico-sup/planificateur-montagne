@@ -1,4 +1,5 @@
 // Choisir son pseudo : un seul champ, où l'on écrit un pseudo ou colle le lien de son profil Instagram. On sait tout de suite s'il est libre.
+import { pseudoGarde } from './mien.js';
 import { serveur } from './nuage.js';
 import { idees, lirePseudo, MAX } from './pseudo.js';
 import { NOM } from './nom.js';
@@ -7,7 +8,7 @@ const clair = t => Object.assign(new Error(t), { clair: true }), PRIS = p => `@$
 export function champPseudo(valeur = '') {
   const i = el('input', { name: 'pseudo', id: 'pseudo-champ', type: 'text', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'next', 'aria-describedby': 'pseudo-dit', value: valeur || null });
   const dit = el('p', { class: 'dit-pseudo', id: 'pseudo-dit', role: 'status' }), autres = el('div', { class: 'puces idees-pseudo' }), su = new Map(); let tour = 0, attente = 0;
-  const libre = async p => { if (!su.has(p)) su.set(p, await (await serveur()).compte.pseudoLibre(p)); return su.get(p); };
+  const libre = async p => { if (p === pseudoGarde()) return true; if (!su.has(p)) su.set(p, await (await serveur()).compte.pseudoLibre(p)); return su.get(p); };
   const dire = (t, etat = '') => { dit.textContent = t; dit.dataset.etat = etat; i.setAttribute('aria-invalid', String(etat === 'non')); };
   const aide = () => dire(`Lettres, chiffres, point ou tiret bas, ${MAX} caractères au plus.`);
   async function proposer(p, n) { const l = (await Promise.all(idees(p).map(async x => (await libre(x).catch(() => false) ? x : null)))).filter(Boolean).slice(0, 3); if (n !== tour) return; autres.replaceChildren(...l.map(x => el('button', { type: 'button', class: 'second', translate: 'no', onclick: () => { i.value = x; voir(); } }, `@${x}`))); }

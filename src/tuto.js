@@ -53,6 +53,8 @@ function aller(n) { const k = i + n; if (k < 0 || k >= ecrans().length) return; 
 export function proposerTuto(voulu = false) {
   if (!voulu && lireStock(localStorage, CLE) === '1' || document.querySelector('dialog[open]')) return false; i = 0; dessiner(); $('tuto').showModal(); $('t-tuto').focus({ preventScroll: true }); return true;
 }
+// Un compte tout neuf voit le tuto, même sur un téléphone où quelqu'un l'avait déjà passé.
+export const tutoAVoir = () => ecrire(localStorage, CLE, null);
 export function brancherTuto() {
   const d = $('tuto'); let x = null, y = 0; d.addEventListener('close', () => ecrire(localStorage, CLE, '1'));
   d.addEventListener('keydown', ev => { const n = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (n) aller(n); });
