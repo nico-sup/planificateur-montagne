@@ -1990,7 +1990,9 @@
   "Me connecter": "Log in",
   "Bon mot de passe.": "Good password.",
   "Dernière étape": "Last step",
-  "Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport ne sont lus que par toi. Séjours partagés et positions y sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».": "Your account is kept by Google (Firebase). Your height, sex and exercise habits can only be read by you. Shared trips and locations are encrypted there. You erase everything whenever you want, in “My account”.",
+  "Taille, sexe et sport restent sur ce téléphone.": "Height, sex and exercise habits stay on this phone.",
+  "Confidentialité": "Privacy",
+  "Ce que l’app garde, et comment l’effacer": "What the app keeps, and how to erase it",
   "Mot de passe oublié": "Forgotten password",
   "Te revoilà": "Welcome back",
   "Écris ton adresse : tu reçois un lien pour en choisir un nouveau.": "Type your address: you receive a link to choose a new one.",
@@ -3934,7 +3936,6 @@
   "Il est à toi seul : tes amis te reconnaissent, même s’il y a plusieurs personnes du même prénom.": "It is yours alone: your friends can recognise you, even if several people have the same first name.",
   "Encore un pseudo": "One more username",
   "Ton compte est créé, mais @{0} vient d’être pris. Choisis-en un autre.": "Your account is ready, but @{0} has just been taken. Choose another one.",
-  "Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport ne sont lus que par toi. Ton pseudo est visible par tes groupes. Séjours partagés et positions sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».": "Your account is stored by Google (Firebase). Only you can read your height, sex and exercise habits. Your groups can see your username. Shared trips and locations are encrypted. You can erase everything whenever you like, in “My account”.",
   "@{0} est déjà pris.": "@{0} is already taken.",
   "Lettres, chiffres, point ou tiret bas, {0} caractères au plus.": "Letters, numbers, dots or underscores, {0} characters at most.",
   "@{0} : je regarde s’il est libre…": "@{0}: checking whether it is available…",
@@ -4027,5 +4028,6 @@
   "Ce téléphone n’a pas pu le garder. Libère de la place, puis réessaie.": "This phone couldn’t save it. Free up some space, then try again.",
   "Ce téléphone ne sait pas chiffrer. Mets-le à jour.": "This phone doesn’t support encryption. Please update it.",
   "La clé de cette personne est illisible.": "This person’s key can’t be read.",
-  "Ce message ne s’ouvre pas sur ce téléphone.": "This message can’t be opened on this phone."
+  "Ce message ne s’ouvre pas sur ce téléphone.": "This message can’t be opened on this phone.",
+  "Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport restent sur ce téléphone. Ton pseudo est visible par tes groupes. Séjours partagés et positions sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».": "Your account is kept by Google (Firebase). Your height, gender and sport stay on this phone. Your username is visible to your groups. Shared trips and locations are encrypted. You can delete everything whenever you like, in “My account”."
 }

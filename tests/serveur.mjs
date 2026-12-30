@@ -2,16 +2,19 @@
 import test, { after } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { enClair, ouvrirServeur } from '../src/serveur.js'; import { nouveauCode, nouvelId } from '../src/groupe.js'; import { trousseau } from '../src/coffre.js';
 const sejour = JSON.parse(fs.readFileSync(new URL('./app/sejour.json', import.meta.url))), H = '127.0.0.1', serie = Date.now().toString(36), ouverts = [];
-const appareil = nom => { const cles = trousseau(null), s = ouvrirServeur({ apiKey: 'demo', projectId: 'demo-altisente' }, { essai: H, nom: `${nom}-${Math.random()}`, cles }); s.cles = cles; ouverts.push(s); return s; };
+const appareil = (nom, sport) => { const cles = trousseau(null), s = ouvrirServeur({ apiKey: 'demo', projectId: 'demo-altisente' }, { essai: H, nom: `${nom}-${Math.random()}`, cles, sport: () => sport }); s.cles = cles; ouverts.push(s); return s; };
 // Ce que verrait quelqu'un qui aurait toute la base sous les yeux.
 const brut = async chemin => { const q = await fetch(`http://${H}:8085/v1/projects/demo-altisente/databases/(default)/documents/${chemin}`, { headers: { authorization: 'Bearer owner' } }); return q.text(); };
-const personne = async (nom, plus = {}) => { const s = appareil(nom); await s.compte.inscrire(`${nom}-${serie}@exemple.fr`, 'marmotte-agile-47', { prenom: nom, sport: 'souvent', ...plus }); return s; };
+const personne = async (nom, plus = {}) => { const s = appareil(nom, plus.sport || 'souvent'); await s.compte.inscrire(`${nom}-${serie}@exemple.fr`, 'marmotte-agile-47', { prenom: nom, sport: 'souvent', ...plus }); return s; };
 const refuse = (p, quoi) => assert.rejects(p, e => { assert.match(e.code || e.message, /permission-denied/, quoi); return true; });
 const attendre = (s, id, bon, o) => new Promise((ok, non) => { let f; const m = setTimeout(() => { f?.(); non(new Error('rien reçu')); }, 8000); f = s.groupe.suivre(id, x => { if (bon(x)) { clearTimeout(m); setTimeout(() => f?.()); ok(x); } }, o); });
 const pos = (plus = {}) => ({ prenom: 'Léa', p: [7.1, 45.5], alt: 2431.4, precision: 8, quand: Date.now(), proches: true, jour: 0, km: 2.1, hors: false, fil: '45.50000,7.10000,29000000', etat: 'marche', ...plus });
 after(() => Promise.all(ouverts.map(s => s.fermer().catch(() => {}))));
 test('compte : inscription, profil privé, mauvais mot de passe', async () => {
-  const a = await personne('Nina', { taille: 168, genre: 'femme' }); assert.deepEqual(await a.compte.lireProfil(), { prenom: 'Nina', taille: 168, genre: 'femme', sport: 'souvent', groupes: [] });
+  const a = await personne('Nina', { taille: 168, genre: 'femme' }); assert.deepEqual(await a.compte.lireProfil(), { prenom: 'Nina', taille: null, genre: '', sport: '', groupes: [] }, 'taille, sexe et sport ne partent jamais');
+  // Un ancien compte : ce qu'il avait laissé n'est ni changé ni effacé par une écriture de l'app.
+  const { uid } = await a.compte.qui(), q = await fetch(`http://${H}:8085/v1/projects/demo-altisente/databases/(default)/documents/profils/${uid}?updateMask.fieldPaths=taille&updateMask.fieldPaths=sport`, { method: 'PATCH', headers: { authorization: 'Bearer owner', 'content-type': 'application/json' }, body: JSON.stringify({ fields: { taille: { integerValue: '170' }, sport: { stringValue: 'rare' } } }) }); assert.equal(q.status, 200);
+  await a.compte.ecrireProfil({ prenom: 'Nina B', taille: 180, genre: 'femme', sport: 'intense' }); assert.deepEqual(await a.compte.lireProfil(), { prenom: 'Nina B', taille: 170, genre: '', sport: 'rare', groupes: [] });
   await assert.rejects(a.compte.inscrire(`Nina-${serie}@exemple.fr`, 'marmotte-agile-47', { prenom: 'X' }), e => /existe déjà/.test(enClair(e))); await assert.rejects(appareil('z').compte.connecter(`Nina-${serie}@exemple.fr`, 'faux-mot-de-passe'), e => /incorrect/.test(enClair(e))); await assert.rejects(a.compte.inscrire('autre@exemple.fr', 'court', { prenom: 'X' }), e => /10 caractères/.test(enClair(e))); await appareil('y').compte.oublie('personne@exemple.fr');
 });
 test('groupe : séjour partagé, membres, positions en direct, et tout ce qui doit être refusé', async () => {

@@ -1,4 +1,4 @@
 "NSCameraUsageDescription" = "La caméra montre le paysage derrière le nom des sommets. Cette image reste sur ton téléphone. Tu peux aussi prendre ta photo de profil : elle n’est envoyée que si tu la choisis.";
 "NSMotionUsageDescription" = "L’orientation du téléphone sert à placer le nom des sommets au bon endroit.";
-"NSLocationWhenInUseUsageDescription" = "Ta position sert à te situer sur la trace, à trouver l’abri le plus proche et à la donner aux secours. Elle reste sur ton téléphone, sauf si tu la partages avec ton groupe.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "Écran éteint, l’app continue de vérifier que tu es sur la trace et te prévient si tu t’en éloignes. Ta position reste sur ton téléphone, sauf si tu la partages avec ton groupe.";
+"NSLocationWhenInUseUsageDescription" = "Ta position sert à te situer sur la trace, à trouver l’abri le plus proche et à la donner aux secours. « Près de moi » et « Ma position » l’envoient aux services de cartes pour chercher autour de toi. Ton groupe ne la voit que si tu la partages.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Écran éteint, l’app continue de vérifier que tu es sur la trace et te prévient si tu t’en éloignes. Ce suivi reste sur ton téléphone, sauf si tu partages ta position avec ton groupe.";

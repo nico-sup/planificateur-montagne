@@ -1,6 +1,6 @@
 // À qui sont les données de ce téléphone. Chaque compte a les siennes : en partant on range, en revenant on retrouve, et la personne d'après ne voit rien.
 import { ecrire, lireStock } from './stockage.js';
-const MOI = 'pm-moi', INVITE = 'pm-invite', PROFIL = 'pm-profil', RANGE = 'pm-range', PSEUDO = 'pm-pseudo', PORTRAIT = 'pm-portrait';
+const MOI = 'pm-moi', INVITE = 'pm-invite', PROFIL = 'pm-profil', CORPS = 'pm-corps', RANGE = 'pm-range', PSEUDO = 'pm-pseudo', PORTRAIT = 'pm-portrait';
 // Réglages de l'appareil, communs à tous : ils habillent aussi l'écran d'entrée.
 const APPAREIL = [RANGE, 'pm-theme', 'pm-univers', 'pm-mode', 'pm-carte-vraie', 'pm-aide', 'pm-tuto'];
 // Jamais rangé : la connexion elle-même, la clé payante de l'assistant, la dernière position et ce qui était en train de se faire.
@@ -15,6 +15,8 @@ export const noterProfil = p => ecrire(localStorage, PROFIL, p ? JSON.stringify(
 export const pseudoGarde = () => { try { return lireStock(localStorage, PSEUDO); } catch { return null; } }, noterPseudo = p => ecrire(localStorage, PSEUDO, p || null);
 // Ma photo, telle que les autres la voient. Une image gardée ici s'affiche sans réseau.
 export const portraitGarde = () => { try { const x = lireStock(localStorage, PORTRAIT); return /^data:image\/jpeg;base64,/.test(x || '') ? x : null; } catch { return null; } }, noterPortrait = x => ecrire(localStorage, PORTRAIT, x || null);
+// Taille, sexe et sport ne vivent que sur ce téléphone, rangés avec les réglages de la personne. Ils ne partent jamais vers le serveur.
+export const corpsGarde = () => json(CORPS), noterCorps = ({ taille, genre, sport }) => ecrire(localStorage, CORPS, JSON.stringify({ taille, genre, sport }));
 function partir(garder) {
   const uid = uidGarde(), a = {}; for (const k of cles(localStorage)) { if (APPAREIL.includes(k)) continue; if (garder && !JETES.includes(k)) a[k] = lireStock(localStorage, k); ecrire(localStorage, k, null); } for (const k of cles(sessionStorage)) ecrire(sessionStorage, k, null);
   const r = json(RANGE) || {}; if (uid) { delete r[uid]; if (garder && Object.keys(a).length) r[uid] = a; } ecrire(localStorage, RANGE, Object.keys(r).length ? JSON.stringify(r) : null);
