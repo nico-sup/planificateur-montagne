@@ -7,6 +7,8 @@ rmSync(SORTIE, { recursive: true, force: true }); mkdirSync(SORTIE, { recursive:
 const { metafile } = await build({ entryPoints: { app: 'src/main.js' }, metafile: true, bundle: true, splitting: true, chunkNames: '[name]-[hash]', minify: true, format: 'esm', target: 'safari16', outdir: SORTIE, legalComments: 'linked', external: ['html2canvas', 'dompurify', 'canvg'], define: { 'process.env.NOM_ESSAI': JSON.stringify(process.env.NOM_ESSAI || ''), __ESSAI__: JSON.stringify(ESSAI), __SERVEUR__: String(serveur) } });
 // Petit script lu avant la page : le thème choisi est là dès le premier affichage.
 await build({ entryPoints: { avant: 'src/avant.js' }, define: { __SERVEUR__: String(serveur) }, bundle: true, minify: true, format: 'iife', target: 'safari16', outdir: SORTIE });
+// Les textes anglais : un fichier à part, chargé seulement par qui a choisi l'anglais.
+await build({ entryPoints: { en: 'src/anglais.js' }, bundle: true, minify: true, charset: 'utf8', format: 'iife', target: 'safari16', outdir: SORTIE });
 await build({ entryPoints: { '3d': 'src/carte3d.css' }, bundle: true, minify: true, outdir: SORTIE });
 copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs', `${SORTIE}/carte3d-worker.js`);
 for (const f of ['Inter_400Regular.ttf', 'Inter_700Bold.ttf']) copyFileSync(`src/polices/${f}`, `${SORTIE}/${f}`);
@@ -16,12 +18,12 @@ writeFileSync(`${SORTIE}/app.webmanifest`, JSON.stringify({ name: NOM, short_nam
 writeFileSync(`${SORTIE}/.nojekyll`, '');
 copyFileSync('src/polices/licences.txt', `${SORTIE}/polices-licences.txt`);
 // Tout ce qu'il faut pour marcher sans réseau, morceaux à la demande compris.
-const hors = readdirSync(SORTIE).filter(f => /\.(js|css|ttf|woff2|webp)$/.test(f) && f !== 'app.js' && f !== 'app.css');
+const hors = readdirSync(SORTIE).filter(f => /\.(js|css|ttf|woff2|webp)$/.test(f) && f !== 'app.js' && f !== 'app.css' && f !== 'en.js');
 // Les morceaux dont l'app a besoin tout de suite sont demandés avec la page, pas l'un après l'autre.
 const besoin = new Set(), suivre = o => { for (const i of metafile.outputs[o]?.imports || []) if (i.kind === 'import-statement' && !i.external && !besoin.has(i.path)) { besoin.add(i.path); suivre(i.path); } }; suivre(Object.keys(metafile.outputs).find(o => o.endsWith('/app.js')));
 const avance = [...besoin].map(o => `<link rel="modulepreload" href="${o.split('/').pop()}">`).join('');
 // Une marque par version, portée par la page et ses fichiers : jamais l'ancienne page avec le nouveau code.
-const page = readFileSync('src/index.html', 'utf8').replace('<link rel="stylesheet"', `${avance}<link rel="stylesheet"`).replaceAll('__NOM__', NOM).replace('__VOIE__', voie).replace('__MOT__', NOM === NOM_DESSINE ? MOT : `<span class="mot-texte">${NOM}</span>`).replace('__SYMBOLE__', SYMBOLE).replace('__SERVEUR_IMG__', serveur ? ' https://www.google.com/images/cleardot.gif' : '').replace('__SERVEUR_CSP__', serveur ? ' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com' + (ESSAI ? ` http://${ESSAI}:9099 http://${ESSAI}:8085` : '') : ''), marque = createHash('sha1').update([...hors, page, ...['app.js', 'app.css', 'avant.js'].map(f => readFileSync(`${SORTIE}/${f}`, 'utf8'))].join()).digest('hex').slice(0, 10);
+const page = readFileSync('src/index.html', 'utf8').replace('<link rel="stylesheet"', `${avance}<link rel="stylesheet"`).replaceAll('__NOM__', NOM).replace('__VOIE__', voie).replace('__MOT__', NOM === NOM_DESSINE ? MOT : `<span class="mot-texte">${NOM}</span>`).replace('__SYMBOLE__', SYMBOLE).replace('__SERVEUR_IMG__', serveur ? ' https://www.google.com/images/cleardot.gif' : '').replace('__SERVEUR_CSP__', serveur ? ' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com' + (ESSAI ? ` http://${ESSAI}:9099 http://${ESSAI}:8085` : '') : ''), marque = createHash('sha1').update([...hors, page, ...['app.js', 'app.css', 'avant.js', 'en.js'].map(f => readFileSync(`${SORTIE}/${f}`, 'utf8'))].join()).digest('hex').slice(0, 10);
 // Un repère oublié ou disparu affaiblirait les règles de sécurité de la page sans que rien ne se voie : on s'arrête.
 for (const r of ['__SERVEUR_IMG__', '__SERVEUR_CSP__', '__MARQUE__', '__NOM__']) if (!readFileSync('src/index.html', 'utf8').includes(r)) throw new Error(`Repère ${r} absent de src/index.html`);
 if (/__[A-Z_]+__/.test(page.replaceAll('__MARQUE__', marque))) throw new Error('Repère non rempli dans index.html');

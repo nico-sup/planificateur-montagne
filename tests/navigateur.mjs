@@ -49,8 +49,20 @@ function risquesFabriques(u) {
   const voies = JSON.parse(repondre('https://overpass-api.de/', 'piste:type').corps).elements.filter(e => e.geometry); if (/brgm/.test(u)) { const g = voies[0].geometry, c = g[g.length >> 1]; return { features: [{ geometry: { coordinates: [c.lon, c.lat] }, properties: { type_mvt: '2', lieu_dit: 'Les Essais', date_deb_mvt: '2019-05-02' } }] }; }
   if (/api3/.test(u)) return { results: [{ featureId: 1, geometry: { type: 'LineString', coordinates: voies[0].geometry.map(p => [p.lon, p.lat]) }, properties: { sperrungen_type: 'closed_way', title_fr: 'Passerelle <img src=x onerror=window.PIRATE=1>', reason_fr: 'Chute de pierres', duration_fr: 'jusqu’à nouvel ordre' } }] }; return { features: [] };
 }
+// TEXTES=fichier : note chaque texte français montré pendant le parcours, pour vérifier la traduction (scripts/textes-a-traduire.mjs).
+async function releverTextes(ctx) {
+  await ctx.exposeFunction('__noter', l => fs.appendFileSync(process.env.TEXTES, l.map(x => `${JSON.stringify(x)}\n`).join('')));
+  await ctx.addInitScript(() => {
+    const vus = new Set(); let lot = []; const A = ['aria-label', 'title', 'placeholder', 'alt', 'aria-valuetext'], ajouter = x => { const s = x?.trim(); if (!s || !/\p{L}{2}/u.test(s) || vus.has(s)) return; vus.add(s); lot.push(s); };
+    const lire = r => { if (r.nodeType === 3) { if (!r.parentElement?.closest('script,style,textarea,[translate=no]')) ajouter(r.data); return; } if (r.nodeType === 1) for (const a of A) ajouter(r.getAttribute(a)); r.childNodes?.forEach(lire); };
+    new MutationObserver(l => { for (const m of l) if (m.type === 'childList') m.addedNodes.forEach(lire); else if (m.type === 'attributes') ajouter(m.target.getAttribute(m.attributeName)); else lire(m.target); }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: A });
+    setInterval(() => { if (lot.length) { globalThis.__noter?.(lot); lot = []; } }, 150);
+  });
+}
 async function ouvrir(opts) {
   const { defaultBrowserType, sans = false, ...o } = opts, ctx = await nav.newContext({ ...o, acceptDownloads: true, serviceWorkers: ['horsligne', 'encours'].includes(quoi) ? 'allow' : 'block' }), p = await ctx.newPage(); if (!sans) await ctx.addInitScript(connectee); if (quoi !== 'tuto') await ctx.addInitScript(() => { try { localStorage['pm-tuto'] ??= '1'; } catch { /* page tierce */ } }); if (!['simple', 'pages'].includes(quoi)) await ctx.addInitScript(() => { try { sessionStorage['pm-ouverts'] ??= 'activite,lieux,refuges,parcours,distance,passages,budget'; } catch { /* page tierce */ } });
+  if (quoi !== 'langue') await ctx.addInitScript(() => { try { localStorage['pm-langue'] ??= 'fr'; } catch { /* page tierce */ } });
+  if (process.env.TEXTES) await releverTextes(ctx);
   p.on('pageerror', e => { erreurs.push(e.message); if (process.env.PILE) console.log(e.stack.slice(0, 700)); }); p.on('console', m => /Content Security|Refused/.test(m.text()) && erreurs.push(m.text()));
   await p.route(u => !u.href.startsWith(url) && !(urlAncien && u.href.startsWith(urlAncien)), async r => { const q = r.request(), u = q.url(); if (panne) return r.abort(); if (/^http:\/\/127\.0\.0\.1:(9099|8085)\//.test(u)) return r.continue();
     if (/api\.anthropic\.com/.test(u)) return q.method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : r.fulfill({ headers: { ...cors, 'content-type': 'text/event-stream' }, body: ia(q.postDataJSON()) });
