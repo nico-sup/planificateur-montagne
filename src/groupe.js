@@ -43,10 +43,23 @@ export const doitEnvoyer = (dernier, p, maintenant = Date.now()) => !dernier || 
 // Fil des derniers points : pour les secours, le sens de marche compte autant que le dernier point.
 export function ajouterFil(fil, [lon, lat], quand, max = 40) { const l = fil ? fil.split(';') : [], d = l.at(-1)?.split(','); if (d && distance([+d[1], +d[0]], [lon, lat]) < 80) return fil; return [...l, `${lat.toFixed(5)},${lon.toFixed(5)},${Math.round(quand / 6e4)}`].slice(-max).join(';'); }
 export const lireFil = fil => (fil ? fil.split(';') : []).map(x => x.split(',').map(Number)).filter(x => x.length === 3 && x.every(Number.isFinite)).map(([lat, lon, m]) => ({ p: [lon, lat], quand: m * 6e4 }));
+// ---- Partir ensemble ----
+// Qui marche en ce moment : c'est ce qui propose le départ aux autres. Une position de plus d'une heure ne propose rien. `lance` manque chez ceux qui ont une version plus ancienne.
+export const lancements = (positions, moi, maintenant = Date.now()) => positions.filter(x => x.uid !== moi && x.etat === 'marche' && maintenant - x.quand < 36e5).sort((a, b) => (a.lance ?? a.quand) - (b.lance ?? b.quand));
+export const enListe = l => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
+// Une couleur par personne, la même sur tous les téléphones. Deux personnes n'ont la même que si le groupe dépasse le nombre de couleurs.
+export function couleursDe(uids, n) { const pris = new Set(), r = new Map(); for (const uid of [...new Set(uids)].sort()) { let k = [...uid].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % n; if (pris.size < n) while (pris.has(k)) k = (k + 1) % n; pris.add(k); r.set(uid, k); } return r; }
+// Des points qui se touchent à l'écran se rangent côte à côte au lieu de se cacher. `xy` : leur place en pixels. Plus large que haut : le prénom est au-dessus.
+export function grappes(l, [large, haut] = [64, 46]) { const r = []; for (const x of l) { const pres = r.filter(g => g.some(y => Math.hypot((x.xy.x - y.xy.x) / large, (x.xy.y - y.xy.y) / haut) < 1)), g = [...pres.flat(), x]; for (const p of pres) r.splice(r.indexOf(p), 1); r.push(g); } return r; }
+// Où est l'autre par rapport à moi. « Devant » ou « derrière » seulement si les deux positions sont fraîches et sur la trace du même jour.
+export function ecartAvec(x, moi, maintenant = Date.now()) {
+  if (!moi) return null; const frais = maintenant - x.quand < 6e5 && maintenant - moi.quand < 6e5; if (frais && !x.hors && !moi.hors && x.km != null && moi.km != null && x.jour === moi.jour && Math.abs(x.km - moi.km) >= .1) return { m: Math.abs(x.km - moi.km) * 1000, sens: x.km > moi.km ? 'devant' : 'derrière' };
+  return { m: distance(x.p, moi.p), sens: '' };
+}
 // Le groupe marche à l'allure du plus lent.
 export const allureGroupe = membres => { const l = membres.map(m => m.rythme).filter(Number.isFinite); return l.length ? Math.min(...l) : null; };
 // Une position se vérifie à l'envoi, et encore à la réception : le serveur, qui ne la lit pas, ne peut pas le faire.
 const borne = (x, a, b) => Number.isFinite(x) && x >= a && x <= b, peut = (x, a, b) => x == null || borne(x, a, b);
-export const positionSaine = x => !!x && typeof x.prenom === 'string' && x.prenom.trim().length > 0 && x.prenom.length <= 30 && borne(x.lat, -90, 90) && borne(x.lon, -180, 180) && peut(x.alt, -500, 9000) && borne(x.precision, 0, 1e6) && borne(x.quand, 1.5e12, Date.now() + 864e5) && peut(x.jour, 0, 60) && peut(x.km, 0, 1000) && typeof x.fil === 'string' && x.fil.length <= 3000 && ['marche', 'arrive'].includes(x.etat);
+export const positionSaine = x => !!x && typeof x.prenom === 'string' && x.prenom.trim().length > 0 && x.prenom.length <= 30 && borne(x.lat, -90, 90) && borne(x.lon, -180, 180) && peut(x.alt, -500, 9000) && borne(x.precision, 0, 1e6) && borne(x.quand, 1.5e12, Date.now() + 864e5) && peut(x.jour, 0, 60) && peut(x.km, 0, 1000) && typeof x.fil === 'string' && x.fil.length <= 3000 && ['marche', 'arrive'].includes(x.etat) && peut(x.lance, 1.5e12, Date.now() + 864e5) && peut(x.jourLance, 0, 60);
 // Un séjour reçu d'une autre personne : on vérifie sa forme avant de l'enregistrer.
 const fini = Number.isFinite; export const sejourSain = s => { const t = s?.props?.[0]; return t && typeof t.nom === 'string' && Array.isArray(t.etapes) && t.etapes.length > 0 && t.etapes.length <= 21 && t.etapes.every(e => Array.isArray(e.coords) && e.coords.length > 1 && e.coords.every(c => Array.isArray(c) && fini(c[0]) && fini(c[1])) && Array.isArray(e.points) && e.points.length > 1 && fini(e.km)) && t.bilan && s.criteres; };

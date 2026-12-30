@@ -4,7 +4,7 @@ const MOI = 'pm-moi', INVITE = 'pm-invite', PROFIL = 'pm-profil', RANGE = 'pm-ra
 // Réglages de l'appareil, communs à tous : ils habillent aussi l'écran d'entrée.
 const APPAREIL = [RANGE, 'pm-theme', 'pm-univers', 'pm-mode', 'pm-carte-vraie', 'pm-aide', 'pm-tuto'];
 // Jamais rangé : la connexion elle-même, la clé payante de l'assistant, la dernière position et ce qui était en train de se faire.
-const JETES = [MOI, INVITE, PROFIL, 'pm-cle', 'pm-fix', 'pm-partage', 'pm-ou', 'pm-reprise', 'pm-guide'];
+const JETES = [MOI, INVITE, PROFIL, 'pm-cle', 'pm-fix', 'pm-partage', 'pm-partage-fin', 'pm-gens', 'pm-ou', 'pm-reprise', 'pm-guide'];
 const cles = s => { try { return Object.keys(s).filter(k => k.startsWith('pm-')); } catch { return []; } }, json = k => { try { return JSON.parse(lireStock(localStorage, k)); } catch { return null; } };
 // Un navigateur qui refuse tout stockage n'a rien à ranger.
 export const uidGarde = () => { try { return lireStock(localStorage, MOI); } catch { return null; } }, profilGarde = () => { const p = json(PROFIL); return p?.prenom ? p : null; };

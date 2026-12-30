@@ -6,6 +6,7 @@ import { cumul } from './geo.js';
 import { retirer } from './journal.js';
 import { NOM } from './nom.js';
 import { gpsPossible, natif, notifier, suivreGps } from './natif.js';
+import { branche, clore, mesure, partage, SANS_RESEAU, tenir } from './partage.js';
 import { $, dire, ecrire, el, km, lireStock, nb, picto, svg } from './ui.js';
 const CLE = 'pm-activite', CLE_ECRAN = 'pm-ecran'; let vif = null, liens = null, vue = null, verrou = null;
 // `lire(a)` rend { s, t }, `deposer(a, x)` range la journée finie dans son séjour, `ouvrir(a)` ramène à la carte, `finie(a)` montre le bilan.
@@ -21,29 +22,36 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // L'heure de la mesure, sauf si le téléphone en donne une absurde.
 const heureDe = pos => (Math.abs(pos.timestamp - Date.now()) < 6e5 ? pos.timestamp : Date.now());
+// Le partage avec le groupe suit l'activité, carte ouverte ou fermée. Guidage ouvert, c'est lui qui envoie : sa mesure est plus complète.
+const partagee = a => !!a && partage()?.sejour === a.sejour;
+function nourrir(pos, x) { const oui = partagee(x); tenir(oui); if (!oui || branche()) return; const c = pos.coords, la = x.la; mesure({ p: [c.longitude, c.latitude], alt: c.altitude ?? null, precision: c.accuracy, quand: heureDe(pos), jour: la?.j ?? null, km: la ? Math.round(la.km * 100) / 100 : null, hors: !!la && !la.sur }); }
+// Fin de la marche : le groupe voit « arrivé », ou le point s'efface. Sans réseau, cela part plus tard.
+const cesser = (a, arrive) => { if (partagee(a)) clore(arrive).then(su => su || setTimeout(() => dire(SANS_RESEAU), 2500)); };
+const APRES = 30 * 6e4; // arrivé depuis une demi-heure sans avoir terminé : le partage s'arrête tout seul
 function lancer(a, t) {
   vif = { a, t, neufs: 0, garde: 0 }; sauver(); ecran();
   vif.arret = suivreGps(pos => {
-    if (!vif) return; const c = pos.coords, { a: x, t: tr } = vif; vif.souci = null; if (!avancer(x, tr, { p: [c.longitude, c.latitude], precision: c.accuracy, alt: c.altitude ?? null, quand: heureDe(pos) })) return maj();
+    if (!vif) return; const c = pos.coords, { a: x, t: tr } = vif; vif.souci = null; const bouge = avancer(x, tr, { p: [c.longitude, c.latitude], precision: c.accuracy, alt: c.altitude ?? null, quand: heureDe(pos) }); nourrir(pos, x); if (x.arriveeA && Date.now() - x.arriveeA > APRES) cesser(x, true); if (!bouge) return maj();
     if (++vif.neufs >= 10 || Date.now() - vif.garde > 3e4) sauver();
-    if (!x.arrivee && auBout(x, tr)) { x.arrivee = true; sauver(); notifier('Tu es arrivé', `Fin du jour ${x.j + 1}. Pense à terminer ton activité.`); dire('Tu es arrivé : pense à terminer ton activité'); }
+    if (!x.arrivee && auBout(x, tr)) { x.arrivee = true; x.arriveeA = Date.now(); sauver(); notifier('Tu es arrivé', `Fin du jour ${x.j + 1}. Pense à terminer ton activité.`); dire('Tu es arrivé : pense à terminer ton activité'); }
     maj();
   }, e => { if (vif && (e.code === 1 || !vif.a.la)) { vif.souci = e.code === 1 ? 'Position bloquée : le temps tourne, mais les kilomètres ne comptent pas. Autorise-la dans les réglages.' : 'Je cherche encore ta position.'; maj(); } });
   vif.tic = setInterval(() => { if (document.visibilityState === 'visible') tic(); }, 1000); pastille(); maj();
 }
-export function demarrer(s, i, j) { if (vif || !gpsPossible()) return; const t = s.props[i]; liens.partir?.(s, i); lancer(creer({ sejour: s.id, i, nom: t.nom, j, type: liens.type(s) }), t); dire(`Jour ${j + 1} lancé. Bonne marche`); }
-function lacher() { if (!vif) return; vif.arret?.(); clearInterval(vif.tic); vif = null; ecran(); montrerParcouru(null); pastille(); maj(); }
+// `ensemble` : montrer ma position au groupe, jusqu'à la fin de cette activité.
+export function demarrer(s, i, j, ensemble = false) { if (vif || !gpsPossible()) return; const t = s.props[i], a = creer({ sejour: s.id, i, nom: t.nom, j, type: liens.type(s) }); liens.partir?.(s, i); if (ensemble) liens.partager(s, a); lancer(a, t); liens.change?.(); dire(ensemble ? `Jour ${j + 1} lancé avec le groupe` : `Jour ${j + 1} lancé. Bonne marche`); }
+function lacher() { if (!vif) return; vif.arret?.(); clearInterval(vif.tic); vif = null; tenir(false); liens.change?.(); ecran(); montrerParcouru(null); pastille(); maj(); }
 // Tout est effacé du téléphone : l'activité aussi.
 export function abandonner() { lacher(); ecrire(localStorage, CLE, null); }
-async function finir() {
+async function finir(arrive) {
   const { a } = vif, x = terminer(a); sauver(); const ok = await liens.deposer(a, x); if (!ok) return dire('Ta journée n’a pas pu être enregistrée. Elle est gardée : réessaie.');
-  abandonner(); liens.finie(a, x); dire(`J${a.j + 1} enregistré : ${km(x.km)} km en ${temps(x.duree)}${x.recale ? '. Fin comptée à ton dernier mouvement' : ''}`);
+  cesser(a, arrive); abandonner(); liens.finie(a, x); dire(`J${a.j + 1} enregistré : ${km(x.km)} km en ${temps(x.duree)}${x.recale ? '. Fin comptée à ton dernier mouvement' : ''}`);
 }
 // Au démarrage : le téléphone avait fermé l'app, l'activité reprend. Oubliée depuis plus de douze heures, elle est rangée telle quelle.
 export async function reprendre() {
   if (vif) return vif.a; let a = null; try { a = JSON.parse(lireStock(localStorage, CLE)); } catch { /* illisible */ } if (!a?.debut || !Array.isArray(a.pts)) return null;
   const r = await liens.lire(a); if (!r) return null;
-  if (oubliee(a)) { if (await liens.deposer(a, terminer(a))) { ecrire(localStorage, CLE, null); setTimeout(() => dire(`Ton jour ${a.j + 1} n’était pas terminé : je l’ai enregistré jusqu’à ton dernier mouvement`), 600); } return null; }
+  if (oubliee(a)) { if (await liens.deposer(a, terminer(a))) { cesser(a, false); ecrire(localStorage, CLE, null); setTimeout(() => dire(`Ton jour ${a.j + 1} n’était pas terminé : je l’ai enregistré jusqu’à ton dernier mouvement`), 600); } return null; }
   lancer(a, r.t); return a;
 }
 // Une journée change de ligne en route : la suite se place sur la nouvelle trace.
@@ -64,12 +72,12 @@ export function blocActivite(s, i, prevu) {
   const ici = () => vif && vif.a.sejour === s.id && vif.a.nom === s.props[i].nom;
   function repos() {
     const e = t.etapes[j], f = faits(j), choix = t.etapes.length > 1 ? el('select', { id: 'jour-activite', 'aria-label': 'Jour à marcher', onchange: ev => { touche = true; j = +ev.target.value; mode = ''; dessiner(); } }, t.etapes.map((x, k) => el('option', { value: k, selected: k === j }, `J${k + 1}, ${x.titre}`))) : null;
-    boite.replaceChildren(...[el('strong', {}, 'Ton activité du jour'), choix, el('p', { class: 'note' }, f ? `Déjà enregistré ce jour-là : ${km(f.km)} km en ${temps(f.duree)}. La suite s’y ajoute.` : `Prévu : ${km(e.km)} km et ${nb(e.dplus)} m de montée. J’enregistre ton temps, tes kilomètres et ton point sur la trace.`), el('button', { type: 'button', class: 'principal', id: 'demarrer-activite', onclick: () => demarrer(s, i, j) }, picto('position', 20), f ? 'Reprendre ce jour' : `Démarrer le jour ${j + 1}`)].filter(Boolean));
+    boite.replaceChildren(...[el('strong', {}, 'Ton activité du jour'), choix, el('p', { class: 'note' }, f ? `Déjà enregistré ce jour-là : ${km(f.km)} km en ${temps(f.duree)}. La suite s’y ajoute.` : `Prévu : ${km(e.km)} km et ${nb(e.dplus)} m de montée. J’enregistre ton temps, tes kilomètres et ton point sur la trace.`), liens.groupe?.(s, i) ? el('button', { type: 'button', class: 'principal', id: 'demarrer-ensemble', onclick: () => demarrer(s, i, j, true) }, picto('groupe', 20), 'Démarrer avec le groupe') : null, el('button', { type: 'button', class: liens.groupe?.(s, i) ? 'second' : 'principal', id: 'demarrer-activite', onclick: () => demarrer(s, i, j) }, picto('position', 20), liens.groupe?.(s, i) ? 'Démarrer sans partager' : f ? 'Reprendre ce jour' : `Démarrer le jour ${j + 1}`)].filter(Boolean));
   }
   function marche() {
     const { a, t: tr } = vif, e = tr.etapes[a.j], dd = () => el('dd', {}), p = profilJour(e, a.j); let demande = false;
     const h = { temps: el('strong', { class: 'chrono', id: 'chrono' }), etat: el('span', { class: 'note' }), km: dd(), dplus: dd(), mouv: dd(), allure: dd(), ou: el('p', { class: 'note' }), souci: el('p', { class: 'alerte', hidden: true }), p, rang: el('div', { class: 'rang' }) };
-    h.boutons = () => { const x = enPause(vif.a); h.rang.replaceChildren(...(demande ? [el('span', { class: 'question' }, 'Terminer cette journée ?'), el('button', { type: 'button', class: 'principal', id: 'oui-terminer', onclick: async ev => { ev.currentTarget.disabled = true; await finir(); if (vif) { demande = false; h.boutons(); } } }, 'Oui, terminer'), el('button', { type: 'button', class: 'second', onclick: () => { demande = false; h.boutons(); } }, 'Continuer')] : [el('button', { type: 'button', class: x ? 'principal' : 'second', id: 'pause-activite', onclick: () => { (x ? continuer : pauser)(vif.a); sauver(); ecran(); h.boutons(); maj(); } }, x ? 'Reprendre' : 'Pause'), el('button', { type: 'button', class: x ? 'second' : 'principal', id: 'fin-activite', onclick: () => { demande = true; h.boutons(); $('oui-terminer').focus(); } }, 'Terminer')])); };
+    h.boutons = () => { const x = enPause(vif.a); h.rang.replaceChildren(...(demande ? [el('span', { class: 'question' }, 'Terminer cette journée ?'), partagee(vif.a) ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'dire-arrivee', checked: !!vif.a.arrivee }), el('span', {}, 'Dire au groupe que je suis à l’arrivée', el('small', {}, 'Sinon, ton point s’efface de leur carte'))) : null, el('button', { type: 'button', class: 'principal', id: 'oui-terminer', onclick: async ev => { ev.currentTarget.disabled = true; await finir($('dire-arrivee')?.checked); if (vif) { demande = false; h.boutons(); } } }, 'Oui, terminer'), el('button', { type: 'button', class: 'second', onclick: () => { demande = false; h.boutons(); } }, 'Continuer')] : [el('button', { type: 'button', class: x ? 'principal' : 'second', id: 'pause-activite', onclick: () => { (x ? continuer : pauser)(vif.a); sauver(); ecran(); h.boutons(); maj(); } }, x ? 'Reprendre' : 'Pause'), el('button', { type: 'button', class: x ? 'second' : 'principal', id: 'fin-activite', onclick: () => { demande = true; h.boutons(); $('oui-terminer').focus(); } }, 'Terminer')]).filter(Boolean)); };
     const allume = ecranPossible() ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'ecran-allume', checked: ecranVoulu(), onchange: ev => { ecrire(localStorage, CLE_ECRAN, ev.target.checked ? '1' : null); ecran(); } }), el('span', {}, 'Garder l’écran allumé', el('small', {}, 'Use plus de batterie'))) : null;
     boite.replaceChildren(...[el('div', { class: 'tete-activite' }, h.temps, h.etat), el('dl', { class: 'chiffres' }, tuile('Parcouru', h.km), tuile('Montée', h.dplus), tuile('En marche', h.mouv), tuile('Allure', h.allure)), p.s, h.rang, h.souci, h.ou, el('p', { class: 'note' }, natif ? `L’activité continue écran verrouillé et dans une autre app. Ne ferme pas ${NOM} en la balayant : l’enregistrement s’arrêterait.` : 'Sur le site, l’enregistrement s’arrête quand l’écran s’éteint ou que tu changes d’app. En revenant, je complète le trou avec la trace si tu l’as suivie.'), allume].filter(Boolean)); h.boutons(); haut = h; sur = vif;
   }

@@ -3,7 +3,7 @@ import { garder, idsGardes, lister, vider } from './stock.js';
 import { lireCarnet } from './collection.js';
 import { garderApart, lireApart, saine } from './journal.js';
 import { ecrire, lireStock } from './stockage.js';
-const SECRETS = ['pm-cle', 'pm-ign', 'pm-cles', 'pm-partage', 'pm-invitation', 'pm-range', 'pm-moi'];
+const SECRETS = ['pm-cle', 'pm-ign', 'pm-cles', 'pm-partage', 'pm-partage-fin', 'pm-gens', 'pm-invitation', 'pm-range', 'pm-moi'];
 const cles = s => { try { return Object.keys(s).filter(k => k.startsWith('pm-')); } catch { return []; } };
 export async function mesDonnees() {
   const reglages = Object.fromEntries(cles(localStorage).filter(k => !SECRETS.includes(k)).map(k => { const v = lireStock(localStorage, k); try { return [k.slice(3), JSON.parse(v)]; } catch { return [k.slice(3), v]; } }));

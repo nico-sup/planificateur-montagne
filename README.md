@@ -225,7 +225,20 @@ Facultatif : sans réglage, l'app marche sans compte et n'affiche rien de cette 
 - **Proches** : un second lien, sans compte, en lecture seule. Il est fermé au départ, se coupe à tout moment et s'éteint le lendemain du retour. On n'y voit que ceux qui l'ont accepté.
 - **Chiffrement** : séjour, prénoms et positions sont chiffrés sur le téléphone (AES-GCM). La clé voyage dans le lien, après le `#`, et n'arrive jamais au serveur. Qui a le lien peut lire : on ne l'envoie qu'aux bonnes personnes.
 - **Mot de passe** : 10 caractères au moins, ni courant, ni tiré du prénom ou de l'adresse.
-- **Position** : envoyée seulement pendant le suivi, si la personne l'a partagée. Tous les 150 m, au plus une fois par minute. L'heure est toujours affichée : sans réseau, c'est la dernière position connue, jamais un direct.
+- **Position** : envoyée seulement pendant le guidage ou l'activité du jour, si la personne l'a partagée. Tous les 150 m, au plus une fois par minute. L'heure est toujours affichée : sans réseau, c'est la dernière position connue, jamais un direct.
+
+### Partir ensemble
+
+Sur « Démarrer », un séjour de groupe propose « Démarrer avec le groupe » ou « Démarrer sans partager ma position ». Celui qui part montre sa position ; les autres voient « Léa a lancé le jour 2 » et un bouton « Rejoindre ». Chacun a sa pastille, son prénom et sa couleur sur la carte, et le guidage liste qui est devant ou derrière.
+
+- **Accord** : rien ne part d'un téléphone sans l'appui de sa propriétaire ou de son propriétaire. « Ne plus partager » coupe à tout moment, sans arrêter l'activité.
+- **Fin** : « Terminer » arrête le partage. Le groupe voit « Arrivée signalée » si la personne le coche, sinon son point s'efface. Une journée oubliée s'arrête une demi-heure après l'arrivée au bout de l'étape, ou seize heures après le départ, dès que l'app tourne.
+- **Sans réseau** : l'activité démarre et s'enregistre. La position part quand ça capte. Les derniers points reçus restent sur le téléphone, avec leur âge, en gris au bout d'une heure. L'arrêt du partage est immédiat sur le téléphone ; l'effacement sur le serveur attend le réseau.
+- **App fermée** : personne n'est prévenu. La proposition s'affiche quand l'app est ouverte. « Leur envoyer un message » ouvre le partage du téléphone. De vraies notifications demanderaient un réglage Apple et un serveur.
+- **Anciennes versions** : elles voient les points, et les autres les voient, mais elles n'affichent pas la proposition.
+- **Serveur** : l'heure et le jour du départ voyagent dans la position chiffrée, `firestore.rules` ne change pas.
+
+Code : `src/ensemble.js`, `src/ensemble-vue.js`, `src/partage.js`, `src/groupe-carte.js`. Essais : `tests/partage.test.mjs`, et `ensemble` avec le serveur local (`ANCIEN=<dossier>` pour y mêler une ancienne version).
 
 ### Brancher le serveur
 

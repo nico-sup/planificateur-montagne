@@ -26,7 +26,7 @@ const ecrans = () => [
     ['Elle te prévient si tu t’éloignes de la trace.', '« Terminer » range ta trace dans « Mes activités ».', 'Tu la retrouves dans « Séjours », avec le temps et le dénivelé.']],
   ...(dispo ? [['Partez à plusieurs', 'Crée un groupe depuis un séjour et envoie le lien.',
     [el('span', { class: 'tuto-gens' }, ...['L', 'T', 'C'].map(x => el('b', {}, x))), bouton('groupe', 'Partir en groupe', 'du-groupe')],
-    ['Vous hésitez ? Le groupe vote entre deux ou trois séjours.', 'Chacun montre sa position sur la carte, seulement s’il le veut.', 'Tes proches peuvent te suivre avec un simple lien.']],
+    ['Vous hésitez ? Le groupe vote entre deux ou trois séjours.', 'Démarrez ensemble : chacun voit les autres sur la carte, seulement s’ils le veulent.', 'Tes proches peuvent te suivre avec un simple lien.']],
   ['Partagez le sac', 'Une seule tente, une seule pharmacie : inutile de tout porter en double.',
     [fiche('sac', 'Le sac du groupe', 'Il reste 3 objets à prendre'), bouton('groupe', 'Je prends ma part', 'du-groupe')],
     ['Chacun coche ce qu’il a chez lui.', 'L’app propose qui porte quoi, à poids égal. Vous ajustez.', 'Tu le retrouves en haut du séjour et dans « Groupes ».']]] : []),

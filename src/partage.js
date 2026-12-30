@@ -1,33 +1,60 @@
-// Envoi de ma position au groupe. Il ne démarre que si la personne l'a demandé, ne tourne que pendant le suivi, et s'éteint avec le groupe.
+// Envoi de ma position au groupe. Il ne démarre que si la personne l'a demandé, ne tourne que pendant le guidage ou l'activité du jour, et s'éteint avec eux.
 import { ajouterFil, doitEnvoyer } from './groupe.js';
 import { enClair, serveur } from './nuage.js';
 import { ecrire, lireStock } from './stockage.js';
-const CLE = 'pm-partage'; let p = null, fix = null, enCours = false, attente = 0, tic = null, ecoute = null;
-try { p = JSON.parse(lireStock(localStorage, CLE)); } catch { /* rien de gardé */ }
-const garder = () => ecrire(localStorage, CLE, p ? JSON.stringify(p) : null);
+const CLE = 'pm-partage', FIN = 'pm-partage-fin', lire = k => { try { return JSON.parse(lireStock(localStorage, k)); } catch { return null; } };
+export const SANS_RESEAU = 'Plus rien ne part. Sans réseau, ton dernier point s’effacera dès que ça capte';
+let p = lire(CLE), solde = lire(FIN), fix = null, enCours = false, attente = 0, tic = null, ecoute = null, tenu = false;
+const garder = () => ecrire(localStorage, CLE, p ? JSON.stringify(p) : null), garderSolde = x => { solde = x; ecrire(localStorage, FIN, x ? JSON.stringify(x) : null); };
+// L'écran du guidage se redessine quand le partage commence ou s'arrête, d'où que ça vienne.
+const annoncer = () => globalThis.dispatchEvent?.(new Event('partage'));
 export const partage = () => (p && p.fin > Date.now() ? p : null);
-export function commencer({ id, uid, prenom, fin, proches }) { p = { ...(p?.id === id ? p : { fil: '' }), dernier: null, id, uid, prenom, fin, proches, arret: '' }; attente = 0; garder(); }
-export function oublierPartage() { p = null; garder(); fini(); }
+// `sejour` : l'activité de ce séjour envoie aussi, même carte fermée. `lance`, `jourLance` : l'heure et le jour du départ, qui proposent aux autres de rejoindre.
+export function commencer({ id, uid, prenom, fin, proches, sejour, lance, jourLance }) {
+  const deja = p?.id === id ? p : { fil: '' }; p = { ...deja, dernier: null, id, uid, prenom, fin, proches, sejour: sejour ?? deja.sejour, lance: lance ?? deja.lance, jourLance: jourLance ?? deja.jourLance, arret: '' }; if (solde?.id === id) garderSolde(null); attente = 0; garder(); annoncer();
+}
+export function oublierPartage() { p = null; garder(); fini(); annoncer(); }
 // L'état dit à l'écran : jamais « partagé » si rien n'est parti.
 const heure = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-function etat() {
+export function etat() {
   if (p?.arret) return { souci: true, texte: p.arret }; if (!partage()) return null; const qui = p.proches ? 'le groupe et tes proches' : 'le groupe';
   if (!p.dernier) return { souci: !!p.echec, texte: p.echec ? `${p.echec} Ta position n’est pas encore partie. Nouvel essai tout seul.` : `Position partagée avec ${qui}. Premier envoi en cours…` };
   return p.echec ? { souci: true, texte: `${p.echec} Dernière position vue par ${qui} : ${heure(p.dernier.t)}. La suivante partira toute seule.` } : { souci: false, texte: `Position partagée avec ${qui}, envoyée à ${heure(p.dernier.t)}.` };
 }
 const dire = () => ecoute?.(etat());
 async function tenter(force = false) {
-  if (!partage() || !fix || enCours || (!force && (Date.now() < attente || !doitEnvoyer(p.dernier, fix.p)))) return false; enCours = true; const x = fix, pour = p;
-  try { await (await serveur()).groupe.envoyer(pour.id, { ...x, prenom: pour.prenom, proches: pour.proches, fil: pour.fil }); if (p === pour) { p.dernier = { t: Date.now(), p: x.p }; p.echec = ''; } return true; }
+  if (!partage() || !fix || enCours || enSolde || (!force && (Date.now() < attente || !doitEnvoyer(p.dernier, fix.p)))) return false; enCours = true; const x = fix, pour = p;
+  try { await (await serveur()).groupe.envoyer(pour.id, { ...x, prenom: pour.prenom, proches: pour.proches, fil: pour.fil, lance: pour.lance, jourLance: pour.jourLance }); if (p === pour) { p.dernier = { t: Date.now(), p: x.p }; p.echec = ''; } return true; }
   catch (e) { attente = Date.now() + 3e4; if (p === pour) { if (e.code === 'permission-denied') { p.arret = 'Partage arrêté : le groupe est terminé, ou tu n’en fais plus partie.'; p.fin = 0; } else p.echec = e.code === 'unavailable' ? 'Pas de réseau.' : enClair(e); } return false; }
-  finally { enCours = false; if (p === pour) { garder(); dire(); } }
+  finally { enCours = false; if (p === pour) { garder(); dire(); } else if (solde?.id === pour.id) solder(); } // arrêté pendant l'envoi : ce point-là part à son tour
 }
-// Branché sur le suivi : chaque mesure passe ici, l'envoi décide seul de son rythme.
-export function brancher(vu) { ecoute = vu; fix = null; clearInterval(tic); tic = setInterval(() => tenter(), 1e4); dire(); }
-// Le réseau revient : on n'attend pas le prochain essai.
-addEventListener('online', () => { attente = 0; tenter(); });
-export function fini() { ecoute = null; fix = null; clearInterval(tic); tic = null; }
+// Une journée oubliée ne se partage pas toute la nuit : passé l'heure limite, la position s'efface.
+function pouls() { if (p?.lance && !p.arret && !partage()) { clore(); return; } tenter(); }
+const battre = () => { clearInterval(tic); tic = ecoute || tenu ? setInterval(pouls, 1e4) : null; };
+// Branché sur le guidage : chaque mesure passe ici, l'envoi décide seul de son rythme.
+export function brancher(vu) { ecoute = vu; if (!tenu) fix = null; battre(); dire(); }
+export const branche = () => !!ecoute;
+export function fini() { ecoute = null; if (!tenu) fix = null; battre(); }
+// L'activité du jour tient le partage : carte fermée, il continue.
+export function tenir(oui) { if (tenu === oui) return; tenu = oui; if (!oui && !ecoute) fix = null; battre(); }
 export function mesure(x) { if (!partage()) return; fix = { ...x, etat: 'marche' }; p.fil = ajouterFil(p.fil, x.p, x.quand); tenter(); }
 // « Signaler mon arrivée » : dernière position gardée, avec le mot rassurant. « Cacher » : elle disparaît du serveur.
 export async function arriver() { if (!partage()) return; if (fix) { fix = { ...fix, etat: 'arrive' }; if (!await tenter(true)) throw new Error(p?.echec || 'Rien n’est parti.'); } oublierPartage(); }
-export async function cacher() { const id = p?.id; if (id) await (await serveur()).groupe.effacer(id); oublierPartage(); }
+export async function cacher() { const id = p?.id; if (id) await (await serveur()).groupe.effacer(id); garderSolde(null); oublierPartage(); }
+
+// ---- Arrêter pour de bon, même sans réseau ----
+// Plus rien ne part dès l'appui. Ce qui reste à dire au serveur (« arrivé », ou effacer le point) attend le réseau, même app fermée entre-temps.
+let enSolde = false, relance = null;
+export function clore(arrive = false) {
+  if (!p) return Promise.resolve(true); const x = p, f = fix; if (!x.arret) garderSolde({ id: x.id, fin: Math.max(x.fin, Date.now() + 864e5), point: arrive && f ? { ...f, etat: 'arrive', prenom: x.prenom, proches: x.proches, fil: x.fil } : null }); oublierPartage(); return solder();
+}
+// Rend vrai si le serveur sait.
+async function solder() {
+  clearTimeout(relance); if (!solde) return true; if (enSolde || enCours) return false; const x = solde; if (x.fin < Date.now()) { garderSolde(null); return true; } enSolde = true;
+  try { const { groupe } = await serveur(); await (x.point ? groupe.envoyer(x.id, x.point) : groupe.effacer(x.id)); if (solde === x) garderSolde(null); return true; }
+  catch (e) { if (e.code === 'permission-denied' || e.clair) { if (solde === x) garderSolde(null); return true; } relance = setTimeout(solder, 6e4); return false; }
+  finally { enSolde = false; }
+}
+// Le réseau revient : on n'attend pas le prochain essai.
+globalThis.addEventListener?.('online', () => { attente = 0; solder(); tenter(); });
+if (solde) relance = setTimeout(solder, 3000);

@@ -67,6 +67,8 @@ import { poserChoix } from './vote.js';
 import { brancherCollection, listerCollection, majCollection } from './collection-vue.js';
 import { dispo } from './nuage.js';
 import { cacher, oublierPartage, partage } from './partage.js';
+import { groupeDe, partagerAvec } from './ensemble.js';
+import { blocGens, brancherEnsemble, ditPartis, jourLance, partis, veiller } from './ensemble-vue.js';
 import { $, dire, ecrire, el, jourFr, km, lireStock, nb, pc, picto } from './ui.js';
 import L from 'leaflet';
 
@@ -429,24 +431,29 @@ async function relief(jour = null) {
   catch (e) { if (document.body.classList.contains('avec-3d')) module3d.fermer3d(); erreur(/import|fetch|module/i.test(e.message) ? new Error('La carte en relief n’a pas pu se charger. Réessaie avec du réseau.') : e); } finally { b.disabled = false; }
 }
 $('ouvrir-3d').addEventListener('click', () => relief(jourSeul() ?? undefined));
-const suivreIci = () => { const t = etat.vue === 'fiche' && etat.s?.props[etat.i]; if (t && sejourEnCours()?.id === etat.s.id) guider(true); if (t) suivre(t, { date: etat.s.criteres.date, groupe: etat.s.groupe?.i === etat.i ? etat.s.groupe.id : null, journee: gpsPossible() ? blocActivite(etat.s, etat.i, jourPrevu(etat.s, t)) : null, ...marcheur(etat.s, t) }); };
+const avecGroupe = (s, i) => { const id = groupeDe(s, i); return id ? { id, gens: blocGens(s), marche: () => enMarche()?.sejour === s.id, partager: () => partagerAvec(s, { a: enMarche()?.sejour === s.id ? enMarche() : null }) } : null; };
+const suivreIci = () => { const t = etat.vue === 'fiche' && etat.s?.props[etat.i]; if (t && sejourEnCours()?.id === etat.s.id) guider(true); if (t) suivre(t, { date: etat.s.criteres.date, groupe: avecGroupe(etat.s, etat.i), journee: gpsPossible() ? blocActivite(etat.s, etat.i, jourPrevu(etat.s, t)) : null, ...marcheur(etat.s, t) }); };
 // Le jour à marcher aujourd'hui : celui du séjour en cours, sinon celui que donne la date de départ.
 const jourPrevu = (s, t) => jourDuCalendrier(s, t, aujourdhui(), sejourEnCours());
 // Démarrer : le séjour en cours part tout de suite, puisqu'on sait quel jour c'est. Sinon la page « Démarrer » le demande. Une activité qui tourne se retrouve, elle ne se relance pas.
 const surActivite = () => { suivreIci(); $('terrain').scrollTop = 0; };
-const lancerJour = () => { const s = etat.s, t = s?.props[etat.i]; if (!t) return; if (enMarche()) return allerActivite(); if (sejourEnCours()?.id !== s.id) return allerDemarrer({ id: s.id, i: etat.i }); demarrerJour(s, etat.i, jourPrevu(s, t) ?? 0); surActivite(); };
+const lancerJour = () => { const s = etat.s, t = s?.props[etat.i]; if (!t) return; if (enMarche()) return allerActivite(); if (sejourEnCours()?.id !== s.id || groupeDe(s, etat.i)) return allerDemarrer({ id: s.id, i: etat.i }); demarrerJour(s, etat.i, jourPrevu(s, t) ?? 0); surActivite(); };
 async function allerActivite() { if (await ramener(enMarche())) surActivite(); }
 function allerDemarrer(voulu = null) { etat.course++; montrer('demarrer'); dessiner(null); return preparerDepart(voulu); }
+let redireDepart = null;
 async function preparerDepart(voulu = null) {
+  redireDepart = null;
   $('vue-demarrer').replaceChildren(); // jamais le jour d'avant, même un instant
   const l = (await lister()).filter(s => s.props?.length); if (voulu && !l.some(s => s.id === voulu.id)) { const s = await lireSejour(voulu.id); if (s?.props?.length) l.push(s); } if (etat.vue !== 'demarrer') return; // l'itinéraire ouvert peut partir sans avoir été enregistré avant
-  montrerDepart(l, { voulu, creer: () => $('ouvrir-creer').click(), proposer: () => { $('ouvrir-creer').click(); $('ouvrir-surprise').click(); }, sejours: () => $('ouvrir-sejours').click(), voir: (s, i) => ouvrir(s.id, i ?? -1), version: (s, i, j, v) => changerChemin(etat.s?.id === s.id ? (etat.s = s) : s, i, [j], v),
-    partir: async (s, i, j) => { if (enMarche()) return allerActivite(); if (!await ouvrir(s.id, i)) return dire('Ce séjour n’a pas pu s’ouvrir. Réessaie.'); demarrerJour(etat.s, etat.i, j); surActivite(); } });
+  redireDepart = montrerDepart(l, { voulu, groupe: groupeDe, partis, jourLance, ditPartis, creer: () => $('ouvrir-creer').click(), proposer: () => { $('ouvrir-creer').click(); $('ouvrir-surprise').click(); }, sejours: () => $('ouvrir-sejours').click(), voir: (s, i) => ouvrir(s.id, i ?? -1), version: (s, i, j, v) => changerChemin(etat.s?.id === s.id ? (etat.s = s) : s, i, [j], v),
+    partir: partirJour });
 }
+// Lancer un jour d'ici ou d'un appel du groupe. `ensemble` : ma position se partage jusqu'à la fin de la journée.
+async function partirJour(s, i, j, ensemble = false) { if (enMarche()) return allerActivite(); if (!await ouvrir(s.id, i)) return dire('Ce séjour n’a pas pu s’ouvrir. Réessaie.'); demarrerJour(etat.s, etat.i, j, ensemble && !!groupeDe(etat.s, etat.i)); surActivite(); }
 $('ouvrir-demarrer').addEventListener('click', () => { if (enMarche()) return allerActivite(); allerDemarrer(['choix', 'fiche'].includes(etat.vue) && etat.s && etat.i >= 0 ? { id: etat.s.id, i: etat.i } : null); });
 const sejourDe = async a => (etat.s?.id === a.sejour ? etat.s : await lireSejour(a.sejour)), traceDe = (s, a) => s?.props.find(t => t.nom === a.nom) || s?.props[a.i];
 const ramener = async a => { if (etat.vue !== 'fiche' || etat.s?.id !== a.sejour || etat.s.props[etat.i]?.nom !== a.nom) { const s = await lireSejour(a.sejour), i = s ? Math.max(0, s.props.findIndex(t => t.nom === a.nom)) : -1; if (i < 0 || !await ouvrir(a.sejour, i)) return false; } return true; };
-brancherActivite({
+brancherActivite({ groupe: groupeDe, partager: (s, a) => partagerAvec(s, { a }), change: () => veiller(),
   // Une activité lancée enregistre son séjour, d'où qu'on la lance : la marche a toujours où se ranger.
   partir: (s, i) => { retenir(s, i); majGarder(s); }, type: s => activiteDe(s.criteres), lire: async a => { const s = await sejourDe(a), t = traceDe(s, a); return t ? { s, t } : null; },
   deposer: async (a, x) => { const s = await sejourDe(a), t = traceDe(s, a), double = await garderApart(ficheActivite(s || { id: a.sejour }, a.nom, x)); if (!t) { compter(); return double; } verser((s.marche ||= {})[t.nom] ||= {}, t, a); s.activites = { ...s.activites, [t.nom]: [...(s.activites?.[t.nom] || []).filter(y => y.id !== x.id), x] }; const ok = await garder(s); compter(); return ok; },
@@ -644,7 +651,8 @@ brancherCompte({ ouvrir: lireLienRecu, regler: n => { if (etat.vue !== 'form') m
   porte: ({ pourquoi, ensuite, ecran }) => ouvrirPorte({ pourquoi, ecran, ensuite, retour: () => {}, allure: allureDe, entrer: r => { if (r) reglerSur(r); entre = true; ensuite?.(); } }) });
 brancherGroupe({ sauver: async s => { let x = s; if (etat.s?.id === s.id && etat.s !== s) { x = etat.s; for (const k of ['groupe', 'equipe']) if (s[k]) x[k] = s[k]; else delete x[k]; } await garder(x); compter(); if (etat.vue === 'fiche' && etat.s?.id === s.id) $('en-groupe')?.replaceChildren(picto('groupe', 20), s.groupe?.vote ? 'Voir le vote' : s.groupe ? 'Voir le groupe' : 'Partir en groupe'); },
   // Le vote est clos : le séjour retenu prend la place des options, sans couper un guidage en cours.
-  remplacer: async s => { await garder(s); compter(); if (etat.s?.id !== s.id || document.body.classList.contains('sur-terrain')) return; etat.s = s; etat.i = 0; if (['choix', 'fiche'].includes(etat.vue)) await ouvrir(s.id, 0, false); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, sac: allerAuSac, chemins: () => $('o1')?.click(), lister, page: () => { etat.course++; montrer('groupes'); dessiner(null); }, sejours: () => $('ouvrir-sejours').click(), trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
+  remplacer: async s => { await garder(s); compter(); if (etat.s?.id !== s.id || document.body.classList.contains('sur-terrain')) return; etat.s = s; etat.i = 0; if (['choix', 'fiche'].includes(etat.vue)) await ouvrir(s.id, 0, false); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, enMarche, demarrer: s => allerDemarrer({ id: s.id, i: s.groupe.i }), sac: allerAuSac, chemins: () => $('o1')?.click(), lister, page: () => { etat.course++; montrer('groupes'); dessiner(null); }, sejours: () => $('ouvrir-sejours').click(), trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
+brancherEnsemble({ lister, enMarche, change: () => { if (etat.vue === 'demarrer') redireDepart?.(); }, rejoindre: (s, j) => partirJour(s, s.groupe.i, s.props[s.groupe.i].etapes[j] ? j : jourPrevu(s, s.props[s.groupe.i]) ?? 0, true) });
 brancherCollection({ existe: id => !!compter.ids?.has(id), page: () => { etat.course++; montrer('collection'); dessiner(null); listerCollection(); }, sejours: () => $('ouvrir-sejours').click(), ouvrir: async (id, nom) => { const s = await lireSejour(id), i = s?.props.findIndex(t => t.nom === nom); if (s) ouvrir(id, i >= 0 ? i : null); } });
 addEventListener('hashchange', () => { const l = dispo && lireLien(location.hash); if (l) lireLienRecu(l); });
 
@@ -674,7 +682,7 @@ function reglerSur(r) {
   ecrire(localStorage, 'pm-criteres', JSON.stringify({ ...c, ...(r.sport ? { kmMin: a, kmMax: b, rythme: +v, denivele: false, dplusMin: Math.round(d * .3 / 50) * 50, dplusMax: Math.round(d * 1.3 / 50) * 50 } : {}), mode: r.mode, personnes: r.personnes }));
 }
 brancherPorte(() => sos());
-const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); setTimeout(verifierSession, 4000); });
+const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); setTimeout(verifierSession, 4000); setTimeout(veiller, 1500); });
 {
   // Le formulaire est prêt avant tout : un lien de proche peut arriver alors que la porte est encore fermée.
   const l = dispo && lireLien(location.hash); etat.criteres = nettoyer({}); remplir(etat.criteres);
