@@ -339,4 +339,4 @@ body[data-vue=activite] #ouvrir-passage{display:none}
 /* Une fenêtre ouverte : la page derrière ne défile pas. */
 html:has(dialog[open]),html:has(dialog[open]) body{overflow:hidden}
 /* iOS : une rangée qui défile de côté élargissait la page de deux pixels. */
-@media(max-width:959px){.panneau{overflow-x:clip}}
+@media(max-width:959px){#pan3{overflow-x:clip;overflow-clip-margin:1rem}}
