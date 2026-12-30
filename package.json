@@ -20,7 +20,7 @@
     "@capacitor/ios": "^9.2.1",
     "@capacitor/local-notifications": "^9.0.1",
     "@capacitor/share": "^9.0.3",
-    "@fontsource-variable/mona-sans": "^6.0.0",
+    "@fontsource-variable/red-hat-text": "^6.0.0",
     "firebase": "^13.5.1",
     "geomagnetism": "^0.2.0",
     "jspdf": "^4.2.1",
@@ -29,9 +29,6 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1",
-    "@fontsource/almendra": "^6.0.0",
-    "@fontsource/chakra-petch": "^6.0.0",
-    "@fontsource/fondamento": "^6.0.0",
     "esbuild": "^0.28.2"
   },
   "type": "module"

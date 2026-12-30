@@ -5,7 +5,7 @@ import { serveur } from './nuage.js';
 import { faiblesse, GENRES, SPORTS, VIDE } from './profil.js';
 import { sansCompte } from './stock.js';
 import { ecrire, lireStock } from './stockage.js';
-import { choixModes, choixMondes } from './univers-vue.js';
+import { choixThemes } from './themes-vue.js';
 import { $, el, km, picto } from './ui.js';
 const racine = document.documentElement, calme = () => matchMedia('(prefers-reduced-motion:reduce)').matches, attendre = ms => new Promise(ok => setTimeout(ok, ms));
 // Les réponses restent en mémoire tant que le compte n'existe pas : rien ne part avant le dernier bouton.
@@ -19,7 +19,7 @@ function placer(t) { ou = t; const l = trait(), L = l.getTotalLength(), p = l.ge
 function monter(t) { cancelAnimationFrame(anime); voie().querySelectorAll('.halte').forEach((h, i, l) => h.classList.toggle('passee', t >= i / (l.length - 1) - .01)); const de = ou, debut = performance.now(); if (calme() || Math.abs(t - de) < .001) return placer(t); const pas = m => { const k = Math.min(1, (m - debut) / 700), e = 1 - (1 - k) ** 3; placer(de + (t - de) * e); if (k < 1) anime = requestAnimationFrame(pas); }; anime = requestAnimationFrame(pas); }
 
 // ---- Les écrans ----
-const ETAPES = ['prenom', 'toi', 'sport', 'sejours', 'univers', 'compte'];
+const ETAPES = ['prenom', 'toi', 'sport', 'sejours', 'theme', 'compte'];
 const suite = f => el('button', { type: 'submit', class: 'principal' }, f || 'Continuer');
 function poser(nom, titre, contenu, { retour = null, t = 0 } = {}) {
   const n = ETAPES.indexOf(nom), h = el('h2', { id: 't-porte', tabindex: '-1' }, titre), avant = ici; ici = nom;
@@ -55,7 +55,7 @@ const ECRANS = {
     const i = el('input', { id: 'combien', name: 'personnes', type: 'number', inputmode: 'numeric', min: 1, max: 20, value: R.personnes }), pas = d => () => { i.value = Math.min(20, Math.max(1, (+i.value || 1) + d)); };
     etape('sejours', 'Tes séjours, en général', [el('fieldset', { class: 'champ' }, el('legend', {}, 'Où aimes-tu dormir ?'), cartes('mode', [['refuge', 'En refuge', 'Sac léger, repas chaud, réservation à prévoir'], ['tente', 'Sous la tente', 'Au camping ou près d’un refuge, là où c’est permis'], ['mixte', 'Les deux', 'Selon ce que le parcours permet']], R.mode)), el('div', { class: 'champ' }, el('label', { for: 'combien' }, 'Vous partez à combien ?'), el('div', { class: 'pas' }, el('button', { type: 'button', 'aria-label': 'Une personne de moins', onclick: pas(-1) }, '−'), i, el('button', { type: 'button', 'aria-label': 'Une personne de plus', onclick: pas(1) }, '+')))], f => { R.mode = f.elements.mode.value; R.personnes = Math.min(20, Math.max(1, Math.round(+i.value) || 2)); }, 'sport');
   },
-  univers: () => etape('univers', 'Choisis ton univers', [choixModes(), choixMondes(), el('p', { class: 'note' }, 'Regarde le décor changer. Tu pourras revenir dessus dans les réglages.')], () => {}, 'sejours'),
+  theme: () => etape('theme', 'Choisis tes couleurs', [choixThemes(), el('p', { class: 'note' }, 'Regarde le décor changer. Tu pourras revenir dessus dans les réglages.')], () => {}, 'sejours'),
   compte() {
     const juge = el('small', { class: 'juge', 'aria-live': 'polite' }, '10 caractères au moins. Trois mots sans rapport font un bon mot de passe.');
     const f = formulaire([champ('email', { type: 'email', autocomplete: 'email', inputmode: 'email', spellcheck: 'false', autocapitalize: 'none', value: R.email || null }, 'Adresse e-mail'), champPasse(true, juge)], 'Créer mon compte', async f => {
@@ -63,7 +63,7 @@ const ECRANS = {
       const c = (await serveur()).compte; let p; try { p = await c.inscrire(email, passe, R); } catch (e) { if (e.code === 'auth/email-already-in-use') throw Object.assign(new Error('Un compte existe déjà avec cette adresse.'), { clair: true, suite: el('button', { type: 'button', class: 'lien', onclick: () => aller('connecter') }, 'Me connecter') }); if (!await c.qui()) throw e; p = await c.ecrireProfil(R); }
       await accueillir(await c.qui()); noter(p); session().catch(() => {}); c.confirmer().catch(() => {}); await entrer(true);
     }); f.addEventListener('input', ev => { if (ev.target.name === 'email') R.email = ev.target.value.trim(); if (ev.target.name !== 'passe') return; const x = faiblesse(ev.target.value, R.email, R.prenom); juge.textContent = x || 'Bon mot de passe.'; juge.classList.toggle('bon', !x); });
-    poser('compte', 'Dernière étape', [f, el('p', { class: 'note' }, 'Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport ne sont lus que par toi. Séjours partagés et positions y sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».')], { retour: () => aller('univers') });
+    poser('compte', 'Dernière étape', [f, el('p', { class: 'note' }, 'Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport ne sont lus que par toi. Séjours partagés et positions y sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».')], { retour: () => aller('theme') });
   },
   connecter() {
     const f = formulaire([champ('email', { type: 'email', autocomplete: 'username', inputmode: 'email', spellcheck: 'false', autocapitalize: 'none', value: R.email || null }, 'Adresse e-mail'), champPasse(), el('button', { type: 'button', class: 'lien', id: 'passe-oublie', onclick: () => { R.email = f.elements.email.value.trim(); aller('oublie'); } }, 'Mot de passe oublié')], 'Me connecter', async f => {

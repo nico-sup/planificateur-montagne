@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#ff7a4d">
+<meta name="theme-color" content="#33564a">
 <meta name="description" content="Des séjours en montagne qui restent en altitude, à l'écart des grands classiques. Été et hiver.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="__NOM__">
@@ -19,7 +19,7 @@
 <body data-vue="form" data-saison="ete">
 <div id="porte">
   <header class="haut-porte"><span class="marque"><img src="icone.svg" alt="" width="34" height="34"><span>__NOM__</span></span><button type="button" class="sos" id="sos-porte" aria-label="Urgence : appeler les secours, sans compte">SOS</button><button type="button" class="rond" id="quitter-porte" aria-label="Revenir à mon séjour" hidden></button></header>
-  <div class="scene affiche"><h1 id="titre-porte">Reste là-haut.</h1><p id="sous-porte">Un séjour de col en col, en altitude, à l’écart des grands classiques.</p><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES_PORTE__</svg></div>
+  <div class="scene affiche"><h1 id="titre-porte">Reste là-haut.</h1><p id="sous-porte">De col en col, loin de la foule</p><i class="montagne" aria-hidden="true"></i><svg class="chemin" viewBox="0 0 840 710" preserveAspectRatio="xMidYMin slice" aria-hidden="true">__VOIE__</svg></div>
   <main class="feuille-porte" id="feuille-porte" aria-labelledby="t-porte"></main>
 </div>
 <header class="haut">
@@ -56,7 +56,7 @@
 <main class="panneau" id="panneau">
   <div id="erreur" role="alert" hidden></div>
   <section id="vue-form" class="vue">
-    <div class="affiche"><svg class="cretes" viewBox="0 0 720 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="astre" cx="565" cy="64" r="30"/>__CRETES__</svg><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">Un séjour de col en col, en altitude, à l’écart des grands classiques.</p><div class="raccourcis"><button type="button" id="sommets-accueil">Sommets autour de moi</button><button type="button" id="activites-accueil" hidden>Mes activités</button><button type="button" id="ouvrir-aide" aria-label="Aide : comment ça marche">Aide</button></div></div>
+    <div class="affiche"><i class="montagne" aria-hidden="true"></i><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">De col en col, loin de la foule</p><div class="raccourcis"><button type="button" id="sommets-accueil">Sommets autour de moi</button><button type="button" id="activites-accueil" hidden>Mes activités</button><button type="button" id="ouvrir-aide" aria-label="Aide : comment ça marche">Aide</button></div></div>
     <form id="criteres" novalidate>
       <div class="segments boutons" id="modes" role="group" aria-label="Qui choisit le lieu ?"><button type="button" aria-pressed="true">Je sais où</button><button type="button" aria-pressed="false" id="ouvrir-surprise">Propose-moi</button></div>
       <button type="button" class="second reprendre-recherche" id="reprendre-recherche" hidden><span></span></button>
@@ -168,7 +168,7 @@
     <li><button type="button" id="ouvrir-moi" hidden><strong>Mon compte</strong><small>Ton profil, ton allure, ta connexion</small></button></li>
     <li><button type="button" id="reglages-tuto"><strong>Revoir le tuto</strong><small>L’app expliquée en cinq écrans</small></button></li>
     <li><button type="button" id="reglages-aide"><strong>Comment ça marche</strong><small>Les couleurs, les mots de la montagne, les secours</small></button></li>
-    <li><button type="button" id="reglages-univers"><strong>Univers et couleurs</strong><small>Clair, sombre, et trois mondes à thème</small></button></li>
+    <li><button type="button" id="reglages-themes"><strong>Thèmes</strong><small>Clair, sombre, et quatre autres couleurs</small></button></li>
     <li id="ligne-accueil"><button type="button" id="reglages-accueil" hidden><strong>Mettre sur l’écran d’accueil</strong><small>L’app s’ouvre comme les autres</small></button></li>
   </ul>
   <details class="plus" id="mes-donnees"><summary>Mes données</summary>
@@ -192,7 +192,7 @@
 <dialog id="panorama" aria-label="Le nom des sommets"></dialog>
 <dialog id="tuto" class="feuille" aria-labelledby="t-tuto"></dialog>
 <dialog id="aide" class="feuille" aria-labelledby="t-aide"></dialog>
-<dialog id="univers" class="feuille" aria-labelledby="t-univers"></dialog>
+<dialog id="themes" class="feuille" aria-labelledby="t-themes"></dialog>
 <dialog id="dortoir" class="feuille" aria-labelledby="t-dortoir"></dialog>
 <dialog id="moi" class="feuille" aria-labelledby="t-moi"></dialog>
 <dialog id="carte-collection" class="feuille" aria-label="Carte de collection"></dialog>

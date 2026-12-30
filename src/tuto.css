@@ -2,7 +2,7 @@
 .tuto-scene{display:grid;gap:.9rem;align-content:start;min-height:25rem}.tuto-image{display:grid;gap:1rem;place-items:center;align-content:center;height:13rem;padding:1rem;border-radius:var(--rc);background:var(--teinte);color:var(--encre);overflow:hidden}
 .tuto-choix{display:flex;gap:.3rem;padding:.3rem;border-radius:var(--r);background:var(--papier)}.tuto-choix>*{padding:.55rem .9rem;border-radius:12px;font-weight:650}.tuto-choix b{background:var(--p);color:var(--sur-p)}
 .tuto-champ{width:min(17rem,100%);padding:.75rem 1rem;border-radius:var(--r);background:var(--papier);border:2px solid var(--bord);color:var(--doux)}
-.tuto-bouton{display:inline-flex;align-items:center;gap:.5rem;padding:.75rem 1.3rem;border-radius:var(--r);background:var(--p);color:var(--sur-p);font-weight:750}.tuto-bouton.du-groupe{background:var(--g);color:var(--sur-g)}
+.tuto-bouton{display:inline-flex;align-items:center;gap:.5rem;padding:.75rem 1.3rem;border-radius:var(--r);background:var(--act);color:var(--sur-act);font-weight:750}.tuto-bouton.du-groupe{background:var(--g);color:var(--sur-g)}
 .tuto-trace{width:min(15rem,100%);height:auto}.tuto-trace path{fill:none;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.tuto-trace .fond{stroke:var(--bord)}.tuto-trace .fait{stroke:var(--p)}.tuto-trace circle{fill:var(--a);stroke:var(--papier);stroke-width:3}
 .tuto-rond{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--a);color:var(--sur-a)}.tuto-rond .picto{fill:currentColor}
 .tuto-gens{display:flex}.tuto-gens b{display:grid;place-items:center;width:60px;height:60px;margin-inline:-6px;border-radius:50%;border:3px solid var(--teinte);background:var(--g);color:var(--sur-g);font-size:1.3rem}

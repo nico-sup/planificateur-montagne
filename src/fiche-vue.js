@@ -44,6 +44,13 @@ let relire = null; globalThis.addEventListener?.('online', () => relire?.());
 const SOL = { sentier: ['#0b8a5b', 'Sentier'], piste: ['#c26a00', 'Piste'], route: ['#6b7280', 'Route'], autre: ['#c5cbe0', 'Non renseigné'] };
 const DIFF = { T1: ['#8fd0ae', 'T1'], T2: ['#1f9a63', 'T2'], T3: ['#e08a00', 'T3'], T4: ['#c92a2a', 'T4'], T5: ['#6d1020', 'T5'], T6: ['#17171f', 'T6'], 'T4 et plus': ['#b3202f', 'T4 et plus'], 'non renseigné': ['#c5cbe0', 'Non renseigné'] };
 export const chiffres = (b, temps = 'Marche') => el('dl', { class: 'chiffres quatre' }, [['Distance', `${km(b.km)} km`], ['Montée', `${nb(b.dplus)} m`], [temps, heures(b.heures)], ['Point haut', `${nb(b.max)} m`]].map(([t, d]) => el('div', {}, el('dt', {}, t), el('dd', {}, d))));
+// Le haut d'un séjour proposé, comme une affiche : ses chiffres, son nom, et son vrai tracé.
+function traceProp(t) {
+  const l = t.etapes.map(e => e.coords), p = l.flat(), c = Math.cos(p[0][1] * Math.PI / 180), X = p.map(q => q[0] * c), Y = p.map(q => q[1]), borne = (f, v) => v.reduce((a, b) => f(a, b)), x0 = borne(Math.min, X), y1 = borne(Math.max, Y), L = borne(Math.max, X) - x0, H = y1 - borne(Math.min, Y), k = 180 / Math.max(L, H, 1e-6), n = Math.max(1, Math.floor(p.length / 260));
+  const points = p.filter((_, i) => i % n === 0 || i === p.length - 1).map(q => `${((q[0] * c - x0) * k + 10).toFixed(1)},${((y1 - q[1]) * k + 10).toFixed(1)}`).join(' ');
+  return svg('svg', { class: 'trace-prop', viewBox: `0 0 ${(L * k + 20).toFixed(0)} ${(H * k + 20).toFixed(0)}`, preserveAspectRatio: 'xMaxYMid meet', 'aria-hidden': 'true' }, svg('polyline', { points, stroke: 'var(--ciel1)', 'stroke-width': 10 }), svg('polyline', { points, stroke: 'var(--astre)', 'stroke-width': 5 }));
+}
+export const hautProp = (t, badge, temps) => el('div', { class: 'haut-prop' }, chiffres(t.bilan, temps), traceProp(t), el('div', {}, badge, el('h2', {}, t.nom)));
 const etendue = l => { const a = Math.round(Math.min(...l)), b = Math.round(Math.max(...l)); return a === b ? `Étapes de ${a} km` : `Étapes de ${a} à ${b} km`; };
 export function caractere(t) {
   const b = t.bilan, f = partFiable(t.etapes); if (b.partHaute == null || t.classique) return null;

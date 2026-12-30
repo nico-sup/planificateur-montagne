@@ -1,6 +1,6 @@
 // Carte en relief, orientable au doigt. Chargée seulement quand on l'ouvre.
 import * as M from 'maplibre-gl';
-import { relief3d } from './univers.js';
+import { relief3d } from './themes.js';
 import { peindrePente } from './calques.js';
 import { couleur, reperes } from './export.js';
 import { presDe } from './geo.js';
@@ -63,7 +63,7 @@ export async function ouvrir3d(t, { planB = false, jour = null, fermer = fermer3
           { id: 'f-relief', type: 'color-relief', source: 'ombre', paint: { 'color-relief-color': ['interpolate', ['linear'], ['elevation'], ...rampe] } },
           ...fonds.filter(([, f]) => f.tuiles).map(([k]) => ({ id: `f-${k}`, type: 'raster', source: `f-${k}`, layout: { visibility: 'none' } })),
           { id: 'ombrage', type: 'hillshade', source: 'ombre', paint: { 'hillshade-exaggeration': .45, 'hillshade-shadow-color': teintes.ombre } }, { id: 'pente', type: 'raster', source: 'pente', layout: { visibility: 'none' }, paint: { 'raster-opacity': .85 } },
-          { id: 'planb', type: 'line', source: 'planb', layout: { ...rond2, visibility: planB ? 'visible' : 'none' }, paint: { 'line-color': '#0f1840', 'line-width': 3.5, 'line-dasharray': [1, 1.8] } },
+          { id: 'planb', type: 'line', source: 'planb', layout: { ...rond2, visibility: planB ? 'visible' : 'none' }, paint: { 'line-color': '#16211b', 'line-width': 3.5, 'line-dasharray': [1, 1.8] } },
           { id: 'bord', type: 'line', source: 'trace', layout: rond2, paint: { 'line-color': '#fff', 'line-width': 8 } }, { id: 'trace', type: 'line', source: 'trace', layout: rond2, paint: { 'line-color': ['get', 'c'], 'line-width': 4.5 } }] } });
   } catch (e) { fermer3d(); throw new Error('Cet appareil ne peut pas afficher le relief en 3D. La carte à plat reste disponible.', { cause: e }); }
   carte.addControl(new M.AttributionControl({ compact: true }), 'top-left');

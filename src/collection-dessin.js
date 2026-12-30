@@ -1,4 +1,4 @@
-// Le dessin de chaque carte : un décor de crêtes aux couleurs de l'univers choisi, et un motif devant. Tout est tracé ici, aucune image n'est chargée.
+// Le dessin de chaque carte : un décor de crêtes aux couleurs du thème choisi, et un motif devant. Tout est tracé ici, aucune image n'est chargée.
 import { MASSIFS } from './massifs.js';
 import { svg } from './ui.js';
 const L = 160, H = 130;

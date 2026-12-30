@@ -20,7 +20,7 @@ import { reserver } from './resa.js';
 import { virgule } from './refuge-vue.js';
 import { bulletin } from './saison.js';
 import { jourFr, km, nb } from './ui.js';
-const L = 210, H = 297, M = 16, W = L - 2 * M, ENCRE = '#101a3c', DOUX = '#56608a', TRAIT = '#dde2f3', BLEU = '#2437c9', TEINTE = '#eef1ff';
+const L = 210, H = 297, M = 16, W = L - 2 * M, ENCRE = '#1c2b23', DOUX = '#56645a', TRAIT = '#dde2f3', BLEU = '#2f5645', TEINTE = '#eef1ff';
 const police = new Map(), base64 = b => { let s = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 async function polices(doc) { for (const [f, style] of [['Inter_400Regular.ttf', 'normal'], ['Inter_700Bold.ttf', 'bold']]) { if (!police.has(f)) { const r = await fetch(new URL(f, document.baseURI)); if (!r.ok) throw new Error('Police du PDF introuvable : recharge la page avec du réseau.'); police.set(f, base64(await r.arrayBuffer())); } doc.addFileToVFS(f, police.get(f)); doc.addFont(f, 'Inter', style); } }
 // Carte de situation : relief ombré calculé sur l'appareil, trace et nuits par-dessus.
@@ -56,7 +56,7 @@ export async function dossierPdf(t, f, c, voyage) {
   const jourA = i => { const d = new Date(`${c.date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + jourDe(t, i)); return d.toISOString().slice(0, 10); };
 
   // Couverture
-  doc.setFillColor(ENCRE); doc.rect(0, 0, L, 50, 'F'); doc.setFillColor('#ff5d3b'); doc.rect(0, 50, L, 1.6, 'F'); style(9.5, true, '#ffc42e'); doc.text(NOM, M, 13); style(21, true, '#ffffff'); const nomL = doc.splitTextToSize(propre(t.nom), W).slice(0, 2); doc.text(nomL, M, nomL.length > 1 ? 23 : 28); style(10.5, false, '#ffffff'); doc.text(propre(`${ACTIVITES[activiteDe(c)].long}, ${n} jour${n > 1 ? 's' : ''}, ${c.personnes} personne${c.personnes > 1 ? 's' : ''}${c.date ? `, départ le ${jourFr(c.date)}` : ''}`), M, 43); y = 57;
+  doc.setFillColor(ENCRE); doc.rect(0, 0, L, 50, 'F'); doc.setFillColor('#ffd95e'); doc.rect(0, 50, L, 1.6, 'F'); style(9.5, true, '#ffd95e'); doc.text(NOM, M, 13); style(21, true, '#ffffff'); const nomL = doc.splitTextToSize(propre(t.nom), W).slice(0, 2); doc.text(nomL, M, nomL.length > 1 ? 23 : 28); style(10.5, false, '#ffffff'); doc.text(propre(`${ACTIVITES[activiteDe(c)].long}, ${n} jour${n > 1 ? 's' : ''}, ${c.personnes} personne${c.personnes > 1 ? 's' : ''}${c.date ? `, départ le ${jourFr(c.date)}` : ''}`), M, 43); y = 57;
   tuiles([['Distance', `${km(t.bilan.km)} km`], ['Montée', `${nb(t.bilan.dplus)} m`], ['Marche, sans pauses', heures(t.bilan.heures)], ['Point haut', `${nb(t.bilan.max)} m`], ['Budget par personne', `${nb(total(f))} €`]]);
   doc.addImage(await dessinerCarte(t), 'JPEG', M, y, W, W * 760 / 1300); y += W * 760 / 1300 + 1.5; texte('Carte de situation, à ne pas utiliser pour s’orienter. Relief ouvert, trace OpenStreetMap.', { t: 8, coul: DOUX }); texte(f.resume);
   tableau(['Jour', 'Étape', 'Distance', 'Montée', 'Marche', 'Point haut'], t.etapes.map((e, i) => [`J${i + 1}${c.date ? ` ${jourFr(jourA(i), false)}` : ''}`, e.titre, `${km(e.km)} km`, `${nb(e.dplus)} m`, heures(e.heures), `${nb(e.max)} m`]), [c.date ? 30 : 14, c.date ? 66 : 82, 21, 20, 21, 20]);

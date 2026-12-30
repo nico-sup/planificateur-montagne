@@ -1,5 +1,5 @@
 // Les sorties d'un jour autour d'un lieu : circuits balisés et boucles depuis les parkings proches (src/classiques.js).
-import { alertes, chiffres, enBref, profil } from './fiche-vue.js';
+import { alertes, enBref, hautProp, profil } from './fiche-vue.js';
 import { duree } from './geo.js';
 import { imagesSejour } from './apercu-vue.js';
 import { vitesse } from './tente.js';
@@ -16,8 +16,8 @@ export function changerAllure(s, a) {
 const saufHiver = t => { const m = t.getMonth(); return m > 3 && m < 10; };
 export function listeSorties(s, { voir, choisir, garder, surCarte, allure, reessayer, aujourdhui = new Date() }) {
   const a = s.criteres.activite, course = a === 'trail', carte = (p, i) => el('div', { class: 'proposition sortie', id: `p${i}`, onclick: ev => ev.target.closest('button,summary,a') || voir(i) },
-    el('ul', { class: 'caractere' }, el('li', { class: p.classique === 'balise' ? 'atout' : null }, p.classique === 'balise' ? 'Circuit balisé' : 'Tracé par l’app')), el('h2', {}, p.nom), p.accroche ? el('p', {}, p.accroche) : null,
-    el('dl', { class: 'trajet' }, el('div', {}, el('dt', {}, 'Départ'), el('dd', {}, p.etapes[0].points[0].nom))), chiffres(p.bilan, course ? 'Course' : 'Marche'), imagesSejour(p, s.props), enBref(p), profil(p, false), alertes(p.bilan.graves),
+    hautProp(p, el('p', { class: 'variante' }, p.classique === 'balise' ? 'Circuit balisé' : 'Tracé par l’app'), course ? 'Course' : 'Marche'), p.accroche ? el('p', {}, p.accroche) : null,
+    el('dl', { class: 'trajet' }, el('div', {}, el('dt', {}, 'Départ'), el('dd', {}, p.etapes[0].points[0].nom))), imagesSejour(p, s.props), enBref(p), profil(p, false), alertes(p.bilan.graves),
     el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'principal', onclick: () => choisir(i) }, 'Voir cette sortie'), el('button', { type: 'button', class: 'second', onclick: () => surCarte(i, p) }, 'Sur la carte'), garder?.(i)));
   const ici = s.props.map((p, i) => [p, i]).filter(([p]) => !p.voisin), pres = s.props.map((p, i) => [p, i]).filter(([p]) => p.voisin), haut = Math.max(...s.props.map(p => p.bilan.max));
   return [

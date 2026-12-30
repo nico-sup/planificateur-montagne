@@ -99,7 +99,7 @@ const echelle = () => $('carte').classList.toggle('loin', carte.getZoom() < 13);
 carte.on('zoomend', () => { echelle(); if (actifs.has('pente')) appliquer(); });
 
 // ---- Dessin d'un séjour ----
-export const curseur = L.circleMarker([0, 0], { radius: 8, color: '#0f1840', weight: 3, fillColor: '#ffc42e', fillOpacity: 1, interactive: false });
+export const curseur = L.circleMarker([0, 0], { radius: 8, color: '#16211b', weight: 3, fillColor: '#ffd95e', fillOpacity: 1, interactive: false });
 const ll = c => [c[1], c[0]];
 const pastille = (classe, contenu, t = 30) => L.divIcon({ className: '', html: el('span', { class: `pastille ${classe}` }, contenu), iconSize: [t, t], iconAnchor: [t / 2, t / 2], popupAnchor: [0, -t / 2] });
 function infos(p, role, nuit) {
@@ -191,8 +191,8 @@ export function montrerNotes(liste, choisi = null, ouvrir = () => {}) {
   gNotes.clearLayers(); const m = liste.map((p, i) => L.marker(ll(p.coord), { icon: L.divIcon({ className: '', html: el('span', { class: `pastille chiffre${p.atteignable ? '' : ' hors'}` }, p.notes.note == null ? '?' : virgule(p.notes.note)), iconSize: [42, 28], iconAnchor: [21, 14], popupAnchor: [0, -14] }), title: p.notes.note == null ? `${p.nom}, pas assez d’informations pour noter` : `${p.nom}, ${virgule(p.notes.note)} sur 10`, zIndexOffset: 400 - i * 10 }).bindPopup(() => el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), jauges(p.notes), el('button', { type: 'button', class: 'second', onclick: () => ouvrir(i) }, 'Voir le détail')), { minWidth: 220 }).addTo(gNotes));
   if (!liste.length) return; carte.invalidateSize(); if (choisi == null) carte.fitBounds(liste.map(p => ll(p.coord)), { padding: [40, 40], maxZoom: 13, animate: false }); else { carte.setView(ll(liste[choisi].coord), 14, { animate: false }); setTimeout(() => m[choisi].openPopup(), 60); }
 }
-// L'univers change : les repères sont redessinés, y compris ceux des calques masqués.
-document.addEventListener('univers', () => { tracer(); if (sejour) { montrerSpots(sejour); montrerPlansB(sejour); } });
+// Le thème change : les repères sont redessinés, y compris ceux des calques masqués.
+document.addEventListener('theme', () => { tracer(); if (sejour) { montrerSpots(sejour); montrerPlansB(sejour); } });
 export function dessiner(t, ctx = {}, cadre = true) { fermerPortion(); if (cadre || !t || seule >= t.etapes.length) { seule = null; visible = true; } gNotes.clearLayers(); gMarque.clearLayers(); sejour = t; contexte = ctx; tracer(); if (t) { montrerSpots(t); montrerPlansB(t); } montrerRisques(t); if (t && cadre) { carte.invalidateSize(); cadrer(t); } }
 // Un passage, ou son chemin bis, mis en avant le temps de l'étudier.
 export function souligner(l, boite = null) {
@@ -210,7 +210,7 @@ export function montrerMoi(p, precision = 0, proche = null, hors = false) {
 
 // Le chemin vraiment marché pendant l'activité du jour, sous le point de position.
 const gParcouru = L.layerGroup().addTo(carte); carte.createPane('parcouru').style.zIndex = 440; // au-dessus de la trace, même redessinée
-export function montrerParcouru(l) { gParcouru.clearLayers(); for (const x of l || []) { const p = x.map(ll); L.polyline(p, { color: '#0f1840', weight: 7, opacity: .9, interactive: false, pane: 'parcouru' }).addTo(gParcouru); L.polyline(p, { color: '#ffc42e', weight: 4, interactive: false, pane: 'parcouru' }).addTo(gParcouru); } }
+export function montrerParcouru(l) { gParcouru.clearLayers(); for (const x of l || []) { const p = x.map(ll); L.polyline(p, { color: '#16211b', weight: 7, opacity: .9, interactive: false, pane: 'parcouru' }).addTo(gParcouru); L.polyline(p, { color: '#ffd95e', weight: 4, interactive: false, pane: 'parcouru' }).addTo(gParcouru); } }
 
 // ---- Commandes de la carte ----
 export function plein(oui) { if (!oui) { fermerPortion(); quitterLieu(); } document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); if (oui && carte._popup?.isOpen()) carte._popup.update(); }

@@ -16,7 +16,7 @@ export const boutDe = (e, a, b) => { const d = cumul(e.coords); return e.coords.
 // Un repère sur la trace se lit au dixième, même loin.
 export const aKm = v => (+v).toFixed(1).replace('.', ',');
 export const longueur = x => (x.m < 950 ? `${nb(Math.max(10, Math.round(x.m / 10) * 10))} m` : `${km(x.m / 1000)} km`);
-const lignesDe = (e, x) => [{ coords: boutDe(e, x.km0, x.km1), couleur: '#c92a2a', tirets: '2 11', texte: 'Portion à éviter', croix: true }, { coords: ouvrir(x.detour.trace), couleur: '#101a3c', texte: `Détour${x.detour.rejoint ? ` vers ${x.detour.rejoint}` : ''}` }];
+const lignesDe = (e, x) => [{ coords: boutDe(e, x.km0, x.km1), couleur: '#c92a2a', tirets: '2 11', texte: 'Portion à éviter', croix: true }, { coords: ouvrir(x.detour.trace), couleur: '#1c2b23', texte: `Détour${x.detour.rejoint ? ` vers ${x.detour.rejoint}` : ''}` }];
 // Un détour qui ferait une journée de plus de 10 h 30, ou plus difficile que ce qu'il évite, n'est pas une solution : on conseille le demi-tour.
 export const tropLong = d => !!d.plusDur || (d.heures > 10.5 && d.dh > 1);
 const fichier = (t, j, x, nom) => { const e = t.etapes[j], d = cumul(e.coords); telecharger(`${nom || nomFichier(t.nom)}_j${j + 1}_detour_km${String(x.km0).replace('.', '-')}.gpx`, gpxPlanB({ coords: [...e.coords.slice(0, indice(d, x.km0) + 1), ...ouvrir(x.detour.trace), ...e.coords.slice(indice(d, x.detour.km1))] }, `J${j + 1}, détour au km ${aKm(x.km0)}`), 'application/gpx+xml'); };
@@ -45,7 +45,7 @@ export function vuePortion(t, j, v, actions = {}) {
   if (x) return { vue: boite(entete(j, x), el('p', {}, pourquoi(x)), apercu(e, x, true), vueDetour(t, j, x, actions)), lignes: x.detour && !tropLong(x.detour) ? lignesDe(e, x) : [lignesDe(e, { ...x, detour: { trace: [] } })[0]] };
   const s = (e.sections || []).find(s => v <= s.km0 + s.km + .01), b = s?.demi || s?.bis;
   return { lignes: null, vue: boite(el('div', { class: 'tete-portion' }, el('strong', {}, `J${j + 1}, km ${aKm(v)}`), s ? el('span', {}, `${titreSection(s)} vers ${destination(s)}`) : null, s?.niveau != null ? badge({ n: s.niveau, estime: s.estime }) : null), ...(e.doutes === undefined ? [el('p', {}, actions.enCours?.() ? 'Je prépare les détours…' : 'Les détours de ce séjour ne sont pas encore calculés.'), actions.calculer && !actions.enCours?.() ? el('button', { type: 'button', class: 'second', onclick: ev => actions.calculer(ev.currentTarget) }, 'Chercher les détours') : null] : [el('p', {}, 'Rien de délicat ici d’après la carte.'),
-    b ? el('button', { type: 'button', class: 'second', onclick: () => souligner([{ coords: boutDe(e, s.km0, s.km0 + s.km), couleur: '#c92a2a', tirets: '2 11', texte: 'Passage fermé', croix: true }, { coords: ouvrir(b.voie.trace), couleur: '#101a3c', texte: 'Chemin bis' }], document.getElementById('portion').getBoundingClientRect()) }, 'Si c’est fermé : voir le chemin bis') : null])) };
+    b ? el('button', { type: 'button', class: 'second', onclick: () => souligner([{ coords: boutDe(e, s.km0, s.km0 + s.km), couleur: '#c92a2a', tirets: '2 11', texte: 'Passage fermé', croix: true }, { coords: ouvrir(b.voie.trace), couleur: '#1c2b23', texte: 'Chemin bis' }], document.getElementById('portion').getBoundingClientRect()) }, 'Si c’est fermé : voir le chemin bis') : null])) };
 }
 // Dans la fiche : les portions à préparer avant de partir, une ligne chacune.
 export function listeDoutes(t, j, actions) {

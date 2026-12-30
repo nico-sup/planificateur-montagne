@@ -2,7 +2,7 @@
   "appId": "io.github.nicosup.altisente",
   "appName": "Altisente",
   "webDir": "docs",
-  "backgroundColor": "#f4f6fd",
+  "backgroundColor": "#fbf7ee",
   "ios": {
     "contentInset": "never"
   },

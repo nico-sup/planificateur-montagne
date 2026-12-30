@@ -26,7 +26,7 @@ import { listerAutres } from './autres-vue.js';
 import { changerNuits, completsDe, nomPerime, nuitsApres, remplacer, signaler } from './complet.js';
 import { ditChange, listerComplets } from './complet-vue.js';
 import { allerVoir, quitterLieu, carte, cadrer, fermerPortion, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerDoutes, montrerNotes, montrerPassages, plein, proposerPassage, surPassage, surTrace, jourSeul, montrerParcouru } from './carte.js';
-import { afficherFiche, alertes, caractere, enBref, chiffres, envoyerGpx, profil } from './fiche-vue.js';
+import { afficherFiche, alertes, caractere, enBref, envoyerGpx, hautProp, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
 import { gpsPossible, natif, suivreGps } from './natif.js';
@@ -44,7 +44,7 @@ import { carteRefuge, COMMENT, virgule } from './refuge-vue.js';
 import { garder, lire as lireSejour, lister, oublier, recentes } from './stock.js';
 import { enregistrer, enregistres, estEnregistre, nouvelle } from './enregistrer.js';
 import { brancherTuto, proposerTuto } from './tuto.js';
-import { couleurBarre, ouvrirUnivers, vetir } from './univers-vue.js';
+import { couleurBarre, ouvrirThemes, vetir } from './themes-vue.js';
 import { installer, majInstaller } from './installer.js';
 import { ouvrirAide } from './aide.js';
 import { mesDonnees, reprendreDonnees, toutEffacer } from './donnees.js';
@@ -95,7 +95,7 @@ $('retour').addEventListener('click', () => { const v = etat.vue === 'fiche' ? '
 for (const id of ['accueil', 'ouvrir-creer', 'fermer-surprise']) $(id).addEventListener('click', ev => { ev.preventDefault(); etat.course++; montrer('form'); dessiner(null); marquer(); });
 
 // ---- Choix du secteur sur la carte ----
-const form = $('criteres'), repere = L.circleMarker([0, 0], { radius: 10, color: '#101a3c', weight: 3, fillColor: '#ffc42e', fillOpacity: 1, interactive: false }), repereFin = L.circleMarker([0, 0], { radius: 10, color: '#fff', weight: 3, fillColor: '#101a3c', fillOpacity: 1, interactive: false });
+const form = $('criteres'), repere = L.circleMarker([0, 0], { radius: 10, color: '#1c2b23', weight: 3, fillColor: '#ffd95e', fillOpacity: 1, interactive: false }), repereFin = L.circleMarker([0, 0], { radius: 10, color: '#fff', weight: 3, fillColor: '#1c2b23', fillOpacity: 1, interactive: false });
 // La carte place le départ, puis des points de passage. L'arrivée se choisit avec son bouton.
 let pointe = 'zone'; const coordDe = (champ, point) => { const m = form.elements[champ].value.match(/^(-?\d+\.\d+), (-?\d+\.\d+)$/); if (m) return [+m[1], +m[2]]; const p = lirePoint({ [champ]: form.elements[champ].value.trim(), [point]: form.elements[point].value }, champ, point); return p ? [p.coord[1], p.coord[0]] : null; };
 function pointer(champ, dit) { if (champ !== 'nuit') dortoir.finCarte(); pointe = ['zone', 'arrivee', 'nuit'].includes(champ) ? champ : 'passage'; $('aide-carte').textContent = dit || { zone: 'Touche la carte pour choisir ton départ', passage: 'Touche la carte pour ajouter un passage', arrivee: 'Touche la carte pour choisir l’arrivée' }[pointe]; for (const x of $('viser').querySelectorAll('input')) x.checked = x.value === pointe; marquer(); }
@@ -407,7 +407,7 @@ function montrerChoix(historique = true) {
   const compris = s.compris?.length ? el('section', { class: 'carton', id: 'resume-envies' }, el('h2', {}, s.compris.every(v => v.impose) ? 'Tes points de passage' : s.compris.some(v => v.impose) ? 'Tes points de passage et ta description' : 'Ta description'), el('ul', { class: 'envies' }, s.compris.map(v => el('li', { class: v.combien ? 'ok' : 'non' }, el('strong', {}, v.nom[0].toUpperCase() + v.nom.slice(1)), el('span', {}, v.combien ? `dans ${v.combien} proposition${v.combien > 1 ? 's' : ''} sur ${n}` : v.raison || 'aucune trace ne peut y passer sans détour avec tes critères')))), direct ? el('p', {}, `Tout tient dans « ${direct[0].nom} »${direct[0].variante ? `, en changeant un critère (${direct[0].variante.toLowerCase()})` : ''}. `, el('button', { type: 'button', class: 'lien', onclick: () => { voir(direct[1]); $(`p${direct[1]}`).scrollIntoView({ block: 'start' }); } }, 'Voir')) : n && s.compris.length > 1 ? el('p', {}, 'Tout ne tient pas dans un seul séjour ici. Les propositions du haut en respectent le plus.') : null, s.ignores?.length ? el('p', { class: 'note' }, `Pas compris : ${s.ignores.join(', ')}. Écris plutôt des noms de lieux ou une altitude.`) : null) : null;
   const leVote = !dispo ? null : vote ? el('div', { class: 'avis du-groupe' }, el('strong', {}, 'Le groupe vote'), el('p', {}, 'Regarde chaque séjour, puis donne ta voix.'), el('button', { type: 'button', class: 'principal', id: 'voir-vote', onclick: () => ouvrirGroupe(s, null) }, 'Voir le vote')) : n > 1 && !s.choix ? el('button', { type: 'button', class: 'second du-groupe', id: 'faire-voter', onclick: () => proposerVote(s) }, picto('groupe', 20), 'Faire voter le groupe') : null; if (vote) reprendreGroupe(s);
   const badges = p => (p.envies?.length || p.atout ? el('ul', { class: 'caractere' }, p.atout ? el('li', { class: 'atout' }, p.atout) : null, (p.envies || []).map(x => el('li', { class: x.ok ? 'bon' : 'bof' }, x.ok ? (x.type === 'altitude' ? `Point haut ${nb(x.alt)} m, J${x.jour}${x.juste ? ' (tout juste en dessous)' : ''}` : `${x.lieu}, ${x.nuit ? 'nuit' : 'J'}${x.nuit ? ' ' : ''}${x.jour}`) : `Sans ${x.nom}`))) : null);
-  const fiche = ([p, i]) => el('div', { class: 'proposition', id: `p${i}`, onclick: ev => ev.target.closest('button,summary,a') || voir(i) }, p.variante ? el('p', { class: 'variante' }, p.variante) : null, el('h2', {}, p.nom), p.accroche && !/^Nuits? ?:/.test(p.accroche) && el('p', {}, p.accroche), imagesSejour(p, props), resumeTrajet(p, s.depart?.coord || s.coord), lignesDuJour(p), badges(p), enBref(p), chiffres(p.bilan), profil(p, false), p.limites.length ? el('p', { class: 'note' }, 'Limites : ' + p.limites.join(' ')) : null, alertes(p.bilan.graves),
+  const fiche = ([p, i]) => el('div', { class: 'proposition', id: `p${i}`, onclick: ev => ev.target.closest('button,summary,a') || voir(i) }, hautProp(p, p.variante ? el('p', { class: 'variante' }, p.variante) : null), p.accroche && !/^Nuits? ?:/.test(p.accroche) && el('p', {}, p.accroche), imagesSejour(p, props), resumeTrajet(p, s.depart?.coord || s.coord), lignesDuJour(p), badges(p), enBref(p), profil(p, false), p.limites.length ? el('p', { class: 'note' }, 'Limites : ' + p.limites.join(' ')) : null, alertes(p.bilan.graves),
     el('details', { class: 'plus' }, el('summary', {}, 'Tous les détails'), p.atouts.length ? el('ul', {}, p.atouts.map(a => el('li', {}, a))) : null, caractere(p), p.beaute != null ? el('p', { class: 'note' }, `Beauté ${p.beaute} sur 100, calme ${p.calme} sur 100${p.refuges ? `, refuges ${virgule(p.refuges)} sur 10` : ''}. Estimations d’après la carte.`) : null, el('button', { type: 'button', class: 'second', onclick: () => { voir(i); envoyerGpx(p); } }, 'Télécharger la trace GPX')),
     el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'principal', onclick: () => choisir(i) }, 'Voir ce séjour'), el('button', { type: 'button', class: 'second', onclick: () => { voir(i); if (!matchMedia('(min-width:960px)').matches) plein(true); cadrer(p); } }, 'Sur la carte'), boutonGarder(s, i)));
   const tels = ordre.filter(([p]) => !p.variante), autres = ordre.filter(([p]) => p.variante), dabord = tri === 'toi' && !s.surprise && plusHauts(props), seul = s.surprise && tri === 'toi' && !props[0].variante;
@@ -631,7 +631,7 @@ $('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = tr
 $('form-reglages').addEventListener('submit', () => { const cle = $('cle').value.trim() || null, g = $('garder').checked; ecrire(sessionStorage, 'pm-cle', cle); ecrire(localStorage, 'pm-cle', g ? cle : null); ecrire(localStorage, 'pm-modele', $('modele').value); ecrire(localStorage, 'pm-ign', $('cle-ign').value.trim() || null); appliquer(); if (etat.vue === 'choix') montrerChoix(false); });
 $('effacer').addEventListener('click', () => { for (const s of [sessionStorage, localStorage]) for (const k of ['pm-cle', 'pm-ign']) ecrire(s, k, null); appliquer(); $('reglages').close(); });
 
-brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('reglages-univers').addEventListener('click', () => { $('reglages').close(); ouvrirUnivers(); }); vetir(); majInstaller();
+brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('reglages-themes').addEventListener('click', () => { $('reglages').close(); ouvrirThemes(); }); vetir(); majInstaller();
 $('reglages-accueil').addEventListener('click', () => { $('reglages').close(); installer(); });
 
 // ---- Compte et groupe ----

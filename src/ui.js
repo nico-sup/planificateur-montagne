@@ -1,4 +1,3 @@
-import { TRAITS_UNIVERS } from './univers.js';
 export { ecrire, lireStock } from './stockage.js';
 // Petits outils d'interface partagés. Tout texte venu du web ou de l'IA passe par des nœuds texte, jamais par innerHTML.
 export const $ = id => document.getElementById(id);
@@ -28,7 +27,7 @@ const TRAITS = {
   personne: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20.500c.8-3.800 3.700-6 7.500-6s6.700 2.200 7.500 6', groupe: 'M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM2.500 19.500c.6-3.200 3.100-5 6.500-5s5.900 1.800 6.500 5M16 5.300a3.300 3.300 0 0 1 0 6.400M18 14.900c1.900.7 3.100 2.300 3.500 4.600',
   lieu: 'M12 21s7-6.3 7-11.500a7 7 0 0 0-14 0C5 14.7 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', alerte: 'M12 4L2.5 20h19L12 4zM12 10v4.500M12 17.300v.1', col: 'M3 18L9 6l3 5 3-5 6 12', univers: 'M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.6 1.9-2.600h2.200a2.8 2.8 0 0 0 2.8-2.800c0-5.2-3.8-9.4-8.5-9.400zM8 10.500h.1M12 7.800h.1M16 10.500h.1', ajouter: 'M5 4.500h14v15H5zM12 8.500v7M8.5 12h7', points: 'M12 5h.1M12 12h.1M12 19h.1', passage: 'M11 21s6-6 6-11a6 6 0 0 0-12 0c0 5 6 11 6 11zM11 7.500v5M8.5 10h5M17 19.500h4', niveau: 'M3 20h18M5 16l4-5 3 3 6-9M18 5h-4M18 5v4', ferme: 'M6 6l12 12M18 6L6 18', oeil: 'M2 12s4-6.500 10-6.500S22 12 22 12s-4 6.500-10 6.500S2 12 2 12zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5', position: 'M20.500 3.500L3.500 10.800l7.300 2.400 2.400 7.300 7.300-17z', orage: 'M7 15a4 4 0 0 1-.5-8A6 6 0 0 1 18 8a3.500 3.500 0 0 1 0 7M13 11l-3 5h4l-3 5', vider: 'M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4',
 };
-export const picto = (nom, taille = 22) => { const propre = TRAITS_UNIVERS[document.documentElement.dataset.univers]?.[nom]; return svg('svg', { viewBox: '0 0 24 24', width: taille, height: taille, 'aria-hidden': 'true', class: 'picto', 'data-p': nom }, svg('path', { d: propre || TRAITS[nom] })); };
+export const picto = (nom, taille = 22) => svg('svg', { viewBox: '0 0 24 24', width: taille, height: taille, 'aria-hidden': 'true', class: 'picto', 'data-p': nom }, svg('path', { d: TRAITS[nom] }));
 export const km = v => v.toLocaleString('fr-FR', { maximumFractionDigits: v < 20 ? 1 : 0 }), nb = v => Math.round(v).toLocaleString('fr-FR'), pc = v => `${Math.round(v * 100)} %`;
 export const web = (u, n, classe) => (/^https?:\/\//.test(u || '') ? el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', class: classe }, n) : null);
 export const jourFr = (iso, annee = true) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC', ...(annee ? { year: 'numeric' } : {}) });
