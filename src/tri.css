@@ -1,0 +1,7 @@
+/* Trier et filtrer les séjours proposés */
+.tri{display:grid;gap:.7rem}.rang-tri{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.4rem),1fr));gap:.6rem}
+.bouton-tri{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.6rem;min-height:58px;padding:.45rem .8rem;border-radius:var(--r);background:var(--papier);color:var(--encre);text-align:left;box-shadow:inset 0 0 0 1.5px var(--trait)}.bouton-tri .picto{color:var(--p)}.bouton-tri small{display:block;font-weight:450;font-size:.88rem;line-height:1.2;color:var(--doux)}.bouton-tri strong{display:block;line-height:1.2}
+.bouton-tri::after{content:"";width:.5rem;height:.5rem;margin:-.25rem .15rem 0 0;border:solid var(--doux);border-width:0 2px 2px 0;transform:rotate(45deg)}.bouton-tri[aria-expanded=true]::after{transform:rotate(225deg);margin-top:.25rem}.bouton-tri[aria-expanded=true],.bouton-tri.actif{box-shadow:inset 0 0 0 2px var(--p)}
+.zone-tri .champ{margin:0}.zone-tri .titre-champ output{font-variant-numeric:tabular-nums}.zone-tri.carton{display:grid;gap:1.1rem}.choix-tri [aria-pressed=true]{background:var(--p);color:var(--sur-p)}.compte-tri{margin:0;font-weight:700}#calculer-soleil{justify-self:start;display:flex;align-items:center;gap:.5rem}
+@media(prefers-reduced-motion:no-preference){.zone-tri:not([hidden]){animation:tri-ouvre .18s ease-out}@keyframes tri-ouvre{from{opacity:0;transform:translateY(-6px)}}}
+@media(min-width:640px){.rang-tri{grid-template-columns:repeat(2,minmax(0,16rem))}}
