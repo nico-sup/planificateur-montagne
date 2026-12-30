@@ -63,6 +63,7 @@ import { verser } from './activite.js';
 import { doubler, fiche as ficheActivite, garderApart, lireApart, rassembler, retirer as retirerActivite } from './journal.js';
 import { montrerActivite, montrerJournal, onglets } from './journal-vue.js';
 import { brancherMateriel, listerMateriel } from './materiel-vue.js';
+import { brancherPublic } from './public-vue.js';
 import { hautProfil, majHautProfil } from './profil-vue.js';
 import { morceaux } from './activite.js';
 import { abandonner, blocActivite, blocLibre, brancherActivite, changerTrace, demarrer as demarrerJour, demarrerLibre, enMarche, guidee, reprendre } from './activite-vue.js';
@@ -731,7 +732,7 @@ brancherGroupe({ sauver: async s => { let x = s; if (etat.s?.id === s.id && etat
   // Le vote est clos : le séjour retenu prend la place des options, sans couper un guidage en cours.
   remplacer: async s => { await garder(s); compter(); if (etat.s?.id !== s.id || document.body.classList.contains('sur-terrain')) return; etat.s = s; etat.i = 0; if (['choix', 'fiche'].includes(etat.vue)) await ouvrir(s.id, 0, false); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, enMarche, demarrer: s => allerDemarrer({ id: s.id, i: s.groupe.i }), sac: allerAuSac, chemins: () => $('o1')?.click(), lister, page: () => { etat.course++; montrer('groupes'); dessiner(null); }, sejours: () => $('ouvrir-sejours').click(), trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
 brancherEnsemble({ lister, enMarche, change: () => { if (etat.vue === 'demarrer') redireDepart?.(); }, rejoindre: (s, j) => partirJour(s, s.groupe.i, s.props[s.groupe.i].etapes[j] ? j : jourPrevu(s, s.props[s.groupe.i]) ?? 0, true) });
-brancherMateriel({ page: () => allerRange('materiel'), haut: haut('materiel') }); $('moi').addEventListener('close', majHautProfil);
+brancherMateriel({ page: () => allerRange('materiel'), haut: haut('materiel') }); $('moi').addEventListener('close', majHautProfil); brancherPublic();
 brancherCollection({ existe: id => !!compter.ids?.has(id), page: () => allerRange('activites'), cartes: () => allerRange('collection'), haut: haut('collection'), sejours: () => $('ouvrir-sejours').click(), ouvrir: async (id, nom) => { const s = await lireSejour(id), i = s?.props.findIndex(t => t.nom === nom); if (s) ouvrir(id, i >= 0 ? i : null); } });
 addEventListener('hashchange', () => { const l = dispo && lireLien(location.hash); if (l) lireLienRecu(l); });
 

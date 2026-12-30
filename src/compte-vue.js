@@ -1,9 +1,11 @@
 // Le compte : la session, et la feuille « Mon compte » (profil, conseils, déconnexion). L'inscription et la connexion se font à la porte d'entrée (porte.js).
 import { effacerMiennes } from './journal.js';
 import { lireLien } from './groupe.js';
-import { estInvite, jeter, noterInvite, noterProfil, profilGarde, ranger, reprendre, uidGarde } from './mien.js';
+import { estInvite, jeter, noterInvite, noterProfil, noterPseudo, profilGarde, pseudoGarde, ranger, reprendre, uidGarde } from './mien.js';
 import { dispo, enClair, serveur } from './nuage.js';
+import { monPublic } from './public-vue.js';
 import { cacher, partage } from './partage.js';
+import { champPseudo } from './pseudo-vue.js';
 import { conseils, GENRES, niveauConseille, SPORTS, VIDE } from './profil.js';
 import { enCours } from './sejour.js';
 import { adopter, lister, oublier, rendre } from './stock.js';
@@ -23,7 +25,7 @@ async function sortirInvite(mot) { depart = true; await rendre(uidGarde()); sort
 // La session est relue chez Firebase au premier besoin. Fermée là-bas (compte effacé, mot de passe changé), elle se ferme ici, sauf pendant un séjour.
 export const session = () => pret ??= serveur().then(s => new Promise(ok => { s.compte.suivre(async u => {
   if (depart) return; if (!u) { moi = null; if (profil && !enCours() && estInvite()) await sortirInvite('Ton passage en invité est terminé. Tes séjours sont encore sur ce téléphone.'); else if (profil && !enCours()) sortir('Ta connexion a expiré. Reconnecte-toi : tes séjours t’attendent.'); else ok(null); return; }
-  await accueillir(u); try { const p = await s.compte.lireProfil(); if (p) noter(p); } catch { /* sans réseau : le profil gardé suffit */ } s.groupe.menage().catch(() => {}); ok(u);
+  await accueillir(u); try { const p = await s.compte.lireProfil(); if (p) noter(p); s.compte.monPseudo().then(noterPseudo).catch(() => {}); } catch { /* sans réseau : le profil gardé suffit */ } s.groupe.menage().catch(() => {}); ok(u);
 }); })).catch(e => { pret = null; throw e; });
 export const relireProfil = async () => { const p = await (await serveur()).compte.lireProfil(); if (p) noter(p); return p; };
 export const champ = (nom, attrs, titre, aide) => el('label', {}, titre, el('input', { name: nom, ...attrs }), aide ? el('small', {}, aide) : null);
@@ -35,7 +37,7 @@ export function champPasse(neuf = false, aide = null) {
   return el('div', { class: 'champ secret' }, el('label', { for: i.id }, 'Mot de passe'), el('div', {}, i, b), aide);
 }
 const champsProfil = p => [
-  champ('prenom', { autocomplete: 'given-name', maxlength: 30, required: true, value: p.prenom || null }, 'Prénom', 'C’est le seul nom que ton groupe et tes proches verront.'),
+  champ('prenom', { autocomplete: 'given-name', maxlength: 30, required: true, value: p.prenom || null }, 'Prénom', 'Ton groupe et tes proches le verront.'),
   champ('taille', { inputmode: 'numeric', maxlength: 3, placeholder: '175', value: p.taille || null }, 'Taille en cm (facultatif)'),
   el('fieldset', {}, el('legend', {}, 'Tu es'), segments('genre', GENRES, p.genre || '')), el('fieldset', {}, el('legend', {}, 'Tu fais du sport'), segments('sport', SPORTS, p.sport || ''))];
 const lireChamps = f => ({ prenom: f.elements.prenom.value, taille: f.elements.taille.value, genre: f.elements.genre.value, sport: f.elements.sport.value });
@@ -52,17 +54,23 @@ function adresse() {
   const b = el('button', { type: 'button', class: 'lien', onclick: async () => { b.disabled = true; try { const c = (await serveur()).compte; if (await c.confirmee()) { moi = { ...moi, sur: true }; montrerCompte(); return dire('Adresse confirmée'); } await c.confirmer(); dire('E-mail envoyé. Regarde aussi dans les indésirables'); } catch (e) { dire(enClair(e)); } b.disabled = false; } }, 'Renvoyer l’e-mail');
   boite.append(el('p', { class: 'note' }, 'Adresse pas encore confirmée. Touche le lien de l’e-mail reçu : sans elle, impossible de changer un mot de passe oublié. ', b)); return boite;
 }
+// Mon pseudo. Les comptes d'avant n'en ont pas : on le propose, sans rien bloquer.
+function monPseudo() {
+  const p = pseudoGarde(), choix = (mot, bouton) => { const c = champPseudo(); return [el('p', {}, mot), formulaire([c.boite], bouton, async () => { noterPseudo(await (await serveur()).compte.choisirPseudo(await c.lire())); montrerCompte(); $('moi').scrollTop = 0; dire(`Ton pseudo : @${pseudoGarde()}`); })]; };
+  return p ? el('details', { class: 'plus', id: 'mon-pseudo' }, el('summary', {}, 'Mon pseudo : ', el('strong', { class: 'arobase', translate: 'no' }, `@${p}`)), ...choix('Change-le quand tu veux. L’ancien redevient libre pour les autres.', 'Changer mon pseudo'))
+    : el('div', { class: 'bloc', id: 'mon-pseudo' }, el('h3', {}, 'Choisis ton pseudo'), ...choix('Il est à toi seul : dans un groupe, on te reconnaît même s’il y a plusieurs personnes du même prénom.', 'Prendre ce pseudo'));
+}
 // L'invité : ce qu'il a, ce qu'il risque de perdre, et comment le garder.
 function blocsInvite(marche) {
-  const garder = el('div', { class: 'bloc', id: 'garder-invite' }, el('h3', {}, 'Créer mon compte'), el('p', {}, 'Tu gardes tes séjours et tes groupes, et tu les retrouves si tu changes de téléphone ou si tu réinstalles l’app.'), formulaire([champ('email', { type: 'email', autocomplete: 'email', inputmode: 'email', spellcheck: 'false', autocapitalize: 'none' }, 'Adresse e-mail'), champPasse(true, el('small', {}, '10 caractères au moins. Trois mots sans rapport font un bon mot de passe.'))], 'Créer mon compte', async f => {
-    const email = f.elements.email.value.trim(); if (!email) throw Object.assign(new Error('Il manque ton adresse e-mail.'), { clair: true }); const c = (await serveur()).compte; await accueillir(await c.garderInvite(email, f.elements.passe.value)); c.confirmer().catch(() => {}); montrerCompte(); dire('Compte créé, tout est gardé'); }));
+  const garder = el('div', { class: 'bloc', id: 'garder-invite' }, el('h3', {}, 'Créer mon compte'), el('p', {}, 'Tu gardes tes séjours et tes groupes, et tu les retrouves si tu changes de téléphone ou si tu réinstalles l’app. Tu pourras aussi choisir ton pseudo.'), formulaire([champ('email', { type: 'email', autocomplete: 'email', inputmode: 'email', spellcheck: 'false', autocapitalize: 'none' }, 'Adresse e-mail'), champPasse(true, el('small', {}, '10 caractères au moins. Trois mots sans rapport font un bon mot de passe.'))], 'Créer mon compte', async f => {
+    const email = f.elements.email.value.trim(); if (!email) throw Object.assign(new Error('Il manque ton adresse e-mail.'), { clair: true }); const c = (await serveur()).compte; await accueillir(await c.garderInvite(email, f.elements.passe.value)); c.confirmer().catch(() => {}); montrerCompte(); $('moi').scrollTop = 0; dire('Compte créé, tout est gardé'); }));
   return [garder, marche ? null : el('details', { class: 'plus', id: 'quitter-invite' }, el('summary', {}, 'Quitter le mode invité'), el('p', {}, 'Tu sors de tes groupes, ceux que tu as créés s’arrêtent pour tout le monde, et ta position s’efface. Tes séjours restent sur ce téléphone.'), formulaire([], 'Quitter', async () => { depart = true; try { await (await serveur()).compte.supprimer(); } catch (e) { depart = false; throw e; } $('moi').close(); await sortirInvite('À bientôt. Tes séjours restent sur ce téléphone.'); }, 'danger'))];
 }
 function montrerCompte() {
   const d = $('moi'), p = profil || VIDE, l = conseils(p), n = niveauConseille(p.sport), marche = !!enCours(), invite = !!moi?.invite;
-  const effacer = el('details', { class: 'plus' }, el('summary', {}, 'Effacer mon compte'), el('p', {}, 'Tout disparaît : ton profil, tes positions, les groupes que tu as créés, et tes séjours sur ce téléphone. Pour garder tes séjours, télécharge-les d’abord dans Réglages, « Mes données ».'), formulaire([champPasse()], 'Tout effacer', async f => { depart = true; try { await (await serveur()).compte.supprimer(f.elements.passe.value); } catch (e) { depart = false; throw e; } for (const s of await lister()) await oublier(s.id); await effacerMiennes(); d.close(); sortir('Ton compte est effacé.', true); }, 'danger'));
+  const effacer = el('details', { class: 'plus' }, el('summary', {}, 'Effacer mon compte'), el('p', {}, 'Tout disparaît : ton profil, ton pseudo, ta photo, tes positions, les groupes que tu as créés, et tes séjours sur ce téléphone. Pour garder tes séjours, télécharge-les d’abord dans Réglages, « Mes données ».'), formulaire([champPasse()], 'Tout effacer', async f => { depart = true; try { await (await serveur()).compte.supprimer(f.elements.passe.value); } catch (e) { depart = false; throw e; } for (const s of await lister()) await oublier(s.id); await effacerMiennes(); d.close(); sortir('Ton compte est effacé.', true); }, 'danger'));
   const partir = el('button', { type: 'button', class: 'second', id: 'me-deconnecter', onclick: async ev => { ev.currentTarget.disabled = true; await quitterCompte(); sortir('À bientôt. Tes séjours restent rangés ici, pour ta prochaine connexion.'); } }, 'Me déconnecter');
-  cadre(d, p.prenom || 'Mon compte', invite ? el('p', { class: 'note' }, 'Tu es en invité : tout marche, mais seulement sur ce téléphone.') : adresse(), formulaire(champsProfil(p), 'Enregistrer', async f => { noter(await (await serveur()).compte.ecrireProfil({ ...lireChamps(f), groupes: (await relireProfil())?.groupes || [] })); montrerCompte(); dire('Profil enregistré'); }),
+  cadre(d, p.prenom || 'Mon compte', invite ? el('p', { class: 'note' }, 'Tu es en invité : tout marche, mais seulement sur ce téléphone.') : adresse(), invite || !moi ? null : monPseudo(), invite || !moi || !pseudoGarde() ? null : monPublic(), formulaire(champsProfil(p), 'Enregistrer', async f => { noter(await (await serveur()).compte.ecrireProfil({ ...lireChamps(f), groupes: (await relireProfil())?.groupes || [] })); montrerCompte(); dire('Profil enregistré'); }),
     l.length ? el('div', { class: 'bloc' }, el('h3', {}, 'Pour ton sac'), el('ul', {}, l.map(x => el('li', {}, x)))) : null,
     n != null ? el('div', { class: 'bloc' }, el('h3', {}, 'Ton allure de départ'), el('p', {}, 'Un réglage prudent d’après ta fréquence de sport. Ta forme en montagne peut être différente : corrige-le après une première sortie.'), el('button', { type: 'button', class: 'second', id: 'regler-allure', onclick: () => { liens.regler(n); d.close(); } }, 'Régler ma recherche')) : null,
     collerLien(), ...(invite ? blocsInvite(marche) : []),

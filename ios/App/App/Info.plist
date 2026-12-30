@@ -55,7 +55,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>La caméra montre le paysage derrière le nom des sommets. L’image reste sur ton téléphone : elle n’est ni enregistrée ni envoyée.</string>
+	<string>La caméra montre le paysage derrière le nom des sommets. Cette image reste sur ton téléphone. Tu peux aussi prendre ta photo de profil : elle n’est envoyée que si tu la choisis.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>L’orientation du téléphone sert à placer le nom des sommets au bon endroit.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

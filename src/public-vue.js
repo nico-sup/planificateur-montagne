@@ -1,0 +1,51 @@
+// Le profil visible : le mien, que je règle dans « Mon compte », et celui d'une personne de mon groupe, en lecture seule.
+import { cadre, formulaire, quiSuisJe } from './compte-vue.js';
+import { portraitGarde, noterPortrait, pseudoGarde } from './mien.js';
+import { enClair, serveur } from './nuage.js';
+import { carre, COTE, denuder, jpegNu, MOTIFS, nomPratique, POIDS, PRATIQUES } from './public.js';
+import { lireStock, ecrire } from './stockage.js';
+import { $, dire, el, picto } from './ui.js';
+const clair = t => Object.assign(new Error(t), { clair: true }), en64 = o => { let s = ''; for (const x of o) s += String.fromCharCode(x); return `data:image/jpeg;base64,${btoa(s)}`; };
+// Redessinée sur ce téléphone avant tout envoi : ce qui part est une petite image neuve, sans rien de caché.
+export async function preparerPhoto(f) {
+  const u = URL.createObjectURL(f), i = new Image(); i.src = u;
+  try {
+    try { await i.decode(); } catch { throw clair('Cette image ne s’ouvre pas. Choisis une autre photo.'); }
+    const { x, y, c } = carre(i.naturalWidth, i.naturalHeight), t = document.createElement('canvas'), g = t.getContext('2d'); if (c < 40) throw clair('Cette image est trop petite. Choisis une autre photo.'); t.width = t.height = COTE; g.fillStyle = '#fff'; g.fillRect(0, 0, COTE, COTE); g.imageSmoothingQuality = 'high'; g.drawImage(i, x, y, c, c, 0, 0, COTE, COTE);
+    for (const q of [.82, .7, .55, .4, .25]) { const b = await new Promise(ok => t.toBlob(ok, 'image/jpeg', q)), o = b && denuder(new Uint8Array(await b.arrayBuffer())); if (o && o.length <= POIDS && jpegNu(o)) return o; }
+    throw clair('Cette photo n’a pas pu être préparée. Choisis-en une autre.');
+  } finally { URL.revokeObjectURL(u); }
+}
+export const portrait = (src, taille = 96) => el('span', { class: 'portrait', style: `--t:${taille}px` }, src ? el('img', { src, alt: '', width: taille, height: taille }) : picto('personne', Math.round(taille * .5)));
+const fiche = x => el('div', { class: 'fiche-publique' }, portrait(x.photo, 120), el('strong', { class: 'arobase', translate: 'no' }, `@${x.pseudo}`), x.activites.length ? el('ul', { class: 'pratiques', 'aria-label': 'Activités' }, x.activites.map(k => el('li', {}, nomPratique(k)))) : null);
+// ---- Le mien ----
+let mien = null;
+export function monPublic() {
+  const boite = el('div', { class: 'bloc', id: 'mon-public' }), uid = quiSuisJe()?.uid; if (mien?.uid !== uid) mien = null;
+  const envoyer = async (x, mot) => { const neuf = await (await serveur()).compte.montrer(x); mien = { uid, ...neuf, photo: neuf.photo ? en64(neuf.photo) : null }; noterPortrait(mien.photo); dessiner(); dire(mot); };
+  function dessiner() {
+    const p = pseudoGarde(), a = mien?.activites || [], photo = mien ? mien.photo : portraitGarde(), souci = el('p', { class: 'alerte', role: 'alert', hidden: true }), essayer = async (b, f) => { b.disabled = true; souci.hidden = true; try { await f(); } catch (e) { souci.textContent = enClair(e); souci.hidden = false; } finally { b.disabled = false; } };
+    const f = el('input', { type: 'file', accept: 'image/*', id: 'photo-profil', hidden: true }), choisir = el('button', { type: 'button', class: 'second', id: 'choisir-photo', disabled: !mien, onclick: () => f.click() }, photo ? 'Changer la photo' : 'Ajouter une photo');
+    f.addEventListener('change', () => { const x = f.files[0]; f.value = ''; if (x) essayer(choisir, async () => envoyer({ activites: a, photo: await preparerPhoto(x) }, 'Photo enregistrée')); });
+    const oter = photo && mien ? el('button', { type: 'button', class: 'lien', id: 'oter-photo', onclick: ev => essayer(ev.currentTarget, () => envoyer({ activites: a, photo: null }, 'Photo supprimée')) }, 'Supprimer la photo') : null;
+    const cases = el('fieldset', { disabled: !mien }, el('legend', {}, 'Tes activités (facultatif)'), el('div', { class: 'puces choix', id: 'mes-pratiques' }, PRATIQUES.map(([k, t]) => { const c = el('input', { type: 'checkbox', value: k, checked: a.includes(k) }); c.addEventListener('change', () => essayer(cases, () => envoyer({ activites: c.checked ? [...a, k] : a.filter(z => z !== k) }, 'Profil visible mis à jour')).then(() => { if (!souci.hidden) c.checked = !c.checked; })); return el('label', {}, c, el('span', {}, t)); })));
+    boite.replaceChildren(el('h3', {}, 'Ce que les autres voient'), el('p', { class: 'note' }, 'Les personnes de tes groupes voient ton pseudo, et ce que tu ajoutes ici. Jamais ton e-mail, tes séjours ni tes tracés sur ce profil.'), el('div', { class: 'rang mon-portrait' }, portrait(photo, 72), el('div', {}, f, choisir, oter)), el('p', { class: 'note' }, 'La photo est facultative, et peut être un paysage ou un dessin. Le lieu et la date cachés dedans sont retirés avant l’envoi.'), cases, souci, mien ? el('button', { type: 'button', class: 'lien', id: 'voir-comme', onclick: () => { $('moi').close(); montrerFiche({ uid, pseudo: p, activites: a, photo }, true); } }, 'Voir mon profil comme les autres') : null);
+  }
+  dessiner(); if (!mien) serveur().then(s => s.compte.publicDe(uid)).then(x => { mien = { uid, activites: x?.activites || [], photo: x?.photo ? en64(x.photo) : null }; noterPortrait(mien.photo); dessiner(); }).catch(() => { boite.append(el('p', { class: 'note' }, 'Pas de réponse du serveur : tu pourras modifier ton profil visible plus tard.')); });
+  return boite;
+}
+// ---- Celui d'une autre personne ----
+const CLE = 'pm-masques', masques = () => { try { return JSON.parse(lireStock(localStorage, CLE)) || []; } catch { return []; } };
+function montrerFiche(x, moi = false) {
+  const d = $('personne'), cachee = !moi && masques().includes(x.uid), basculer = () => { ecrire(localStorage, CLE, JSON.stringify(cachee ? masques().filter(u => u !== x.uid) : [...masques(), x.uid].slice(-200))); montrerFiche(x); };
+  cadre(d, 'Profil', fiche(cachee ? { ...x, photo: null } : x), cachee ? el('p', { class: 'note' }, 'Tu as masqué la photo de cette personne.') : null, moi ? el('p', { class: 'note' }, 'Voilà tout ce que les personnes de tes groupes voient sur ton profil.') : null,
+    !moi && x.photo ? el('button', { type: 'button', class: 'second', id: 'masquer-photo', onclick: basculer }, cachee ? 'Montrer la photo' : 'Masquer la photo') : null,
+    moi ? null : el('details', { class: 'plus', id: 'signaler-profil' }, el('summary', {}, 'Signaler ce profil'), el('p', {}, 'La personne n’en saura rien. Sa photo sera masquée sur ton téléphone.'), formulaire([el('fieldset', {}, el('legend', {}, 'Que se passe-t-il ?'), el('div', { class: 'puces choix' }, MOTIFS.map(([k, t], i) => el('label', {}, el('input', { type: 'radio', name: 'motif', value: k, checked: !i }), el('span', {}, t)))))], 'Envoyer le signalement', async f => { await (await serveur()).compte.signalerProfil(x.uid, f.elements.motif.value); if (!masques().includes(x.uid)) ecrire(localStorage, CLE, JSON.stringify([...masques(), x.uid].slice(-200))); montrerFiche(x); dire('Signalement envoyé'); }, 'danger')));
+  if (!d.open) d.showModal();
+}
+export async function ouvrirProfil(uid) {
+  const d = $('personne'); cadre(d, 'Profil', el('p', { role: 'status' }, 'Un instant…')); if (!d.open) d.showModal(); let ferme = false; d.addEventListener('close', () => { ferme = true; }, { once: true });
+  try { const c = (await serveur()).compte, [pseudo, x] = await Promise.all([c.pseudoDe(uid), c.publicDe(uid)]); if (ferme) return; if (!pseudo) return cadre(d, 'Profil', el('p', {}, 'Cette personne n’a plus de profil visible.')); montrerFiche({ uid, pseudo, activites: x?.activites || [], photo: x?.photo ? en64(x.photo) : null }, uid === quiSuisJe()?.uid); }
+  catch (e) { if (!ferme) cadre(d, 'Profil', el('p', { class: 'alerte' }, enClair(e))); }
+}
+export const brancherPublic = () => $('personne').addEventListener('click', ev => { if (ev.target === $('personne')) $('personne').close(); });
