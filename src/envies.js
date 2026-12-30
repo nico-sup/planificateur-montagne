@@ -1,5 +1,6 @@
 // Comprendre la description libre, sans IA : lieux cités, altitude à atteindre, départ, refus. Puis les situer sur le réseau de sentiers.
 import { distance, distanceLigne } from './geo.js';
+import { anglais } from './langue.js';
 import { FACILE_MAX, cote, direCote, ferrataPermise, cables, ferrata, SAC } from './reseau.js';
 
 export const simple = t => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’`´]/g, "'").replace(/œ/g, 'oe');
@@ -16,7 +17,13 @@ const NOMBRE = /(?:(moins de|sous(?: les)?|pas plus de|en dessous de|maximum|max
 const avecArticle = (texte, nom) => { const a = texte.match(/(?:^|[\s:])(La|Le|Les)\s+(?=\p{Lu})/u); return a && !nom.startsWith(a[1] + ' ') ? `${a[1]} ${nom}` : nom; };
 const RANGS = [/^prem/i, /^(deux|sec)/i, /^trois/i, /^quatr/i, /^cinq/i, /^six/i, /^sept/i];
 const NUIT = /(?:^|[\s,;.(])(?:la\s+)?(?:nuit\s*(?:n°\s*)?(\d{1,2})|(\d{1,2})\s*(?:ère|ere|er|[èe]me|nde|nd|e)\s+nuit|(premi[èe]re|deuxi[èe]me|seconde|troisi[èe]me|quatri[èe]me|cinqui[èe]me|sixi[èe]me|septi[èe]me)\s+nuit)\s*(?::|=|se fait|dans)?\s*(?:au |aux |à la |à l'|à |a la |a l'|en |sur )?\s*([^,;\n.→]+?)(?=[,;\n.→)]|\s(?:puis|et|ensuite|en passant|avec|arriv[ée]e|nuit)\b|\s*$)/giu;
+// L'app en anglais : les tournures courantes sont remises en français avant d'être comprises. Les noms de lieux ne bougent pas.
+const DE_ANGLAIS = [[/\b(?:start(?:ing)?|leav(?:e|ing)|depart(?:ing)?) (?:from|at|in)\b/gi, 'départ de'], [/\b(?:finish(?:ing)?|end(?:ing)?|arriv(?:e|ing)) (?:at|in|on)\b/gi, 'arrivée à'], [/\b(first|second|third|fourth|fifth) night (?:at|in|near)\b/gi, (x, n) => `nuit ${['first', 'second', 'third', 'fourth', 'fifth'].indexOf(n.toLowerCase()) + 1} à`], [/\bnight (\d{1,2}) (?:at|in|near)\b/gi, 'nuit $1 à'], [/\b(?:sleep(?:ing)?|stay(?:ing)?) (?:at|in|near)\b/gi, 'dormir à'],
+  [/\b(?:avoid(?:ing)?|without|no|skip(?:ping)?)\b/gi, 'sans'], [/\b(?:below|under|less than|not above|no higher than|stay below)(?= \d)/gi, 'moins de'], [/\b(?:above|over|more than|at least|up to)(?= \d)/gi, ''], [/\b(?:go(?:ing)? (?:through|via|over)|pass(?:ing)? (?:through|by)|via|through|visit(?:ing)?|see(?:ing)?)\b/gi, 'passer par'], [/\b(?:then|and)\b/gi, 'et'], [/\b(?:quiet|few people|away from crowds|not crowded|wild|remote)\b/gi, 'sauvage'], [/\b(?:i|we)(?: would|'d|’d)? (?:want|like|love)(?: to)?\b/gi, 'je veux'], [/\b(?:some|with|the|please)\b/gi, ' '],
+  [/\blakes?\b/gi, 'lacs'], [/\bwaterfalls?\b/gi, 'cascades'], [/\b(?:mountain )?passes\b/gi, 'cols'], [/\b(?:peaks|summits)\b/gi, 'sommets'], [/\bhuts\b/gi, 'refuges'], [/\b(?:viewpoints?|views?)\b/gi, 'panoramas'], [/\bglaciers?\b/gi, 'glacier'], [/\bvia ferratas?\b/gi, 'via ferrata'], [/\bcables?\b/gi, 'câbles'], [/\bladders?\b/gi, 'échelles'], [/\bdays?\b/gi, 'jours'], [/(\d),(\d{3})(?= ?m\b)/g, '$1$2']];
+export const enTournures = texte => DE_ANGLAIS.reduce((t, [a, b]) => t.replace(a, b), String(texte || ''));
 export function comprendre(texte) {
+  if (anglais()) texte = enTournures(texte);
   const r = { alt: null, altMax: null, depart: null, arrivee: null, lieux: [], refus: [], genres: [], calme: false, ignores: [], nuits: [] };
   let t = ` ${String(texte || '').slice(0, 600).replace(/[’`´]/g, "'").replace(/[\u00a0\u202f]/g, ' ')} `;
   t = t.replace(NOMBRE, (x, max, a, b, unite, montee) => { const v = +a * 1000 + +b; if (montee) return ' '; if (v < 1000 || v > 8848 || (!unite && v >= 2020 && v <= 2040)) return x; if (max) r.altMax = r.altMax ? Math.min(r.altMax, v) : v; else r.alt = Math.max(r.alt || 0, v); return ' , '; });

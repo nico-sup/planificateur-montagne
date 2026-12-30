@@ -2,6 +2,7 @@
 import { journee } from './activite.js';
 import { nomFichier, telecharger } from './export.js';
 import montagne from './images/montagne.webp';
+import { dit } from './langue.js';
 import { MOT, NOM_DESSINE } from './logos.js';
 import { NOM } from './nom.js';
 import { natif } from './natif.js';
@@ -31,9 +32,9 @@ function signer(g) {
 export async function affiche(b) {
   const [i] = await Promise.all([charger(montagne), document.fonts.load('800 90px Titres', 'jours 0'), document.fonts.load('90px Main', 'km 0')]), c = document.createElement('canvas'); c.width = L; c.height = H; const g = c.getContext('2d'), ciel = g.createLinearGradient(0, 0, 0, 1250);
   ciel.addColorStop(0, '#33306a'); ciel.addColorStop(.6, '#7d4a80'); ciel.addColorStop(1, '#d9718a'); g.fillStyle = ciel; g.fillRect(0, 0, L, H); const m = relief(i); g.drawImage(m, 0, 800); const nuit = g.createLinearGradient(0, 950, 0, 1550); nuit.addColorStop(0, '#26225a00'); nuit.addColorStop(1, '#26225af5'); g.fillStyle = nuit; g.fillRect(0, 950, L, H - 950);
-  signer(g); g.fillStyle = CREME; g.font = '800 156px Titres'; g.fillText(b.jours > 1 ? `${b.jours} jours` : 'Un jour', 78, 370); g.fillText('là-haut', 78, 522); tracer(g, b.traces, [590, 270, 400, 520]);
+  signer(g); g.fillStyle = CREME; g.font = '800 156px Titres'; g.fillText(dit(b.jours > 1 ? `${b.jours} jours` : 'Un jour'), 78, 370); g.fillText(dit('là-haut'), 78, 522); tracer(g, b.traces, [590, 270, 400, 520]);
   const lignes = [[km(b.km), 'km à pied', 90], Math.round(b.dplus) > 0 && [nb(b.dplus), 'm de montée', 210], b.nuits && [String(b.nuits), b.nuits > 1 ? 'nuits' : 'nuit', 100], b.cols && [String(b.cols), b.cols > 1 ? 'cols' : 'col', 330], ['0', 'raccourci', 190]].filter(Boolean); let y = 1300;
-  for (const [n, mot, x] of lignes) { g.save(); g.translate(x, y); g.rotate(-.035); g.fillStyle = CREME; g.font = '138px Main'; g.fillText(n, 0, 0); const l = g.measureText(n).width; g.font = '72px Main'; g.fillText(mot, l + 22, 0); g.restore(); y += 132; }
+  for (const [n, mot, x] of lignes) { g.save(); g.translate(x, y); g.rotate(-.035); g.fillStyle = CREME; g.font = '138px Main'; const v = dit(n); g.fillText(v, 0, 0); const l = g.measureText(v).width; g.font = '72px Main'; g.fillText(dit(mot), l + 22, 0); g.restore(); y += 132; }
   return c;
 }
 export async function ouvrirSouvenir(s, t) {
