@@ -712,7 +712,7 @@
   "aucun sentier de ce secteur ne monte aussi haut": "no path in this area climbs that high",
   "Départ et arrivée": "Start and finish",
   "Col": "Pass",
-  "Passage": "Waypoint",
+  "Passage": "Section",
   "{0} km, {1} m de montée, {2} m de descente. {3}": "{0} km, {1} m of ascent, {2} m of descent. {3}",
   "Le fichier n’a pas pu être préparé. Réessaie.": "The file could not be prepared. Try again.",
   "Ton fichier est prêt": "Your file is ready",
@@ -3674,5 +3674,11 @@
   "fiable": "reliable",
   "Peu de vallée": "Little time in the valley",
   "Limites : {0}": "Limits: {0}",
-  "Sentier de montagne.": "Mountain path."
+  "Sentier de montagne.": "Mountain path.",
+  "{0} m de descente": "{0} m of descent",
+  "{0}, {1} jours, {2} personnes": "{0}, {1} days, {2} people",
+  "À {0} km derrière toi": "{0} km behind you",
+  "À {0} m derrière toi": "{0} m behind you",
+  "À {0} km devant toi": "{0} km ahead of you",
+  "À {0} m devant toi": "{0} m ahead of you"
 }

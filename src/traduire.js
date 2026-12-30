@@ -7,14 +7,15 @@ const JOURS = { lundi: 'Monday', mardi: 'Tuesday', mercredi: 'Wednesday', jeudi:
 const ou = o => Object.keys(o).map(k => k.replace('.', '\\.')).join('|');
 const DATE = new RegExp(`(?<!\\p{L})(?:(${ou(JOURS)}) )?(\\d{1,2})(?:er)? (${ou(MOIS)})(?!\\p{L})`, 'giu'), JOUR = new RegExp(`(?<!\\p{L})(${ou(JOURS)})(?= \\d|$)`, 'giu'), ANNEE = new RegExp(`(?<!\\p{L})(${ou(MOIS)})(?= \\d{4})`, 'giu');
 const chiffres = s => s.replace(/(\d) à (?=\d)/g, '$1 to ').replace(/(\d{1,2}),(\d+)(?=’)/g, '$1.$2').replace(/(?<![\d+])(?<!\d )(\d{1,3}(?: \d{3})+)(?! ?\d)/g, x => x.replaceAll(' ', ',')).replace(/(?<![\d,.])(\d{1,3}(?:,\d{3})*),(\d{1,2})(?![\d,])/g, (x, a, b) => (/,/.test(a) || !/^\d{1,3},\d{3}$/.test(x) ? `${a}.${b}` : x));
-const dates = s => s.replace(DATE, (x, j, n, m) => `${j ? `${JOURS[j.toLowerCase()]} ` : ''}${n} ${MOIS[m.toLowerCase()]}`).replace(ANNEE, m => MOIS[m.toLowerCase()]).replace(JOUR, j => JOURS[j.toLowerCase()]).replace(/(?<![\p{L}\d])J(\d{1,2})(?![\p{L}\d])/gu, 'D$1').replace(/(?<!\d)(1[3-9]|2[0-3]|0\d) ?h ?(\d\d)(?!\d)/g, '$1:$2');
-const signes = s => s.replace(/ ([:;!?])(?=\s|$|[”)])/g, '$1').replace(/« ?/g, '“').replace(/ ?»/g, '”').replace(/(\d) %/g, '$1%').replace(/([\d.,]*\d) \$/g, '\$$$1').replace(/([\d.,]*\d) (and|to) ([\d.,]*\d) €/g, '€$1 $2 €$3').replace(/(?<![€\d.,])([\d.,]*\d) €/g, '€$1').replace(/(\d\d):(\d\d)(?= of walking)/g, '$1 h $2');
+// Une durée seule (« 15 h 45 » de marche) n'est pas une heure de la journée.
+const dates = s => s.replace(DATE, (x, j, n, m) => `${j ? `${JOURS[j.toLowerCase()]} ` : ''}${n} ${MOIS[m.toLowerCase()]}`).replace(ANNEE, m => MOIS[m.toLowerCase()]).replace(/((?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: \d{4})?) (?:à|to) (?=\d{1,2}(?::| h))/g, '$1 at ').replace(JOUR, j => JOURS[j.toLowerCase()]).replace(/(?<![\p{L}\d])J(\d{1,2})(?![\p{L}\d])/gu, 'D$1').replace(/(?<!\d)(1[3-9]|2[0-3]|0\d) ?h ?(\d\d)(?!\d)/g, (x, h, m, k, tout) => (x === tout ? x : `${h}:${m}`));
+const signes = s => s.replace(/ ([:;!?])(?=\s|$|[”)])/g, '$1').replace(/« ?/g, '“').replace(/ ?»/g, '”').replace(/(\d) %/g, '$1%').replace(/([\d.,]*\d) \$/g, '\$$$1').replace(/([\d.,]*\d) (and|to) ([\d.,]*\d) €/g, '€$1 $2 €$3').replace(/(?<![€\d.,])([\d.,]*\d) €/g, '€$1').replace(/(\d\d):(\d\d)(?= of walking)/g, '$1 h $2').replace(/(\d) (?=(?:h|m|km|kg|g|min|cm|mm|L|km\/h|°C)(?![\p{L}\d]))/gu, '$1\u00a0').replace(/(\d\u00a0h) (?=\d\d(?!\d))/g, '$1\u00a0');
 // Après « at », « from »… une heure, jamais une durée.
-const horloge = s => s.replace(/\b(at|around|until|before|after|from|to|sunset|sunrise|leave by|updated) (\d{1,2}) h(?: (\d\d))?\b/gi, (_, a, h, m) => `${a} ${h}:${m || '00'}`);
+const horloge = s => s.replace(/\btowards (?=\d{1,2} h\b)/g, 'at around ').replace(/\b(at|around|until|before|after|from|to|sunset|sunrise|leave by|updated) (\d{1,2}) h(?: (\d\d))?\b/gi, (_, a, h, m) => `${a} ${h}:${m || '00'}`);
 // Un reste de français autour d'un mot traduit se lit plus mal que la phrase d'origine.
 const francais = s => /(?<![\p{L}’-])(les|une?|est|sont|ton|ta|tes|ces?|cette|pour|avec|dans|que|qui|ne|pas|sur|se|par|plus|son|sa|tu|il|elle|on|mes|aux|en)(?![\p{L}-])/iu.test(s);
 // Un nom de lieu n'a pas à être traduit : « Refuge de la Crête », « Col du Vent ». Les autres mots français comptent.
-const NOM = /(?<!\p{L})\p{Lu}[\p{L}\d’'-]*(?:(?: (?:du|de la|de l’|de|des|d’|la|le|les|l’|aux?|à|en|sous|sur|entre|et|del|della|di|da|von|der))? ?(?:[dl]’)?\(?\p{Lu}[\p{L}\d’'-]*\)?)*/gu;
+const NOM = /(?<!\p{L})(?!(?:Par|Sans|Pas|Au|Aux|Dans|Pour|Sur|Vers|Avec|Voir|Depuis|Entre|Si|Ne|Tu|Ton|Ta|Tes|Un|Une|Départ|Arrivée|Retour|Montée|Descente|Traversée|Boucle)(?!\p{L}))\p{Lu}[\p{L}\d’'-]*(?:(?: (?:du|de la|de l’|de|des|d’|la|le|les|l’|aux?|à|en|sous|sur|entre|del|della|di|da|von|der))? ?(?:[dl]’)?\(?\p{Lu}[\p{L}\d’'-]*\)?)*/gu;
 const peser = s => { let n = 0; const reste = s.replace(NOM, x => { n += / /.test(x) ? 1 : 2; return ' '; }); return n + (reste.match(LETTRES)?.length || 0); };
 const tete = (s, f) => s.charAt(0)[f]() + s.slice(1);
 const SEPARATEURS = ['\n', ' : ', ' ; ', '. ', ' · ', ', ', ' et ', ' ou ', ' → '], LIENS = { ' : ': ': ', ' ; ': '; ', ' et ': ' and ', ' ou ': ' or ' };
@@ -54,7 +55,7 @@ export function traducteur(mots) {
       for (const m of modeles) {
         if (!v.includes(m.repere)) continue; const x = remplir(m, v); if (!x) continue;
         const trous = {}; let reste = 0; m.noms.forEach((n, i) => { const brut = x[i], q = brut.trim() ? lire(brut.trim(), fond + 1) : { t: '', reste: 0 }; trous[n] = brut.match(/^\s*/)[0] + q.t + (brut.trim() ? brut.match(/\s*$/)[0] : ''); if (!/^\p{Ll}{1,3}$/u.test(brut)) reste += q.reste; });
-        if (reste < mieux.reste && (m.poids > 3 || !reste) && (m.poids > 14 || !x.some(y => /[.;] |, .*, /.test(y)))) { let t = m.en.replace(/\{(\d+)\?([^:{}]*):([^{}]*)\}/g, (_, n, a, b) => ((trous[n] || '').trim() ? a : b)).replace(/\{(\d+)\}/g, (_, n) => trous[n] ?? ''); if (v !== s) t = tete(t, /^\p{Lu}/u.test(s) ? 'toUpperCase' : 'toLowerCase'); mieux = { t: horloge(t), reste }; }
+        if (reste < mieux.reste && (m.poids > 3 || !reste || /^(Par|par|Sans|sans) $/.test(m.textes[0])) && (m.poids > 14 || !x.some(y => /[.;] |, .*, /.test(y)))) { let t = m.en.replace(/\{(\d+)\?([^:{}]*):([^{}]*)\}/g, (_, n, a, b) => ((trous[n] || '').trim() ? a : b)).replace(/\{(\d+)\}/g, (_, n) => trous[n] ?? ''); if (v !== s) t = tete(t, /^\p{Lu}/u.test(s) ? 'toUpperCase' : 'toLowerCase'); mieux = { t: horloge(t), reste }; }
         if (!mieux.reste || ++vus > 14) break;
       }
       if (!mieux.reste) return mieux;

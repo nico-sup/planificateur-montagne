@@ -7,7 +7,8 @@ test('dictionnaire : clés bien écrites, et aucune partie inventée dans la tra
 });
 test('aucun texte de l’app sans anglais', () => { const s = fileURLToPath(new URL('../scripts/textes-a-traduire.mjs', import.meta.url)); assert.match(execFileSync(process.execPath, [s], { encoding: 'utf8' }), /Tout est traduit/); });
 test('phrases, nombres, dates et heures', () => {
-  for (const [fr, en] of [['Réglages', 'Settings'], ['1 234,5 km', '1,234.5 km'], ['12,3 km', '12.3 km'], ['mercredi 30 décembre', 'Wednesday 30 December'], ['1er mai', '1 May'], ['J2', 'D2'], ['3 jours', '3 days'], ['04 50 53 16 89', '04 50 53 16 89'], ['+41 27 967 12 34', '+41 27 967 12 34'], [' Créer ', ' Create ']]) assert.equal(t(fr.replace(/ (?=\d{3})/g, '\u202f')), en);
+  for (const [fr, en] of [['Réglages', 'Settings'], ['1 234,5 km', '1,234.5 km'], ['12,3 km', '12.3 km'], ['mercredi 30 décembre', 'Wednesday 30 December'], ['1er mai', '1 May'], ['J2', 'D2'], ['3 jours', '3 days'], ['04 50 53 16 89', '04 50 53 16 89'], ['+41 27 967 12 34', '+41 27 967 12 34'], [' Créer ', ' Create ']]) assert.equal(t(fr.replace(/ (?=\d{3})/g, '\u202f')).replaceAll('\u00a0', ' '), en);
+  assert.equal(t('3 h 30, 8 km'), '3\u00a0h\u00a030, 8\u00a0km', 'un nombre reste collé à son unité');
 });
 test('les noms de lieux et les messages écrits par des gens restent tels quels', () => { for (const s of ['Refuge du Goûter', 'Col de la Croix du Bonhomme', 'Névache', 'Camille', 'On se retrouve chez moi pour le café demain']) assert.equal(t(s), s); });
 test('un texte très long ne bloque jamais la page', () => { const d = Date.now(); t('le lac et le col, puis un refuge ; '.repeat(120)); assert.ok(Date.now() - d < 1500); });
