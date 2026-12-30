@@ -312,6 +312,30 @@ export function itineraire(points, options) {
   memoire.set(url, p); p.catch(() => memoire.delete(url));
   return p;
 }
+// Un morceau de tracé entre deux points, à pied : BRouter, puis l'itinéraire piéton de l'IGN en France s'il ne répond pas. L'app ne demande que les morceaux qui manquent, un à la fois.
+export const urlTroncon = (a, b, mode) => { const u = new URL(urlBrouter([a, b], { sac: 3 })); u.searchParams.set('profile:hiking_routes_preference', '0'); u.searchParams.set('profile:Offroad_factor', mode === 'route' ? '-2' : '1'); return u.href; };
+export async function relier(a, b, mode) {
+  const demande = file.then(async () => {
+    let texte; try { texte = await (await appeler('BRouter', urlTroncon(a, b, mode), {}, 20000, 1, 1)).text(); }
+    catch (e) { if (/position not mapped|no track found|not found/i.test(e.message)) throw new Error('Aucun chemin connu ne relie ces deux points.'); throw e; }
+    let f; try { f = JSON.parse(texte).features[0]; } catch { if (/not mapped|no track|not found/i.test(texte)) throw new Error('Aucun chemin connu ne relie ces deux points.'); throw new ErreurService('BRouter', 'réponse illisible'); }
+    return lireBrouter(f);
+  });
+  file = demande.then(() => pause(250), () => pause(600));
+  try { return await demande; } catch (e) { if (!(e instanceof ErreurService) || e.service === 'Réseau') throw e; const x = await relierIgn(a, b).catch(() => null); if (x) return x; throw new Error('Le serveur de tracés ne répond pas.'); }
+}
+// Sans la nature du sol ni la difficulté : c'est « non renseigné », jamais deviné.
+async function relierIgn(a, b) {
+  if (![a, b].every(c => c[0] > -5.5 && c[0] < 9.7 && c[1] > 41.2 && c[1] < 51.2)) return null;
+  const f = v => v.map(x => x.toFixed(6)).join(), j = await (await appeler('IGN', `https://data.geopf.fr/navigation/itineraire?resource=bdtopo-osrm&start=${f(a)}&end=${f(b)}&profile=pedestrian&optimization=shortest&getSteps=false&getBbox=false&distanceUnit=meter`, {}, 15000, 1, 1)).json(), l = j.geometry?.coordinates; if (!(l?.length > 1)) return null;
+  const coords = await altitudesIGN(l); return coords && { coords, segments: [{ m: Math.round(j.distance) || 1, tags: {} }] };
+}
+// Le village du départ et son pays, pour nommer la sortie.
+export async function nommerDepart([lon, lat]) {
+  const u = new URL('https://nominatim.openstreetmap.org/reverse'); u.search = new URLSearchParams({ lat: lat.toFixed(4), lon: lon.toFixed(4), format: 'jsonv2', zoom: '14', addressdetails: '1', 'accept-language': 'fr' });
+  const t = Math.max(Date.now(), dernierNominatim + 1100); dernierNominatim = t; await pause(t - Date.now()); const j = await (await appeler('Nominatim', u, {}, 8000, 0, 0)).json(), a = j.address || {};
+  return { nom: j.name || a.village || a.hamlet || a.town || a.city || null, pays: a.country_code || null };
+}
 export function lireBrouter(f) {
   const lignes = f.properties.messages || [], iD = lignes[0]?.indexOf('Distance'), iT = lignes[0]?.indexOf('WayTags');
   let derniere = 0;

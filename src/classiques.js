@@ -8,7 +8,7 @@ const PRES_DU_LIEU = 600, KM_MAX = 32, EFFORT_MAX = 60, ROUTE = /^(primary|secon
 const signe = i => i + 1, idx = s => Math.abs(s) - 1;
 const nomDe = l => l.nom.replace(/\s*\(.*\)$/, '').split(',')[0].trim();
 export const du = nom => (/^(le|la|les|l['’])/i.test(nom) ? nom.replace(/^les /i, 'des ').replace(/^le /i, 'du ').replace(/^la /i, 'de la ').replace(/^l(['’])/i, 'de l$1') : /^(puy|pic|mont|col|lac|roc|rocher|sommet|refuge|signal|suc|plomb|ballon|grand|petit|mas|pas|plateau|cirque|chapeau|trou|bois|gour|gouffre|crêt|cret|mont-|rocs?|belvédère|château|saut|bec|cap|piton|morne|dôme|mourre|serre|truc)\b/i.test(nom) ? `du ${nom}` : /^(aiguille|dent|tête|pointe|croix|crête|cascade|brèche|roche|montagne|tour)\b/i.test(nom) ? `de la ${nom}`.replace(/de la (aiguille)/i, 'de l’$1') : /^[aeiouyéèêàâîôh]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
-const au = nom => { const x = du(nom); return x.startsWith('du ') ? `au ${x.slice(3)}` : x.startsWith('des ') ? `aux ${x.slice(4)}` : x.startsWith('de ') ? `à ${x.slice(3)}` : `à ${x.replace(/^d’/, '')}`; };
+export const au = nom => { const x = du(nom); return x.startsWith('du ') ? `au ${x.slice(3)}` : x.startsWith('des ') ? `aux ${x.slice(4)}` : x.startsWith('de ') ? `à ${x.slice(3)}` : `à ${x.replace(/^d’/, '')}`; };
 const depuis = nom => (/^parking/i.test(nom) ? `le parking${nom.slice(7)}` : /^(P\+R|parc)\b/i.test(nom) ? `le ${nom}` : nom);
 // Le tronçon praticable le plus proche d'un point.
 function tronconPres(r, w, coord, max) {

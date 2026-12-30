@@ -13,7 +13,7 @@ export function changerAllure(s, a) {
   ecrire(localStorage, CLE, a); s.criteres = { ...s.criteres, activite: a, rythme: ALLURES[a][1] }; s.fiches = {};
   for (const p of s.props) { for (const e of p.etapes) e.heures = duree(e.km, e.dplus, vitesse(s.criteres)); p.bilan.heures = p.etapes.reduce((x, e) => x + e.heures, 0); }
 }
-const saufHiver = t => { const m = t.getMonth(); return m > 3 && m < 10; };
+export const saufHiver = t => { const m = t.getMonth(); return m > 3 && m < 10; };
 export function listeSorties(s, { voir, choisir, garder, surCarte, allure, reessayer, aujourdhui = new Date() }) {
   const a = s.criteres.activite, course = a === 'trail', carte = (p, i) => el('div', { class: 'proposition sortie', id: `p${i}`, onclick: ev => ev.target.closest('button,summary,a') || voir(i) },
     hautProp(p, el('p', { class: 'variante' }, p.classique === 'balise' ? 'Circuit balisé' : 'Tracé par l’app'), course ? 'Course' : 'Marche'), p.accroche ? el('p', {}, p.accroche) : null,
