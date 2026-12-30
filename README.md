@@ -54,12 +54,14 @@ Code : `src/circuits.js` (question et lecture), `src/classiques.js` (calcul), `s
 ## Le sac
 La liste (`src/sac.js`, écran dans `src/sac-vue.js`) dépend de l'activité, du point haut, du mois, du pays, des nuits et de ce que le tracé traverse (`contexteSac` dans `src/fiche.js`). Une nuit en cabane non gardée ajoute un couchage et un réchaud.
 - **Poids** : chaque activité a une cible, eau et nourriture comprises (rando course en refuge : 5 kg, rando : 8 kg). L'app part du niveau de matériel de l'activité, puis allège d'abord ce qui fait gagner le plus, jusqu'à tenir la cible. Les objets marqués `fixe` (veste, habits chauds, lampe, pharmacie, matériel technique) ne sont jamais allégés dans ce but. Les poids et les cibles sont des estimations.
-- **En groupe** : tente, réchaud, pharmacie, corde ou carte se répartissent. Chacun note ce qu'il porte dans sa propre fiche de membre, chiffrée ; les règles du serveur ne changent pas. Pelle, sonde et DVA ne se partagent jamais. Les cases cochées restent sur le téléphone de chacun.
+- **En groupe** : tente, réchaud, pharmacie, corde ou carte se répartissent. Chacun note ce qu'il porte dans sa propre fiche de membre, chiffrée ; les règles du serveur ne changent pas. « Dire ce que j’ai » note le matériel que chacun peut apporter, et « Ajouter un objet » complète la liste (nom, poids, quantité ; quatre par personne). L'app propose alors qui porte quoi : du plus lourd au plus léger, chaque objet va à la personne la moins chargée, ou à celle qui l'a chez elle à 300 g près. Un objet que personne n'a reste « à trouver ». Chaque téléphone refait ce calcul et trouve la même chose, et chacun n'accepte que sa part. Pelle, sonde et DVA ne se partagent jamais. Les cases cochées restent sur le téléphone de chacun.
 
 ## Dormir sous tente
 
 Le choix « Tente » (`src/tente.js`) utilise les campings de la carte qui acceptent les tentes, et les abords des refuges et des cabanes. Pour ces derniers, une demande à OpenStreetMap donne le pays, la région et le parc, et une table donne la règle : possible sous conditions, à vérifier, ou interdit. L'app ne choisit jamais un endroit interdit. Une règle inconnue, ou une demande sans réponse, reste « à vérifier ». Les règles ont été relues le 28 décembre 2026 et sont à revoir chaque printemps. Un séjour enregistré avec un camping reste lisible : le mode s'appelle toujours `tente`, et le lieu `camping`.
 
+- **Anciennes versions dans le même groupe** : elles voient les prises du matériel prévu par l'app, pas les objets ajoutés ni ce que chacun a, et n'effacent rien. Une fiche tient dans 400 octets : `changerFiche` refuse avec une phrase claire ce qui ne rentre pas.
+- Code : `src/sac-groupe.js` (calcul), `src/sac-groupe-vue.js` (feuilles). Essais : `tests/sac-groupe.test.mjs`, et `materiel` avec le serveur local (`ANCIEN=<dossier>` pour y mêler une ancienne version).
 - **Sans réseau** : la dernière répartition connue reste lisible, avec son âge.
 
 ## Refuges nuit par nuit
