@@ -3892,7 +3892,6 @@
   "Marche moyenne par jour": "Average walking per day",
   "Part du temps au soleil": "Share of time in the sun",
   "Tu la retrouves en bas, dans « Profil », avec le temps et le dénivelé.": "You will find it at the bottom, in “Profile”, with the time and ascent.",
-  "Note ton matériel dans « Profil » : le groupe voit ce que tu peux apporter.": "Note your gear in “Profile”: the group sees what you can bring.",
   "Des timbres à gagner et six thèmes au choix.": "Stamps to earn and six themes to choose from.",
   "En marchant, tu gagnes des timbres : cols, dénivelé, nuits en refuge. Ils sont dans « Profil », à côté de tes activités.": "By walking, you earn stamps: passes, ascent, nights in huts. They are in “Profile”, next to your activities.",
   "Timbre": "Stamp",
@@ -4464,5 +4463,6 @@
   "{0} objet{1} noté{2}. Touche un objet pour le modifier.": "{0} item{1} noted. Tap an item to edit it.",
   "Ajouter des affaires": "Add gear",
   "Ajouter mes affaires": "Add my gear",
-  "Choisis une activité, puis touche « J’ai ». Tu pourras préciser la marque, le modèle et la taille.": "Choose an activity, then tap “I have it”. You can then add the brand, model and size."
+  "Choisis une activité, puis touche « J’ai ». Tu pourras préciser la marque, le modèle et la taille.": "Choose an activity, then tap “I have it”. You can then add the brand, model and size.",
+  "Note ton matériel dans « Profil », « Mes affaires » : le groupe voit ce que tu peux apporter.": "Note your gear in “Profile”, “My gear”: the group sees what you can bring."
 }
