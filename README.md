@@ -163,11 +163,11 @@ Sur une étape qui suit une via ferrata connue, ou passe à moins de 1,5 km d'un
 - **Ajouter un topo** : lire la fiche et sa page « Versions », écrire un résumé avec ses propres mots, noter tous les auteurs et les dates. Une fiche vide ou douteuse n'est pas reprise.
 
 ## Traces Camptocamp
-Dix itinéraires de Camptocamp, choisis à la main, rejoignent les « Sorties d'un jour » quand le lieu cherché est à moins de 4 km. Seulement la trace : ni récit, ni photo, ni sortie. Données dans `src/traces-camptocamp-donnees.js`, lecture dans `src/traces-camptocamp.js`, crédit dans `src/traces-vue.js`.
+Six itinéraires de Camptocamp, choisis à la main, rejoignent les « Sorties d'un jour » quand le lieu cherché est à moins de 4 km. Seulement la trace : ni récit, ni photo, ni sortie. Données dans `src/traces-camptocamp-donnees.js`, lecture dans `src/traces-camptocamp.js`, crédit dans `src/traces-vue.js`.
 - **Licence** : les coordonnées des itinéraires sont sous [CC BY-SA et ODbL](https://www.camptocamp.org/articles/106728). L'app les prend sous ODbL, comme OpenStreetMap. Chaque sortie affiche la mention, le lien vers la fiche, ses auteurs et « Corriger sur Camptocamp ». Les fichiers GPX et KML portent aussi le crédit.
 - **Apps iPhone et Android** : actif. L'ODbL (4.7) accepte les protections des magasins d'apps si une copie libre est donnée à côté : `traces-camptocamp.geojson`, posé sur le site par `build.mjs`. Publier le site avant ou avec l'app.
-- **Calcul** : la trace est suivie sur les sentiers d'OpenStreetMap, comme un circuit balisé, avec les mêmes contrôles. Si elle s'en écarte trop, elle n'est pas proposée.
-- **Pas plus sans accord** : reprendre une grande partie de la base pour un usage commercial demande l'autorisation de l'association ([CGU](https://www.camptocamp.org/articles/106731)), et charger les traces par leur API aussi ([conditions](https://www.camptocamp.org/articles/1975413)). Dix traces de temps en temps, répétées, finissent par compter comme une grande partie : ne pas allonger la liste.
+- **Calcul** : la trace est suivie sur les sentiers d'OpenStreetMap, comme un circuit balisé, avec les mêmes contrôles. Si elle s'en écarte trop, elle n'est pas proposée. Les six ont été essayées avec les vrais sentiers le 30/12/2026 ; quatre autres, que l'app ne savait pas suivre, ont été retirées.
+- **Pas plus sans accord** : reprendre une grande partie de la base pour un usage commercial demande l'autorisation de l'association ([CGU](https://www.camptocamp.org/articles/106731)), et charger les traces par leur API aussi ([conditions](https://www.camptocamp.org/articles/1975413)). Des petites reprises répétées finissent par compter comme une grande partie : ne pas allonger la liste.
 
 ## Sur le sentier
 - **Ma position** : place sur la trace, ce qui reste, prochain passage, abris les plus proches, alerte si l'on s'écarte. Sur le site, le suivi s'arrête quand l'écran s'éteint ; dans l'application, il continue.
