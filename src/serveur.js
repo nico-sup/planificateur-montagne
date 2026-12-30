@@ -7,7 +7,7 @@ import { finPrevue, nouveauCode, nouvelId, nouvelleCle, positionSaine, resumer }
 import { estCle, fermer, fermerJson, ouvrir, ouvrirJson, trousseau, vers64, depuis64url } from './coffre.js';
 import { faiblesse } from './profil.js';
 import { ouvrirPret } from './pret-serveur.js';
-import { PRET } from './pret-reglage.js';
+import { ouvrirModeration } from './moderation-serveur.js';
 import { allegerDuo, lireChoix } from './duo-garde.js';
 import { ecrirePrises, lirePrises } from './sac.js';
 import { ecrirePlus, lireAi, lirePlus } from './sac-groupe.js';
@@ -44,7 +44,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const moi = () => { if (!auth.currentUser) throw clair('Connecte-toi d’abord.'); return auth.currentUser.uid; }, G = (id, ...x) => doc(db, 'groupes', id, ...x);
   const date = t => t?.toMillis?.() ?? null;
 
-  const pret = ouvrirPret({ db, auth, moderation: PRET.moderation ? depuis64url(PRET.moderation) : null });
+  const pret = ouvrirPret({ db, auth }), moderation = ouvrirModeration({ db, auth });
 
   // ---- Compte et profil ----
   const lireProfil = async () => { const d = await getDoc(doc(db, 'profils', moi())); return d.exists() ? profilPropre(d.data()) : null; };
@@ -183,5 +183,5 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     const uid = moi(), point = { prenom: x.prenom, lat: x.p[1], lon: x.p[0], alt: x.alt == null ? null : Math.round(x.alt), precision: Math.round(x.precision || 0), quand: x.quand, jour: x.jour ?? null, km: x.km ?? null, hors: !!x.hors, fil: x.fil || '', etat: x.etat || 'marche', ...(x.lance ? { lance: x.lance, jourLance: x.jourLance ?? null } : {}) }; if (!positionSaine(point)) throw clair('Position illisible : elle n’est pas partie.'); const champs = { proches: !!x.proches, corps: await fermerJson(cleDe(id), lieuDe.position(id, uid), point) }, racine = `projects/${config.projectId}/databases/(default)/documents`;
     await presser(appeler(`${ORIGINE.base}/v1/${racine}:commit`, { writes: [{ update: { name: `${racine}/groupes/${id}/positions/${uid}`, fields: Object.fromEntries(Object.entries(champs).map(([k, y]) => [k, v(y)])) }, updateTransforms: [{ fieldPath: 'recu', setToServerValue: 'REQUEST_TIME' }] }] }, { authorization: `Bearer ${await presser(lireJeton(uid), 20000)}` }), 20000); // sans réponse, l'envoi est compté comme raté : le suivant peut partir
   }
-  const { annonce, fil, ...reste } = pret; return { pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  const { annonce, fil, ...reste } = pret; return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

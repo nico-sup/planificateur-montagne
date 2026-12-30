@@ -52,10 +52,16 @@ export function ouvrirPret({ db, auth, cles = trousseauPret(), moderation = null
   const bloquer = async autre => { const c = await exige(); await setDoc(D('bloques', c, 'qui', autre), { le: serverTimestamp() }); await deleteDoc(D('conversations', filDe(c, autre), 'profils', c)).catch(e => { if (e.code !== 'permission-denied') throw e; }); }, debloquer = async autre => deleteDoc(D('bloques', await exige(), 'qui', autre));
   const bloques = async () => { const c = await carnet(); return c ? (await getDocs(collection(db, 'bloques', c, 'qui'))).docs.map(d => d.id) : []; };
   // Les messages joints le sont par choix, et fermés avec la clé de la modération : une fuite ne les montre pas.
-  const signaler = async (autre, motif, messages = []) => { const c = await exige(), id = `${c}_${autre}`; await setDoc(D('signalements', id), { par: c, vise: autre, motif, corps: moderation && messages.length ? octets(await sceller(moderation, id, { messages: messages.slice(-20).map(({ moi: m, texte, le }) => ({ moi: m, texte, le })) })) : null, le: serverTimestamp() }); await bloquer(autre); };
+  // Rend `false` si des messages étaient à joindre et n'ont pas pu l'être : pas encore de clé de modération.
+  const cleModeration = async () => { if (moderation) return moderation; const d = await getDoc(D('moderation', 'cle')); return d.exists() ? d.data().cle.toUint8Array() : null; };
+  const signaler = async (autre, motif, messages = []) => { const c = await exige(), id = `${c}_${autre}`, k = messages.length ? await cleModeration() : null; await setDoc(D('signalements', id), { par: c, vise: autre, motif, decision: '', corps: k ? octets(await sceller(k, id, { messages: messages.slice(-20).map(({ moi: m, texte, le }) => ({ moi: m, texte, le })) })) : null, le: serverTimestamp() }); await bloquer(autre); return !messages.length || !!k; };
+  // Ce que mon signalement est devenu : '' en attente, 'exclu', 'sans', ou null s'il n'y en a pas.
+  const reponse = async autre => { const c = await exige(), d = await getDoc(D('signalements', `${c}_${autre}`)); return d.exists() ? d.data().decision ?? '' : null; };
+  // Exclu du prêt : la raison et la date, pour pouvoir contester.
+  const exclu = async () => { const d = await getDoc(D('pretBannis', moi())); return d.exists() ? { motif: d.data().motif || '', le: d.data().le?.toMillis() || null } : null; };
   // Conversations dépassées : effacées à l'ouverture suivante de l'app, par l'une ou l'autre des deux personnes. Le serveur ne sait pas le faire seul sans formule payante.
   const menage = async () => { for (const f of await fil.liste()) { const d = await getDoc(D('conversations', f.id)).catch(e => (e.code === 'permission-denied' ? null : undefined)); if (d === undefined) continue; if (!d?.exists() || d.data().fin.toMillis() < Date.now()) await fil.effacer(f.id); } };
   // Tout ce que le prêt sait de moi, sauf les signalements : ils protègent les autres et sont effacés par la modération.
   const effacer = async () => { const c = await carnet(); if (!c) return; await deleteDoc(D('annonces', c)); for (const f of await fil.liste()) await fil.effacer(f.id); for (const d of (await getDocs(collection(db, 'bloques', c, 'qui'))).docs) await deleteDoc(d.ref); const b = writeBatch(db); b.delete(D('carnets', c)); b.delete(D('pretComptes', moi())); await b.commit(); await cles.oublier(`moi|${c}`); };
-  return { carnet, activer, annonce, fil, bloquer, debloquer, bloques, signaler, menage, effacer };
+  return { carnet, activer, annonce, fil, bloquer, debloquer, bloques, signaler, reponse, exclu, menage, effacer };
 }

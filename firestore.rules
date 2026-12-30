@@ -8,6 +8,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{base}/documents {
     function moi() { return request.auth != null ? request.auth.uid : ''; }
+    // Qui modère : inscrit à la main dans moderateurs/{uid}, dans la console. L'app ne peut pas s'y ajouter.
+    function modo() { return moi() != '' && exists(/databases/$(base)/documents/moderateurs/$(moi())); }
+    match /moderateurs/{uid} { allow get: if moi() == uid; }
+    // Une exclusion porte sa raison et sa date : la personne exclue les lit, pour pouvoir contester.
+    function exclusion(d, l) { return d.keys().hasOnly(['motif', 'le']) && d.motif in l && d.le == request.time; }
+    // La clé publique qui ferme les messages joints à un signalement. La clé privée ne quitte pas le téléphone de la modération.
+    match /moderation/cle {
+      allow get: if moi() != '';
+      allow create, update: if modo() && request.resource.data.keys().hasOnly(['cle', 'le']) && request.resource.data.cle is bytes && request.resource.data.cle.size() == 65 && request.resource.data.le == request.time;
+    }
     function court(t, n) { return t is string && t.size() > 0 && t.size() <= n; }
 
     match /profils/{uid} {
@@ -48,10 +58,11 @@ service cloud.firestore {
       allow get: if moi() != '';
       allow create: if moi() == uid && bon(request.resource.data);
       allow update: if moi() == uid && bon(request.resource.data) && !existsAfter(place(resource.data.pseudo));
-      allow delete: if moi() == uid && !existsAfter(place(resource.data.pseudo));
+      // Retiré par la modération, un pseudo garde sa place occupée : personne ne le reprend.
+      allow delete: if (moi() == uid && !existsAfter(place(resource.data.pseudo))) || modo();
     }
     // Ce que les autres voient en plus du pseudo : une petite photo et des activités choisies dans une liste. Aucun texte libre.
-    // Un profil se lit un par un, avec l'identifiant de compte ; personne ne peut en demander la liste. Pour exclure une photo : exclus/{uid}, à la main, dans la console.
+    // Un profil se lit un par un, avec l'identifiant de compte ; personne ne peut en demander la liste.
     match /publics/{uid} {
       allow get: if moi() != '';
       allow create, update: if moi() == uid && exists(identite()) && !exists(/databases/$(base)/documents/exclus/$(uid))
@@ -59,11 +70,17 @@ service cloud.firestore {
         && request.resource.data.activites is list && request.resource.data.activites.size() <= 6
         && request.resource.data.activites.hasOnly(['rando', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando'])
         && (request.resource.data.photo == null || (request.resource.data.photo is bytes && request.resource.data.photo.size() <= 40000));
-      allow delete: if moi() == uid;
+      allow delete: if moi() == uid || modo();
+    }
+    match /exclus/{uid} {
+      allow get: if moi() == uid || modo();
+      allow list, delete: if modo();
+      allow create, update: if modo() && exclusion(request.resource.data, ['photo', 'usurpe', 'pseudo', 'mineur', 'autre']);
     }
     // On signale une fois ; personne d'autre que son auteur ne sait qu'un signalement existe.
     match /profilsSignales/{id} {
       allow get: if moi() != '' && id.split('_')[0] == moi();
+      allow list, delete: if modo();
       allow create: if moi() != '' && request.resource.data.keys().hasOnly(['par', 'vise', 'motif', 'le']) && request.resource.data.par == moi()
         && id == moi() + '_' + request.resource.data.vise && request.resource.data.vise != moi() && exists(/databases/$(base)/documents/identites/$(request.resource.data.vise))
         && request.resource.data.motif in ['photo', 'usurpe', 'pseudo', 'mineur', 'autre'] && request.resource.data.le == request.time;
@@ -127,7 +144,8 @@ service cloud.firestore {
         && estCarnet(request.resource.data.carnet) && getAfter(/databases/$(base)/documents/carnets/$(request.resource.data.carnet)).data.uid == uid;
     }
     match /carnets/{c} {
-      allow get, delete: if resource.data.uid == moi();
+      allow get: if resource.data.uid == moi() || modo();
+      allow delete: if resource.data.uid == moi();
       allow create: if pret() && estCarnet(c) && request.resource.data.keys().hasOnly(['uid', 'dernier']) && request.resource.data.uid == moi()
         && request.resource.data.dernier is timestamp && getAfter(/databases/$(base)/documents/pretComptes/$(moi())).data.carnet == c;
       // Une nouvelle conversation par minute, au plus.
@@ -145,7 +163,7 @@ service cloud.firestore {
       allow get: if pret();
       allow list: if pret() && request.query.limit <= 30;
       allow create, update: if pret() && aMoi(c) && annonce(request.resource.data);
-      allow delete: if aMoi(c);
+      allow delete: if aMoi(c) || modo();
     }
     match /bloques/{c}/qui/{autre} {
       allow get, list, delete: if aMoi(c);
@@ -195,9 +213,17 @@ service cloud.firestore {
       allow create, update: if pret() && request.resource.data.keys().hasOnly(['le']) && request.resource.data.le == request.time
         && c in [fil().a, fil().b] && (aMoi(fil().a) || aMoi(fil().b)) && !bloque(c == fil().a ? fil().b : fil().a, c);
     }
-    // On écrit un signalement, personne ne le relit depuis l'app. Exclure un compte se fait à la main, dans la console : pretBannis/{uid}.
+    match /pretBannis/{uid} {
+      allow get: if moi() == uid || modo();
+      allow list, delete: if modo();
+      allow create, update: if modo() && exclusion(request.resource.data, ['insulte', 'sexuel', 'arnaque', 'rendu', 'mineur', 'autre']);
+    }
+    // La personne qui signale lit seulement ce que son signalement est devenu. Répondre efface les messages joints.
     match /signalements/{id} {
-      allow create, update: if pret() && request.resource.data.keys().hasOnly(['par', 'vise', 'motif', 'corps', 'le']) && aMoi(request.resource.data.par)
+      allow get: if id.matches('[a-z2-7]{20}_[a-z2-7]{20}') && (aMoi(id.split('_')[0]) || modo());
+      allow list, delete: if modo();
+      allow update: if modo() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['decision', 'corps']) && request.resource.data.decision in ['exclu', 'sans'] && request.resource.data.corps == null;
+      allow create, update: if pret() && request.resource.data.keys().hasOnly(['par', 'vise', 'motif', 'corps', 'decision', 'le']) && request.resource.data.decision == '' && aMoi(request.resource.data.par)
         && estCarnet(request.resource.data.vise) && id == request.resource.data.par + '_' + request.resource.data.vise
         && request.resource.data.motif in ['insulte', 'sexuel', 'arnaque', 'rendu', 'mineur', 'autre'] && request.resource.data.le == request.time
         && (request.resource.data.corps == null || (request.resource.data.corps is bytes && request.resource.data.corps.size() <= 40000));
