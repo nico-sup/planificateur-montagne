@@ -11,16 +11,18 @@ async function reprendre(c) {
   } catch { /* tout sera téléchargé */ }
   await c.put('signes.json', new Response(JSON.stringify(SIGNES))).catch(() => {});
 }
+// Les textes anglais ne sont gardés que pour qui les a déjà lus une fois : la réserve d'une version à l'autre s'en souvient.
+const fichiers = async () => ((await caches.match('en.js', { ignoreSearch: true })) ? [...FICHIERS, 'en.js'] : FICHIERS);
 let vu = 0, dedans = false;
 async function enSejour() { if (Date.now() - vu < 3e4) return dedans; try { const r = await (await caches.open('sejour-v1')).match('https://sejour.invalid/etat'); dedans = !!r && (await r.json()).fin > Date.now(); } catch { dedans = false; } vu = Date.now(); return dedans; }
 self.addEventListener('install', e => e.waitUntil((async () => {
   if (await enSejour()) throw new Error('séjour en cours : la mise à jour attendra le retour');
-  const c = await caches.open(CACHE); await c.addAll(SOCLE.map(frais)); await reprendre(c); await Promise.allSettled(FICHIERS.map(async f => { if (!(await c.match(f))) await c.add(frais(f)); })); await self.skipWaiting();
+  const c = await caches.open(CACHE); await c.addAll(SOCLE.map(frais)); await reprendre(c); await Promise.allSettled((await fichiers()).map(async f => { if (!(await c.match(f))) await c.add(frais(f)); })); await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('app-') && k !== CACHE).slice(0, -1).map(k => caches.delete(k)))).then(() => self.clients.claim()))); // la version d'avant reste : une page encore ouverte y retrouve ses morceaux
 self.addEventListener('message', e => {
   if (e.data?.quoi === 'sejour') { vu = 0; e.waitUntil?.(enSejour()); }
-  if (e.data?.quoi === 'verifier') e.waitUntil((async () => { const c = await caches.open(CACHE); let manque = 0; await Promise.all([...SOCLE, ...FICHIERS].map(async f => { if (await c.match(f, { ignoreSearch: true })) return; try { await c.add(frais(f)); } catch { manque++; } })); e.ports[0]?.postMessage({ ok: !manque, manque }); })());
+  if (e.data?.quoi === 'verifier') e.waitUntil((async () => { const c = await caches.open(CACHE); let manque = 0; await Promise.all([...SOCLE, ...await fichiers()].map(async f => { if (await c.match(f, { ignoreSearch: true })) return; try { await c.add(frais(f)); } catch { manque++; } })); e.ports[0]?.postMessage({ ok: !manque, manque }); })());
 });
 // Un réseau qui traîne ne doit pas bloquer l'ouverture : au bout de quatre secondes, la page gardée s'affiche.
 const patienter = (demande, secours, ms) => new Promise((ok, non) => { const m = setTimeout(async () => { const r = await secours(); if (r) ok(r); }, ms); demande.then(r => { clearTimeout(m); ok(r); }, x => { clearTimeout(m); non(x); }); });

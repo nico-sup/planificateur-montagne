@@ -364,6 +364,20 @@ Tests navigateur, avec Playwright et sans réseau : `node tests/navigateur.mjs t
 ## Limite
 Une trace calculée n'est pas une trace vérifiée. Fermetures, neige, câbles absents de la carte et places en refuge restent à contrôler auprès des refuges et des offices locaux.
 
+## Langue
+
+L'app travaille en français : les textes du code, les séjours gardés et ce que partage un groupe restent en français. L'anglais se pose par-dessus, à l'affichage, seulement pour qui l'a choisi.
+
+- `src/anglais.json` : le dictionnaire, une phrase française par ligne. `{0}`, `{1}` sont les parties qui changent ; `{1?people:person}` choisit selon que la partie 1 est remplie ou vide.
+- `src/traduire.js` : le moteur. Il cherche la phrase entière, puis un modèle, puis morceau par morceau. Ce qu'il ne connaît pas (noms de lieux, messages des gens) reste tel quel.
+- `src/anglais.js` : devient `en.js`, chargé avant la page par `avant.js`. Il traduit chaque texte avant qu'il soit peint. `translate="no"` protège un élément. En français, rien n'est chargé en plus.
+- `src/langue.js` : la langue choisie, et `dit()` pour ce qui ne passe pas par la page (PDF, notifications, messages à partager).
+- `src/langue-vue.js` : la question à la toute première ouverture, avant le compte et le tuto, et le choix dans les réglages.
+
+**Après avoir ajouté ou changé un texte** : `node scripts/textes-a-traduire.mjs` donne les lignes à compléter dans `src/anglais.json` (un essai le vérifie). Un nom propre va dans `scripts/textes-sans-traduction.json`. Pour relire ce qui s'affiche vraiment : `TEXTES=/tmp/t.txt node tests/navigateur.mjs tel /tmp`, puis `node scripts/textes-a-traduire.mjs /tmp/t.txt`. Parcours en anglais : `node tests/navigateur.mjs langue /tmp`.
+
+Ne jamais lire un texte français dans la page pour décider de quelque chose : passer par `enFrancais()`.
+
 ## Le nom
 
 L'app s'appelle « Upfar » (avant : « Altisente »). Le nom est dans `src/nom.js`, `ios/App/App/Info.plist`, `strings.xml` et `capacitor.config.json` ; `tests/nom.test.mjs` vérifie qu'ils sont d'accord. L'identifiant `io.github.nicosup.altisente` et le projet Firebase ne changent pas.

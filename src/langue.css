@@ -1,0 +1,9 @@
+/* Choix de la langue : plein écran à la première ouverture, feuille simple depuis les réglages. */
+.sans-langue #porte{visibility:hidden}
+.langues{display:grid;gap:.75rem}.langues button{min-height:56px;font-size:1.1rem}
+#langue.feuille .langues button{background:var(--papier);color:var(--encre);box-shadow:inset 0 0 0 1.5px var(--bord)}#langue.feuille .langues button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--encre)}
+dialog.premiere-langue{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:calc(1.5rem + env(safe-area-inset-top)) 1.2rem calc(1.5rem + env(safe-area-inset-bottom));background:linear-gradient(var(--ciel1),var(--ciel2));overflow:auto}
+dialog.premiere-langue[open]{display:grid;place-items:center}
+.carte-langue{width:100%;max-width:26rem;display:grid;gap:1.4rem;padding:1.6rem 1.3rem;background:var(--papier);color:var(--encre);border-radius:var(--rc)}
+.carte-langue h2{margin:0;display:grid;gap:.15rem}.carte-langue h2 span+span{font-size:1.05rem;font-weight:500;color:var(--doux)}
+.carte-langue .note{margin:0;display:grid;gap:.15rem}

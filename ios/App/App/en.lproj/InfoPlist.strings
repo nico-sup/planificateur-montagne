@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "The camera shows the landscape behind the peak names. The image stays on your phone: it is neither saved nor sent.";
+"NSMotionUsageDescription" = "The orientation of your phone is used to place the peak names in the right spot.";
+"NSLocationWhenInUseUsageDescription" = "Your location is used to place you on the track, find the nearest shelter and give it to rescuers. It stays on your phone, unless you share it with your group.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "With the screen off, the app keeps checking that you are on the track and warns you if you stray from it. Your location stays on your phone, unless you share it with your group.";

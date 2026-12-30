@@ -49,6 +49,7 @@ import { garder, lire as lireSejour, lister, oublier, recentes } from './stock.j
 import { enregistrer, enregistres, estEnregistre, nouvelle } from './enregistrer.js';
 import { brancherTuto, proposerTuto } from './tuto.js';
 import { couleurBarre, ouvrirThemes, vetir } from './themes-vue.js';
+import { demanderLangue, ouvrirLangue } from './langue-vue.js'; import { enFrancais } from './langue.js';
 import { installer, majInstaller } from './installer.js';
 import { ouvrirAide } from './aide.js';
 import { mesDonnees, reprendreDonnees, toutEffacer } from './donnees.js';
@@ -424,7 +425,7 @@ async function chercherDetours(bouton) {
   const s = etat.s, t = s.props[etat.i]; if (bouton) { bouton.disabled = true; bouton.textContent = 'Un instant…'; }
   try { const z = await zoneDe(s, () => {}); if (!z.reseau) throw new Error('Le réseau de sentiers n’est pas disponible pour le moment. Réessaie avec du réseau.'); if (!rattacher(z, t)) throw new Error('Les sentiers de la carte ont changé depuis cette recherche. Relance-la pour avoir les détours.'); await preparerDetours(s, z); } catch (e) { dire(expliquer(e)); direDetours(); }
 }
-$('annuler').addEventListener('click', () => { etat.course++; if (encours()) { aller('massifs'); noterFini(true); } else if (etat.parEntrainement && /^Sorties/.test($('titre-attente').textContent)) allerEntrainement(); else montrer('form'); });
+$('annuler').addEventListener('click', () => { etat.course++; if (encours()) { aller('massifs'); noterFini(true); } else if (etat.parEntrainement && /^Sorties/.test(enFrancais($('titre-attente')))) allerEntrainement(); else montrer('form'); });
 async function sauver() { if (!etat.s) return; const ok = await garder(etat.s); noter(); compter(); if (!ok && !sauver.dit) { sauver.dit = true; dire('Ton navigateur empêche la sauvegarde : télécharge le GPX avant de partir'); } }
 
 // ---- Enregistrer : rien n'entre dans « Mes séjours » sans un appui (src/enregistrer.js) ----
@@ -435,7 +436,7 @@ async function garderAncien(s) {
   for (const p of s.props) if (n.props.find(x => x.nom === p.nom)?.garde) p.garde = true; else delete p.garde; return garder(s);
 }
 function retenir(s, i) { const annuler = enregistrer(s, i); sauver(); return annuler; }
-const majGarder = s => { for (const b of document.querySelectorAll('[data-garder]')) b.replaceWith(boutonGarder(s, +b.dataset.garder)); if (etat.vue === 'choix' && s.volet !== 'refuges') { const n = $('s-choix'); n.textContent = n.textContent.replace(ditGarder({ provisoire: !s.provisoire }), ditGarder(s)); } };
+const majGarder = s => { for (const b of document.querySelectorAll('[data-garder]')) b.replaceWith(boutonGarder(s, +b.dataset.garder)); if (etat.vue === 'choix' && s.volet !== 'refuges') { const n = $('s-choix'); n.textContent = enFrancais(n).replace(ditGarder({ provisoire: !s.provisoire }), ditGarder(s)); } };
 // Un appui enregistre, avec retour possible. Une fois enregistré, le bouton mène à la liste.
 function boutonGarder(s, i) {
   if (s.groupe?.vote) return null; const t = s.props[i], fait = estEnregistre(s, t);
@@ -719,7 +720,7 @@ $('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = tr
 $('form-reglages').addEventListener('submit', () => { const cle = $('cle').value.trim() || null, g = $('garder').checked; ecrire(sessionStorage, 'pm-cle', cle); ecrire(localStorage, 'pm-cle', g ? cle : null); ecrire(localStorage, 'pm-modele', $('modele').value); ecrire(localStorage, 'pm-ign', $('cle-ign').value.trim() || null); appliquer(); if (etat.vue === 'choix') montrerChoix(false); });
 $('effacer').addEventListener('click', () => { for (const s of [sessionStorage, localStorage]) for (const k of ['pm-cle', 'pm-ign']) ecrire(s, k, null); appliquer(); $('reglages').close(); });
 
-brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('reglages-themes').addEventListener('click', () => { $('reglages').close(); ouvrirThemes(); }); vetir(); majInstaller();
+brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('reglages-langue').addEventListener('click', () => { $('reglages').close(); ouvrirLangue(); }); $('reglages-themes').addEventListener('click', () => { $('reglages').close(); ouvrirThemes(); }); vetir(); majInstaller();
 $('reglages-accueil').addEventListener('click', () => { $('reglages').close(); installer(); });
 
 // ---- Compte et groupe ----
@@ -763,6 +764,7 @@ function reglerSur(r) {
 }
 brancherPorte(() => sos());
 const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); setTimeout(verifierSession, 4000); setTimeout(veiller, 1500); });
+await demanderLangue(); // la toute première question, avant le compte et le tuto
 {
   // Le formulaire est prêt avant tout : un lien de proche peut arriver alors que la porte est encore fermée.
   const l = dispo && lireLien(location.hash); etat.criteres = nettoyer({}); remplir(etat.criteres);

@@ -1,5 +1,6 @@
 // Modules du téléphone, chargés seulement dans l'application.
 import { NOM } from './nom.js';
+import { dit } from './langue.js';
 import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -12,7 +13,7 @@ export async function partagerFichier(nom, blob) { const { uri } = await Filesys
 
 // Les notifications servent à l'alerte d'écart, et Android en exige une tant que le suivi tourne. Refusées, le suivi marche quand même, mais il faut le dire : l'alerte ne se verra pas écran éteint.
 let permis = null;
-const demander = () => (permis ??= (async () => { const { display } = await LocalNotifications.requestPermissions(); if (android) await LocalNotifications.createChannel({ id: CANAL, name: 'Alerte hors trace', importance: 5, visibility: 1, vibration: true }); if (display !== 'granted') permis = null; return display === 'granted'; })().catch(() => { permis = null; return false; }));
+const demander = () => (permis ??= (async () => { const { display } = await LocalNotifications.requestPermissions(); if (android) await LocalNotifications.createChannel({ id: CANAL, name: dit('Alerte hors trace'), importance: 5, visibility: 1, vibration: true }); if (display !== 'granted') permis = null; return display === 'granted'; })().catch(() => { permis = null; return false; }));
 export async function notifier(titre, texte) {
   // Sans « isExactNotification: false », Android ouvre ses réglages d'alarmes au lieu d'afficher l'alerte.
   if (await demander()) await LocalNotifications.schedule({ notifications: [{ id: 1, title: titre, body: texte, ...(android ? { channelId: CANAL, isExactNotification: false } : { sound: 'default', interruptionLevel: 'timeSensitive' }) }] });
@@ -22,7 +23,7 @@ export async function notifier(titre, texte) {
 export async function suivreGps(recu, rate, muet) {
   // Android n'accepte qu'une question à la fois : les notifications d'abord. Sur iPhone la position part tout de suite, la question vient à la première mesure.
   const notifications = () => demander().then(ok => { if (!ok) muet(); }); let demande = android; if (android) await notifications();
-  const id = await Gps.addWatcher({ backgroundTitle: 'Suivi de ta trace', backgroundMessage: `${NOM} te prévient si tu t’en éloignes. Arrête le suivi en arrivant.`, requestPermissions: true, stale: false, distanceFilter: 10 }, (p, e) => {
+  const id = await Gps.addWatcher({ backgroundTitle: dit('Suivi de ta trace'), backgroundMessage: dit(`${NOM} te prévient si tu t’en éloignes. Arrête le suivi en arrivant.`), requestPermissions: true, stale: false, distanceFilter: 10 }, (p, e) => {
     if (!demande) { demande = true; notifications(); }
     if (e) return rate({ code: e.code === 'NOT_AUTHORIZED' ? 1 : 2 }); if (!p || p.accuracy < 0) return; // précision négative : mesure à jeter
     recu({ coords: { longitude: p.longitude, latitude: p.latitude, accuracy: p.accuracy, altitude: p.altitude == null || p.altitudeAccuracy < 0 ? null : p.altitude }, timestamp: p.time });
