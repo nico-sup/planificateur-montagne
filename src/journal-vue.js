@@ -1,12 +1,14 @@
-// La page « Mes activités », à côté de « Mes séjours », et la page d'une activité avec sa trace sur la carte.
+// La page « Mes activités », dans l'onglet « Collection » à côté des cartes, et la page d'une activité avec sa trace sur la carte.
 import { gpxActivite, journee, morceaux, temps } from './activite.js';
 import { nomFichier, telecharger } from './export.js';
+import { pastilleCartes } from './collection-vue.js';
 import { $, el, km, nb, picto, svg } from './ui.js';
 const quand = q => { const d = new Date(q); return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`; };
 const chiffres = l => el('dl', { class: 'chiffres' }, l.filter(Boolean).map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b))));
 const jour = a => (a.jours > 1 ? `Jour ${a.x.j + 1}` : null), sousTitre = a => [jour(a), a.titre !== a.nom && a.titre].filter(Boolean).join(' : ');
-// Les trois onglets de la page « Séjours ».
-export const onglets = (actif, aller) => el('div', { class: 'segments boutons onglets-sejours', role: 'group', 'aria-label': 'Ce que tu veux voir' }, [['sejours', 'Séjours'], ['sorties', 'Sorties'], ['activites', 'Activités']].map(([k, n]) => el('button', { type: 'button', 'data-onglet': k, 'aria-pressed': String(k === actif), onclick: () => k !== actif && aller(k) }, n)));
+// Ce qui est préparé d'un côté (« Séjours »), ce qui est fait de l'autre (« Collection »). Chacun a ses deux volets.
+const PREPARE = [['sejours', 'Séjours'], ['sorties', 'Sorties']], FAIT = [['activites', 'Activités'], ['collection', 'Cartes']];
+export const onglets = (actif, aller) => el('div', { class: 'segments boutons onglets-sejours', role: 'group', 'aria-label': 'Ce que tu veux voir' }, (FAIT.some(([k]) => k === actif) ? FAIT : PREPARE).map(([k, n]) => el('button', { type: 'button', 'data-onglet': k, 'aria-pressed': String(k === actif), onclick: () => k !== actif && aller(k) }, n, k === 'collection' ? pastilleCartes() : null)));
 // Le dessin de la trace, en petit, sans carte ni réseau.
 function vignette(x) {
   const l = morceaux(x), p = l.flat(); if (p.length < 2) return el('span', { class: 'vignette' }, picto('trace', 28)); const T = 64, B = 8, c = Math.cos(p[0][1] * Math.PI / 180), X = p.map(q => q[0] * c), Y = p.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), e = (T - 2 * B) / Math.max(x1 - x0, y1 - y0, 1e-6), mx = (T - (x1 - x0) * e) / 2, my = (T - (y1 - y0) * e) / 2;
