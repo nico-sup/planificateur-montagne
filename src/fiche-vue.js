@@ -39,7 +39,7 @@ import { $, dire, el, jourFr, km, nb, pc, periode, picto, svg, web } from './ui.
 let relire = null; globalThis.addEventListener?.('online', () => relire?.());
 
 const SOL = { sentier: ['#0b8a5b', 'Sentier'], piste: ['#c26a00', 'Piste'], route: ['#6b7280', 'Route'], autre: ['#c5cbe0', 'Non renseigné'] };
-const DIFF = { T1: ['#8fd0ae', 'T1'], T2: ['#1f9a63', 'T2'], T3: ['#e08a00', 'T3'], 'T4 et plus': ['#b3202f', 'T4 et plus'], 'non renseigné': ['#c5cbe0', 'Non renseigné'] };
+const DIFF = { T1: ['#8fd0ae', 'T1'], T2: ['#1f9a63', 'T2'], T3: ['#e08a00', 'T3'], T4: ['#c92a2a', 'T4'], T5: ['#6d1020', 'T5'], T6: ['#17171f', 'T6'], 'T4 et plus': ['#b3202f', 'T4 et plus'], 'non renseigné': ['#c5cbe0', 'Non renseigné'] };
 export const chiffres = (b, temps = 'Marche') => el('dl', { class: 'chiffres quatre' }, [['Distance', `${km(b.km)} km`], ['Montée', `${nb(b.dplus)} m`], [temps, heures(b.heures)], ['Point haut', `${nb(b.max)} m`]].map(([t, d]) => el('div', {}, el('dt', {}, t), el('dd', {}, d))));
 const etendue = l => { const a = Math.round(Math.min(...l)), b = Math.round(Math.max(...l)); return a === b ? `Étapes de ${a} km` : `Étapes de ${a} à ${b} km`; };
 export function caractere(t) {
@@ -58,6 +58,8 @@ export function caractere(t) {
 export function enBref(t) {
   const b = t.bilan, f = partFiable(t.etapes), n = Math.max(-1, ...t.etapes.map(e => niveauJour(e)?.n ?? -1)), l = [];
   if (n >= 0) l.push([`${NIVEAUX[n].signe} ${n > 0 ? 'Au plus dur : ' : ''}${NIVEAUX[n].nom.toLowerCase()}`, n > 1 ? 'bof' : 'bon']);
+  // T4 et T5 ont le même mot : la distance dans chacun dit ce qui les sépare.
+  const alpins = [4, 5, 6].map(k => [k, b.difficulte?.[`T${k}`] || 0]).filter(([, m]) => m >= 50); if (alpins.length) l.push([alpins.map(([k, m]) => `${m < 950 ? `${Math.round(m / 50) * 50} m` : `${km(m / 1000)} km`} en T${k}`).join(', '), 'bof']);
   // Une sortie d'un jour ne se juge pas comme un séjour : ce qui compte, c'est la boucle et le sol.
   if (t.classique) { const m = Object.values(b.sol).reduce((x, y) => x + y, 0) || 1, route = (b.sol.route || 0) / m, revu = b.repeteKm / Math.max(1, b.km); l.push(revu > .8 ? ['Aller-retour', ''] : revu > .15 ? [`${km(b.repeteKm)} km parcourus deux fois`, ''] : ['Vraie boucle', 'bon'], route > .25 ? [`${pc(route)} sur route`, 'bof'] : [`${pc(1 - route)} sur chemin`, 'bon']); }
   else if (b.partHaute != null) l.push(b.descentes ? [`${b.descentes} redescente${b.descentes > 1 ? 's' : ''} en vallée`, 'bof'] : b.partHaute >= .6 ? ['Reste en altitude', 'bon'] : b.partHaute ? ['Sans redescente en vallée', ''] : ['Reste en vallée', 'bof']);

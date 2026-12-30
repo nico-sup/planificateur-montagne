@@ -19,8 +19,12 @@ export const ALERTES = {
   ferrata: `Itinéraire difficile, pour personnes expérimentées ou avec un guide. Passages cotés 3 ou 4 sur 6, ou de difficulté inconnue. ${CONSEIL_PRO} : état des câbles, neige, météo et retraite possible. L’app ne sait pas si la voie est ouverte, et ses horaires ne comptent pas le temps en plus dans les câbles.`,
   alpi: `Itinéraire alpin difficile, pour alpinistes autonomes ou avec un guide. Sentiers jusqu’à T5 : escalade facile, terrain exposé, souvent sans balisage. Ce n’est pas un topo de course. ${CONSEIL_PRO} : conditions du jour, neige, glacier et matériel.`,
 };
+const T5 = `Sentiers jusqu’à T5 : escalade facile, terrain exposé, souvent sans balisage, et une chute peut être mortelle. ${CONSEIL_PRO} : état du chemin, neige, météo et matériel.`;
+export const ALERTES_T5 = { rando: `Itinéraire très difficile, pour personnes très expérimentées ou avec un guide. ${T5}`, trail: `Parcours très difficile, où l’on ne court pas partout, pour personnes très expérimentées. ${T5}` };
+// Les cotations qu'on est venu chercher, ou null. Rando : exactement le niveau choisi, T4 ou T5. Trail : T3 et T4, ou T5. Alpinisme : T4 et T5, ou T5 seul au niveau technique.
+export const viseDe = c => { const a = activiteDe(c); return a === 'alpi' ? { de: c.technique && c.sac >= 5 ? 5 : 4, a: 5 } : !c.technique || c.sac < 4 || !/^(rando|trail)$/.test(a) ? null : c.sac >= 5 ? { de: 5, a: 5 } : { de: a === 'trail' ? 3 : 4, a: 4 }; };
 // L'alerte du séjour, ou null si rien de difficile n'a été demandé.
-export const alerteDe = c => (c.technique ? ALERTES[activiteDe(c)] || null : c.ferrataDure ? ALERTES.ferrata : null);
+export const alerteDe = c => (c.technique ? (c.sac >= 5 && ALERTES_T5[activiteDe(c)]) || ALERTES[activiteDe(c)] || null : c.ferrataDure ? ALERTES.ferrata : null);
 export const limiteDe = c => alerteDe(c) || LIMITES[activiteDe(c)];
 export const LIMITES = {
   ferrata: 'Une via ferrata n’entre dans le tracé que si elle est reliée aux sentiers et cotée facile. Vérifie qu’elle est ouverte.',
