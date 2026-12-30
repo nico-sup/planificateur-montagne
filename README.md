@@ -264,6 +264,7 @@ Facultatif : sans réglage, l'app marche sans compte et n'affiche rien de cette 
 - **Photo** : redessinée sur le téléphone en 320 × 320, 40 ko au plus, sans aucune donnée cachée (lieu, date, appareil). Elle est dans Firestore, pas dans Cloud Storage, qui demande la formule payante.
 - **Signaler** : `profilsSignales/{auteur}_{visé}`, à lire dans la console Firebase. Pour empêcher un compte de publier : créer `exclus/{uid}` et effacer `publics/{uid}`, à la main.
 - **Pas chiffré** : le pseudo, la photo et les activités, contrairement aux prénoms, séjours et positions.
+- **Anglais** : textes traduits dans `scripts/a-reunir/pseudo-anglais.json`, à verser dans `src/anglais.json` à la réunion avec cette branche.
 - **Mise en ligne** : publier `firestore.rules` avant l'app. Sans ces règles, on crée quand même son compte, sans pseudo.
 
 ### Partir ensemble

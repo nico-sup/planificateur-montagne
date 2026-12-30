@@ -7,3 +7,4 @@
 .mon-portrait{align-items:center;gap:1rem;flex-wrap:nowrap}.mon-portrait>div:last-child{display:grid;gap:.3rem;justify-items:start;min-width:0}
 .fiche-publique{display:grid;justify-items:center;gap:.7rem;text-align:center;padding:.5rem 0 1rem}.fiche-publique>strong{font:800 1.7rem/1.15 var(--affiche)}
 .pratiques{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem}.pratiques li{margin:0;padding:.35rem .8rem;border-radius:var(--rp);background:var(--teinte);color:var(--encre)}
+#mon-public fieldset{border:0;margin:0;padding:0;min-width:0}#mon-public legend{padding:0;font-weight:650;margin-bottom:.5rem}#mon-public{display:grid;gap:.8rem}#mon-public>*{margin:0}

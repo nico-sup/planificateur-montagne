@@ -25,7 +25,7 @@ async function sortirInvite(mot) { depart = true; await rendre(uidGarde()); sort
 // La session est relue chez Firebase au premier besoin. Fermée là-bas (compte effacé, mot de passe changé), elle se ferme ici, sauf pendant un séjour.
 export const session = () => pret ??= serveur().then(s => new Promise(ok => { s.compte.suivre(async u => {
   if (depart) return; if (!u) { moi = null; if (profil && !enCours() && estInvite()) await sortirInvite('Ton passage en invité est terminé. Tes séjours sont encore sur ce téléphone.'); else if (profil && !enCours()) sortir('Ta connexion a expiré. Reconnecte-toi : tes séjours t’attendent.'); else ok(null); return; }
-  await accueillir(u); try { const p = await s.compte.lireProfil(); if (p) noter(p); s.compte.monPseudo().then(noterPseudo).catch(() => {}); } catch { /* sans réseau : le profil gardé suffit */ } s.groupe.menage().catch(() => {}); ok(u);
+  await accueillir(u); try { const p = await s.compte.lireProfil(); if (p) noter(p); s.compte.monPseudo().then(p => { if (p) noterPseudo(p); }).catch(() => {}); } catch { /* sans réseau : le profil gardé suffit */ } s.groupe.menage().catch(() => {}); ok(u);
 }); })).catch(e => { pret = null; throw e; });
 export const relireProfil = async () => { const p = await (await serveur()).compte.lireProfil(); if (p) noter(p); return p; };
 export const champ = (nom, attrs, titre, aide) => el('label', {}, titre, el('input', { name: nom, ...attrs }), aide ? el('small', {}, aide) : null);
