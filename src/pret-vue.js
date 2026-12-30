@@ -1,0 +1,127 @@
+// Prêt de matériel à l'écran : l'activer, choisir ce qu'on prête, trouver quelqu'un depuis un séjour, écrire, bloquer et signaler.
+// Une seule feuille (#pret), un écran à la fois. Les calculs sont dans pret.js, le chiffrement dans pret-coffre.js, le serveur dans pret-serveur.js.
+import { cadre, champ, formulaire, monProfil, ouvrirCompte, quiSuisJe, session } from './compte-vue.js';
+import { lireMateriel, nomObjet, poserObjet } from './materiel.js';
+import { dispo, enClair, serveur } from './nuage.js';
+import { aChercher, aPreter, carreau, direEloignement, MOTIFS, nomDePret, nouveauNom, objetsPropres, PRETABLES, prudence, TEXTE_MAX } from './pret.js';
+import { contactPret, pretOuvert } from './pret-reglage.js';
+import { chercherLieu } from './services.js';
+import { $, dire, ecrire, el, lireStock, periode, picto } from './ui.js';
+export const pretVisible = dispo && pretOuvert;
+// Ce que ce téléphone retient : { actif, nom, zone, commune, publie, fils: { fil: { nom, objets, vu } } }. Rangé par compte, comme le reste (mien.js).
+const CLE = 'pm-pret', lire = () => { try { return JSON.parse(lireStock(localStorage, CLE)) || {}; } catch { return {}; } }, noter = x => { const o = { ...lire(), ...x }; ecrire(localStorage, CLE, JSON.stringify(o)); return o; };
+const noterFil = (k, x) => { const o = lire(); noter({ fils: { ...o.fils, [k]: { ...o.fils?.[k], ...x } } }); };
+const clair = t => Object.assign(new Error(t), { clair: true }), nomDe = id => PRETABLES.find(o => o.id === id)?.nom || '', enListe = l => l.map(nomDe).join(', ');
+const api = async () => { await session(); return (await serveur()).pret; };
+let arret = null, tour = 0; const couper = () => { tour++; arret?.(); arret = null; };
+const b = (classe, texte, onclick, attrs = {}) => el('button', { type: 'button', class: classe, onclick, ...attrs }, texte);
+// Un écran de la feuille. `retour` : l'écran d'avant. Le message bref entre dans la feuille ouverte, sinon elle le cacherait.
+function ecran(titre, retour, ...x) { couper(); const d = $('pret'), bref = $('toast'); cadre(d, titre, ...x.flat()); d.append(bref); if (retour) d.querySelector('.tete-feuille').prepend(b('rond', picto('retour'), retour, { 'aria-label': 'Retour', id: 'pret-retour' })); d.classList.toggle('avec-retour', !!retour); if (!d.open) d.showModal(); d.scrollTop = 0; return d; }
+// Un appui qui part au serveur : le bouton attend, l'erreur s'affiche à côté.
+const agir = f => async ev => { const x = ev.currentTarget; if (x.disabled) return; x.disabled = true; try { await f(x); } catch (e) { dire(enClair(e)); } finally { x.disabled = false; } };
+
+// ---- L'activer ----
+const POINTS = [['personne', 'Tu restes anonyme', 'On voit un nom tiré au hasard, jamais ton prénom ni ton e-mail.'], ['lieu', 'Ton adresse n’est pas demandée', 'Les autres voient seulement une distance arrondie, comme « Environ 10 km ».'], ['cadenas', 'Messages chiffrés', 'Seuls vos deux téléphones peuvent les lire.']];
+function activer(ensuite) {
+  const u = quiSuisJe(), points = el('ul', { class: 'points-pret' }, POINTS.map(([i, t, x]) => el('li', {}, el('i', {}, picto(i, 24)), el('span', {}, el('strong', {}, t), el('small', {}, x)))));
+  if (!monProfil() || !u || u.invite || !u.sur) return ecran('Prêt de matériel', null, points, el('div', { class: 'avis', id: 'pret-compte' }, el('strong', {}, !u || u.invite ? 'Il te faut un compte' : 'Confirme d’abord ton e-mail'), el('p', {}, !u || u.invite ? 'En invité, on ne peut ni prêter ni emprunter. C’est ce qui permet d’écarter une personne qui se conduit mal.' : 'Touche le lien reçu par e-mail, puis reviens ici.')),
+    u && !u.invite ? b('principal', 'C’est fait', agir(async () => { if (!await (await serveur()).compte.confirmee()) throw clair('Ton adresse n’est pas encore confirmée.'); quiSuisJe().sur = true; activer(ensuite); }), { id: 'pret-confirme' }) : null, b(u && !u.invite ? 'second' : 'principal', 'Ouvrir mon compte', () => { $('pret').close(); ouvrirCompte(); }));
+  const coche = (nom, titre, aide) => el('label', { class: 'case' }, el('input', { type: 'checkbox', name: nom }), el('span', {}, el('strong', {}, titre), aide ? el('small', {}, aide) : null));
+  ecran('Prêt de matériel', null, el('p', {}, 'Emprunte ou prête du matériel à des gens près de chez toi, gratuitement.'), points, formulaire([coche('majeur', 'J’ai 18 ans ou plus'), coche('regles', 'J’accepte les règles du prêt', 'Respect, pas d’argent, matériel rendu en état.'), b('lien', 'Lire les règles et ce que l’appli garde', () => regles(() => activer(ensuite)), { id: 'lire-regles' })], 'Activer le prêt', async f => {
+    await (await api()).activer({ majeur: f.elements.majeur.checked, regles: f.elements.regles.checked }); const o = lire(); noter({ actif: true, nom: o.nom ?? nouveauNom() }); liens.refaire(); ensuite();
+  }));
+}
+function regles(retour) {
+  const l = (t, ...x) => [el('h3', {}, t), el('ul', {}, x.filter(Boolean).map(y => el('li', {}, y)))];
+  ecran('Règles du prêt', retour, l('Entre nous', 'Le prêt est gratuit : ni argent, ni caution, ni vente.', 'Reste poli. Insultes, propos sexuels et menaces mènent à l’exclusion.', 'Rends le matériel à la date prévue, propre et en état. Dis tout de suite ce qui est abîmé.', 'Rencontrez-vous dans un lieu public, et vérifiez le matériel ensemble. L’appli n’a pas vu ce matériel et ne garantit pas son état.', 'Casque, baudrier, longe, corde, crampons, piolet et matériel d’avalanche ne se prêtent pas ici : leur usure ne se voit pas toujours.'),
+    l('Ce que les autres voient', 'Ton nom de prêt, une distance arrondie et le type d’objets que tu prêtes.', 'Jamais ton prénom, ton e-mail, ta commune, ni les noms que tu as donnés à ton matériel.'),
+    l('Ce que l’appli garde', 'Un carré d’environ 11 km autour de ta commune, tes objets à prêter et ton nom de prêt, reliés à ton compte.', 'Qui écrit à qui et quand. Le contenu des messages est illisible pour nous.', 'Tes conversations s’effacent 30 jours après le dernier message, à l’ouverture suivante de l’appli par l’un de vous deux.', 'Un signalement est gardé le temps de le traiter. Les messages joints le sont seulement si tu le choisis.'),
+    l('Tes droits', 'Tu peux tout arrêter et tout effacer dans « Mon matériel à prêter ». Effacer ton compte efface aussi le prêt.', 'Si ton compte est exclu, tu peux demander pourquoi et contester.', contactPret ? `Une question ou un problème : ${contactPret}` : null));
+}
+
+// ---- Ce que je prête ----
+async function publier() { const o = lire(), l = aPreter(lireMateriel()); if (!o.actif || !o.zone) return; await (await api()).annonce.publier({ zone: o.zone, objets: l, nom: o.nom }); noter({ publie: l.join() }); }
+// Un objet retiré de « Mon matériel » ne doit pas rester proposé aux autres.
+export function accorder() { const o = lire(); if (pretVisible && o.actif && o.zone && (o.publie ?? '') !== aPreter(lireMateriel()).join()) publier().catch(() => {}); }
+const commune = apres => { const o = lire(); return formulaire([champ('commune', { autocomplete: 'address-level2', maxlength: 60, value: o.commune || null, placeholder: 'Grenoble' }, 'Ta commune', 'Sans la rue. Les autres ne la voient jamais, ils lisent seulement une distance.')], o.zone ? 'Changer' : 'Enregistrer', async f => {
+  const t = f.elements.commune.value.trim(); if (!t) throw clair('Écris d’abord ta commune.'); if (/\d/.test(t)) throw clair('Écris seulement la commune, sans numéro ni code postal.'); let lieu; try { lieu = await chercherLieu(t); } catch (e) { throw clair(/introuvable/.test(e.message) ? 'Commune introuvable. Vérifie l’orthographe.' : 'Pas de réseau. Réessaie plus tard.'); } noter({ zone: carreau(lieu.coord), commune: lieu.nom.split(',')[0] }); await publier(); apres(); dire(`Secteur enregistré : ${lieu.nom.split(',').slice(0, 2).join(',')}`);
+}, o.zone ? 'second' : 'principal'); };
+export function offrir() {
+  const o = lire(); if (!o.actif) return activer(offrir); const m = lireMateriel().map(x => ({ x, p: PRETABLES.find(q => q.sac.includes(x.type)) })).filter(({ p }) => p);
+  const ligne = ({ x, p }) => p.secu ? el('li', {}, el('span', {}, el('strong', {}, nomObjet(x)), el('small', {}, 'Matériel de sécurité : ne se prête pas entre inconnus'))) : el('li', {}, el('label', { class: 'case' }, el('span', {}, el('strong', {}, nomObjet(x)), el('small', {}, `Vu par les autres : ${p.nom}`)), el('input', { type: 'checkbox', checked: x.pret, 'data-pret': x.type, onchange: async ev => { const i = ev.target; i.disabled = true; try { poserObjet({ ...x, pret: i.checked }); x.pret = i.checked; await publier(); dire(i.checked ? `Proposé : ${p.nom}` : `Plus proposé : ${p.nom}`); } catch (e) { x.pret = i.checked = !i.checked; poserObjet({ ...x }); dire(enClair(e)); } i.disabled = false; } })));
+  ecran('Mon matériel à prêter', null, el('div', { class: 'bloc nom-pret' }, el('small', {}, 'Ton nom pour le prêt'), el('strong', {}, nomDePret(o.nom)), b('lien', 'En tirer un autre', agir(async () => { noter({ nom: nouveauNom() }); await publier(); offrir(); }), { id: 'autre-nom' })), commune(offrir),
+    o.zone ? el('section', { class: 'mon-materiel' }, el('h3', {}, 'Je veux bien prêter'), m.length ? el('ul', { class: 'a-preter' }, m.map(ligne)) : el('p', {}, 'Note d’abord ce que tu as dans « Mon matériel ». Tu choisiras ensuite quoi prêter.')) : el('p', { class: 'note' }, 'Ta commune d’abord : tu choisis ensuite ce que tu prêtes.'),
+    el('button', { type: 'button', class: 'second', id: 'mes-fils', onclick: () => conversations(offrir) }, picto('bulle', 20), 'Mes conversations'), b('lien', 'Règles du prêt et vie privée', () => regles(offrir)),
+    el('details', { class: 'plus' }, el('summary', {}, 'Arrêter le prêt'), el('p', {}, 'Ton annonce et toutes tes conversations s’effacent, pour toi et pour les autres.'), b('danger', 'Tout arrêter et tout effacer', agir(async () => { await (await api()).effacer(); for (const x of lireMateriel()) if (x.pret) poserObjet({ ...x, pret: false }); ecrire(localStorage, CLE, null); $('pret').close(); liens.refaire(); dire('Le prêt est arrêté, tout est effacé'); }), { id: 'arreter-pret' })));
+}
+
+// ---- Dans un séjour ----
+// `besoins()` : les objets du sac de ce séjour et l'activité. `dates` : ses dates, si elles sont choisies.
+export function ongletPret({ sac, dates }) {
+  const boite = el('div', { class: 'dedans-pan', id: 'pret-sejour' }); let cherche = null, n = 0;
+  const seul = (t, x, ...y) => boite.replaceChildren(el('div', { class: 'vide' }, el('h2', {}, t), el('p', {}, x), ...y));
+  async function ouvrir() {
+    const moi = ++n, o = lire(); if (!monProfil() || !o.actif) return seul('Emprunte près de chez toi', 'D’autres utilisateurs prêtent leur matériel. Tu leur écris sans donner ton nom ni ton adresse.', b('principal', 'Activer le prêt', async ev => { ev.currentTarget.disabled = true; try { await session(); } catch { /* dit ensuite */ } activer(() => { $('pret').close(); ouvrir(); }); ouvrir(); }, { id: 'activer-pret' }));
+    if (!o.zone) return boite.replaceChildren(el('div', { class: 'bloc' }, el('h2', {}, 'Où cherches-tu ?'), commune(ouvrir)));
+    const mien = objetsPropres(lireMateriel().map(x => PRETABLES.find(p => p.sac.includes(x.type))?.id)), manque = aChercher(sac(), mien); cherche = cherche?.filter(x => manque.includes(x)) ?? manque; const res = el('div', { class: 'preteurs', role: 'status' }, el('p', {}, 'On regarde autour de chez toi…'));
+    boite.replaceChildren(...[manque.length ? el('div', { class: 'bloc' }, el('h2', {}, 'Il te manque pour ce séjour'), el('div', { class: 'puces' }, manque.map(x => b(null, nomDe(x), () => { cherche = cherche.includes(x) ? cherche.filter(y => y !== x) : [...cherche, x]; ouvrir(); }, { 'aria-pressed': String(cherche.includes(x)), 'data-cherche': x })))) : el('p', {}, 'D’après « Mon matériel », il ne te manque rien qui se prête. Voici quand même ce qui est proposé.'), el('h2', {}, 'Près de chez toi'), res,
+      el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', id: 'fils-sejour', onclick: () => conversations(null) }, picto('bulle', 20), 'Mes conversations'), b('second', 'Prêter le mien', offrir)), el('p', { class: 'note' }, `Autour de ${o.commune}. Pour chercher ailleurs, change ta commune dans « Prêter le mien ».`)]);
+    if (manque.length && !cherche.length) return res.replaceChildren(el('p', {}, 'Choisis au moins un objet.'));
+    try { const l = await (await api()).annonce.chercher(o.zone, cherche); if (moi !== n) return; res.replaceChildren(...(l.length ? l.map(a => el('article', { class: 'bloc preteur' }, el('div', {}, el('strong', {}, nomDePret(a.nom)), el('small', {}, direEloignement(a.km))), el('ul', { class: 'compris' }, a.objets.map(x => el('li', { class: a.utiles.includes(x) ? null : 'neutre' }, nomDe(x)))), b('principal', 'Écrire', () => ecrireA(a, dates()), { 'aria-label': `Écrire à ${nomDePret(a.nom)}` }))) : [el('p', {}, 'Personne ne prête cela près de chez toi pour l’instant. Regarde aussi les clubs alpins et les magasins qui louent.')])); }
+    catch (e) { if (moi === n) res.replaceChildren(el('p', { class: 'alerte' }, enClair(e)), b('second', 'Réessayer', ouvrir)); }
+  }
+  return { boite, ouvrir };
+}
+
+// ---- Écrire ----
+// Un numéro, une adresse, de l'argent : on demande une fois avant d'envoyer, jamais deux pour le même texte.
+function zoneTexte(texte, bouton, envoyer, vide = '') {
+  const t = el('textarea', { name: 'texte', rows: vide ? 4 : 2, maxlength: TEXTE_MAX, 'aria-label': 'Ton message' }), avis = el('div', { class: 'avis', hidden: true, role: 'alert' }), souci = el('p', { class: 'alerte', role: 'alert', hidden: true }), go = el('button', { type: 'submit', class: 'principal' }, bouton); t.value = vide; let sur = null;
+  t.addEventListener('input', () => { avis.hidden = true; });
+  const f = el('form', { class: 'pile saisie-pret', onsubmit: async ev => { ev.preventDefault(); if (go.disabled) return; souci.hidden = true; const l = prudence(t.value); if (l.length && sur !== t.value) { avis.replaceChildren(el('strong', {}, 'Avant d’envoyer'), el('p', {}, `Ton message contient ${l.join(' et ')}. L’autre personne pourra le garder. Touche encore pour envoyer quand même.`)); avis.hidden = false; sur = t.value; return; } go.disabled = true; try { await envoyer(t.value); t.value = ''; avis.hidden = true; } catch (e) { souci.textContent = e?.code === 'permission-denied' ? texte : enClair(e); souci.hidden = false; } finally { go.disabled = false; } } }, avis, souci, t, go); return f;
+}
+function ecrireA(a, d) {
+  const o = lire(), k = Object.keys(o.fils || {}).find(x => x.split('_').includes(a.carnet)); if (k) return montrerFil(k, null); let choix = a.utiles.length ? [...a.utiles] : [a.objets[0]];
+  const puces = el('div', { class: 'puces choix' }, a.objets.map(x => el('label', {}, el('input', { type: 'checkbox', checked: choix.includes(x), onchange: ev => { choix = ev.target.checked ? [...choix, x] : choix.filter(y => y !== x); } }), el('span', {}, nomDe(x)))));
+  ecran(nomDePret(a.nom), null, el('p', { class: 'note' }, direEloignement(a.km)), el('fieldset', {}, el('legend', {}, 'Ce que tu veux emprunter'), puces), d ? el('p', {}, `Pour ton séjour, ${periode(d[0], d[1])}. Ces dates partent avec ton message.`) : null, zoneTexte('Impossible d’écrire à cette personne pour l’instant. Attends une minute entre deux nouvelles demandes.', 'Envoyer', async t => {
+    if (!choix.length) throw clair('Choisis au moins un objet.'); const s = await api(), k = await s.fil.ouvrir(a, t, { nom: lire().nom, objets: choix, du: d?.[0] || '', au: d?.[1] || '' }); noterFil(k, { nom: a.nom, objets: choix, vu: Date.now() }); montrerFil(k, null); }, 'Bonjour, est-ce que je pourrais te l’emprunter\u00a0?'),
+  el('p', { class: 'note' }, 'Un seul message tant que la personne n’a pas répondu. Tu verras sa réponse en rouvrant l’appli.'));
+}
+export async function conversations(retour) {
+  const o = lire(); if (!o.actif) return activer(() => conversations(retour)); const corps = el('div', { class: 'pile', role: 'status' }, el('p', {}, 'Un instant…')); ecran('Mes conversations', retour, corps); const n = tour;
+  try {
+    const s = await api(); await s.menage().catch(() => {}); const [l, bl] = await Promise.all([s.fil.liste(), s.bloques()]); if (n !== tour) return; badge(l); const f = lire().fils || {};
+    corps.replaceChildren(...[l.length ? el('ul', { class: 'fils' }, l.map(x => el('li', {}, el('button', { type: 'button', 'data-fil': x.id, onclick: () => montrerFil(x.id, () => conversations(retour)) }, el('span', {}, el('strong', {}, f[x.id]?.nom != null ? nomDePret(f[x.id].nom) : 'Nouvelle demande'), el('small', {}, [f[x.id]?.objets?.length && enListe(f[x.id].objets), bl.includes(x.autre) && 'Bloqué'].filter(Boolean).join(', '))), nouveau(x) ? el('b', {}, 'Nouveau') : null, picto('retour', 18))))) : el('p', {}, 'Aucune conversation pour l’instant.'),
+      bl.length ? el('details', { class: 'plus' }, el('summary', {}, `Personnes bloquées : ${bl.length}`), el('ul', { class: 'fils' }, bl.map(c => { const k = Object.keys(f).find(x => x.split('_').includes(c)); return el('li', {}, el('span', {}, f[k]?.nom != null ? nomDePret(f[k].nom) : 'Quelqu’un'), b('second', 'Débloquer', agir(async () => { await s.debloquer(c); conversations(retour); }))); }))) : null].filter(Boolean));
+  } catch (e) { if (n === tour) corps.replaceChildren(el('p', { class: 'alerte' }, enClair(e))); }
+}
+const heure = q => new Date(q).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+async function montrerFil(k, retour) {
+  const f = lire().fils?.[k], liste = el('ol', { class: 'messages', 'aria-live': 'polite' }, el('li', { class: 'note' }, 'Un instant…')), bas = el('div'); let dernier = null, pose = false;
+  const plus = b('second', 'Bloquer, signaler, effacer', () => proteger(k, dernier, () => montrerFil(k, retour)), { id: 'proteger', disabled: true });
+  const d = ecran(f?.nom != null ? nomDePret(f.nom) : 'Conversation', retour, el('p', { class: 'chiffre-pret' }, picto('cadenas', 18), el('span', {}, 'Chiffrée d’un téléphone à l’autre. Effacée 30 jours après le dernier message.')), liste, bas, plus), n = tour;
+  const montrer = x => {
+    if (n !== tour) return; dernier = x; plus.disabled = false; const p = x.messages.find(m => !m.moi && m.nom != null), demande = x.messages.find(m => m.objets?.length); noterFil(k, { ...(p ? { nom: p.nom } : {}), ...(demande ? { objets: demande.objets } : {}), vu: Date.now() }); if (p) $('t-pret').textContent = nomDePret(p.nom); badge();
+    liste.replaceChildren(...x.messages.map(m => { const corps = m.illisible ? el('em', {}, 'Message illisible sur ce téléphone.') : m.cache ? el('span', {}, 'Message caché : il contient des mots blessants. ', b('lien', 'Le voir', ev => ev.currentTarget.parentNode.replaceChildren(m.texte))) : m.texte; return el('li', { class: m.moi ? 'moi' : null }, el('span', { class: 'cache' }, m.moi ? 'Toi : ' : 'L’autre personne : '), m.objets?.length ? el('strong', {}, `${enListe(m.objets)}${/^\d{4}-\d\d-\d\d$/.test(m.du) && /^\d{4}-\d\d-\d\d$/.test(m.au) ? `, ${periode(m.du, m.au)}` : ''}`) : null, el('span', {}, corps), el('small', {}, heure(m.le))); }));
+    const attend = x.messages.length && x.messages.every(m => m.moi); if (attend) bas.replaceChildren(el('p', { class: 'note', id: 'attente-pret' }, 'Message envoyé. Tu pourras écrire à nouveau quand la personne aura répondu.')); else if (!pose) { pose = true; bas.replaceChildren(zoneTexte('Ce message ne peut pas partir : la conversation est fermée.', 'Envoyer', async t => (await api()).fil.repondre(k, t))); }
+    d.scrollTop = d.scrollHeight;
+  }, rate = e => { if (n !== tour) return; liste.replaceChildren(el('li', { class: 'alerte' }, e?.code === 'permission-denied' ? 'Cette conversation est terminée.' : enClair(e))); bas.replaceChildren(); };
+  try { const s = await api(), fin = await s.fil.suivre(k, montrer, rate); if (n !== tour) fin(); else arret = fin; } catch (e) { rate(e); if (n === tour) bas.replaceChildren(b('second', 'Effacer cette conversation', agir(async () => { await oublier(k); }))); }
+}
+async function oublier(k) { await (await api()).fil.effacer(k); const { [k]: _, ...fils } = lire().fils || {}; noter({ fils }); dire('Conversation effacée'); conversations(null); }
+function proteger(k, x, retour) {
+  const motif = el('fieldset', {}, el('legend', {}, 'Signaler pour'), el('div', { class: 'puces choix' }, MOTIFS.map(([v, t]) => el('label', {}, el('input', { type: 'radio', name: 'motif', value: v }), el('span', {}, t))))), joindre = el('input', { type: 'checkbox', name: 'joindre' }), lisibles = x.messages.filter(m => !m.illisible);
+  ecran('Se protéger', retour, el('div', { class: 'bloc nom-pret' }, el('small', {}, 'Code de vérification'), el('strong', { id: 'code-pret' }, x.code), el('small', {}, 'Il doit être le même sur vos deux téléphones. Comparez-le à la remise.')),
+    b('second', 'Bloquer cette personne', agir(async () => { await (await api()).bloquer(x.autre); dire('Bloqué : cette personne ne peut plus t’écrire'); conversations(null); }), { id: 'bloquer' }),
+    formulaire([motif, el('label', { class: 'case' }, joindre, el('span', {}, el('strong', {}, 'Joindre les derniers messages'), el('small', {}, 'Sinon personne ne peut les lire, même pas nous.')))], 'Signaler et bloquer', async f => { const m = f.elements.motif.value; if (!m) throw clair('Choisis d’abord une raison.'); await (await api()).signaler(x.autre, m, joindre.checked ? lisibles : []); dire('Signalement envoyé, personne bloquée'); conversations(null); }, 'danger'),
+    contactPret ? el('p', { class: 'note' }, `Pour nous écrire : ${contactPret}. En danger immédiat, appelle le 112.`) : null, b('second', 'Effacer la conversation', agir(() => oublier(k)), { id: 'effacer-fil' }));
+}
+
+// ---- Prévenir ----
+// Pas de notification quand l'app est fermée : on regarde une fois à l'ouverture, seulement si le prêt est activé.
+const nouveau = x => x.le > (lire().fils?.[x.id]?.vu || 0);
+let connus = []; function badge(l) { if (l) connus = l; const n = connus.filter(nouveau).length, p = $('compte-pret'); if (p) { p.textContent = n; p.hidden = !n; } return n; }
+export async function verifierPret() { if (!pretVisible || !lire().actif || !monProfil() || !navigator.onLine) return; try { const s = await api(); s.menage().catch(() => {}); const n = badge(await s.fil.liste()); if (n && !$('pret').open) dire(n > 1 ? `${n} conversations de prêt ont du nouveau` : 'Nouveau message pour un prêt', 'Lire', () => conversations(null)); } catch { /* on regardera la prochaine fois */ } }
+// Le bloc de « Mon matériel ».
+export const blocPret = () => (pretVisible ? el('section', { class: 'bloc', id: 'bloc-pret' }, el('h2', {}, 'Prêter mon matériel'), el('p', {}, lire().actif ? `Tu prêtes sous le nom de ${nomDePret(lire().nom)}.` : 'Propose ce que tu as à des gens près de chez toi, sans donner ton nom ni ton adresse.'), el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', id: 'ouvrir-pret', onclick: async ev => { const x = ev.currentTarget; x.disabled = true; try { await session(); } catch { /* dit ensuite */ } x.disabled = false; offrir(); } }, picto('aller-retour', 20), lire().actif ? 'Ce que je prête' : 'Commencer'), lire().actif ? el('button', { type: 'button', class: 'second', onclick: () => conversations(null) }, picto('bulle', 20), 'Mes conversations') : null)) : null);
+let liens = { refaire: () => {} }; export function brancherPret(x) { liens = x; $('pret').addEventListener('close', () => { couper(); document.body.append($('toast')); }); $('pret').addEventListener('click', ev => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); }); }

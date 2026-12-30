@@ -4,6 +4,8 @@ import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, 
 import { choquant, classer, estCarnet, filDe, finAnnonce, nouveauCarnet, nouveauNom, objetsPropres, TEXTE_MAX, voisins } from './pret.js';
 import { cleCommune, codeCommun, fermerTexte, nouvellePaire, ouvrirTexte, sceller, trousseauPret } from './pret-coffre.js';
 const clair = t => Object.assign(new Error(t), { clair: true }), JOUR = 864e5, DUREE = 30 * JOUR, octets = u => Bytes.fromUint8Array(u);
+// Sans réseau, Firebase rend une liste vide : « personne » serait faux.
+const enLigne = r => { if (r.metadata.fromCache) throw Object.assign(new Error('hors réseau'), { code: 'unavailable' }); return r; };
 export function ouvrirPret({ db, auth, cles = trousseauPret(), moderation = null }) {
   const D = (...x) => doc(db, ...x), moi = () => { const u = auth.currentUser; if (!u) throw clair('Connecte-toi d’abord.'); return u.uid; }, fin = () => Timestamp.fromMillis(Date.now() + DUREE);
   const carnet = async () => { const d = await getDoc(D('pretComptes', moi())); return d.exists() ? d.data().carnet : null; }, exige = async () => { const c = await carnet(); if (!c) throw clair('Active d’abord le prêt de matériel.'); return c; };
@@ -19,7 +21,7 @@ export function ouvrirPret({ db, auth, cles = trousseauPret(), moderation = null
     // Rien à prêter : l'annonce disparaît.
     publier: async ({ zone, objets, nom }) => { const c = await exige(), l = objetsPropres(objets); if (!l.length) { await deleteDoc(D('annonces', c)); return null; } const p = await paire(c), x = { nom: nom ?? (await annonce.mienne())?.nom ?? nouveauNom(), zone, objets: l, cle: octets(p.publique), fin: Timestamp.fromDate(finAnnonce()) }; await setDoc(D('annonces', c), x); return x.nom; },
     retirer: async () => deleteDoc(D('annonces', await exige())),
-    chercher: async (zone, cherche = []) => { const c = await exige(), [r, bl] = await Promise.all([getDocs(query(collection(db, 'annonces'), where('zone', 'in', voisins(zone)), limit(30))), getDocs(collection(db, 'bloques', c, 'qui'))]), non = new Set([c, ...bl.docs.map(d => d.id)]); return classer(r.docs.filter(d => !non.has(d.id)).map(lireAnnonce), zone, cherche); },
+    chercher: async (zone, cherche = []) => { const c = await exige(), [r, bl] = await Promise.all([getDocs(query(collection(db, 'annonces'), where('zone', 'in', voisins(zone)), limit(30))), getDocs(collection(db, 'bloques', c, 'qui'))]).then(l => l.map(enLigne)), non = new Set([c, ...bl.docs.map(d => d.id)]); return classer(r.docs.filter(d => !non.has(d.id)).map(lireAnnonce), zone, cherche); },
   };
   // La clé d'une conversation, refaite à partir de ce que ce téléphone sait.
   const secret = async (k, c) => {
@@ -38,16 +40,17 @@ export function ouvrirPret({ db, auth, cles = trousseauPret(), moderation = null
     repondre: async (k, texte) => { const c = await exige(), t = propre(texte), { cle, autre, x } = await secret(k, c), b = writeBatch(db); b.update(D('conversations', k), { fin: fin(), ouverte: x.ouverte || x.par !== c }); await poserMessage(b, k, c, cle, { t }); b.set(D('boites', autre, 'fils', k), { le: serverTimestamp() }); await b.commit(); },
     // En direct. Un message illisible ou choquant reste à sa place, caché : la personne décide de le voir ou de le signaler.
     suivre: async (k, vu, rate = () => {}) => { const c = await exige(), { cle, code, autre } = await secret(k, c); let tour = 0; return onSnapshot(query(collection(db, 'conversations', k, 'messages'), orderBy('le', 'desc'), limit(100)), async r => { const n = ++tour, l = await Promise.all(r.docs.map(async d => { const y = d.data({ serverTimestamps: 'estimate' }), base = { id: d.id, moi: y.de === c, le: y.le.toMillis() }; try { const z = await ouvrirTexte(cle, lieu(k, d.id, y.de), y.corps.toUint8Array()); return { ...base, texte: String(z.t).slice(0, TEXTE_MAX), nom: z.nom, objets: objetsPropres(z.objets), du: z.du, au: z.au, cache: y.de !== c && choquant(z.t) }; } catch { return { ...base, illisible: true }; } })); if (n === tour) vu({ messages: l.reverse(), code, autre }); }, rate); },
-    liste: async () => { const c = await carnet(); if (!c) return []; const r = await getDocs(query(collection(db, 'boites', c, 'fils'), limit(50))); return r.docs.map(d => ({ id: d.id, autre: d.id.split('_').find(x => x !== c), le: d.data().le.toMillis() })).sort((a, b) => b.le - a.le); },
+    liste: async () => { const c = await carnet(); if (!c) return []; const r = enLigne(await getDocs(query(collection(db, 'boites', c, 'fils'), limit(50)))); return r.docs.map(d => ({ id: d.id, autre: d.id.split('_').find(x => x !== c), le: d.data().le.toMillis() })).sort((a, b) => b.le - a.le); },
     // Effacée pour les deux : messages d'abord, puis la conversation.
     effacer: async k => { const c = await exige(); for (;;) { const r = await getDocs(query(collection(db, 'conversations', k, 'messages'), limit(100))).catch(e => { if (e.code === 'permission-denied') return { docs: [] }; throw e; }); if (!r.docs.length) break; const b = writeBatch(db); r.docs.forEach(d => b.delete(d.ref)); await b.commit(); } await deleteDoc(D('conversations', k)).catch(e => { if (e.code !== 'permission-denied') throw e; }); await deleteDoc(D('boites', c, 'fils', k)); await cles.oublier(`fil|${k}`); },
   };
   const bloquer = async autre => setDoc(D('bloques', await exige(), 'qui', autre), { le: serverTimestamp() }), debloquer = async autre => deleteDoc(D('bloques', await exige(), 'qui', autre));
+  const bloques = async () => { const c = await carnet(); return c ? (await getDocs(collection(db, 'bloques', c, 'qui'))).docs.map(d => d.id) : []; };
   // Les messages joints le sont par choix, et fermés avec la clé de la modération : une fuite ne les montre pas.
   const signaler = async (autre, motif, messages = []) => { const c = await exige(), id = `${c}_${autre}`; await setDoc(D('signalements', id), { par: c, vise: autre, motif, corps: moderation && messages.length ? octets(await sceller(moderation, id, { messages: messages.slice(-20).map(({ moi: m, texte, le }) => ({ moi: m, texte, le })) })) : null, le: serverTimestamp() }); await bloquer(autre); };
   // Conversations dépassées : effacées à l'ouverture suivante de l'app, par l'une ou l'autre des deux personnes. Le serveur ne sait pas le faire seul sans formule payante.
   const menage = async () => { for (const f of await fil.liste()) { const d = await getDoc(D('conversations', f.id)).catch(e => (e.code === 'permission-denied' ? null : undefined)); if (d === undefined) continue; if (!d?.exists() || d.data().fin.toMillis() < Date.now()) await fil.effacer(f.id); } };
   // Tout ce que le prêt sait de moi, sauf les signalements : ils protègent les autres et sont effacés par la modération.
-  const effacer = async () => { const c = await carnet(); if (!c) return; await deleteDoc(D('annonces', c)); for (const f of await fil.liste()) await fil.effacer(f.id); for (const d of (await getDocs(collection(db, 'bloques', c, 'qui'))).docs) await deleteDoc(d.ref); const b = writeBatch(db); b.delete(D('carnets', c)); b.delete(D('pretComptes', moi())); await b.commit(); await cles.vider(); };
-  return { carnet, activer, annonce, fil, bloquer, debloquer, signaler, menage, effacer };
+  const effacer = async () => { const c = await carnet(); if (!c) return; await deleteDoc(D('annonces', c)); for (const f of await fil.liste()) await fil.effacer(f.id); for (const d of (await getDocs(collection(db, 'bloques', c, 'qui'))).docs) await deleteDoc(d.ref); const b = writeBatch(db); b.delete(D('carnets', c)); b.delete(D('pretComptes', moi())); await b.commit(); await cles.oublier(`moi|${c}`); };
+  return { carnet, activer, annonce, fil, bloquer, debloquer, bloques, signaler, menage, effacer };
 }

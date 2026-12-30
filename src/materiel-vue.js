@@ -1,6 +1,7 @@
 // « Mon matériel », dans l'onglet « Profil » : une liste par activité, un appui pour dire « je l'ai », le reste se précise si on veut.
 import { lireMateriel, NOM_MAX, nomObjet, nomType, poserObjet, POIDS_MAX, retirerObjet, RUBRIQUES, TYPES, usagesDe } from './materiel.js';
 import { feuille, champ } from './sac-groupe-vue.js';
+import { accorder, blocPret, pretVisible } from './pret-vue.js';
 import { ACTIVITES, direPoids } from './sac.js';
 import { $, dire, ecrire, el, lireStock, picto } from './ui.js';
 const VU = 'pm-materiel-activite'; let liens = {};
@@ -25,6 +26,7 @@ export function modifier(o, suite) {
   neuf ? null : el('button', { type: 'button', class: 'second', id: 'retirer-objet', onclick: () => { retirerObjet(dep.id); $('materiel').close(); suite(); dire(`Retiré : ${nomObjet(dep)}`, 'Annuler', () => { poserObjet(dep); suite(); }); } }, 'Je ne l’ai plus'));
 }
 export function listerMateriel() {
+  accorder();
   const k = choisie(), l = lireMateriel(), foyer = document.activeElement?.dataset?.activite, types = Object.entries(TYPES).filter(([, t]) => t.pour.includes(k)), miens = type => l.filter(o => o.type === type && o.usages.includes(k)), n = types.filter(([t]) => miens(t).length).length, autres = l.filter(o => (o.type === 'autre' || !TYPES[o.type].pour.includes(k)) && o.usages.includes(k));
   const mien = o => el('li', { class: 'eu' }, el('button', { type: 'button', 'data-objet': o.id, 'aria-label': `Modifier : ${nomObjet(o)}`, onclick: () => modifier(o, listerMateriel) }, el('i', {}, picto('garde', 20)), el('span', {}, el('strong', {}, o.nom || nomType(o.type, k)), [o.nom && o.type !== 'autre' && nomType(o.type, k), o.g && direPoids(o.g)].filter(Boolean).length ? el('small', {}, [o.nom && o.type !== 'autre' && nomType(o.type, k), o.g && direPoids(o.g)].filter(Boolean).join(', ')) : null), picto('retour', 18)));
   const absent = t => el('li', {}, el('span', {}, nomType(t, k)), el('button', { type: 'button', class: 'second', 'data-type': t, 'aria-label': `J’ai : ${nomType(t, k)}`, onclick: () => jeLAi(t, k, listerMateriel) }, 'J’ai'));
@@ -33,8 +35,9 @@ export function listerMateriel() {
     el('section', { class: 'bilan-materiel' }, el('p', { role: 'status' }, el('strong', {}, `${n} sur ${types.length}`), ` notés pour : ${ACTIVITES[k].long.toLowerCase()}`), el('div', { class: 'jauge', 'aria-hidden': 'true' }, el('i', { style: `width:${n / types.length * 100}%` })), el('p', { class: 'note' }, 'Tout n’est pas utile à chaque sortie : le sac de chaque séjour fait le tri.')),
     ...RUBRIQUES.map(r => [r, types.filter(([, t]) => t.cat === r)]).filter(([, x]) => x.length).map(([r, x]) => el('section', { class: 'mon-materiel' }, el('h2', {}, r), el('ul', {}, x.flatMap(([t]) => { const m = miens(t); return m.length ? m.map(mien) : [absent(t)]; })))),
     ...(autres.length ? [el('section', { class: 'mon-materiel' }, el('h2', {}, 'En plus'), el('ul', {}, autres.map(mien)))] : []),
+    ...[blocPret()].filter(Boolean),
     el('button', { type: 'button', class: 'second', id: 'ajouter-materiel', onclick: () => modifier(null, listerMateriel) }, 'Ajouter un autre objet'),
-    el('p', { class: 'note' }, 'Cette liste reste sur ton téléphone. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…'));
+    el('p', { class: 'note' }, `Cette liste reste sur ton téléphone${pretVisible ? ', sauf le type des objets que tu choisis de prêter' : ''}. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…`));
   if (foyer) $('vue-materiel').querySelector(`[data-activite=${foyer}]`)?.focus({ preventScroll: true });
 }
 export const allerMateriel = activite => { if (activite) ecrire(localStorage, VU, activite); liens.page(); };
