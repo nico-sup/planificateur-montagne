@@ -65,7 +65,7 @@ service cloud.firestore {
     }
 
     // ---- Prêt de matériel ----
-    // Des inconnus se parlent : adulte déclaré, adresse e-mail confirmée, compte pas exclu. Personne ne lit l'identifiant de compte d'un autre.
+    // Des inconnus se parlent : adulte déclaré, adresse e-mail confirmée, compte pas exclu. Personne ne lit l'identifiant de compte d'un autre, sauf s'il montre son profil.
     // Un « carnet » est une identité au hasard. Seul son propriétaire peut lire à quel compte il appartient.
     // Annonce : aucun texte libre. Messages : octets chiffrés, lisibles seulement par les deux téléphones.
     function pret() { return moi() != '' && request.auth.token.get('email_verified', false) == true && !exists(/databases/$(base)/documents/pretBannis/$(moi())); }
@@ -132,6 +132,13 @@ service cloud.firestore {
           && request.resource.data.de in [fil().a, fil().b] && aMoi(request.resource.data.de) && fil().fin > request.time
           && (fil().ouverte || !exists(ici())) && !bloque(request.resource.data.de, autreDe(fil(), request.resource.data.de));
         allow delete: if dedans(get(ici()).data);
+      }
+      // Montrer son profil : un choix, une fois la conversation ouverte. Le compte écrit ici est forcément celui de la personne, et seul l'autre membre le lit.
+      match /profils/{c} {
+        function fil() { return get(ici()).data; }
+        allow get, list, delete: if dedans(fil());
+        allow create, update: if pret() && c in [fil().a, fil().b] && aMoi(c) && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == moi()
+          && fil().ouverte && fil().fin > request.time && !bloque(c, autreDe(fil(), c));
       }
     }
     // Où chacun retrouve ses conversations. L'autre peut seulement y poser l'heure du dernier message.
