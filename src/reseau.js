@@ -1,5 +1,6 @@
 // Moteur d'itinéraire local : tous les sentiers OpenStreetMap de la zone, chargés une fois, calculés sur l'appareil.
 import { distance, dansAnneau, distanceLigne } from './geo.js';
+import { viseDe } from './sac.js';
 export const SAC = { hiking: 1, mountain_hiking: 2, demanding_mountain_hiking: 3, alpine_hiking: 4, demanding_alpine_hiking: 5, difficult_alpine_hiking: 6 };
 const VOIES = 'path|footway|track|steps|bridleway|cycleway|via_ferrata|pedestrian|service|unclassified|residential|living_street|tertiary|secondary|primary';
 export const requeteReseau = b => { const z = [b.sud, b.ouest, b.nord, b.est].map(v => v.toFixed(5)).join(',');
@@ -134,10 +135,10 @@ export class Reseau {
   }
   // Coût de marche ressenti, en « km-effort ». Infini : interdit par les critères, sans exception.
   poids(c, seuil) {
-    const n = this.aretes.length, dir = new Float64Array(n), inv = new Float64Array(n), hiver = c.saison === 'hiver';
+    const n = this.aretes.length, dir = new Float64Array(n), inv = new Float64Array(n), hiver = c.saison === 'hiver', vise = hiver ? null : viseDe(c), plafond = c.technique ? c.sac : Math.max(c.sac, Math.min(5, c.sac + 1)); // jamais de T6 par tolérance
     this.aretes.forEach((a, i) => {
       const t = this.voies[a.v], s = SAC[t.sac_scale] || 0, h = t.highway || '', route = /^(primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian)$/.test(h); let k = 1;
-      if (s > Math.min(6, c.sac + (c.technique ? 0 : 1)) || (!h && !hiver)) k = Infinity; else if (s > c.sac) k *= 12; // un cran au-dessus : seulement si c'est court, et signalé
+      if (s > plafond || (!h && !hiver)) k = Infinity; else if (s > c.sac) k *= 12; // un cran au-dessus : seulement si c'est court, et signalé
       if (ferrata(t) && (hiver || !ferrataPermise(t, c))) k = Infinity;
       if (cables(t) && c.eviterCables) k = Infinity;
       if (a.glacier > 15 && c.eviterGlacier) k = Infinity;
@@ -147,7 +148,7 @@ export class Reseau {
       if (!s && !route && h !== 'track') k *= a.pmax > 38 ? 1.7 : 1.1;
       if (/^(primary|secondary)$/.test(h)) k *= 2.5; else if (route) k *= 1.5;
       // Le terrain qu'on est venu chercher attire : alpin en alpinisme, technique quand on l'a demandé.
-      if (s <= c.sac && s >= (c.activite === 'alpi' ? 4 : c.technique ? (c.activite === 'trail' ? 3 : 4) : 9)) k *= c.technique && c.activite === 'alpi' && s < 5 ? .8 : .5;
+      if (vise && s <= c.sac && s >= Math.min(4, vise.de)) k *= s >= vise.de ? .5 : .8;
       if (t.grand) k *= 1.12;
       if (a.z < seuil) k *= 1.12;
       if (hiver) { if (a.raide > 20) k = Infinity; else if (a.expose > 60) k *= 1 + 5 * a.expose / a.m; if (/hike|skitour/.test(t['piste:type'] || '')) k *= .7; if (s > 2) k *= 4; }
