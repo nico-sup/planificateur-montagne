@@ -52,7 +52,7 @@ import { brancherGroupe, listerGroupes, ouvrirGroupe, proposerVote, quitterDirec
 import { lireLien } from './groupe.js';
 import { garderAcquis, noterPas } from './collection.js';
 import { verser } from './activite.js';
-import { fiche as ficheActivite, garderApart, lireApart, rassembler, retirer as retirerActivite } from './journal.js';
+import { doubler, fiche as ficheActivite, garderApart, lireApart, rassembler, retirer as retirerActivite } from './journal.js';
 import { montrerActivite, montrerJournal, onglets } from './journal-vue.js';
 import { morceaux } from './activite.js';
 import { abandonner, blocActivite, brancherActivite, changerTrace, demarrer as demarrerJour, enMarche, reprendre } from './activite-vue.js';
@@ -337,7 +337,7 @@ function preparerDetours(s, zone) {
       for (const e of p.etapes) { if (e.doutes || detours.pour !== s) continue; un.etapes[0] = e; await souffler(); cheminsBis(un, zone, s.criteres, bis); await souffler(); contourner(un, zone, s.criteres, doutes); e.doutes ??= []; }
       if (detours.pour === s && etat.s === s && etat.vue === 'fiche' && s.props[etat.i] === p) direDetours();
     }
-    if (detours.pour !== s) return; detours.pour = null; if (etat.s === s) { await sauver(); if (etat.vue === 'fiche') direDetours(); } else await garder(s);
+    if (detours.pour !== s) return; detours.pour = null; if (etat.s === s) { await sauver(); if (etat.vue === 'fiche') direDetours(); } else await garderAncien(s);
   })().catch(e => { console.warn('Détours non calculés', e); if (detours.pour === s) detours.pour = null; if (etat.s === s && etat.vue === 'fiche') direDetours(); });
 }
 const direDetours = () => { afficherFiche.detours?.(); montrerDoutes(); };
@@ -351,6 +351,11 @@ async function sauver() { if (!etat.s) return; const ok = await garder(etat.s); 
 
 // ---- Enregistrer : rien n'entre dans « Mes séjours » sans un appui (src/enregistrer.js) ----
 const ditGarder = s => (s.provisoire ? 'Touche « Enregistrer » pour garder celui qui te plaît.' : 'Dans « Mes séjours ».');
+// Un calcul long se termine alors que le séjour a été rouvert : ce qui s'est passé entre-temps (marche, activité, groupe, enregistrement) est repris avant d'écrire.
+async function garderAncien(s) {
+  const n = await lireSejour(s.id); if (!n) return false; for (const k of ['activites', 'marche', 'fait', 'pret', 'coches', 'groupe', 'equipe', 'favori', 'ouverte', 'provisoire']) if (n[k] === undefined) delete s[k]; else s[k] = n[k];
+  for (const p of s.props) if (n.props.find(x => x.nom === p.nom)?.garde) p.garde = true; else delete p.garde; return garder(s);
+}
 function retenir(s, i) { const annuler = enregistrer(s, i); sauver(); return annuler; }
 const majGarder = s => { for (const b of document.querySelectorAll('[data-garder]')) b.replaceWith(boutonGarder(s, +b.dataset.garder)); if (etat.vue === 'choix' && s.volet !== 'refuges') { const n = $('s-choix'); n.textContent = n.textContent.replace(ditGarder({ provisoire: !s.provisoire }), ditGarder(s)); } };
 // Un appui enregistre, avec retour possible. Une fois enregistré, le bouton mène à la liste.
@@ -426,7 +431,7 @@ const ramener = async a => { if (etat.vue !== 'fiche' || etat.s?.id !== a.sejour
 brancherActivite({
   // Une activité lancée enregistre son séjour, d'où qu'on la lance : la marche a toujours où se ranger.
   partir: (s, i) => { retenir(s, i); majGarder(s); }, type: s => activiteDe(s.criteres), lire: async a => { const s = await sejourDe(a), t = traceDe(s, a); return t ? { s, t } : null; },
-  deposer: async (a, x) => { const s = await sejourDe(a), t = traceDe(s, a); if (!t) { const ok = await garderApart(ficheActivite({ id: a.sejour }, a.nom, x)); compter(); return ok; } verser((s.marche ||= {})[t.nom] ||= {}, t, a); s.activites = { ...s.activites, [t.nom]: [...(s.activites?.[t.nom] || []).filter(y => y.id !== x.id), x] }; const ok = await garder(s); compter(); return ok; },
+  deposer: async (a, x) => { const s = await sejourDe(a), t = traceDe(s, a), double = await garderApart(ficheActivite(s || { id: a.sejour }, a.nom, x)); if (!t) { compter(); return double; } verser((s.marche ||= {})[t.nom] ||= {}, t, a); s.activites = { ...s.activites, [t.nom]: [...(s.activites?.[t.nom] || []).filter(y => y.id !== x.id), x] }; const ok = await garder(s); compter(); return ok; },
   ouvrir: async a => { if (await ramener(a)) suivreIci(); }, finie: async (a, x) => { arreterTerrain(); guider(false); await voirActivite(x.id); },
 });
 // Ce qui est marché pendant le suivi va dans le séjour, une fois par minute au plus, puis en arrêtant.
@@ -489,7 +494,7 @@ async function choisir(i) {
   const s = poserChoix(etat.s, i), t = s.props[i]; if (s.choix) { etat.criteres = nettoyer(s.criteres); fondPays(s.pays); } etat.i = i; etat.course++; s.fiches[i] ??= ficheBase(t, s.criteres); sauver();
   const lancer = pret() && !s.fiches[i].parIA && enCours !== t; if (lancer) enCours = t; montrerFiche();
   if (!lancer) return;
-  try { const f = await rediger(t, { parcs: etat.zone?.parcs || [] }, s.criteres, () => {}); s.fiches[i] = f; if (enCours === t) enCours = null; await garder(s); if (etat.s === s && etat.i === i && etat.vue === 'fiche') { afficherFiche.garde = true; montrerFiche(false, true); dire('Fiche complétée par l’IA'); } }
+  try { const f = await rediger(t, { parcs: etat.zone?.parcs || [] }, s.criteres, () => {}); s.fiches[i] = f; if (enCours === t) enCours = null; await (etat.s === s ? garder : garderAncien)(s); if (etat.s === s && etat.i === i && etat.vue === 'fiche') { afficherFiche.garde = true; montrerFiche(false, true); dire('Fiche complétée par l’IA'); } }
   catch (e) { if (etat.s === s && etat.i === i && etat.vue === 'fiche') { $('ia-etat')?.remove(); erreur(new Error(`${expliquer(e)} La fiche de base reste valable.`)); } } finally { if (enCours === t) enCours = null; majCout(); }
 }
 function montrerFiche(historique = true, surPlace = false) {
@@ -524,7 +529,7 @@ const allerRange = k => { etat.course++; montrer(k); dessiner(null); return k ==
 async function listerActivites() { const l = rassembler(await lister(), await lireApart()); montrerJournal(l, { ouvrir: a => voirActivite(a.id), aller: allerRange, demarrer: () => $('ouvrir-demarrer').click() }); }
 async function voirActivite(id, historique = true) {
   const course = ++etat.course, a = rassembler(await lister(), await lireApart()).find(y => y.id === id); if (course !== etat.course) return; if (!a) { montrer('activites', false); dessiner(null); return listerActivites(); }
-  const s = a.present ? await lireSejour(a.sejour) : null, i = s ? s.props.findIndex(t => t.nom === a.nom) : -1, l = morceaux(a.x); if (course !== etat.course) return; etat.activite = id; montrer('activite', historique);
+  const s = await lireSejour(a.sejour), i = s ? s.props.findIndex(t => t.nom === a.nom) : -1, l = morceaux(a.x); if (course !== etat.course) return; etat.activite = id; montrer('activite', historique);
   montrerActivite(a, { toutes: () => allerRange('activites'), voirSejour: i >= 0 ? () => ouvrir(s.id, i) : null, supprimer: () => supprimerActivite(a) });
   dessiner(i >= 0 ? s.props[i] : null, contexte()); montrerParcouru(l); if (l.length) cadrer({ etapes: l.map(coords => ({ coords })) });
 }
@@ -587,7 +592,7 @@ async function demarrer() {
   etat.criteres = nettoyer(c || {}); remplir(etat.criteres); appliquer();
   // Dernière fiche de l'ancienne version : elle rejoint l'historique.
   try { const v = JSON.parse(lireStock(localStorage, 'pm-fiche')); if (v?.t) { await garder({ id: Date.now(), nom: v.c?.zone || v.t.nom, criteres: nettoyer(v.c || {}), pays: v.t.pays, avis: ['Séjour créé avec une ancienne version : relance la recherche pour profiter des nouveaux contrôles.'], props: [v.t], fiches: { 0: v.f } }); ecrire(localStorage, 'pm-fiche', null); } } catch { ecrire(localStorage, 'pm-fiche', null); }
-  compter(); const activite = await reprendre().catch(() => null); const recu = dispo && lireLien(location.hash); const invite = recu || (dispo && lireLien(lireStock(sessionStorage, 'pm-invitation'))); if (invite) { lireLienRecu(invite); return; } 
+  compter(); lister().then(doubler).catch(() => {}); const activite = await reprendre().catch(() => null); const recu = dispo && lireLien(location.hash); const invite = recu || (dispo && lireLien(lireStock(sessionStorage, 'pm-invitation'))); if (invite) { lireLienRecu(invite); return; } 
   // Un séjour en cours passe avant tout le reste : c'est lui qui s'ouvre, avec le guidage là où il en était.
   if (activite && await ouvrir(activite.sejour, activite.i)) { await memoSejour(); suivreIci(); return; }
   let ec = sejourEnCours(); if (!ec) { const x = aCommencer(await lister()); if (x) { ec = commencer(x.s, x.i); setTimeout(() => dire('Ton séjour commence : l’app reste dessus jusqu’au retour'), 400); } } await memoSejour();

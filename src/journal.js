@@ -1,4 +1,4 @@
-// « Mes activités » : toutes les journées marchées, tous séjours confondus. Une activité vit dans son séjour ; si le séjour est supprimé, elle est gardée ici.
+// « Mes activités » : toutes les journées marchées, tous séjours confondus. Une activité vit dans son séjour, avec un double ici : ni un séjour supprimé, ni un séjour réécrit par une ancienne copie ne la fait perdre.
 import { uidGarde } from './mien.js';
 let base = null; const memoire = new Map();
 const ouvrir = () => base ??= new Promise((ok, non) => { const r = indexedDB.open('activites', 1); r.onupgradeneeded = () => r.result.createObjectStore('activites', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => non(r.error); });
@@ -19,6 +19,8 @@ export const saine = a => Number.isFinite(a?.id) && typeof a.nom === 'string' &&
 export const garderApart = a => poser({ ...a, present: undefined, compte: uidGarde() });
 // Le séjour va disparaître : ses activités restent. Rend faux si le téléphone refuse d'écrire.
 export async function detacher(s) { let ok = true; for (const a of duSejour(s)) ok = await poser({ ...a, compte: s.compte ?? uidGarde() }) && ok; return ok; }
+// Les activités d'avant ce double en reçoivent un.
+export async function doubler(sejours) { const ici = new Set((await lireApart()).map(a => a.id)); for (const a of sejours.flatMap(duSejour)) if (!ici.has(a.id)) await garderApart(a); }
 export const lireApart = async () => (await toutes()).filter(aMoi);
 export async function retirer(id) { memoire.delete(id); try { await faire('readwrite', o => o.delete(id)); } catch { /* déjà absente */ } }
 export async function viderJournal() { memoire.clear(); try { await faire('readwrite', o => o.clear()); } catch { /* rien à effacer */ } }
