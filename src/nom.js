@@ -1,3 +1,4 @@
-// Nom de l'app, à un seul endroit. Le site s'appelle toujours « Altisente », comme l'icône du téléphone et la fiche App Store.
-// Un nom à l'essai se donne à la construction, pour TestFlight seulement : NOM_ESSAI=Upside npm run app, dans un clone à part, sans rien enregistrer de docs/.
-export const NOM = process.env.NOM_ESSAI || 'Altisente';
+// Nom de l'app, à un seul endroit pour le site et l'app. Le nom sous l'icône est dans Info.plist (iPhone), strings.xml (Android) et capacitor.config.json.
+// L'identifiant io.github.nicosup.altisente et le projet Firebase « altisente » gardent l'ancien nom : les changer perdrait les séjours et les comptes.
+// Pour essayer un autre nom sans l'enregistrer : NOM_ESSAI=Autre npm run app.
+export const NOM = process.env.NOM_ESSAI || 'Upfar';
