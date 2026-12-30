@@ -3680,5 +3680,13 @@
   "À {0} km derrière toi": "{0} km behind you",
   "À {0} m derrière toi": "{0} m behind you",
   "À {0} km devant toi": "{0} km ahead of you",
-  "À {0} m devant toi": "{0} m ahead of you"
+  "À {0} m devant toi": "{0} m ahead of you",
+  "{0} pièce, {1} pris sur {2}. Personne pour l’instant": "{0} each, {1} taken out of {2}. No one yet",
+  "{0} pièce, {1} pris sur {2}. {3}": "{0} each, {1} taken out of {2}. {3}",
+  "Vu il y a {0} h {1}": "Seen {0} h {1} ago",
+  "Vu il y a {0} h": "Seen {0} h ago",
+  "Vu il y a {0} min": "Seen {0} min ago",
+  "Vu il y a {0} h {1}, à {2} m": "Seen {0} h {1} ago, {2} m away",
+  "Vu il y a {0} h {1}, à {2} km": "Seen {0} h {1} ago, {2} km away",
+  "Tu portes : {0}": "You carry: {0}"
 }
