@@ -30,9 +30,10 @@
   <button type="button" class="rond repere" id="ouvrir-carte" aria-label="Carte des itinéraires"><span class="court">Carte</span></button>
   <button type="button" class="rond repere" id="ouvrir-demarrer"><i></i><span class="court">Démarrer</span></button>
   <button type="button" class="rond repere" id="ouvrir-sejours"><span class="court">Séjours</span><b id="compte" hidden></b></button>
-  <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b><b id="compte-pret" aria-hidden="true" hidden></b></button>
+  <button type="button" class="rond repere" id="ouvrir-groupes" aria-label="Mes groupes" hidden><span class="court">Groupes</span><b id="nombre-groupes" aria-hidden="true" hidden></b></button>
   </nav>
   <button type="button" class="rond repere" id="ouvrir-reglages" aria-label="Réglages"><span class="court">Réglages</span></button>
+  <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="rond-moi" id="rond-moi" aria-hidden="true"></span><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b><b id="compte-pret" aria-hidden="true" hidden></b></button>
   <button type="button" class="sos" id="ouvrir-urgence" aria-label="Urgence : appeler les secours">SOS</button>
 </header>
 <div class="cadre-carte" role="region" aria-label="Carte">
@@ -56,6 +57,7 @@
 </div>
 <main class="panneau" id="panneau">
   <div id="erreur" role="alert" hidden></div>
+  <div id="groupe-accueil" hidden></div>
   <div id="tete-creer">
     <div class="affiche"><i class="montagne" aria-hidden="true"></i><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">De col en col, loin de la foule</p></div>
     <div class="bascules">

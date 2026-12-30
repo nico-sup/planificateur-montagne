@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=d9162e655c"></script>
-<link rel="modulepreload" href="chunk-PG3IUWFX.js"><link rel="modulepreload" href="chunk-266QU5HF.js"><link rel="modulepreload" href="chunk-YX7NVEYP.js"><link rel="modulepreload" href="chunk-3LARNNTH.js"><link rel="modulepreload" href="chunk-RMTMROS6.js"><link rel="modulepreload" href="chunk-6WKEGNJX.js"><link rel="modulepreload" href="chunk-RIZBG5PO.js"><link rel="modulepreload" href="chunk-BZ4MC3KL.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-GQPA3OKM.js"><link rel="modulepreload" href="chunk-UW5LJUR2.js"><link rel="modulepreload" href="chunk-SYJ3C7RP.js"><link rel="modulepreload" href="chunk-4255TB4I.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-7NTB6RVZ.js"><link rel="modulepreload" href="chunk-PF53WZOF.js"><link rel="modulepreload" href="chunk-54TRABZ7.js"><link rel="modulepreload" href="chunk-VGLWDOCE.js"><link rel="modulepreload" href="chunk-2FBS65CN.js"><link rel="stylesheet" href="app.css?v=d9162e655c">
+<script src="avant.js?v=94a8b84459"></script>
+<link rel="modulepreload" href="chunk-PG3IUWFX.js"><link rel="modulepreload" href="chunk-266QU5HF.js"><link rel="modulepreload" href="chunk-YX7NVEYP.js"><link rel="modulepreload" href="chunk-3LARNNTH.js"><link rel="modulepreload" href="chunk-RMTMROS6.js"><link rel="modulepreload" href="chunk-6WKEGNJX.js"><link rel="modulepreload" href="chunk-RIZBG5PO.js"><link rel="modulepreload" href="chunk-BZ4MC3KL.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-GQPA3OKM.js"><link rel="modulepreload" href="chunk-UW5LJUR2.js"><link rel="modulepreload" href="chunk-SYJ3C7RP.js"><link rel="modulepreload" href="chunk-4255TB4I.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-7NTB6RVZ.js"><link rel="modulepreload" href="chunk-PF53WZOF.js"><link rel="modulepreload" href="chunk-54TRABZ7.js"><link rel="modulepreload" href="chunk-VGLWDOCE.js"><link rel="modulepreload" href="chunk-2FBS65CN.js"><link rel="stylesheet" href="app.css?v=94a8b84459">
 </head>
 <body data-vue="form" data-saison="ete">
 <div id="porte">
@@ -30,9 +30,10 @@
   <button type="button" class="rond repere" id="ouvrir-carte" aria-label="Carte des itinéraires"><span class="court">Carte</span></button>
   <button type="button" class="rond repere" id="ouvrir-demarrer"><i></i><span class="court">Démarrer</span></button>
   <button type="button" class="rond repere" id="ouvrir-sejours"><span class="court">Séjours</span><b id="compte" hidden></b></button>
-  <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b><b id="compte-pret" aria-hidden="true" hidden></b></button>
+  <button type="button" class="rond repere" id="ouvrir-groupes" aria-label="Mes groupes" hidden><span class="court">Groupes</span><b id="nombre-groupes" aria-hidden="true" hidden></b></button>
   </nav>
   <button type="button" class="rond repere" id="ouvrir-reglages" aria-label="Réglages"><span class="court">Réglages</span></button>
+  <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="rond-moi" id="rond-moi" aria-hidden="true"></span><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b><b id="compte-pret" aria-hidden="true" hidden></b></button>
   <button type="button" class="sos" id="ouvrir-urgence" aria-label="Urgence : appeler les secours">SOS</button>
 </header>
 <div class="cadre-carte" role="region" aria-label="Carte">
@@ -56,6 +57,7 @@
 </div>
 <main class="panneau" id="panneau">
   <div id="erreur" role="alert" hidden></div>
+  <div id="groupe-accueil" hidden></div>
   <div id="tete-creer">
     <div class="affiche"><i class="montagne" aria-hidden="true"></i><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">De col en col, loin de la foule</p></div>
     <div class="bascules">
@@ -225,6 +227,6 @@
 <dialog id="pret" class="feuille" aria-labelledby="t-pret"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=d9162e655c" type="module"></script>
+<script src="app.js?v=94a8b84459" type="module"></script>
 </body>
 </html>

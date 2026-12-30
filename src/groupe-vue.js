@@ -1,5 +1,7 @@
 // Marcher en groupe : la feuille du groupe, et la page que les proches ouvrent avec leur lien, sans compte.
-import { direGroupes } from './journal-vue.js';
+import { ordonner, jourDuCalendrier } from './depart.js';
+import { dureeSejour } from './calendrier.js';
+import { aujourdhui, ajouterJours } from './sejour.js';
 import { cadre, collerLien, monProfil, ouvrirCompte, quiSuisJe, relireProfil, session, uidGarde } from './compte-vue.js';
 import { allerA, cadrerTout, couleurDe, effacerGroupe, montrerGens, montrerTrace, repartir } from './groupe-carte.js';
 import { age, allureGroupe, fraicheur, initiales, lienMembre, lienProches, lireTrace, sejourSain, SITE } from './groupe.js';
@@ -128,10 +130,16 @@ export async function rejoindre(l) {
   } finally { clearTimeout(lent); }
 }
 // ---- La page « Groupes » et sa pastille ----
-export function reperer(l) { const n = l.filter(s => s.groupe).length; if (!dispo) return; direGroupes(n); if (!$('vue-groupes').hidden) listerGroupes(); }
+export function reperer(l, ec = null) {
+  if (!dispo) return; const g = l.filter(s => s.groupe), n = g.length, b = $('nombre-groupes'); b.textContent = n; b.hidden = !n; $('ouvrir-groupes').hidden = false; $('ouvrir-groupes').setAttribute('aria-label', n ? `Mes groupes : ${n} en cours` : 'Mes groupes'); if (!$('vue-groupes').hidden) listerGroupes();
+  // Sur l'accueil : le groupe du moment, ou le prochain à partir. Un séjour fini n'y reste pas.
+  const jour = aujourdhui(), tenu = s => s.groupe.vote || ec?.id === s.id || (!s.fait && (!s.criteres.date || ajouterJours(s.criteres.date, dureeSejour(s.props[Math.max(0, s.groupe.i ?? 0)])) > jour)), s = ordonner(g.filter(tenu), jour, ec)[0], c = $('groupe-accueil'); if (!s) return c.replaceChildren();
+  const j = s.groupe.vote ? null : jourDuCalendrier(s, s.props[s.groupe.i], jour, ec), quand = s.groupe.vote ? 'Le groupe vote : donne ta voix' : j != null ? `Jour ${j + 1} sur ${s.props[s.groupe.i].etapes.length}` : s.criteres.date ? `Départ le ${jourFr(s.criteres.date)}` : 'Date à choisir';
+  c.replaceChildren(el('button', { type: 'button', id: 'ouvrir-mon-groupe', onclick: () => ouvert(s) }, el('span', { class: 'rond-groupe', 'aria-hidden': 'true' }, picto('groupe', 24)), el('span', {}, el('strong', {}, s.groupe.nom), el('small', {}, quand)), picto('retour', 20)));
+}
 export async function listerGroupes() {
   const l = (await liens.lister()).filter(s => s.groupe), coller = collerLien();
-  $('vue-groupes').replaceChildren(liens.haut(), el('header', { class: 'titre' }, el('h1', {}, 'Mes groupes'), el('p', { class: 'note' }, 'Le même itinéraire pour tous, et chacun visible sur la carte s’il le veut.')),
+  $('vue-groupes').replaceChildren(el('header', { class: 'titre' }, el('h1', {}, 'Mes groupes'), el('p', { class: 'note' }, 'Le même itinéraire pour tous, et chacun visible sur la carte s’il le veut.')),
     l.length ? el('ul', { class: 'groupes', id: 'liste-groupes' }, l.map(s => el('li', {}, el('button', { type: 'button', onclick: () => ouvert(s) }, el('span', { class: 'rond-groupe', 'aria-hidden': 'true' }, picto('groupe', 24)), el('span', {}, el('strong', {}, s.groupe.nom), el('small', {}, `${s.groupe.vote ? `Vote ouvert entre ${s.props.length} séjours` : `${s.criteres.jours} jour${s.criteres.jours > 1 ? 's' : ''}${s.criteres.date ? `, départ le ${jourFr(s.criteres.date)}` : ''}`}. ${s.groupe.chef ? 'Créé par toi' : 'Tu l’as rejoint'}`)), picto('retour', 20)), s.groupe.vote ? null : el('button', { type: 'button', class: 'second du-groupe sac-direct', 'aria-label': `Le sac du groupe : ${s.groupe.nom}`, onclick: async () => { await liens.ouvrir(s.id, s.groupe.i); liens.sac(); } }, picto('sac', 20), 'Le sac du groupe'))))
       : el('div', { class: 'vide' }, el('h2', {}, 'Partir à plusieurs'), el('ol', {}, el('li', {}, 'Ouvre un de tes séjours.'), el('li', {}, 'Touche « Partir en groupe ».'), el('li', {}, 'Envoie le lien : un prénom suffit pour entrer.')), el('button', { type: 'button', class: 'principal', onclick: () => liens.sejours() }, 'Choisir un séjour')),
     bouton('Faire voter entre plusieurs séjours', 'second', () => proposerVote(), 'voter-groupe'), coller);

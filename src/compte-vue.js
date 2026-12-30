@@ -17,7 +17,7 @@ export const monProfil = () => profil, quiSuisJe = () => moi;
 // Connecté une fois, connecté pour de bon : l'app s'ouvre sans réseau et sans attendre le serveur. Un séjour en cours s'ouvre toujours, quoi qu'il arrive au compte.
 export const dedans = () => !dispo || !!profil || !!enCours();
 // `corps` : ce que la personne vient de répondre. Sinon, ce que ce téléphone sait déjà, et à défaut ce qu'un ancien compte avait laissé au serveur.
-export const noter = (p, corps = null) => { if (p) { p = avecCorps(p, corps || corpsGarde()); if (corps || p.taille || p.genre || p.sport) noterCorps(p); } profil = p; noterProfil(p); $('ouvrir-moi').setAttribute('aria-label', p ? `Mon compte, ${p.prenom}` : 'Mon compte'); };
+export const noter = (p, corps = null) => { if (p) { p = avecCorps(p, corps || corpsGarde()); if (corps || p.taille || p.genre || p.sport) noterCorps(p); } profil = p; noterProfil(p); $('ouvrir-moi').setAttribute('aria-label', p ? `Mon compte, ${p.prenom}` : 'Mon compte'); document.dispatchEvent(new Event('profil')); };
 // Quelqu'un est là : il retrouve ses réglages et ses séjours, et eux seuls.
 export async function accueillir(u) { moi = u; noterInvite(u.invite); if (reprendre(u.uid)) await adopter(u.uid); }
 // On referme derrière soi : la page repart de zéro, rien de l'app ne reste à l'écran ni en mémoire.
