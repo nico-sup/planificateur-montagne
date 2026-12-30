@@ -48,6 +48,21 @@ Un lieu écrit dans « Où veux-tu partir ? », ou touché dans la recherche de 
 
 Code : `src/circuits.js` (question et lecture), `src/classiques.js` (calcul), `src/classiques-vue.js` (écran).
 
+## Entraînement
+
+Sur l'accueil, « Séjour » ou « Entraînement ». L'entraînement rassemble les sorties d'un jour, en courant ou à pied, à part des séjours : celles que l'app trouve autour d'un lieu (ci-dessus), et celles qu'on trace soi-même. Dans la page « Séjours », elles ont leur onglet « Sorties ». Une sortie est un séjour d'un jour (`s.classique`) : fiche, « Démarrer », GPX, groupe et collection marchent sans rien de plus.
+
+### Tracer point par point
+
+`src/traceur.js` (calculs) et `src/traceur-vue.js` (écran). Toucher la carte pose un point, l'app relie les points **dans leur ordre, sans jamais le changer**. Revenir par le même chemin est permis : la règle « pas de retour sur ses pas » ne vaut que pour les séjours proposés.
+
+- Toucher la trace pose le point dessus, toucher le départ y revient, « Aller-retour » ajoute tout le retour. Un repère se déplace au doigt ; l'aller et le retour bougent ensemble. La liste permet de monter, descendre, retirer. « Annuler » revient d'un pas.
+- « Plutôt route » (par défaut) ou « Plutôt chemins » : le même profil BRouter, avec `Offroad_factor` à -2 ou 1. En course, le temps compte 9,5 km/h sur route et 7 sur chemins, plus la montée.
+- Peu de réseau : un morceau de trace n'est demandé qu'une fois, dans un sens ou dans l'autre, et un point déplacé ne recalcule que ses deux voisins. Si le point suivant est sur la trace déjà faite, le morceau en est repris sans rien demander. L'aller-retour de l'Alpe d'Huez au col de Sarenne, avec cinq points, demande deux morceaux.
+- BRouter ne répond pas : en France, l'itinéraire piéton de l'IGN prend le relais (sol et difficulté « non renseignés »). Sinon le morceau reste en pointillés, avec « Réessayer ».
+- Une sortie déjà marchée ou partagée n'est pas remplacée quand on la modifie : une autre est créée.
+- Pendant la marche, `projeterSuite` (`src/terrain.js`) lit la position sur le bon passage quand la trace repasse au même endroit.
+
 ## Description libre
 « Plateau d'Emparis, Goléon, 3000 m » est compris sans IA. Chaque lieu est situé par l'IGN, Nominatim et la carte des sentiers, puis relié aux tronçons qui y passent : col, lac ou refuge du même nom. Ces lieux deviennent des points de passage, jamais des allers-retours. « Éviter… » et « rester sous… » ferment vraiment les chemins. Si tout ne tient pas, l'app propose des variantes et dit quel critère elle a changé.
 

@@ -100,7 +100,7 @@ carte.on('zoomend', () => { echelle(); if (actifs.has('pente')) appliquer(); });
 // ---- Dessin d'un séjour ----
 export const curseur = L.circleMarker([0, 0], { radius: 8, color: '#16211b', weight: 3, fillColor: '#ffd95e', fillOpacity: 1, interactive: false });
 const ll = c => [c[1], c[0]];
-const pastille = (classe, contenu, t = 30) => L.divIcon({ className: '', html: el('span', { class: `pastille ${classe}` }, contenu), iconSize: [t, t], iconAnchor: [t / 2, t / 2], popupAnchor: [0, -t / 2] });
+export const pastille = (classe, contenu, t = 30) => L.divIcon({ className: '', html: el('span', { class: `pastille ${classe}` }, contenu), iconSize: [t, t], iconAnchor: [t / 2, t / 2], popupAnchor: [0, -t / 2] });
 function infos(p, role, nuit) {
   const r = ['refuge', 'cabane', 'camping', 'gite', 'bivouac'].includes(p.type) ? reserver(p, { ...contexte, nuit })[0] : null;
   return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), p.notes ? jauges(p.notes) : null, r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, /^(Départ|Arrivée|Nuit)/.test(role) ? null : boutonPassage(p), el('div', { class: 'liens-lieu' }, ...liensLieu(p)));

@@ -46,6 +46,7 @@
   <div class="calques jours-carte" id="jours-carte" role="group" aria-label="Journées affichées" hidden></div>
   <div class="legende-carte" id="legende" hidden></div>
   <div class="outils-carte"><button type="button" class="rond" id="nommer-sommets" aria-label="Le nom des sommets, avec la caméra"></button><button type="button" class="rond trois-d" id="ouvrir-3d" aria-label="Voir en relief" hidden>3D</button><button type="button" class="rond" id="ma-position" aria-label="Ma position sur le parcours" hidden></button><button type="button" class="rond" id="ouvrir-passage" aria-label="Ajouter un point de passage"></button><button type="button" class="rond" id="ouvrir-fonds" aria-label="Fond de carte"></button><button type="button" class="rond" id="plein" aria-label="Agrandir la carte"></button></div>
+  <div class="barre-trace" id="barre-trace"></div>
   <div class="fonds" id="fonds" hidden><p>Fond de carte</p><div id="liste-fonds"></div></div>
   <button type="button" class="principal valider" id="valider-point" hidden>Valider</button>
   <section class="terrain" id="terrain" aria-label="Ma position" hidden></section>
@@ -58,6 +59,7 @@
   <section id="vue-form" class="vue">
     <div class="affiche"><i class="montagne" aria-hidden="true"></i><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">De col en col, loin de la foule</p><div class="raccourcis"><button type="button" id="sommets-accueil">Sommets autour de moi</button><button type="button" id="activites-accueil" hidden>Mes activités</button><button type="button" id="ouvrir-aide" aria-label="Aide : comment ça marche">Aide</button></div></div>
     <form id="criteres" novalidate>
+      <div class="segments boutons genres" role="group" aria-label="Séjour ou entraînement ?"><button type="button" aria-pressed="true">Séjour</button><button type="button" aria-pressed="false" id="ouvrir-entrainement">Entraînement</button></div>
       <div class="segments boutons" id="modes" role="group" aria-label="Qui choisit le lieu ?"><button type="button" aria-pressed="true">Je sais où</button><button type="button" aria-pressed="false" id="ouvrir-surprise">Propose-moi</button></div>
       <button type="button" class="second reprendre-recherche" id="reprendre-recherche" hidden><span></span></button>
       <div class="champ ou"><label for="zone">Où veux-tu partir ?</label><div class="recherche"><input id="zone" name="zone" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Chamonix, un refuge, un col" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list"><button type="button" class="rond" id="sur-carte" aria-label="Choisir sur la carte"></button><ul id="suggestions" class="suggestions" role="listbox" aria-label="Lieux proposés" hidden></ul></div><div id="sorties-ici" hidden></div><p class="alerte" id="zone-manque" role="alert" hidden></p><input type="hidden" name="point"><div class="puces" id="idees" aria-label="Idées de secteurs"></div></div>
@@ -123,7 +125,10 @@
       <form id="form-chat"><label class="cache" for="message">Ton message</label><textarea id="message" rows="2" placeholder="4 jours en refuge, sauvage, départ de Clermont"></textarea><button type="submit" class="second" data-attend>Envoyer</button></form>
     </div>
   </section>
+  <section id="vue-entrainement" class="vue" hidden></section>
+  <section id="vue-tracer" class="vue" hidden></section>
   <section id="vue-surprise" class="vue" hidden>
+    <div class="segments boutons genres" role="group" aria-label="Séjour ou entraînement ?"><button type="button" aria-pressed="true">Séjour</button><button type="button" aria-pressed="false" id="surprise-entrainement">Entraînement</button></div>
     <div class="segments boutons" role="group" aria-label="Qui choisit le lieu ?"><button type="button" aria-pressed="false" id="fermer-surprise">Je sais où</button><button type="button" aria-pressed="true">Propose-moi</button></div>
     <header class="titre"><h1>L’app choisit pour toi</h1><p class="note">Un pays, des jours : elle compare les massifs, t’en propose deux ou trois, puis trace le séjour.</p></header>
     <form id="form-surprise" novalidate>

@@ -10,9 +10,20 @@ export function projeter(p, ligne, d = cumul(ligne)) {
   for (let i = 1; i < ligne.length; i++) { const a = ligne[i - 1], b = ligne[i], ax = (a[0] - p[0]) * kx, ay = (a[1] - p[1]) * ky, dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0, e = Math.hypot(ax + t * dx, ay + t * dy); if (e < m.ecart) m = { ecart: e, m: d[i - 1] + t * (d[i] - d[i - 1]), coord: [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * ((b[2] ?? a[2]) - a[2])] }; }
   return m;
 }
+// Un aller-retour passe deux fois au même endroit : le bon passage est celui qui suit la dernière position (`suite`, en mètres). Avancer est plus probable que revenir en arrière.
+export function projeterSuite(p, ligne, suite = null, d = cumul(ligne)) {
+  const seul = projeter(p, ligne, d); if (suite == null) return seul; const rang = m => (m >= suite ? m - suite : 4 * (suite - m)), kx = 111320 * Math.cos(p[1] * RAD), ky = 111320, marge = seul.ecart + 25; let mieux = seul, ici = null; const finir = () => { if (ici && rang(ici.m) < rang(mieux.m)) mieux = ici; ici = null; };
+  for (let i = 1; i < ligne.length; i++) {
+    const a = ligne[i - 1], b = ligne[i], ax = (a[0] - p[0]) * kx, ay = (a[1] - p[1]) * ky, dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0, e = Math.hypot(ax + t * dx, ay + t * dy);
+    if (ici && Math.hypot(ax, ay) > ici.ecart + 15) finir(); // la trace s'est éloignée depuis, même entre deux points espacés
+    if (e > marge) { finir(); continue; }
+    if (!ici || e < ici.ecart) ici = { ecart: e, m: d[i - 1] + t * (d[i] - d[i - 1]), coord: [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * ((b[2] ?? a[2]) - a[2])] };
+  }
+  finir(); return mieux;
+}
 // Où l'on est : l'étape la plus proche. À égalité (aller et retour, départ et arrivée au même refuge), l'étape conseillée par la date, puis la suite de la dernière position connue.
 export function situerSurTrace(t, p, { jour = null, avant = null } = {}) {
-  const l = t.etapes.map((e, j) => ({ j, ...projeter(p, e.coords) })), min = Math.min(...l.map(x => x.ecart)), pres = l.filter(x => x.ecart <= min + 25);
+  const l = t.etapes.map((e, j) => ({ j, ...projeterSuite(p, e.coords, avant?.j === j && avant.km != null ? avant.km * 1000 : null) })), min = Math.min(...l.map(x => x.ecart)), pres = l.filter(x => x.ecart <= min + 25);
   const x = pres.find(q => q.j === (avant?.j ?? jour)) || pres.find(q => avant && q.j === avant.j + 1) || pres.find(q => q.j === jour) || pres[0], e = t.etapes[x.j], km = x.m / 1000, total = cumul(e.coords).at(-1) / 1000;
   const s = (e.sections || []).find(q => km < q.km0 + q.km - .02) || null, suivant = s ? e.sections[e.sections.indexOf(s) + 1] || null : null, dur = (e.sections || []).flatMap(q => q.points || []).filter(q => q.n >= 2 && q.km1 > km).sort((a, b) => a.km0 - b.km0)[0] || null;
   let monte = 0, dernier = x.coord[2]; const d = cumul(e.coords); e.coords.forEach((c, i) => { if (d[i] > x.m && c[2] != null) { if (c[2] > dernier) monte += c[2] - dernier; dernier = c[2]; } });

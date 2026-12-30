@@ -1,6 +1,6 @@
 // L'activité du jour : ce qui a vraiment été marché, mesuré point par point. Calculs purs, tout reste sur l'appareil.
 import { cumul, distance } from './geo.js';
-import { horsTrace, projeter } from './terrain.js';
+import { horsTrace, projeterSuite } from './terrain.js';
 import { noterPas } from './collection.js';
 import { NOM } from './nom.js';
 import { xml } from './export.js';
@@ -12,8 +12,8 @@ export const MESURE = 0, REPRISE = 1, ESTIME = 2; // REPRISE : rien n'est compt�
 const longueurs = new WeakMap(), cumulDe = e => { let d = longueurs.get(e); if (!d) longueurs.set(e, d = cumul(e.coords)); return d; };
 
 // Où tombe un point sur le parcours : l'étape d'avant est gardée à écart presque égal, sinon celle du jour.
-export function placer(t, p, j, avant = null) {
-  const l = t.etapes.map((e, k) => ({ j: k, ...projeter(p, e.coords, cumulDe(e)) })), min = Math.min(...l.map(x => x.ecart)), pres = l.filter(x => x.ecart <= min + 25);
+export function placer(t, p, j, avant = null, km = null) { // `km` : où l'on était sur l'étape `avant`, pour ne pas confondre l'aller et le retour
+  const l = t.etapes.map((e, k) => ({ j: k, ...projeterSuite(p, e.coords, k === avant && km != null ? km * 1000 : null, cumulDe(e)) })), min = Math.min(...l.map(x => x.ecart)), pres = l.filter(x => x.ecart <= min + 25);
   const x = pres.find(q => q.j === (avant ?? j)) || pres.find(q => q.j === j) || pres[0]; return { ...x, km: x.m / 1000 };
 }
 export const creer = ({ sejour, i, nom, j, type = 'rando', quand = Date.now() }) => ({ sejour, i, nom, j, type, debut: quand, pauses: [], pts: [], km: 0, dplus: 0, dmoins: 0, max: null, mouvement: 0, estime: 0, verse: 0 });
@@ -30,7 +30,7 @@ function poser(a, p, z, s, sorte) {
 }
 // Une mesure du téléphone. Rend vrai si elle fait avancer l'activité.
 export function avancer(a, t, { p, precision = 0, alt = null, quand }) {
-  if (enPause(a) || precision > FLOU || quand < a.debut) return false; const s = (quand - a.debut) / 1000, d = a.la, q = placer(t, p, a.j, d?.j), sur = !horsTrace(q.ecart, precision);
+  if (enPause(a) || precision > FLOU || quand < a.debut) return false; const s = (quand - a.debut) / 1000, d = a.la, q = placer(t, p, a.j, d?.j, d?.km), sur = !horsTrace(q.ecart, precision);
   // L'altitude du téléphone peut se tromper de 30 m : sur la trace on lit celle du relief, et en dehors on garde l'écart constaté.
   if (sur && alt != null && q.coord[2] != null) a.cale = q.coord[2] - alt; const z = sur && q.coord[2] != null ? q.coord[2] : alt != null ? alt + (a.cale || 0) : null, la = { p, s, j: q.j, km: q.km, sur };
   if (!d || a.coupe) { a.coupe = false; poser(a, p, z, s, REPRISE); a.la = la; return true; }
@@ -60,7 +60,7 @@ export function journee(l, j = null) { const x = (l || []).filter(y => j == null
 // La collection ne compte pas l'activité à part : ses points passent par le même carnet que « Me guider ». Un kilomètre de trace déjà noté n'est donc jamais ajouté deux fois.
 export function verser(m, t, a) {
   const avant = m.dernier || null; m.dernier = null;
-  for (const [lon, lat, , s, sorte] of a.pts.slice(a.verse || 0)) { if (sorte === REPRISE) m.dernier = null; const p = [lon, lat], q = placer(t, p, a.j, m.dernier?.j); noterPas(m, t, { j: q.j, km: q.km, quand: a.debut + s * 1000, hors: horsTrace(q.ecart), p }); }
+  for (const [lon, lat, , s, sorte] of a.pts.slice(a.verse || 0)) { if (sorte === REPRISE) m.dernier = null; const p = [lon, lat], q = placer(t, p, a.j, m.dernier?.j, m.dernier?.km); noterPas(m, t, { j: q.j, km: q.km, quand: a.debut + s * 1000, hors: horsTrace(q.ecart), p }); }
   a.verse = a.pts.length; if (avant && !(m.dernier?.t > avant.t)) m.dernier = avant;
 }
 // Les morceaux à dessiner sur la carte.
