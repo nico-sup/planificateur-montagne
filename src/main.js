@@ -5,7 +5,10 @@ import { RAYON_CLASSIQUES } from './circuits.js';
 import { ALLURES, allureSortie, boutonSorties, changerAllure, criteresSortie, listeSorties } from './classiques-vue.js';
 import { ajouter as ajouterA, ecrirePassages, lieuTouche, lirePassages, trouverDans } from './passages.js';
 import { altitudeDe } from './relief.js';
-import { beaute, calme, etiqueter, plusHauts, TRIS } from './classement.js';
+import { beaute, calme, etiqueter, plusHauts } from './classement.js';
+import { classer, parJour, TRIS } from './tri.js';
+import { barreTri } from './tri-vue.js';
+import { ensoleiller, partSoleil, soleilConnu } from './ensoleillement.js';
 import { comprendre } from './envies.js';
 import { plansB } from './planb.js';
 import { cheminsBis } from './bis.js';
@@ -26,7 +29,7 @@ import { listerAutres } from './autres-vue.js';
 import { changerNuits, completsDe, nomPerime, nuitsApres, remplacer, signaler } from './complet.js';
 import { ditChange, listerComplets } from './complet-vue.js';
 import { appuiFerme } from './fiche-carte.js';
-import { allerVoir, quitterLieu, carte, cadrer, fermerPortion, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerDoutes, montrerNotes, montrerPassages, plein, proposerPassage, surPassage, surTrace, jourSeul, montrerParcouru } from './carte.js';
+import { allerVoir, quitterLieu, carte, cadrer, fermerPortion, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerDoutes, montrerNotes, montrerPassages, plein, proposerPassage, surPassage, surTrace, jourSeul, montrerMoi, montrerParcouru } from './carte.js';
 import { afficherFiche, alertes, caractere, enBref, envoyerGpx, hautProp, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
@@ -55,15 +58,17 @@ import { brancherPorte, fermee, laisserPorte, ouvrirPorte } from './porte.js';
 import { niveauConseille } from './profil.js';
 import { brancherGroupe, listerGroupes, ouvrirGroupe, proposerVote, quitterDirect, rejoindre, reperer, reprendreGroupe, suivreProches } from './groupe-vue.js';
 import { lireLien } from './groupe.js';
-import { garderAcquis, noterPas } from './collection.js';
+import { garderAcquis, noterPas, plierLibre } from './collection.js';
 import { verser } from './activite.js';
 import { doubler, fiche as ficheActivite, garderApart, lireApart, rassembler, retirer as retirerActivite } from './journal.js';
 import { montrerActivite, montrerJournal, onglets } from './journal-vue.js';
 import { brancherMateriel, listerMateriel } from './materiel-vue.js';
 import { brancherPret, verifierPret } from './pret-vue.js';
+import { brancherPublic, ouvrirProfil } from './public-vue.js';
 import { hautProfil, majHautProfil } from './profil-vue.js';
 import { morceaux } from './activite.js';
-import { abandonner, blocActivite, brancherActivite, changerTrace, demarrer as demarrerJour, enMarche, reprendre } from './activite-vue.js';
+import { abandonner, blocActivite, blocLibre, brancherActivite, changerTrace, demarrer as demarrerJour, demarrerLibre, enMarche, guidee, reprendre } from './activite-vue.js';
+import { aRecaler, avecRelief, bilanLibre, bilansLibres } from './libre.js';
 import { jourDuCalendrier, tracePrevue } from './depart.js';
 import { montrerDepart } from './depart-vue.js';
 import { poserChoix } from './vote.js';
@@ -83,13 +88,13 @@ class Annule extends Error {}
 const contexte = () => ({ date: etat.criteres.date, personnes: etat.criteres.personnes, pays: etat.s?.pays });
 
 // ---- Écrans : le bouton retour du téléphone fonctionne, et un rechargement ne perd rien ----
-const VUES = ['form', 'entrainement', 'tracer', 'surprise', 'massifs', 'attente', 'choix', 'fiche', 'demarrer', 'sejours', 'activites', 'materiel', 'activite', 'groupes', 'collection', 'suivi'], lienSuivi = () => { const l = dispo && lireLien(location.hash); return l?.type === 'suivre' ? l : null; };
+const VUES = ['form', 'entrainement', 'tracer', 'surprise', 'massifs', 'attente', 'choix', 'fiche', 'demarrer', 'libre', 'sejours', 'activites', 'materiel', 'activite', 'groupes', 'collection', 'suivi'], lienSuivi = () => { const l = dispo && lireLien(location.hash); return l?.type === 'suivre' ? l : null; };
 // Entré, ou pas : sans compte, seule la page de suivi des proches s'affiche. Une fois ouverte, l'app le reste jusqu'au prochain démarrage.
 let entre = dedans();
 // « Créer » garde un seul haut de page pour ses trois écrans : seul le contenu dessous change, en glissant du côté de l'onglet touché.
 const TETE = ['form', 'surprise', 'entrainement'], CREER = [...TETE, 'tracer', 'massifs', 'attente'], partie = v => (CREER.includes(v) ? 'creer' : ['choix', 'fiche'].includes(v) ? etat.dans || '' : v);
 function majTete(vue, avant) {
-  $('tete-creer').hidden = !TETE.includes(vue); $('modes').hidden = vue === 'entrainement'; if (!TETE.includes(vue)) return; if (vue !== 'entrainement') etat.mode = vue;
+  $('tete-creer').hidden = !TETE.includes(vue); $('raccourcis').hidden = !TETE.includes(vue); $('modes').hidden = vue === 'entrainement'; if (!TETE.includes(vue)) return; if (vue !== 'entrainement') etat.mode = vue;
   for (const [id, oui] of [['vers-sejour', vue !== 'entrainement'], ['ouvrir-entrainement', vue === 'entrainement'], ['fermer-surprise', vue !== 'surprise'], ['ouvrir-surprise', vue === 'surprise']]) $(id).setAttribute('aria-pressed', String(oui));
   if (!TETE.includes(avant) || avant === vue) return;
   for (const x of [$(`vue-${vue}`), ...(avant === 'entrainement' ? [$('modes')] : [])]) { x.classList.remove('glisse'); x.style.setProperty('--de', TETE.indexOf(vue) > TETE.indexOf(avant) ? '1' : '-1'); void x.offsetWidth; x.classList.add('glisse'); }
@@ -104,8 +109,8 @@ function montrer(vue, historique = true) {
   if (historique && vue !== etat.vue) history[vue === 'attente' || etat.vue === 'attente' ? 'replaceState' : 'pushState']({ vue }, '', vue === 'suivi' || !lienSuivi() ? undefined : location.pathname + location.search);
   // On quitte « Créer » pour un autre onglet : retenir l'endroit exact, pour y revenir d'un appui.
   const avant = etat.vue, de = partie(avant), vers = partie(vue), surPlace = avant !== vue && TETE.includes(avant) && TETE.includes(vue); if (de === 'creer' && vers !== 'creer') etat.lieu = { vue: avant, id: etat.s?.id, i: etat.i, vu: etat.vu, onglet: afficherFiche.onglet, c: lire(), fini: fini(), haut: defilement() }; else if (vers === 'creer') etat.lieu = null; etat.dans = vers;
-  quitterLieu(); etat.vue = vue; document.body.dataset.vue = vue; if (vue !== 'tracer') traceur.quitter(); $('passage-carte').placeholder = vue === 'form' ? 'Chercher un sommet, un village…' : 'Passer par un col, un lac…'; $('passage-carte').setAttribute('aria-label', vue === 'form' ? 'Chercher un lieu sur la carte' : 'Ajouter un point de passage'); for (const v of VUES) $(`vue-${v}`).hidden = v !== vue; majTete(vue, avant);
-  $('retour').hidden = ['form', 'entrainement', 'surprise', 'attente', 'demarrer', 'sejours', 'activites', 'materiel', 'groupes', 'collection'].includes(vue); for (const [id, v] of [['ouvrir-creer', 'form'], ['ouvrir-demarrer', 'demarrer'], ['ouvrir-sejours', 'sejours'], ['ouvrir-groupes', 'groupes'], ['ouvrir-profil', 'profil']]) { if (v === (vers === 'creer' ? 'form' : PROFIL.includes(vue) ? 'profil' : vue)) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); } $('erreur').hidden = true; arreterTerrain(); quitterDirect(); montrerParcouru(null); plein(false); curseur.remove(); if (!surPlace) { $('panneau').scrollTop = 0; scrollTo(0, 0); } noter(); marquer();
+  quitterLieu(); if (vue !== 'libre') quitterLibre(); etat.vue = vue; document.body.dataset.vue = vue; if (vue !== 'tracer') traceur.quitter(); $('passage-carte').placeholder = vue === 'form' ? 'Chercher un sommet, un village…' : 'Passer par un col, un lac…'; $('passage-carte').setAttribute('aria-label', vue === 'form' ? 'Chercher un lieu sur la carte' : 'Ajouter un point de passage'); for (const v of VUES) $(`vue-${v}`).hidden = v !== vue; majTete(vue, avant);
+  $('retour').hidden = ['form', 'entrainement', 'surprise', 'attente', 'demarrer', 'sejours', 'activites', 'materiel', 'groupes', 'collection'].includes(vue); for (const [id, v] of [['ouvrir-creer', 'form'], ['ouvrir-demarrer', 'demarrer'], ['ouvrir-sejours', 'sejours'], ['ouvrir-groupes', 'groupes'], ['ouvrir-profil', 'profil']]) { if (v === (vers === 'creer' ? 'form' : PROFIL.includes(vue) ? 'profil' : vue === 'libre' ? 'demarrer' : vue)) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); } $('erreur').hidden = true; arreterTerrain(); quitterDirect(); montrerParcouru(null); plein(false); curseur.remove(); if (!surPlace) { $('panneau').scrollTop = 0; scrollTo(0, 0); } noter(); marquer();
   if (vue === 'attente') { noterFini(false); $('reprendre-recherche').hidden = true; } else if (['choix', 'fiche'].includes(vue)) { if (!etat.s?.traceur) noterFini(true); } else if (vue === 'form' && fini()) repartir();
 }
 // Droit à ce que le groupe se partage, quelle que soit la page d'où l'on vient.
@@ -113,7 +118,7 @@ function allerAuSac() { $('o6')?.click(); const b = $('sac-commun'); if (!b) ret
 const noter = () => ecrire(localStorage, 'pm-ou', JSON.stringify({ vue: etat.vue, id: etat.s?.id ?? null, i: etat.i, dans: etat.dans }));
 // Retour ferme d'abord la carte en plein écran, sans quitter la page.
 addEventListener('popstate', ev => { if (fermee()) return; if (document.body.classList.contains('avec-3d')) { module3d?.fermer3d(); return; } const v = ev.state?.vue; if (document.body.classList.contains('carte-pleine')) { plein(false); dortoir.finCarte(); history.pushState({ vue: etat.vue }, ''); return; } etat.course++; aller((v === 'choix' && !etat.s) || (v === 'fiche' && !(etat.i >= 0)) || (v === 'suivi' && !lienSuivi()) || !v || v === 'attente' ? 'form' : v); });
-function aller(v) { montrer(v, false); if (v === 'choix') montrerChoix(false); if (v === 'fiche') montrerFiche(false); if (v === 'entrainement') { dessiner(null); majEntrainement(); } if (v === 'tracer') { dessiner(null); traceur.entrer(false); } if (v === 'surprise') { dessiner(null); surpriseVue.preparer(); } if (v === 'massifs') { dessiner(null); surpriseVue.lister(); } if (v === 'sejours') listerSejours(); if (v === 'activites') { dessiner(null); listerActivites(); } if (v === 'materiel') { dessiner(null); listerMateriel(); } if (v === 'activite') voirActivite(etat.activite, false); if (v === 'demarrer') { dessiner(null); preparerDepart(); } if (v === 'groupes') { dessiner(null); listerGroupes(); } if (v === 'collection') { dessiner(null); listerCollection(); } if (v === 'suivi') { dessiner(null); suivreProches(lienSuivi()); } if (v === 'form') { dessiner(null); marquer(); } }
+function aller(v) { montrer(v, false); if (v === 'choix') montrerChoix(false); if (v === 'fiche') montrerFiche(false); if (v === 'entrainement') { dessiner(null); majEntrainement(); } if (v === 'tracer') { dessiner(null); traceur.entrer(false); } if (v === 'surprise') { dessiner(null); surpriseVue.preparer(); } if (v === 'massifs') { dessiner(null); surpriseVue.lister(); } if (v === 'sejours') listerSejours(); if (v === 'activites') { dessiner(null); listerActivites(); } if (v === 'materiel') { dessiner(null); listerMateriel(); } if (v === 'activite') voirActivite(etat.activite, false); if (v === 'demarrer') { dessiner(null); preparerDepart(); } if (v === 'libre') { if (enMarche()?.libre) allerLibre(false); else { history.replaceState({ vue: 'demarrer' }, ''); aller('demarrer'); } } if (v === 'groupes') { dessiner(null); listerGroupes(); } if (v === 'collection') { dessiner(null); listerCollection(); } if (v === 'suivi') { dessiner(null); suivreProches(lienSuivi()); } if (v === 'form') { dessiner(null); marquer(); } }
 $('retour').append(picto('retour', 24)); $('ouvrir-reglages').prepend(picto('reglages')); $('reprendre-recherche').prepend(picto('historique', 20)); $('ouvrir-sejours').prepend(picto('historique')); $('ouvrir-creer').prepend(picto('col')); $('ouvrir-demarrer').firstChild.append(picto('depart', 26)); $('sur-carte').append(picto('carte')); $('arrivee-carte').append(picto('carte')); $('passage-sur-carte').append(picto('carte')); $('ouvrir-passage').append(picto('passage')); $('vider').prepend(picto('vider', 22)); $('s-ete').prepend(picto('soleil', 28)); $('s-hiver').prepend(picto('neige', 28));
 $('retour').addEventListener('click', () => { const v = etat.vue === 'fiche' ? (etat.s?.traceur ? 'entrainement' : 'choix') : etat.vue === 'tracer' || (etat.vue === 'choix' && etat.s?.classique) ? 'entrainement' : etat.vue === 'choix' && etat.s?.surprise ? 'massifs' : etat.vue === 'massifs' ? 'surprise' : etat.vue === 'activite' ? 'activites' : 'form'; history.replaceState({ vue: v }, ''); aller(v); });
 function allerForm() { etat.course++; montrer('form'); dessiner(null); marquer(); }
@@ -373,7 +378,7 @@ async function chercher(reprise, choisi = null) {
       progres(2, 'Plans B, jour par jour', 96); await new Promise(r => setTimeout(r)); for (const p of props) p.planB = plansB(p, zone, c); etiqueter(props);
     } else { avis.push('Le réseau de sentiers complet n’a pas pu être chargé : calcul plus lent, par un serveur public, et fiabilité du chemin non mesurée.'); $('duree').textContent = 'Calcul par un serveur public : compte 2 à 5 minutes. Garde la page ouverte.'; if (pre.voulu) avis.push('Sans le réseau complet, la description n’est pas prise en compte.'); props = await chercherSansIA(zone, c, t => { garde(); const n = +(t.match(/(\d+) étape/)?.[1] || 0); progres(1, t, 55 + n * 40 / Math.max(24, c.jours * 4)); }); garde(); }
     if (c.kmTotal && !props.some(p => Math.abs(p.bilan.km - c.kmTotal) <= c.kmTotal * .15)) { const p = props.reduce((a, b) => (Math.abs(b.bilan.km - c.kmTotal) < Math.abs(a.bilan.km - c.kmTotal) ? b : a)); avis.push(`Aucun séjour d’environ ${nb(c.kmTotal)} km ici avec tes critères. Le plus proche fait ${Math.round(p.bilan.km)} km.`); }
-    if (zone.reseau) nommerLignes(props, zone); for (const p of props) { enrichir(p, zone, lieu.pays, c.saison === 'hiver'); await new Promise(r => setTimeout(r)); } nommer(props);
+    if (zone.reseau) nommerLignes(props, zone); for (const p of props) { enrichir(p, zone, lieu.pays, c.saison === 'hiver'); await new Promise(r => setTimeout(r)); } nommer(props); if (zone.relief) await ensoleiller(props, c, zone.relief).catch(e => console.warn('Ensoleillement non calculé', e)); garde();
     const notes = c.mode === 'tente' ? [] : noterSecteur(zone, c); accrocher(props, notes); if (choisi) props = designer(props); const refuges = accrocher(props, notes).slice(0, 40);
     if (c.saison === 'hiver' && props.every(p => !(p.bilan.partHaute > .3))) avis.push('Ici, en hiver, les accès aux refuges traversent souvent des pentes de 30° et plus, que l’app écarte. Il ne reste que des lignes basses. Essaie un massif plus doux, comme le Queyras, la Clarée ou le Vercors.');
     etat.s = nouvelle({ id: Date.now(), ...(choisi ? { surprise: choisi } : {}), nom: /^-?\d+\./.test(c.zone) || !c.zone ? lieu.nom?.split(',')[0] || c.zone : c.zone, versNom: pre.arrivee?.nom || null, secteur: { ...pre.secteur, rayonKm: zone.rayonKm || pre.secteur.rayonKm }, depart: pre.depart, arrivee: pre.arrivee, compris, ignores: envies.ignores || [], envies: pre.voulu ? { lieux: envies.lieux, refus: envies.refus, alt: envies.alt, altMax: envies.altMax, genres: envies.genres, calme: envies.calme } : null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis, mesurees: props.mesurees, compares: props.compares, secondes: Math.round((performance.now() - t0) / 1000), props: [...props], refuges, fiches: {} }); etat.i = -1;
@@ -462,21 +467,31 @@ function montrerChoix(historique = true) {
   const { props, avis } = etat.s; montrer('choix', historique); if (etat.s.volet === 'refuges' && etat.s.refuges?.length) { $('t-choix').textContent = 'Les meilleurs refuges'; return listerRefuges(); } const n = props.length; const vote = etat.s.groupe?.vote; $('t-choix').textContent = vote ? etat.s.groupe.nom : etat.s.surprise ? `Cap sur ${etat.s.surprise.massif}, ${nomPays(etat.s.surprise.ou)}` : n > 1 ? `${n} séjours là-haut` : 'Un séjour là-haut';
   if (etat.s.classique) { montrerSorties(); return voir(!historique && props[etat.vu] ? etat.vu : Math.max(0, etat.i)); }
   $('s-choix').textContent = `${n > 1 ? 'Touche un séjour pour le voir sur la carte. ' : ''}${ditGarder(etat.s)}`;
-  const s = etat.s, tri = TRIS[s.tri] ? s.tri : 'toi', ordre = props.map((p, i) => [p, i]); if (TRIS[tri][1]) ordre.sort((a, b) => TRIS[tri][1](a[0], b[0]));
+  const s = etat.s, tri = TRIS[s.tri] ? s.tri : 'toi', ordre = classer(props, tri, s.criteres), mesure = p => TRIS[tri].dit?.(p, s.criteres), clair = p => partSoleil(p, s.criteres);
+  const outils = n > 2 ? barreTri(s, { tri, sauver, trier, calculer: b => avecSoleil(s, b, () => montrerChoix(false)), glisser, montrer: voir, vu: () => etat.vu }) : null;
   const complet = p => p.envies?.length && p.envies.every(x => x.ok), tenus = props.map((p, i) => [p, i]).filter(([p]) => complet(p)), direct = tenus.find(([p]) => !p.variante) || tenus[0];
   const compris = s.compris?.length ? el('section', { class: 'carton', id: 'resume-envies' }, el('h2', {}, s.compris.every(v => v.impose) ? 'Tes points de passage' : s.compris.some(v => v.impose) ? 'Tes points de passage et ta description' : 'Ta description'), el('ul', { class: 'envies' }, s.compris.map(v => el('li', { class: v.combien ? 'ok' : 'non' }, el('strong', {}, v.nom[0].toUpperCase() + v.nom.slice(1)), el('span', {}, v.combien ? `dans ${v.combien} proposition${v.combien > 1 ? 's' : ''} sur ${n}` : v.raison || 'aucune trace ne peut y passer sans détour avec tes critères')))), direct ? el('p', {}, `Tout tient dans « ${direct[0].nom} »${direct[0].variante ? `, en changeant un critère (${direct[0].variante.toLowerCase()})` : ''}. `, el('button', { type: 'button', class: 'lien', onclick: () => { voir(direct[1]); $(`p${direct[1]}`).scrollIntoView({ block: 'start' }); } }, 'Voir')) : n && s.compris.length > 1 ? el('p', {}, 'Tout ne tient pas dans un seul séjour ici. Les propositions du haut en respectent le plus.') : null, s.ignores?.length ? el('p', { class: 'note' }, `Pas compris : ${s.ignores.join(', ')}. Écris plutôt des noms de lieux ou une altitude.`) : null) : null;
   const leVote = !dispo ? null : vote ? el('div', { class: 'avis du-groupe' }, el('strong', {}, 'Le groupe vote'), el('p', {}, 'Regarde chaque séjour, puis donne ta voix.'), el('button', { type: 'button', class: 'principal', id: 'voir-vote', onclick: () => ouvrirGroupe(s, null) }, 'Voir le vote')) : n > 1 && !s.choix ? el('button', { type: 'button', class: 'second du-groupe', id: 'faire-voter', onclick: () => proposerVote(s) }, picto('groupe', 20), 'Faire voter le groupe') : null; if (vote) reprendreGroupe(s);
-  const badges = p => (p.envies?.length || p.atout ? el('ul', { class: 'caractere' }, p.atout ? el('li', { class: 'atout' }, p.atout) : null, (p.envies || []).map(x => el('li', { class: x.ok ? 'bon' : 'bof' }, x.ok ? (x.type === 'altitude' ? `Point haut ${nb(x.alt)} m, J${x.jour}${x.juste ? ' (tout juste en dessous)' : ''}` : `${x.lieu}, ${x.nuit ? 'nuit' : 'J'}${x.nuit ? ' ' : ''}${x.jour}`) : `Sans ${x.nom}`))) : null);
-  const fiche = ([p, i]) => el('div', { class: 'proposition', id: `p${i}`, onclick: ev => ev.target.closest('button,summary,a') || voir(i) }, hautProp(p, p.variante ? el('p', { class: 'variante' }, p.variante) : null), p.accroche && !/^Nuits? ?:/.test(p.accroche) && el('p', {}, p.accroche), imagesSejour(p, props), resumeTrajet(p, s.depart?.coord || s.coord), lignesDuJour(p), badges(p), enBref(p), profil(p, false), p.limites.length ? el('p', { class: 'note' }, 'Limites : ' + p.limites.join(' ')) : null, alertes(p.bilan.graves),
-    el('details', { class: 'plus' }, el('summary', {}, 'Tous les détails'), p.atouts.length ? el('ul', {}, p.atouts.map(a => el('li', {}, a))) : null, caractere(p), p.beaute != null ? el('p', { class: 'note' }, `Beauté ${p.beaute} sur 100, calme ${p.calme} sur 100${p.refuges ? `, refuges ${virgule(p.refuges)} sur 10` : ''}. Estimations d’après la carte.`) : null, el('button', { type: 'button', class: 'second', onclick: () => { voir(i); envoyerGpx(p); } }, 'Télécharger la trace GPX')),
-    el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'principal', onclick: () => choisir(i) }, 'Voir ce séjour'), el('button', { type: 'button', class: 'second', onclick: () => { voir(i); if (!matchMedia('(min-width:960px)').matches) plein(true); cadrer(p); } }, 'Sur la carte'), boutonGarder(s, i)));
+  const badges = p => (p.envies?.length || p.atout || mesure(p) ? el('ul', { class: 'caractere' }, mesure(p) ? el('li', { class: 'mesure' }, mesure(p)) : null, p.atout ? el('li', { class: 'atout' }, p.atout) : null, (p.envies || []).map(x => el('li', { class: x.ok ? 'bon' : 'bof' }, x.ok ? (x.type === 'altitude' ? `Point haut ${nb(x.alt)} m, J${x.jour}${x.juste ? ' (tout juste en dessous)' : ''}` : `${x.lieu}, ${x.nuit ? 'nuit' : 'J'}${x.nuit ? ' ' : ''}${x.jour}`) : `Sans ${x.nom}`))) : null);
+  const coeur = tri === 'toi' && n > 1 && !(!s.surprise && plusHauts(props)) ? ordre.find(([p]) => !p.variante)?.[1] : null;
+  const fiche = ([p, i]) => el('div', { class: 'proposition', id: `p${i}`, onclick: ev => ev.target.closest('button,summary,a') || voir(i) }, hautProp(p, p.variante ? el('p', { class: 'variante' }, p.variante) : null, undefined, i === coeur ? 'notre préféré' : null), badges(p), enBref(p), p.limites.length ? el('p', { class: 'note' }, 'Limites : ' + p.limites.join(' ')) : null, aVerifier(p) ? el('p', { class: 'note' }, `Tente : règle à vérifier pour ${aVerifier(p)} nuit${aVerifier(p) > 1 ? 's' : ''}.`) : null, alertes(p.bilan.graves),
+    el('div', { class: 'rang pleins gestes-prop' }, el('button', { type: 'button', class: 'principal', onclick: () => choisir(i) }, 'Voir ce séjour'), el('button', { type: 'button', class: 'second', onclick: () => { voir(i); if (!matchMedia('(min-width:960px)').matches) plein(true); cadrer(p); } }, picto('carte', 20), 'Sur la carte'), boutonGarder(s, i)),
+    el('details', { class: 'plus' }, el('summary', {}, 'Tous les détails'), p.accroche && !/^Nuits? ?:/.test(p.accroche) && el('p', {}, p.accroche), resumeTrajet(p, s.depart?.coord || s.coord), lignesDuJour(p), el('p', {}, `Point haut : ${nb(p.bilan.max)} m.`), profil(p, false), imagesSejour(p, props), p.atouts.length ? el('ul', {}, p.atouts.map(a => el('li', {}, a))) : null, caractere(p), el('p', { class: 'note' }, `En moyenne ${heures(parJour(p))} de marche par jour${clair(p) == null ? '' : `, au soleil ${pc(clair(p))} du temps`}.`), p.beaute != null ? el('p', { class: 'note' }, `Beauté ${p.beaute} sur 100, calme ${p.calme} sur 100${p.refuges ? `, refuges ${virgule(p.refuges)} sur 10` : ''}. Estimations d’après la carte.`) : null, el('button', { type: 'button', class: 'second', onclick: () => { voir(i); envoyerGpx(p); } }, 'Télécharger la trace GPX')));
   const tels = ordre.filter(([p]) => !p.variante), autres = ordre.filter(([p]) => p.variante), dabord = tri === 'toi' && !s.surprise && plusHauts(props), seul = s.surprise && tri === 'toi' && !props[0].variante;
   const exacts = tels.map(fiche), changes = autres.map(fiche), titre = (...x) => el('h2', { class: 'separe' }, ...x);
-  $('liste').replaceChildren(...[s.surprise ? vueNotreChoix(s, () => { montrer('massifs'); surpriseVue.lister(); }) : null, volets(), leVote, ...avis.map(a => el('p', { class: a === alerteDe(s.criteres) ? 'avis' : 'note' }, a)), compris, n > 2 ? el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Classer les propositions' }, Object.entries(TRIS).map(([k, [t]]) => el('button', { type: 'button', 'aria-pressed': String(k === tri), onclick: () => { s.tri = k; sauver(); montrerChoix(false); } }, t))) : null,
-    ...(dabord ? [titre('Bien plus en hauteur, en changeant un critère ou deux'), ...changes, titre('Avec tes critères exacts, mais plus près des vallées'), ...exacts] : [...(seul && exacts.length > 1 ? [exacts[0], titre('D’autres séjours dans ce massif'), ...exacts.slice(1)] : exacts), autres.length ? titre(tels.length ? 'En changeant un critère ou deux' : 'Rien ne tient avec tes critères exacts. En changeant un peu :') : null, ...changes]),
+  $('liste').replaceChildren(...[s.surprise ? vueNotreChoix(s, () => { montrer('massifs'); surpriseVue.lister(); }) : null, volets(), vote ? leVote : null, ...avis.map(a => el('p', { class: a === alerteDe(s.criteres) ? 'avis' : 'note' }, a)), compris, outils?.vue,
+    ...(dabord ? [titre('Bien plus en hauteur, en changeant un critère ou deux'), ...changes, titre('Avec tes critères exacts, mais plus près des vallées'), ...exacts] : [...(seul && exacts.length > 1 ? [exacts[0], titre('D’autres séjours dans ce massif'), ...exacts.slice(1)] : exacts), autres.length ? titre(tels.length ? 'En changeant un critère ou deux' : 'Rien ne tient avec tes critères exacts. En changeant un peu :') : null, ...changes]), vote ? null : leVote,
     pret() && !vote ? el('div', { class: 'carton' }, el('h2', {}, 'Chercher encore plus original'), el('p', { class: 'note' }, 'L’IA repart de ces lignes, tient compte de tes envies et en trace d’autres. Compte quelques minutes et un peu de crédit.'), el('button', { type: 'button', class: 'second', id: 'affiner', onclick: ev => affiner(ev.currentTarget) }, 'Demander à l’IA')) : null].filter(Boolean));
-  voir(!historique && props[etat.vu] ? etat.vu : etat.i >= 0 ? etat.i : dabord ? autres[0][1] : 0);
+  voir(!historique && props[etat.vu] ? etat.vu : etat.i >= 0 ? etat.i : dabord ? autres[0][1] : 0); outils?.appliquer();
 }
+// Le tri choisi met le premier séjour sur la carte. Un ancien séjour n'a pas encore son ensoleillement : il se calcule à ce moment-là.
+function trier(k) { const s = etat.s, poser = () => { s.tri = k; sauver(); montrerChoix(false); const e = $('liste').querySelector('.proposition:not([hidden])'); if (e) voir(+e.id.slice(1)); $('trier')?.focus({ preventScroll: true }); }; return TRIS[k].soleil && !soleilConnu(s.props, s.criteres) ? avecSoleil(s, $('trier'), poser) : poser(); }
+async function avecSoleil(s, b, suite) {
+  const t = b.querySelector('strong') || b.lastChild, avant = t.textContent; b.disabled = true; t.textContent = 'Calcul du soleil…';
+  try { await ensoleiller(s.props, s.criteres, etat.zone?.relief && etat.s === s && dansZone(s) ? etat.zone.relief : null); if (etat.s === s) { await sauver(); if (etat.vue === 'choix') suite(); } } catch (e) { console.warn('Ensoleillement', e); dire('Le relief de ce secteur n’est pas sur l’appareil. Réessaie avec du réseau.'); } finally { b.disabled = false; t.textContent = avant; }
+}
+// Le relief en mémoire est celui de la dernière recherche : il ne sert qu'aux traces qu'il couvre.
+const dansZone = s => s.props.every(p => p.etapes.every(e => [e.coords[0], e.coords[e.coords.length >> 1], e.coords.at(-1)].every(q => Number.isFinite(etat.zone.relief.alt(q[0], q[1])))));
 function voir(i) { etat.vu = i; etat.s.props.forEach((_, j) => $(`p${j}`)?.setAttribute('aria-current', String(i === j))); dessiner(etat.s.props[i], contexte()); }
 let module3d = null;
 // Carte en relief : le module (1 Mo) n'est chargé qu'à la première ouverture.
@@ -493,15 +508,22 @@ const jourPrevu = (s, t) => jourDuCalendrier(s, t, aujourdhui(), sejourEnCours()
 // Démarrer : le séjour en cours part tout de suite, puisqu'on sait quel jour c'est. Sinon la page « Démarrer » le demande. Une activité qui tourne se retrouve, elle ne se relance pas.
 const surActivite = () => { suivreIci(); $('terrain').scrollTop = 0; };
 const lancerJour = () => { const s = etat.s, t = s?.props[etat.i]; if (!t) return; if (enMarche()) return allerActivite(); if (sejourEnCours()?.id !== s.id || groupeDe(s, etat.i)) return allerDemarrer({ id: s.id, i: etat.i }); demarrerJour(s, etat.i, jourPrevu(s, t) ?? 0); surActivite(); };
-async function allerActivite() { if (await ramener(enMarche())) surActivite(); }
+async function allerActivite() { if (enMarche()?.libre) return allerLibre(); if (await ramener(enMarche())) surActivite(); }
 function allerDemarrer(voulu = null) { etat.course++; montrer('demarrer'); dessiner(null); return preparerDepart(voulu); }
+// L'activité libre : sa trace sur la carte, qui suit la position tant qu'on ne la déplace pas soi-même.
+let libre = null; const quitterLibre = () => { if (!libre) return; libre.fermer(); libre = null; montrerMoi(null); };
+function allerLibre(historique = true) {
+  quitterLibre(); etat.course++; montrer('libre', historique); dessiner(null); let p = null; const x = { suit: true, fermer: () => {}, recentrer: () => { x.suit = true; if (p) carte.setView([p[1], p[0]], Math.max(15, carte.getZoom()), { animate: false }); } }; libre = x;
+  const b = blocLibre(q => { const premier = !p; p = q; montrerMoi(q); if (premier) x.recentrer(); else if (x.suit) carte.panTo([q[1], q[0]], { animate: false }); }); x.fermer = b.fermer; $('vue-libre').replaceChildren(b.boite); carte.invalidateSize(); if (p) x.recentrer(); $('ma-position').hidden = false;
+}
+carte.on('dragstart', () => { if (libre) libre.suit = false; });
 let redireDepart = null;
 async function preparerDepart(voulu = null) {
   redireDepart = null;
   $('vue-demarrer').replaceChildren(); // jamais le jour d'avant, même un instant
   const l = (await lister()).filter(s => s.props?.length); if (voulu && !l.some(s => s.id === voulu.id)) { const s = await lireSejour(voulu.id); if (s?.props?.length) l.push(s); } if (etat.vue !== 'demarrer') return; // l'itinéraire ouvert peut partir sans avoir été enregistré avant
   redireDepart = montrerDepart(l, { voulu, groupe: groupeDe, partis, jourLance, ditPartis, creer: allerForm, proposer: () => { allerForm(); $('ouvrir-surprise').click(); }, entrainement: allerEntrainement, sejours: () => $('ouvrir-sejours').click(), voir: (s, i) => ouvrir(s.id, i ?? -1), version: (s, i, j, v) => changerChemin(etat.s?.id === s.id ? (etat.s = s) : s, i, [j], v),
-    partir: partirJour });
+    partirLibre: type => { demarrerLibre(type); allerLibre(); }, partir: partirJour });
 }
 // Lancer un jour d'ici ou d'un appel du groupe. `ensemble` : ma position se partage jusqu'à la fin de la journée.
 async function partirJour(s, i, j, ensemble = false) { if (enMarche()) return allerActivite(); if (!await ouvrir(s.id, i)) return dire('Ce séjour n’a pas pu s’ouvrir. Réessaie.'); demarrerJour(etat.s, etat.i, j, ensemble && !!groupeDe(etat.s, etat.i)); surActivite(); }
@@ -510,12 +532,12 @@ const sejourDe = async a => (etat.s?.id === a.sejour ? etat.s : await lireSejour
 const ramener = async a => { if (etat.vue !== 'fiche' || etat.s?.id !== a.sejour || etat.s.props[etat.i]?.nom !== a.nom) { const s = await lireSejour(a.sejour), i = s ? Math.max(0, s.props.findIndex(t => t.nom === a.nom)) : -1; if (i < 0 || !await ouvrir(a.sejour, i)) return false; } return true; };
 brancherActivite({ groupe: groupeDe, partager: (s, a) => partagerAvec(s, { a }), change: () => veiller(),
   // Une activité lancée enregistre son séjour, d'où qu'on la lance : la marche a toujours où se ranger.
-  partir: (s, i) => { retenir(s, i); majGarder(s); }, type: s => activiteDe(s.criteres), lire: async a => { const s = await sejourDe(a), t = traceDe(s, a); return t ? { s, t } : null; },
-  deposer: async (a, x) => { const s = await sejourDe(a), t = traceDe(s, a), double = await garderApart(ficheActivite(s || { id: a.sejour }, a.nom, x)); if (!t) { compter(); return double; } verser((s.marche ||= {})[t.nom] ||= {}, t, a); s.activites = { ...s.activites, [t.nom]: [...(s.activites?.[t.nom] || []).filter(y => y.id !== x.id), x] }; const ok = await garder(s); compter(); return ok; },
-  ouvrir: async a => { if (await ramener(a)) suivreIci(); }, finie: async (a, x) => { arreterTerrain(); guider(false); await voirActivite(x.id); },
+  partir: (s, i) => { retenir(s, i); majGarder(s); }, type: s => activiteDe(s.criteres), lire: async a => { if (a.libre) return { s: null, t: null }; const s = await sejourDe(a), t = traceDe(s, a); return t ? { s, t } : null; },
+  deposer: async (a, x) => { if (a.libre) { const ok = await garderApart(ficheActivite({ id: null }, a.nom, x)); compter(); return ok; } const s = await sejourDe(a), t = traceDe(s, a), double = await garderApart(ficheActivite(s || { id: a.sejour }, a.nom, x)); if (!t) { compter(); return double; } verser((s.marche ||= {})[t.nom] ||= {}, t, a); s.activites = { ...s.activites, [t.nom]: [...(s.activites?.[t.nom] || []).filter(y => y.id !== x.id), x] }; const ok = await garder(s); compter(); return ok; },
+  ouvrir: async a => { if (a.libre) return allerLibre(); if (await ramener(a)) suivreIci(); }, finie: async (a, x) => { arreterTerrain(); guider(false); await voirActivite(x.id); },
 });
 // Ce qui est marché pendant le suivi va dans le séjour, une fois par minute au plus, puis en arrêtant.
-function marcheur(s, t) { let quand = 0, reste = false; const garde = () => { reste = false; quand = Date.now(); garder(s).then(compter); }; return { pas: x => { if (noterPas((s.marche ||= {})[t.nom] ||= {}, t, x)) reste = true; if (reste && Date.now() - quand > 6e4) garde(); }, fin: () => { if (reste) garde(); } }; }
+function marcheur(s, t) { let quand = 0, reste = false; const garde = () => { reste = false; quand = Date.now(); garder(s).then(compter); }; return { pas: x => { guidee(); if (noterPas((s.marche ||= {})[t.nom] ||= {}, t, x)) reste = true; if (reste && Date.now() - quand > 6e4) garde(); }, fin: () => { if (reste) garde(); } }; }
 // Le bouton rouge : avec le séjour affiché, sinon celui en cours, sinon le dernier ouvert. Sans séjour, il marche aussi.
 let sejourGarde = null; const memoSejour = async () => { const x = sejourEnCours(), s = x && await lireSejour(x.id); sejourGarde = s ? { t: s.props[x.i], c: s.criteres } : null; };
 const sos = avant => { const s = etat.s, t = (etat.vue === 'fiche' || etat.vue === 'choix') && s?.props[etat.i]; ouvrirUrgence(t ? { t, c: s.criteres } : sejourGarde || (s?.props[etat.i] ? { t: s.props[etat.i], c: s.criteres } : { c: etat.criteres }), avant); };
@@ -527,7 +549,7 @@ async function sommets() {
   m.ouvrirPanorama({ t, carte: l => { plein(true); carte.setView([l.coord[1], l.coord[0]], 14, { animate: false }); proposerPassage(l); }, passer: sejourEnCours() ? null : ajouterPassage });
 }
 $('nommer-sommets').append(picto('sommets')); $('nommer-sommets').addEventListener('click', sommets); $('sommets-accueil').prepend(picto('sommets', 18)); $('sommets-accueil').addEventListener('click', sommets); surBoutonSommets(sommets);
-$('ma-position').append(picto('position')); $('ma-position').addEventListener('click', suivreIci);
+$('ma-position').append(picto('position')); $('ma-position').addEventListener('click', () => (libre ? libre.recentrer() : suivreIci()));
 // La carte d'un séjour, rechargée si on l'a rouvert depuis l'historique.
 async function zoneDe(s, suivre) {
   if (!etat.zone || etat.zone.pour !== s.id) { suivre('Chargement du secteur'); const z = await chargerSecteur(s.secteur || { coord: s.coord, rayonKm: rayon(s.criteres) }, suivre); z.pour = s.id; z.depart = s.depart; z.arrivee = s.arrivee || null; if (etat.s === s) etat.zone = z; if (z.reseau) cadre(z, s.criteres, s.envies); return z; }
@@ -609,7 +631,7 @@ async function affiner(b) {
   try {
     const zone = await zoneDe(s, suivre), l = await concevoir(zone, s.criteres, suivre, s.props.filter(p => !p.parIA), s.envies); if (moi !== etat.course) return;
     const neufs = []; for (const p of l) neufs.push({ ...enrichir(zone.reseau ? await controler(p, zone, s.criteres, s.pays === 'fr') : p, zone, s.pays, s.criteres.saison === 'hiver'), parIA: true });
-    if (zone.reseau) for (const p of neufs) { p.planB = plansB(p, zone, s.criteres); cheminsBis(p, zone, s.criteres); contourner(p, zone, s.criteres); } s.fiches = {}; delete s.ouverte; s.props = [...neufs, ...s.props].slice(0, 10); if (s.refuges) accrocher(s.props, s.refuges); etat.i = -1; await sauver(); if (etat.vue === 'choix') montrerChoix();
+    if (zone.reseau) for (const p of neufs) { p.planB = plansB(p, zone, s.criteres); cheminsBis(p, zone, s.criteres); contourner(p, zone, s.criteres); } if (zone.relief) await ensoleiller(neufs, s.criteres, zone.relief).catch(() => {}); s.fiches = {}; delete s.ouverte; s.props = [...neufs, ...s.props].slice(0, 10); if (s.refuges) accrocher(s.props, s.refuges); etat.i = -1; await sauver(); if (etat.vue === 'choix') montrerChoix();
   } catch (e) { if (!(e instanceof Annule) && moi === etat.course) erreur(e); } finally { b.disabled = false; b.textContent = nom; majCout(); }
 }
 
@@ -629,7 +651,7 @@ function montrerFiche(historique = true, surPlace = false) {
 }
 
 // ---- Mes séjours ----
-async function compter() { const l = await lister(), n = l.length; compter.ids = new Set(l.map(s => s.id)); reperer(l); majCollection(l); $('activites-accueil').hidden = !rassembler(l, await lireApart()).length; $('compte').textContent = n; $('compte').hidden = !n; $('ouvrir-sejours').setAttribute('aria-label', n ? `Mes séjours : ${n}` : 'Mes séjours'); }
+async function compter() { const l = await lister(), n = l.length; compter.ids = new Set(l.map(s => s.id)); const apart = await lireApart(); reperer(l); majCollection(l, bilansLibres(apart)); $('activites-accueil').hidden = !rassembler(l, apart).length; $('compte').textContent = n; $('compte').hidden = !n; $('ouvrir-sejours').setAttribute('aria-label', n ? `Mes séjours : ${n}` : 'Mes séjours'); }
 async function ouvrir(id, i, historique = true) {
   const s = await lireSejour(id); if (!s?.props?.length) return false; for (const p of s.props) situerSpots(p); if (s.props[i]) poserChoix(s, i); etat.s = s; etat.zone = null; etat.criteres = nettoyer(s.criteres); if (!s.traceur) remplir(etat.criteres); fondPays(s.pays); etat.i = s.props[i] ? i : i == null && s.props.length === 1 ? 0 : -1;
   if (etat.i >= 0) montrerFiche(historique); else montrerChoix(historique); return true;
@@ -655,12 +677,14 @@ const allerRange = k => { etat.course++; montrer(k === 'sorties' ? 'sejours' : k
 async function listerActivites() { const l = rassembler(await lister(), await lireApart()); montrerJournal(l, { ouvrir: a => voirActivite(a.id), haut: haut('activites'), demarrer: () => $('ouvrir-demarrer').click() }); }
 async function voirActivite(id, historique = true) {
   const course = ++etat.course, a = rassembler(await lister(), await lireApart()).find(y => y.id === id); if (course !== etat.course) return; if (!a) { montrer('activites', false); dessiner(null); return listerActivites(); }
-  const s = await lireSejour(a.sejour), i = s ? s.props.findIndex(t => t.nom === a.nom) : -1, l = morceaux(a.x); if (course !== etat.course) return; etat.activite = id; montrer('activite', historique);
+  const s = a.sejour == null ? null : await lireSejour(a.sejour), i = s ? s.props.findIndex(t => t.nom === a.nom) : -1, l = morceaux(a.x); if (course !== etat.course) return; etat.activite = id; montrer('activite', historique);
   montrerActivite(a, { toutes: () => allerRange('activites'), voirSejour: i >= 0 ? () => ouvrir(s.id, i) : null, supprimer: () => supprimerActivite(a) });
   dessiner(i >= 0 ? s.props[i] : null, contexte()); montrerParcouru(l); if (l.length) cadrer({ etapes: l.map(coords => ({ coords })) });
+  // La montée d'une activité libre s'affine avec le relief : une seule fois, quand le réseau le permet.
+  if (!aRecaler(a.x)) return; const x = await avecRelief(a.x); if (!x || !(await lireApart()).some(y => y.id === id) || !await garderApart({ ...a, x })) return; compter(); if (etat.vue === 'activite' && etat.activite === id) voirActivite(id, false);
 }
 async function supprimerActivite(a) {
-  const s = a.present ? await sejourDe(a) : null, avant = s?.activites; if (s) { const l = (avant?.[a.nom] || []).filter(x => x.id !== a.id), { [a.nom]: _, ...x } = avant || {}; s.activites = l.length ? { ...x, [a.nom]: l } : x; await garder(s); } await retirerActivite(a.id); compter(); allerRange('activites');
+  const s = a.present ? await sejourDe(a) : null, avant = s?.activites; if (s) { const l = (avant?.[a.nom] || []).filter(x => x.id !== a.id), { [a.nom]: _, ...x } = avant || {}; s.activites = l.length ? { ...x, [a.nom]: l } : x; await garder(s); } if (a.x.libre) plierLibre(bilanLibre(a)); await retirerActivite(a.id); compter(); allerRange('activites');
   dire('Activité supprimée', 'Annuler', async () => { if (s) { s.activites = avant; await garder(s); } else await garderApart(a); compter(); if (etat.vue === 'activites') listerActivites(); });
 }
 $('activites-accueil').prepend(picto('trace', 18)); $('activites-accueil').addEventListener('click', () => allerRange('activites'));
@@ -709,7 +733,7 @@ brancherGroupe({ sauver: async s => { let x = s; if (etat.s?.id === s.id && etat
   // Le vote est clos : le séjour retenu prend la place des options, sans couper un guidage en cours.
   remplacer: async s => { await garder(s); compter(); if (etat.s?.id !== s.id || document.body.classList.contains('sur-terrain')) return; etat.s = s; etat.i = 0; if (['choix', 'fiche'].includes(etat.vue)) await ouvrir(s.id, 0, false); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, enMarche, demarrer: s => allerDemarrer({ id: s.id, i: s.groupe.i }), sac: allerAuSac, chemins: () => $('o1')?.click(), lister, page: () => { etat.course++; montrer('groupes'); dessiner(null); }, sejours: () => $('ouvrir-sejours').click(), trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
 brancherEnsemble({ lister, enMarche, change: () => { if (etat.vue === 'demarrer') redireDepart?.(); }, rejoindre: (s, j) => partirJour(s, s.groupe.i, s.props[s.groupe.i].etapes[j] ? j : jourPrevu(s, s.props[s.groupe.i]) ?? 0, true) });
-brancherMateriel({ page: () => allerRange('materiel'), haut: haut('materiel') }); $('moi').addEventListener('close', majHautProfil); brancherPret({ refaire: () => { if (etat.vue === 'materiel') listerMateriel(); } }); { let vu = 0; document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - vu > 3e5) { vu = Date.now(); verifierPret(); } }); }
+brancherMateriel({ page: () => allerRange('materiel'), haut: haut('materiel') }); $('moi').addEventListener('close', majHautProfil); brancherPublic(); brancherPret({ profil: ouvrirProfil, refaire: () => { if (etat.vue === 'materiel') listerMateriel(); } }); { let vu = 0; document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - vu > 3e5) { vu = Date.now(); verifierPret(); } }); }
 brancherCollection({ existe: id => !!compter.ids?.has(id), page: () => allerRange('activites'), cartes: () => allerRange('collection'), haut: haut('collection'), sejours: () => $('ouvrir-sejours').click(), ouvrir: async (id, nom) => { const s = await lireSejour(id), i = s?.props.findIndex(t => t.nom === nom); if (s) ouvrir(id, i >= 0 ? i : null); } });
 addEventListener('hashchange', () => { const l = dispo && lireLien(location.hash); if (l) lireLienRecu(l); });
 
@@ -725,7 +749,7 @@ async function demarrer() {
   compter(); lister().then(doubler).catch(() => {}); const activite = await reprendre().catch(() => null); const recu = dispo && lireLien(location.hash); const invite = recu || (dispo && lireLien(lireStock(sessionStorage, 'pm-invitation'))); if (invite) { lireLienRecu(invite); return; } 
   etat.dans = '';
   // Un séjour en cours passe avant tout le reste : c'est lui qui s'ouvre, avec le guidage là où il en était.
-  if (activite && await ouvrir(activite.sejour, activite.i)) { await memoSejour(); suivreIci(); return; }
+  if (activite?.libre) { await memoSejour(); allerLibre(); return; } if (activite && await ouvrir(activite.sejour, activite.i)) { await memoSejour(); suivreIci(); return; }
   let ec = sejourEnCours(); if (!ec) { const x = aCommencer(await lister()); if (x) { ec = commencer(x.s, x.i); setTimeout(() => dire('Ton séjour commence : l’app reste dessus jusqu’au retour'), 400); } } await memoSejour();
   if (ec && await ouvrir(ec.id, ec.i)) { if (guidait()) suivreIci(); return; }
   if (ou?.id && ['choix', 'fiche'].includes(ou.vue)) { etat.dans = ou.dans || ''; if (await ouvrir(ou.id, ou.vue === 'fiche' ? ou.i : -1)) return; }

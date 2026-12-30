@@ -1,0 +1,10 @@
+/* Le pseudo : le champ, sa réponse en direct, et là où il s'affiche. */
+.dit-pseudo{margin:.4rem 0 0;color:var(--doux);font-size:.95rem;overflow-wrap:anywhere}.dit-pseudo[data-etat=oui]{color:var(--sur-vert);font-weight:650}.dit-pseudo[data-etat=non]{color:var(--encre);font-weight:650}
+.idees-pseudo:empty{display:none}.idees-pseudo{margin-top:.5rem}
+.arobase{overflow-wrap:anywhere}
+/* Le profil visible par les autres. */
+.portrait{width:var(--t);height:var(--t);flex:none;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:var(--teinte);color:var(--encre)}.portrait img{width:100%;height:100%;object-fit:cover;display:block}
+.mon-portrait{align-items:center;gap:1rem;flex-wrap:nowrap}.mon-portrait>div:last-child{display:grid;gap:.3rem;justify-items:start;min-width:0}
+.fiche-publique{display:grid;justify-items:center;gap:.7rem;text-align:center;padding:.5rem 0 1rem}.fiche-publique>strong{font:800 1.7rem/1.15 var(--affiche)}
+.pratiques{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem}.pratiques li{margin:0;padding:.35rem .8rem;border-radius:var(--rp);background:var(--teinte);color:var(--encre)}
+#mon-public fieldset{border:0;margin:0;padding:0;min-width:0}#mon-public legend{padding:0;font-weight:650;margin-bottom:.5rem}#mon-public{display:grid;gap:.8rem}#mon-public>*{margin:0}

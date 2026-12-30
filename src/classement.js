@@ -45,7 +45,6 @@ export function etiqueter(props) {
   prendre('Le plus beau', p => p.beaute ?? 0); prendre('Le plus calme', p => p.calme ?? 0); prendre('Le plus haut', p => p.bilan.max); prendre('Le moins de montée', p => -p.bilan.dplus);
   return props;
 }
-export const TRIS = { toi: ['Pour toi', null], beaute: ['Plus beaux', (a, b) => (b.beaute ?? 0) - (a.beaute ?? 0)], calme: ['Moins de monde', (a, b) => (b.calme ?? 0) - (a.calme ?? 0)], refuges: ['Meilleurs refuges', (a, b) => (b.refuges ?? 0) - (a.refuges ?? 0)], haut: ['Plus hauts', (a, b) => b.bilan.max - a.bilan.max], doux: ['Moins de montée', (a, b) => a.bilan.dplus - b.bilan.dplus] };
 // Tes critères exacts ne donnent que des séjours près des vallées, alors qu'en changer un ou deux emmène bien plus haut, sans perdre un lieu demandé : ces séjours-là passent devant.
 export function plusHauts(props) {
   const haut = p => p.bilan?.partHaute ?? 0, tenus = p => (p.envies || []).filter(x => x.ok).length, tels = props.filter(p => !p.variante), autres = props.filter(p => p.variante); if (!tels.length || !autres.length || props[0].hiver) return false;

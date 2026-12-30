@@ -11,6 +11,8 @@ import { PRET } from './pret-reglage.js';
 import { allegerDuo, lireChoix } from './duo-garde.js';
 import { ecrirePrises, lirePrises } from './sac.js';
 import { ecrirePlus, lireAi, lirePlus } from './sac-groupe.js';
+import { jpegNu, MOTIFS, pratiquesPropres } from './public.js';
+import { nommer, souciPseudo } from './pseudo.js';
 import { lireVoix, lireVote, resumeOption } from './vote.js';
 import { jourDe } from './calendrier.js';
 import { profilPropre, rythmeConseille, VIDE } from './profil.js';
@@ -48,6 +50,26 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const lireProfil = async () => { const d = await getDoc(doc(db, 'profils', moi())); return d.exists() ? profilPropre(d.data()) : null; };
   const ecrireProfil = async p => { const x = profilPropre(p); if (!x.prenom) throw clair('Il manque ton prénom.'); await setDoc(doc(db, 'profils', moi()), { ...x, maj: serverTimestamp() }); return x; };
   const noterGroupe = async (id, dedans) => { const p = await lireProfil(); if (!p) return; await ecrireProfil({ ...p, groupes: dedans ? [...p.groupes, id] : p.groupes.filter(g => g !== id) }); };
+  // ---- Pseudo ----
+  // Deux écritures d'un coup, la place et son propriétaire. Les règles refusent tout si la place est prise, même à la même seconde.
+  const refuse = e => { if (e.code === 'permission-denied') return null; throw e; }, pseudoDe = async uid => { const d = await lireSimple(`identites/${uid}`); return d.exists() ? d.data().pseudo : null; }, monPseudo = async () => { await auth.authStateReady(); return pseudoDe(moi()); }, pseudoLibre = async p => !(await lireSimple(`pseudos/@${p}`)).exists();
+  const occuper = p => ({ update: { name: `${RACINE}/pseudos/@${p}`, fields: {} }, updateTransforms: [{ fieldPath: 'depuis', setToServerValue: 'REQUEST_TIME' }] }), rendre = p => ({ delete: `${RACINE}/pseudos/@${p}` });
+  async function choisirPseudo(p) {
+    const s = souciPseudo(p); if (s) throw clair(s); const avant = await monPseudo(); if (avant === p) return p;
+    try { await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [occuper(p), { update: { name: `${RACINE}/identites/${moi()}`, fields: { pseudo: v(p) } } }, ...(avant ? [rendre(avant)] : [])] }); }
+    catch (e) { if (e.code !== 'permission-denied') throw e; if (await monPseudo() === p) return p; throw await pseudoLibre(p) ? clair('Ce pseudo n’a pas pu être réservé. Réessaie plus tard.') : Object.assign(clair(`@${p} vient d’être pris. Choisis-en un autre.`), { code: 'pris' }); } // une réponse perdue en route : il est peut-être déjà à moi
+    return p;
+  }
+  // ---- Profil visible ----
+  // Pseudo, photo et activités, rien d'autre. La photo est dans le document lui-même : le stockage de fichiers de Firebase demande la formule payante.
+  const publicDe = async uid => { const d = await lireSimple(`publics/${uid}`).catch(refuse); if (!d?.exists()) return null; const x = d.data(), photo = x.photo?.toUint8Array(); return { activites: pratiquesPropres(x.activites), photo: photo && jpegNu(photo) ? photo : null }; };
+  // `photo` absente : elle ne change pas. `null` : elle est supprimée.
+  const montrer = async ({ activites, photo }) => { if (photo && !jpegNu(photo)) throw clair('Cette photo n’est pas utilisable.'); if (!await monPseudo()) throw clair('Choisis d’abord ton pseudo.'); const uid = moi(), garde = photo === undefined ? (await publicDe(uid))?.photo ?? null : photo, a = pratiquesPropres(activites);
+    await setDoc(doc(db, 'publics', uid), { activites: a, photo: garde ? Bytes.fromUint8Array(garde) : null, maj: serverTimestamp() }); return { activites: a, photo: garde }; };
+  // Une fois par personne. Signaler deux fois ne change rien : la première suffit, et on ne le dit pas comme une erreur.
+  const signalerProfil = async (vise, motif) => { if (!MOTIFS.some(([k]) => k === motif)) throw clair('Choisis un motif.'); const chemin = `profilsSignales/${moi()}_${vise}`; try { await ecrireSimple(chemin, { par: moi(), vise, motif }, 'le'); } catch (e) { if (e.code !== 'permission-denied' || !(await lireSimple(chemin)).exists()) throw e; } };
+  // Rendu avec le compte : quelqu'un d'autre pourra le prendre. Un serveur sans ces règles n'a rien à rendre.
+  const rendrePseudo = async () => { const p = await monPseudo().catch(refuse); if (p) await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), { delete: `${RACINE}/identites/${moi()}` }] }); };
   const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified, invite: u.isAnonymous } : null);
   const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
   const compte = {
@@ -61,6 +83,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     deconnecter: async () => { await auth.authStateReady(); if (auth.currentUser?.isAnonymous) await Promise.race([compte.supprimer(), new Promise(ok => setTimeout(ok, 4000))]).catch(() => {}); if (auth.currentUser) await signOut(auth); },
     // Même réponse, que l'adresse soit connue ou non : on ne révèle pas qui a un compte.
     oublie: async email => { try { await sendPasswordResetEmail(auth, email.trim()); } catch (e) { if (e.code !== 'auth/user-not-found') throw e; } },
+    pseudoLibre, choisirPseudo, monPseudo, pseudoDe, publicDe, montrer, signalerProfil,
     lireProfil, ecrireProfil, qui: () => qui(auth.currentUser),
     // Une adresse confirmée est une adresse où le mot de passe oublié arrivera vraiment.
     confirmer: async () => { moi(); await sendEmailVerification(auth.currentUser); },
@@ -70,7 +93,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
       const u = auth.currentUser; moi(); if (!u.isAnonymous) await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, passe)); const p = await lireProfil();
       await pret.effacer().catch(e => { if (e.code !== 'permission-denied') throw e; }); // règles du prêt pas encore en ligne : rien à effacer
       for (const id of p?.groupes || []) { const g = await getDoc(G(id)).catch(() => null); if (!g?.exists()) continue; await (g.data().chef === u.uid ? groupe.terminer(id, false) : groupe.quitter(id, false)); }
-      await deleteDoc(doc(db, 'profils', u.uid)); // Un invité n'a pas de mot de passe à redonner : si son identité est trop ancienne pour être effacée, on la quitte, vide.
+      await deleteDoc(doc(db, 'publics', u.uid)).catch(refuse); await rendrePseudo(); await deleteDoc(doc(db, 'profils', u.uid)); // Un invité n'a pas de mot de passe à redonner : si son identité est trop ancienne pour être effacée, on la quitte, vide.
       try { await deleteUser(u); } catch (e) { if (!u.isAnonymous || e.code !== 'auth/requires-recent-login') throw e; await signOut(auth); }
     },
   };
@@ -136,9 +159,11 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     effacer: async id => { await auth.authStateReady(); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [{ delete: `${RACINE}/groupes/${id}/positions/${moi()}` }] }); },
   };
   // En direct. Un proche ne demande que les positions ouvertes aux proches, les autres lui sont interdites.
+  // Le pseudo de chacun vient du serveur, pas de sa fiche : personne ne peut afficher celui d'un autre. Demandé une fois ; sans pseudo, redemandé au plus chaque minute.
+  const PSEUDOS = new Map(), connu = uid => PSEUDOS.get(uid)?.p, apprendre = async uids => { const l = uids.filter(u => { const x = PSEUDOS.get(u); return !x || (!x.p && Date.now() - x.t > 6e4); }); await Promise.all(l.map(async u => PSEUDOS.set(u, { p: await pseudoDe(u).catch(() => null), t: Date.now() }))); return l.length > 0; };
   const suivreGroupe = (id, vu, { invite = false, cle = null } = {}) => {
     if (cle) cles.noter(id, cle, !invite); const tours = {}, lire = async (quoi, f, x) => { const n = tours[quoi] = (tours[quoi] || 0) + 1; try { const y = await f(); if (n === tours[quoi] && !fini) dire(x(y)); } catch (err) { if (n === tours[quoi] && !fini) { fin(); dire({ groupe: null, membres: [], positions: [], recues: true, erreur: enClair(err) }); } } }; // le déchiffrement prend un instant : seule la dernière version reçue s'affiche
-    const e = { groupe: null, membres: [], positions: [], recues: false, erreur: null, enLigne: false }, dire = x => { Object.assign(e, x); vu({ ...e }); }, // Accès retiré : plus rien ne reste à l'écran, et l'écoute s'arrête.
+    const e = { groupe: null, membres: [], positions: [], recues: false, erreur: null, enLigne: false }, dire = x => { Object.assign(e, x); vu(nommer(e, connu)); if (!invite && x.membres?.length) apprendre(x.membres.map(m => m.uid)).then(neuf => { if (neuf && !fini) vu(nommer(e, connu)); }); }, // Accès retiré : plus rien ne reste à l'écran, et l'écoute s'arrête.
       rate = x => { if (x.code !== 'permission-denied') return dire({ erreur: enClair(x) }); fin(); dire({ groupe: null, membres: [], positions: [], recues: true, erreur: 'Ce partage est terminé, ou coupé.' }); }, P = collection(db, 'groupes', id, 'positions');
     let l = [], fini = false; const fin = () => { fini = true; l.forEach(f => f()); l = []; }; l = [onSnapshot(G(id), { includeMetadataChanges: true }, d => (d.exists() ? lire('groupe', () => lireGroupe(d), g => ({ groupe: g, enLigne: !d.metadata.fromCache, erreur: null })) : d.metadata.fromCache ? null : rate({ code: 'permission-denied' })), rate), onSnapshot(invite ? query(P, where('proches', '==', true)) : P, s => (s.metadata.fromCache && s.empty ? null : lire('positions', () => Promise.all(s.docs.map(d => lirePosition(id, d))), l => ({ positions: l.filter(Boolean), recues: true }))), rate)];
     if (!invite) l.push(onSnapshot(collection(db, 'groupes', id, 'membres'), s => lire('membres', () => Promise.all(s.docs.map(d => lireMembre(id, d))), membres => ({ membres })), rate)); if (fini) fin(); return fin;

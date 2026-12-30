@@ -241,18 +241,31 @@ Pour chaque jour : un passage plus bas, un refuge plus proche ou une sortie vers
 
 Facultatif : sans réglage, l'app marche sans compte et n'affiche rien de cette partie. Une fois branchée, **on entre avec un compte, ou en invité** :
 
-- **Écran d'entrée** (`src/porte.js`) : prénom, taille, sexe, sport, nuits, nombre de personnes, univers, puis e-mail et mot de passe, une question à la fois. Les réponses règlent la première recherche.
+- **Écran d'entrée** (`src/porte.js`) : prénom, pseudo, taille, sexe, sport, nuits, nombre de personnes, univers, puis e-mail et mot de passe, une question à la fois. Les réponses règlent la première recherche.
 - **Invité** : un prénom, ni e-mail ni mot de passe. Il cherche, crée ou rejoint un groupe, partage sa position. Son identité (connexion anonyme de Firebase) ne vit que sur son téléphone. Dans « Mon compte », il peut la transformer en vrai compte sans rien perdre. S'il quitte, tout s'efface du serveur et ses séjours restent sur le téléphone.
 - **Ce qui reste ouvert sans compte** : le bouton SOS, la page de suivi des proches, et un séjour déjà commencé. Une fois connecté, l'app se rouvre sans réseau et ne se déconnecte jamais pendant un séjour.
 - **Plusieurs comptes sur un téléphone** (`src/mien.js`) : chacun ne voit que ses séjours et ses réglages. Les séjours faits avant les comptes vont au premier compte créé sur l'appareil.
 - **Limite** : le code d'un site public est lisible par tous. L'écran d'entrée ferme l'app, mais ce sont les règles du serveur (`firestore.rules`) qui protègent les données.
 
-- **Compte** (e-mail et mot de passe) : prénom, taille, sexe, fréquence de sport. Seul le propriétaire lit son profil ; il règle l'allure de départ, les bâtons et le sac. Le groupe ne voit que le prénom et l'allure.
+- **Compte** (e-mail et mot de passe) : prénom, taille, sexe, fréquence de sport. Seul le propriétaire lit son profil ; il règle l'allure de départ, les bâtons et le sac. Le groupe voit le prénom, l'allure et le profil visible.
 - **Groupe** : un lien d'invitation donne le séjour complet et montre chacun sur la carte.
 - **Proches** : un second lien, sans compte, en lecture seule. Il est fermé au départ, se coupe à tout moment et s'éteint le lendemain du retour. On n'y voit que ceux qui l'ont accepté.
 - **Chiffrement** : séjour, prénoms et positions sont chiffrés sur le téléphone (AES-GCM). La clé voyage dans le lien, après le `#`, et n'arrive jamais au serveur. Qui a le lien peut lire : on ne l'envoie qu'aux bonnes personnes.
 - **Mot de passe** : 10 caractères au moins, ni courant, ni tiré du prénom ou de l'adresse.
 - **Position** : envoyée seulement pendant le guidage ou l'activité du jour, si la personne l'a partagée. Tous les 150 m, au plus une fois par minute. L'heure est toujours affichée : sans réseau, c'est la dernière position connue, jamais un direct.
+
+### Pseudo et profil visible
+
+- **Pseudo** (`src/pseudo.js`, `src/pseudo-vue.js`) : demandé à la création du compte, unique, tout en minuscules. On l'écrit, ou on colle le lien de son profil Instagram : seul le nom écrit dans le lien est repris, le lien n'est ni gardé ni envoyé. **Ça ne prouve pas que le compte Instagram est à la personne**, et l'app ne dit jamais « vérifié ».
+- **Unicité** : garantie par `firestore.rules`. `pseudos/@nom` occupe la place, `identites/{uid}` dit qui la tient ; les deux s'écrivent ensemble ou pas du tout. La place ne dit pas à qui elle est. Changer de pseudo ou effacer son compte la libère.
+- **Comptes d'avant** : rien ne change, « Mon compte » propose d'en choisir un. **Invités** : pas de pseudo, un prénom suffit ; ils en choisissent un en créant leur compte.
+- **Dans un groupe** : le pseudo est lu sur le serveur, pas dans la fiche de la personne, donc personne ne peut afficher celui d'un autre. Deux prénoms pareils s'affichent « Nicolas @nico » partout (carte, sac, vote). Le toucher ouvre le profil visible.
+- **Profil visible** (`src/public.js`, `src/public-vue.js`) : pseudo, photo facultative, activités choisies dans une liste. Aucun texte libre. Jamais l'e-mail, le prénom, la position, les séjours ni les tracés. Pas de recherche de personnes : on n'ouvre que le profil de quelqu'un d'un groupe commun.
+- **Photo** : redessinée sur le téléphone en 320 × 320, 40 ko au plus, sans aucune donnée cachée (lieu, date, appareil). Elle est dans Firestore, pas dans Cloud Storage, qui demande la formule payante.
+- **Signaler** : `profilsSignales/{auteur}_{visé}`, à lire dans la console Firebase. Pour empêcher un compte de publier : créer `exclus/{uid}` et effacer `publics/{uid}`, à la main.
+- **Pas chiffré** : le pseudo, la photo et les activités, contrairement aux prénoms, séjours et positions.
+- **Anglais** : textes traduits dans `scripts/a-reunir/pseudo-anglais.json`, à verser dans `src/anglais.json` à la réunion avec cette branche.
+- **Mise en ligne** : publier `firestore.rules` avant l'app. Sans ces règles, on crée quand même son compte, sans pseudo.
 
 ### Partir ensemble
 
@@ -345,6 +358,8 @@ Dans **Réglages > Mes données** : « Exporter » donne un fichier lisible, san
 - **Pentes** : maille d'environ 25 m. Une petite barre rocheuse peut manquer.
 - **Hiver** : un chemin qui traverse une pente de 30° ou plus est retiré du calcul. Un chemin proche d'une pente raide est pénalisé et signalé, pas interdit. Le calcul ne tient compte ni de la neige ni du bulletin du jour : l'encart « Risques » affiche ce bulletin en France et en Suisse.
 - **Beauté et calme** : notes calculées d'après la carte (cols, lacs, points de vue, part sur de grands itinéraires), pas des avis.
+- **Trier et filtrer les séjours** (`src/tri.js`, `src/tri-vue.js`) : la mesure du tri choisi est écrite sur chaque séjour, et la phrase sous les boutons dit sur quoi elle repose. Filtres : distance, montée, marche moyenne par jour, part du temps au soleil. Les bornes viennent des séjours trouvés ; un filtre inutile n'est pas montré.
+- **Soleil ou ombre** (`src/ensoleillement.js`) : tous les 200 m, à l'heure de passage (départ à 8 h, pauses comprises), l'app regarde si une montagne cache le soleil, avec le relief déjà chargé. Sans date : 15 juillet, ou 15 janvier l'hiver. Ni les arbres ni les nuages ne comptent. Vérifié sur Rjukan (Norvège) et Viganella (Italie), privés de soleil l'hiver. Un séjour enregistré avant cette version se calcule quand on demande ce tri.
 - **Activité** : elle règle la liste du sac et les conseils. L'app ne valide ni une course d'alpinisme, ni une descente à ski, ni une via ferrata.
 - **Affluence** : estimée avec les vacances, les week-ends et les jours fériés. Ce n'est pas un comptage.
 - **Météo** : fréquence de jours favorables sur dix ans. À moins de 7 jours, la prévision heure par heure prend le relais. Entre 7 et 15 jours, seule une tendance est affichée.

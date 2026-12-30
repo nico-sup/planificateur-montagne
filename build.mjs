@@ -4,7 +4,7 @@ import { NOM } from './src/nom.js'; import { CONFIG } from './src/serveur-config
 const { ESSAI = '', SORTIE = 'docs' } = process.env, serveur = !!(CONFIG || ESSAI); if (ESSAI && SORTIE === 'docs') throw new Error('Une version de test ne va pas dans docs');
 rmSync(SORTIE, { recursive: true, force: true }); mkdirSync(SORTIE, { recursive: true });
 // La carte 3D et le PDF sont des morceaux à part, chargés à la demande : l'app s'ouvre aussi vite qu'avant.
-const { metafile } = await build({ entryPoints: { app: 'src/main.js' }, metafile: true, bundle: true, splitting: true, chunkNames: '[name]-[hash]', minify: true, format: 'esm', target: 'safari16', outdir: SORTIE, legalComments: 'linked', external: ['html2canvas', 'dompurify', 'canvg'], define: { 'process.env.NOM_ESSAI': JSON.stringify(process.env.NOM_ESSAI || ''), __ESSAI__: JSON.stringify(ESSAI), __SERVEUR__: String(serveur) } });
+const { metafile } = await build({ entryPoints: { app: 'src/main.js' }, metafile: true, bundle: true, splitting: true, chunkNames: '[name]-[hash]', minify: true, format: 'esm', target: 'safari16', outdir: SORTIE, loader: { '.webp': 'file' }, legalComments: 'linked', external: ['html2canvas', 'dompurify', 'canvg'], define: { 'process.env.NOM_ESSAI': JSON.stringify(process.env.NOM_ESSAI || ''), __ESSAI__: JSON.stringify(ESSAI), __SERVEUR__: String(serveur) } });
 // Petit script lu avant la page : le thème choisi est là dès le premier affichage.
 await build({ entryPoints: { avant: 'src/avant.js' }, define: { __SERVEUR__: String(serveur) }, bundle: true, minify: true, format: 'iife', target: 'safari16', outdir: SORTIE });
 await build({ entryPoints: { '3d': 'src/carte3d.css' }, bundle: true, minify: true, outdir: SORTIE });

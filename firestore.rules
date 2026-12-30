@@ -1,6 +1,7 @@
 rules_version = '2';
 // Qui peut voir quoi. Tout ce qui n'est pas écrit ici est refusé.
 // - Un profil n'est lu que par son propriétaire.
+// - Un pseudo n'appartient qu'à un compte. On peut demander s'il est pris, jamais à qui il est ; on lit celui d'une personne si l'on connaît déjà son identifiant de compte, donc dans un groupe commun.
 // - Un groupe se lit avec son identifiant secret : ses membres toujours, les proches seulement si le partage est ouvert et pas expiré.
 // - Une position n'est écrite que par la personne concernée, et montrée aux proches seulement si elle l'a accepté.
 // - « corps » et « donnees » sont chiffrés sur le téléphone. La clé est dans les liens d'invitation, jamais ici.
@@ -20,6 +21,52 @@ service cloud.firestore {
           && d.sport in ['', 'rare', 'hebdo', 'souvent', 'intense']
           && d.groupes is list && d.groupes.size() <= 50;
       }
+    }
+
+    // ---- Pseudos ----
+    // « pseudos/@nico » occupe la place, « identites/{uid} » dit qui la tient. Les deux s'écrivent ensemble ou pas du tout :
+    // si deux personnes choisissent le même au même instant, la seconde trouve la place prise et tout est refusé.
+    function place(p) { return /databases/$(base)/documents/pseudos/$('@' + p); }
+    function identite() { return /databases/$(base)/documents/identites/$(moi()); }
+
+    match /pseudos/{k} {
+      allow get: if true;
+      allow create: if moi() != '' && request.resource.data.keys().hasOnly(['depuis']) && request.resource.data.depuis == request.time
+        && existsAfter(identite()) && k == '@' + getAfter(identite()).data.pseudo;
+      allow delete: if moi() != '' && exists(identite()) && k == '@' + get(identite()).data.pseudo
+        && (!existsAfter(identite()) || k != '@' + getAfter(identite()).data.pseudo);
+    }
+    match /identites/{uid} {
+      // Un invité n'a pas d'adresse : il ne réserve pas de pseudo.
+      function bon(d) {
+        return request.auth.token.get('email', '') != '' && d.keys().hasOnly(['pseudo'])
+          && d.pseudo is string && d.pseudo.size() >= 3 && d.pseudo.size() <= 30
+          && d.pseudo.matches('[a-z0-9_]+([.][a-z0-9_]+)*') && d.pseudo.matches('.*[a-z0-9].*')
+          && !(d.pseudo in ['upfar', 'altisente', 'admin', 'support', 'moderation', 'moderateur', 'officiel', 'secours', 'sos', 'invite'])
+          && !exists(place(d.pseudo)) && existsAfter(place(d.pseudo));
+      }
+      allow get: if moi() != '';
+      allow create: if moi() == uid && bon(request.resource.data);
+      allow update: if moi() == uid && bon(request.resource.data) && !existsAfter(place(resource.data.pseudo));
+      allow delete: if moi() == uid && !existsAfter(place(resource.data.pseudo));
+    }
+    // Ce que les autres voient en plus du pseudo : une petite photo et des activités choisies dans une liste. Aucun texte libre.
+    // Un profil se lit un par un, avec l'identifiant de compte ; personne ne peut en demander la liste. Pour exclure une photo : exclus/{uid}, à la main, dans la console.
+    match /publics/{uid} {
+      allow get: if moi() != '';
+      allow create, update: if moi() == uid && exists(identite()) && !exists(/databases/$(base)/documents/exclus/$(uid))
+        && request.resource.data.keys().hasOnly(['activites', 'photo', 'maj']) && request.resource.data.maj == request.time
+        && request.resource.data.activites is list && request.resource.data.activites.size() <= 6
+        && request.resource.data.activites.hasOnly(['rando', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando'])
+        && (request.resource.data.photo == null || (request.resource.data.photo is bytes && request.resource.data.photo.size() <= 40000));
+      allow delete: if moi() == uid;
+    }
+    // On signale une fois ; personne d'autre que son auteur ne sait qu'un signalement existe.
+    match /profilsSignales/{id} {
+      allow get: if moi() != '' && id.split('_')[0] == moi();
+      allow create: if moi() != '' && request.resource.data.keys().hasOnly(['par', 'vise', 'motif', 'le']) && request.resource.data.par == moi()
+        && id == moi() + '_' + request.resource.data.vise && request.resource.data.vise != moi() && exists(/databases/$(base)/documents/identites/$(request.resource.data.vise))
+        && request.resource.data.motif in ['photo', 'usurpe', 'pseudo', 'mineur', 'autre'] && request.resource.data.le == request.time;
     }
 
     match /groupes/{g} {

@@ -6,6 +6,7 @@ import { NOM } from './nom.js';
 import { xml } from './export.js';
 const FLOU = 60, TROU = 90, TROU_MAX = 5 * 3600, OUBLI = 30 * 60; // mètres, puis secondes
 // Au-delà, ce n'est plus de la marche : voiture, bus ou télécabine. À ski, on descend plus vite.
+const LENT = { ferrata: .08, alpi: .08 }; // m/s à plat : sur une paroi, on avance à peine sur la carte
 const VITE = { skirando: 25 }, vitesseMax = type => VITE[type] || 7; // m/s
 // Un point : [longitude, latitude, altitude, secondes depuis le départ, sorte].
 export const MESURE = 0, REPRISE = 1, ESTIME = 2; // REPRISE : rien n'est compté depuis le point d'avant. ESTIME : lu sur la trace, le téléphone ne mesurait pas.
@@ -16,7 +17,8 @@ export function placer(t, p, j, avant = null, km = null) { // `km` : où l'on é
   const l = t.etapes.map((e, k) => ({ j: k, ...projeterSuite(p, e.coords, k === avant && km != null ? km * 1000 : null, cumulDe(e)) })), min = Math.min(...l.map(x => x.ecart)), pres = l.filter(x => x.ecart <= min + 25);
   const x = pres.find(q => q.j === (avant ?? j)) || pres.find(q => q.j === j) || pres[0]; return { ...x, km: x.m / 1000 };
 }
-export const creer = ({ sejour, i, nom, j, type = 'rando', quand = Date.now() }) => ({ sejour, i, nom, j, type, debut: quand, pauses: [], pts: [], km: 0, dplus: 0, dmoins: 0, max: null, mouvement: 0, estime: 0, verse: 0 });
+// `libre` : partie sans itinéraire, rien n'est comparé à une trace.
+export const creer = ({ sejour, i, nom, j, type = 'rando', libre = false, quand = Date.now() }) => ({ sejour, i, nom, j, type, ...(libre ? { libre } : {}), debut: quand, pauses: [], pts: [], km: 0, dplus: 0, dmoins: 0, max: null, mouvement: 0, estime: 0, verse: 0 });
 export const enPause = a => a.pauses.length > 0 && a.pauses.at(-1)[1] == null;
 export const secondes = (a, quand = Date.now()) => Math.max(0, quand - a.debut - a.pauses.reduce((n, [x, y]) => n + (y ?? quand) - x, 0)) / 1000;
 export function pauser(a, quand = Date.now()) { if (!enPause(a)) a.pauses.push([quand, null]); }
@@ -30,9 +32,10 @@ function poser(a, p, z, s, sorte) {
 }
 // Une mesure du téléphone. Rend vrai si elle fait avancer l'activité.
 export function avancer(a, t, { p, precision = 0, alt = null, quand }) {
-  if (enPause(a) || precision > FLOU || quand < a.debut) return false; const s = (quand - a.debut) / 1000, d = a.la, q = placer(t, p, a.j, d?.j, d?.km), sur = !horsTrace(q.ecart, precision);
+  if (enPause(a) || precision > FLOU || quand < a.debut) return false; const s = (quand - a.debut) / 1000, d = a.la, q = t ? placer(t, p, a.j, d?.j, d?.km) : { j: a.j, km: 0, ecart: Infinity, coord: [] }, sur = !horsTrace(q.ecart, precision);
   // L'altitude du téléphone peut se tromper de 30 m : sur la trace on lit celle du relief, et en dehors on garde l'écart constaté.
-  if (sur && alt != null && q.coord[2] != null) a.cale = q.coord[2] - alt; const z = sur && q.coord[2] != null ? q.coord[2] : alt != null ? alt + (a.cale || 0) : null, la = { p, s, j: q.j, km: q.km, sur };
+  if (sur && alt != null && q.coord[2] != null) a.cale = q.coord[2] - alt; let z = sur && q.coord[2] != null ? q.coord[2] : alt != null ? alt + (a.cale || 0) : null; if (a.libre && z != null) z = a.lisse = a.lisse == null || !d || a.coupe ? z : a.lisse + (z - a.lisse) * .4; // sans relief pour la tenir, l'altitude du téléphone tremble : on l'adoucit
+  const la = { p, s, j: q.j, km: q.km, sur };
   if (!d || a.coupe) { a.coupe = false; poser(a, p, z, s, REPRISE); a.la = la; return true; }
   const m = distance(d.p, p), dt = s - d.s; if (dt <= 0 || m < Math.max(8, Math.min(25, precision * .6))) return false; // à l'arrêt, la position tremble
   const long = Math.abs(q.km - d.km) * 1000;
@@ -41,7 +44,7 @@ export function avancer(a, t, { p, precision = 0, alt = null, quand }) {
     const e = t.etapes[q.j], c = cumulDe(e), sens = q.km > d.km, [x, y] = sens ? [d.km * 1000, q.km * 1000] : [q.km * 1000, d.km * 1000], l = e.coords.map((v, k) => [v, c[k]]).filter(([, k]) => k > x + 5 && k < y - 5); if (!sens) l.reverse();
     for (const [v, k] of l) poser(a, v, v[2], d.s + dt * Math.abs(k - d.km * 1000) / long, ESTIME); poser(a, p, z, s, ESTIME); a.km += long / 1000; a.estime += long / 1000; if (long / dt > .25) a.mouvement += dt;
   } else if (m / dt > vitesseMax(a.type)) poser(a, p, z, s, REPRISE);
-  else { poser(a, p, z, s, MESURE); a.km += m / 1000; if (dt > TROU && m > 100) a.estime += m / 1000; if (m / dt > .25) a.mouvement += dt; }
+  else { poser(a, p, z, s, MESURE); a.km += m / 1000; if (dt > TROU && m > 100) a.estime += m / 1000; if (m / dt > (a.libre && LENT[a.type] || .25)) a.mouvement += dt; }
   a.la = la; return true;
 }
 // Arrivé au bout de l'étape, après en avoir marché au moins la moitié.
@@ -52,7 +55,7 @@ export function finDe(a, quand = Date.now()) { const fin = enPause(a) ? a.pauses
 export const oubliee = (a, quand = Date.now()) => quand - Math.max(a.debut + (a.la?.s || 0) * 1000, ...a.pauses.map(([x, y]) => y || x)) > 12 * 36e5;
 export function terminer(a, quand = Date.now()) {
   const fin = finDe(a, quand), pauses = a.pauses.filter(([x]) => x < fin).map(([x, y]) => [x, Math.min(y ?? fin, fin)]);
-  return { id: a.debut, j: a.j, debut: a.debut, fin, duree: Math.round(secondes({ ...a, pauses }, fin)), mouvement: Math.round(Math.min(a.mouvement, secondes({ ...a, pauses }, fin))), km: rond(a.km, 100), dplus: Math.round(a.dplus), dmoins: Math.round(a.dmoins), max: a.max, estime: rond(a.estime, 100), ...(quand - fin > OUBLI * 1000 ? { recale: true } : {}), pts: a.pts };
+  return { id: a.debut, j: a.j, debut: a.debut, fin, duree: Math.round(secondes({ ...a, pauses }, fin)), mouvement: Math.round(Math.min(a.mouvement, secondes({ ...a, pauses }, fin))), km: rond(a.km, 100), dplus: Math.round(a.dplus), dmoins: Math.round(a.dmoins), max: a.max, estime: rond(a.estime, 100), ...(quand - fin > OUBLI * 1000 ? { recale: true } : {}), ...(a.libre ? { libre: true, type: a.type, ...(a.guide ? { guide: true } : {}) } : {}), pts: a.pts };
 }
 // Plusieurs activités le même jour (une coupure, un nouveau départ) font une seule journée.
 export function journee(l, j = null) { const x = (l || []).filter(y => j == null || y.j === j); if (!x.length) return null; const s = k => x.reduce((n, y) => n + (y[k] || 0), 0), hauts = x.map(y => y.max).filter(Number.isFinite); return { km: s('km'), dplus: s('dplus'), dmoins: s('dmoins'), duree: s('duree'), mouvement: s('mouvement'), estime: s('estime'), max: hauts.length ? Math.max(...hauts) : null, debut: Math.min(...x.map(y => y.debut)) }; }

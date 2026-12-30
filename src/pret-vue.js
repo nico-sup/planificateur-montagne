@@ -13,6 +13,7 @@ const CLE = 'pm-pret', lire = () => { try { return JSON.parse(lireStock(localSto
 const noterFil = (k, x) => { const o = lire(); noter({ fils: { ...o.fils, [k]: { ...o.fils?.[k], ...x } } }); };
 const clair = t => Object.assign(new Error(t), { clair: true }), nomDe = id => PRETABLES.find(o => o.id === id)?.nom || '', enListe = l => l.map(nomDe).join(', ');
 const api = async () => { await session(); return (await serveur()).pret; };
+const lienContact = () => el('a', { href: `mailto:${contactPret}`, translate: 'no' }, contactPret);
 let arret = null, tour = 0; const couper = () => { tour++; arret?.(); arret = null; };
 const b = (classe, texte, onclick, attrs = {}) => el('button', { type: 'button', class: classe, onclick, ...attrs }, texte);
 // Un écran de la feuille. `retour` : l'écran d'avant. Le message bref entre dans la feuille ouverte, sinon elle le cacherait.
@@ -36,7 +37,7 @@ function regles(retour) {
   ecran('Règles du prêt', retour, l('Entre nous', 'Le prêt est gratuit : ni argent, ni caution, ni vente.', 'Reste poli. Insultes, propos sexuels et menaces mènent à l’exclusion.', 'Rends le matériel à la date prévue, propre et en état. Dis tout de suite ce qui est abîmé.', 'Rencontrez-vous dans un lieu public, et vérifiez le matériel ensemble. L’appli n’a pas vu ce matériel et ne garantit pas son état.', 'Casque, baudrier, longe, corde, crampons, piolet et matériel d’avalanche ne se prêtent pas ici : leur usure ne se voit pas toujours.'),
     l('Ce que les autres voient', 'Ton nom de prêt, une distance arrondie et le type d’objets que tu prêtes.', 'Jamais ton prénom, ton e-mail, ta commune, ni les noms que tu as donnés à ton matériel.', 'Ton profil seulement si tu choisis de le montrer dans une conversation, et à cette personne seule.'),
     l('Ce que l’appli garde', 'Un carré d’environ 11 km autour de ta commune, tes objets à prêter et ton nom de prêt, reliés à ton compte.', 'Qui écrit à qui et quand, et à qui tu as montré ton profil. Le contenu des messages est illisible pour nous.', 'Tes conversations s’effacent 30 jours après le dernier message, à l’ouverture suivante de l’appli par l’un de vous deux.', 'Un signalement est gardé le temps de le traiter. Les messages joints le sont seulement si tu le choisis.'),
-    l('Tes droits', 'Tu peux tout arrêter et tout effacer dans « Mon matériel à prêter ». Effacer ton compte efface aussi le prêt.', 'Si ton compte est exclu, tu peux demander pourquoi et contester.', contactPret ? `Une question ou un problème : ${contactPret}` : null));
+    l('Tes droits', 'Tu peux tout arrêter et tout effacer dans « Mon matériel à prêter ». Effacer ton compte efface aussi le prêt.', 'Si ton compte est exclu, tu peux demander pourquoi et contester.', contactPret ? el('span', { id: 'contact-pret' }, 'Une question ou un problème : ', lienContact()) : null));
 }
 
 // ---- Ce que je prête ----
@@ -103,7 +104,7 @@ async function montrerFil(k, retour) {
   // Montrer son profil n'a de sens que des deux côtés d'une vraie discussion : après la première réponse.
   const quiSeMontre = () => {
     if (!liens.profil || !montres || !dernier) return; const parle = dernier.messages.some(m => m.moi) && dernier.messages.some(m => !m.moi);
-    profil.replaceChildren(...[montres.sien ? b('second', 'Voir son profil', agir(() => liens.profil(montres.sien)), { id: 'voir-profil' }) : null, montres.mien ? el('p', { class: 'note' }, 'Cette personne peut voir ton profil.') : parle ? b('second', 'Montrer mon profil', () => confirmerProfil(k, () => montrerFil(k, retour)), { id: 'montrer-profil' }) : null].filter(Boolean));
+    profil.replaceChildren(...[montres.sien ? b('second', 'Voir son profil', agir(() => liens.profil(montres.sien)), { id: 'voir-profil' }) : null, montres.mien ? el('p', { class: 'note' }, 'Cette personne peut voir ton profil.') : parle ? b('second', 'Montrer mon profil', agir(() => confirmerProfil(k, () => montrerFil(k, retour))), { id: 'montrer-profil' }) : null].filter(Boolean));
   };
   const montrer = x => {
     if (n !== tour) return; dernier = x; plus.disabled = false; quiSeMontre(); const p = x.messages.find(m => !m.moi && m.nom != null), demande = x.messages.find(m => m.objets?.length); noterFil(k, { ...(p ? { nom: p.nom } : {}), ...(demande ? { objets: demande.objets } : {}), vu: Date.now() }); if (p) $('t-pret').textContent = nomDePret(p.nom); badge();
@@ -113,8 +114,10 @@ async function montrerFil(k, retour) {
   }, rate = e => { if (n !== tour) return; liste.replaceChildren(el('li', { class: 'alerte' }, e?.code === 'permission-denied' ? 'Cette conversation est terminée.' : enClair(e))); bas.replaceChildren(); };
   try { const s = await api(), fin = await s.fil.suivre(k, montrer, rate); if (n !== tour) return fin(); arret = fin; if (liens.profil) { const fin2 = await s.fil.profils(k, y => { if (n === tour) { montres = y; quiSeMontre(); } }); if (n !== tour) return fin2(); arret = () => { fin(); fin2(); }; } } catch (e) { rate(e); if (n === tour) bas.replaceChildren(b('second', 'Effacer cette conversation', agir(async () => { await oublier(k); }))); }
 }
-function confirmerProfil(k, retour) {
-  ecran('Montrer ton profil', retour, el('p', {}, 'Cette personne verra ton pseudo, ta photo et ce que ton profil montre aux autres. Ton adresse et ta commune restent cachées.'), el('div', { class: 'avis' }, el('strong', {}, 'Tu ne seras plus anonyme pour elle'), el('p', {}, 'Une fois vu, ton profil ne peut plus être oublié, même si tu bloques cette personne ensuite.')),
+async function confirmerProfil(k, retour) {
+  const n = tour, p = await (await serveur()).compte.monPseudo(); if (n !== tour) return;
+  if (!p) return ecran('Montrer ton profil', retour, el('p', { id: 'sans-pseudo' }, 'Choisis d’abord ton pseudo dans « Mon compte » : c’est lui que cette personne verra.'), b('principal', 'Ouvrir mon compte', () => { $('pret').close(); ouvrirCompte(); }));
+  ecran('Montrer ton profil', retour, el('p', {}, 'Cette personne verra ton pseudo, ', el('strong', { translate: 'no' }, `@${p}`), ', et ce que tu as ajouté à ton profil : ta photo et tes activités. Ton adresse et ta commune restent cachées.'), b('lien', 'Voir ce qu’elle verra', agir(() => liens.profil(quiSuisJe().uid)), { id: 'apercu-profil' }), el('div', { class: 'avis' }, el('strong', {}, 'Tu ne seras plus anonyme pour elle'), el('p', {}, 'Une fois vu, ton profil ne peut plus être oublié, même si tu bloques cette personne ensuite.')),
     b('principal', 'Montrer mon profil', agir(async () => { try { await (await api()).fil.montrer(k); } catch (e) { throw e?.code === 'permission-denied' ? clair('Ton profil ne peut pas être montré : la conversation est fermée.') : e; } retour(); dire('Ton profil est visible pour cette personne'); }), { id: 'confirmer-profil' }), b('second', 'Rester anonyme', retour));
 }
 async function oublier(k) { await (await api()).fil.effacer(k); const { [k]: _, ...fils } = lire().fils || {}; noter({ fils }); dire('Conversation effacée'); conversations(null); }
@@ -123,7 +126,7 @@ function proteger(k, x, retour) {
   ecran('Se protéger', retour, el('div', { class: 'bloc nom-pret' }, el('small', {}, 'Code de vérification'), el('strong', { id: 'code-pret' }, x.code), el('small', {}, 'Il doit être le même sur vos deux téléphones. Comparez-le à la remise.')),
     b('second', 'Bloquer cette personne', agir(async () => { await (await api()).bloquer(x.autre); dire('Bloqué : cette personne ne peut plus t’écrire'); conversations(null); }), { id: 'bloquer' }),
     formulaire([motif, el('label', { class: 'case' }, joindre, el('span', {}, el('strong', {}, 'Joindre les derniers messages'), el('small', {}, 'Sinon personne ne peut les lire, même pas nous.')))], 'Signaler et bloquer', async f => { const m = f.elements.motif.value; if (!m) throw clair('Choisis d’abord une raison.'); await (await api()).signaler(x.autre, m, joindre.checked ? lisibles : []); dire('Signalement envoyé, personne bloquée'); conversations(null); }, 'danger'),
-    contactPret ? el('p', { class: 'note' }, `Pour nous écrire : ${contactPret}. En danger immédiat, appelle le 112.`) : null, b('second', 'Effacer la conversation', agir(() => oublier(k)), { id: 'effacer-fil' }));
+    contactPret ? el('p', { class: 'note' }, 'Pour nous écrire : ', lienContact(), '. En danger immédiat, appelle le 112.') : null, b('second', 'Effacer la conversation', agir(() => oublier(k)), { id: 'effacer-fil' }));
 }
 
 // ---- Prévenir ----
