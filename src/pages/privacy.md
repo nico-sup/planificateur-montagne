@@ -47,6 +47,19 @@ You can paste the link to your Instagram profile: we keep only the name, not the
 | Photo, activities (optional) | Help people recognise you | Your consent | Until you remove them |
 | Profile report: who reports, who is reported, reason, date | Protect users | Legitimate interest: safety | For as long as needed to handle it and protect users |
 
+## Routes shared on the map
+
+Your trips and activities stay private. You can rate one and, if you tick “Share on the map”, show it to all users. They then see your username, the name you give it, your rating, your tags, your description, the distance, the ascent and the track. The track is cut a few hundred metres from the start and the finish. The date, your first name and your town are not included. These routes are not encrypted.
+
+You can remove your route at any time. Someone who has already copied it may still have kept it.
+
+| Data | Why | Legal basis | Until when |
+| --- | --- | --- | --- |
+| Shared route: username, name, rating, tags, description, cut track | Show it on the map | Your consent | Until you remove it or delete your account |
+| Link between your account and the route, date shared (visible to you and moderation) | Let you edit it and prevent abuse | Contract | Same period. If moderation removes it, with the reason, until the account is deleted |
+| Rating you give a route (others only see the average) | Work out the average, once per person | Contract | Until the account is deleted |
+| Report of a route: who reports, route, reason, date | Protect users | Legitimate interest: safety | Until it has been handled |
+
 ## Gear lending
 
 Lending exists only in the TestFlight trial version, not on the website.
@@ -117,7 +130,7 @@ You can ask to access your data, correct it, erase it, receive a copy in a reusa
 
 - **Copy what your phone keeps**: Settings, “My data”, “Download my data”.
 - **Correct your profile**: “My account”.
-- **Delete your account**: “My account”, “Delete my account”. Your profile, your locations, your place in groups and the groups you created are erased, along with your trips on this phone. As a guest, leaving guest mode erases what the server keeps about you. Google can take up to 180 days to remove copies from its systems.
+- **Delete your account**: “My account”, “Delete my account”. Your profile, your shared routes, the ratings you gave, your locations, your place in groups and the groups you created are erased, along with your trips on this phone. As a guest, leaving guest mode erases what the server keeps about you. Google can take up to 180 days to remove copies from its systems.
 - **Anything else**: write to nicowebdev.dev@gmail.com. We answer within one month.
 
 If the answer does not suit you, you can [file a complaint with the CNIL](https://www.cnil.fr/plaintes), the French data protection authority, or with the authority in your country.

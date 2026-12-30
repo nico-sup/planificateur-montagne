@@ -4,7 +4,7 @@ export const MAX_CHOIX = 3;
 // Ce qui ne concerne que la personne, ou sa recherche, ne part jamais avec un séjour partagé.
 const sansSac = o => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !k.includes('|sac|')));
 export function aPartager(s, i) {
-  const { fait, favori, groupe, compte, marche, activites, equipe, ouverte, choix, props, fiches, coches, pret, provisoire, ...x } = s, criteres = { ...x.criteres }, { garde, ...t } = props[i]; delete criteres.notes;
+  const { fait, favori, groupe, compte, marche, activites, equipe, ouverte, choix, props, fiches, coches, pret, provisoire, ...x } = s, criteres = { ...x.criteres }, { garde, monAvis, ...t } = props[i]; delete criteres.notes;
   return { ...x, criteres, props: [t], coches: sansSac(coches), fiches: fiches?.[i] ? { 0: fiches[i] } : {} };
 }
 // Pour choisir, la liste des propositions suffit : ce qui servait à la recherche reste à la maison.

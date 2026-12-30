@@ -107,6 +107,8 @@ export function ecranTrace({ finir, chercher, ici, voir, retour }) {
   return {
     // Deux points posés vite ne doivent pas zoomer. Une sortie finie laisse la place à une nouvelle ; un tracé en route se retrouve.
     entrer(neuve = true, centre = null) { carte.doubleClickZoom.disable(); if (neuve && v.fini) neuf(); if (!v.points.length && centre) carte.setView(ll(centre), 14, { animate: false }); carte.invalidateSize(); dessiner(); if (v.points.length) cadrer(); calculer(); },
+    // Un itinéraire de la carte à refaire : ses points deviennent un nouveau tracé, à ajuster.
+    charger(points, nom) { const l = v.fini ? [] : v.points; neuf(); if (l.length) { avant = [l]; dire('Ton tracé en cours est remplacé', 'Annuler', annuler); } v = { ...vide(), points: lirePoints(points), mode: 'chemin', nom: String(nom || '').slice(0, 80) }; garder(); voir(); },
     modifier(s) { avant = []; panne = null; v = { ...vide(), points: lirePoints(s.traceur.points), mode: s.traceur.mode, nom: s.traceur.nom || '', id: s.id, fini: true }; depart = { c: String(v.points[0]?.coord), nom: s.nom, pays: s.pays }; try { rouvrir(s, memoire); } catch { /* recalculé */ } garder(); voir(); }, enRoute: () => !v.fini && v.points.length > 0, quitter: () => { carte.doubleClickZoom.enable(); calque.remove(); reperes.remove(); },
   };
 }

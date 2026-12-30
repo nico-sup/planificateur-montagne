@@ -35,7 +35,7 @@ Un groupe prend fin le lendemain du dernier jour du séjour. Sans date, il dure 
 
 ## Ton pseudo et ton profil visible
 
-Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes activités préférées. Les personnes de tes groupes les voient, ainsi que celles à qui tu montres ton profil dans une conversation de prêt. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés n’y figurent jamais.
+Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes activités préférées. Les personnes de tes groupes les voient, ainsi que celles à qui tu montres ton profil dans une conversation de prêt. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés ne figurent jamais sur ce profil.
 
 Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, pas le lien, et rien n’est demandé à Instagram. La photo est réduite sur ton téléphone, et le lieu et la date cachés dedans sont retirés avant l’envoi.
 
@@ -46,6 +46,19 @@ Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, 
 | Pseudos que tu bloques | Ne plus recevoir leurs envois | Contrat | Jusqu’à ce que tu les débloques ou effaces ton compte |
 | Photo, activités (facultatives) | Te faire reconnaître | Ton accord | Jusqu’à ce que tu les retires |
 | Signalement d’un profil : qui signale, qui est signalé, motif, date | Protéger les utilisateurs | Intérêt légitime : la sécurité | Le temps de le traiter et de protéger les utilisateurs |
+
+## Les itinéraires partagés sur la carte
+
+Tes séjours et tes activités restent privés. Tu peux en noter un et, si tu coches « Partager sur la carte », le montrer à tous les utilisateurs. Ils voient alors ton pseudo, le nom que tu donnes, ta note, tes tags, ta description, la distance, la montée et le tracé. Le tracé est coupé à quelques centaines de mètres du départ et de l’arrivée. La date, ton prénom et ta ville n’y figurent pas. Ces itinéraires ne sont pas chiffrés.
+
+Tu peux retirer ton itinéraire à tout moment. Une personne qui l’a déjà copié peut toutefois l’avoir gardé.
+
+| Donnée | Pourquoi | Base légale | Jusqu’à quand |
+| --- | --- | --- | --- |
+| Itinéraire partagé : pseudo, nom, note, tags, description, tracé coupé | Le montrer sur la carte | Ton accord | Jusqu’à ce que tu le retires ou effaces ton compte |
+| Lien entre ton compte et l’itinéraire, date du partage (visibles par toi et la modération) | Te laisser le modifier et empêcher les abus | Contrat | Même durée. Si la modération le retire, avec le motif, jusqu’à l’effacement du compte |
+| Note que tu donnes à un itinéraire (les autres voient seulement la moyenne) | Calculer la moyenne, une fois par personne | Contrat | Jusqu’à l’effacement du compte |
+| Signalement d’un itinéraire : qui signale, itinéraire, motif, date | Protéger les utilisateurs | Intérêt légitime : la sécurité | Jusqu’à ce qu’il soit traité |
 
 ## Le prêt de matériel
 
@@ -117,7 +130,7 @@ Tu peux demander l’accès à tes données, leur correction, leur effacement, l
 
 - **Copier ce que garde ton téléphone** : Réglages, « Mes données », « Télécharger mes données ».
 - **Corriger ton profil** : « Mon compte ».
-- **Effacer ton compte** : « Mon compte », « Effacer mon compte ». Ton profil, tes positions, ta présence dans les groupes et les groupes que tu as créés sont effacés, ainsi que tes séjours sur ce téléphone. En invité, « Quitter le mode invité » efface ce que le serveur garde sur toi. Google peut mettre jusqu’à 180 jours à retirer les copies de ses systèmes.
+- **Effacer ton compte** : « Mon compte », « Effacer mon compte ». Ton profil, tes itinéraires partagés, les notes que tu as données, tes positions, ta présence dans les groupes et les groupes que tu as créés sont effacés, ainsi que tes séjours sur ce téléphone. En invité, « Quitter le mode invité » efface ce que le serveur garde sur toi. Google peut mettre jusqu’à 180 jours à retirer les copies de ses systèmes.
 - **Tout le reste** : écris à nicowebdev.dev@gmail.com. Nous répondons sous un mois.
 
 Si la réponse ne te convient pas, tu peux [déposer une plainte auprès de la CNIL](https://www.cnil.fr/plaintes).

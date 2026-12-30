@@ -1,0 +1,14 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { distance } from '../src/geo.js'; import { cacherBouts, casesDe, casesVues, enParcours, garderPour, jalons, lireParcours, longueur, souciTexte } from '../src/parcours.js';
+const ligne = (n, x = 6.9, y = 45.9) => Array.from({ length: n }, (_, i) => [x + i * .002, y + Math.sin(i / 4) * .002]), M = [6.9, 45.9], boucle = [...ligne(40), ...ligne(40).map(([x, y]) => [x, y + .02]).reverse(), M], avis = { note: 4, tags: ['calme', 'inconnu'], texte: ' Belle crête ' };
+test('le départ et l’arrivée ne partent jamais, même au milieu d’un aller-retour', () => {
+  for (let k = 0; k < 60; k++) { const r = [], l = cacherBouts([[...boucle, ...boucle.slice(1)]], r); assert.ok(l.length && l.flat().every(p => distance(p, M) > 100)); assert.equal(r.length, 1, 'un seul rond pour une boucle'); assert.ok(distance(r[0].c, M) < r[0].r - 100); cacherBouts([boucle], r); assert.equal(r.length, 1, 'le même rond la fois suivante'); }
+});
+test('ce qui part et ce qui revient', () => {
+  const { parcours: p } = enParcours({ nom: 'Crête', activite: 'trail', jours: 1, dplus: 734, lignes: [boucle], date: '2026-12-30' }, avis, []); assert.deepEqual(Object.keys(p).sort(), ['activite', 'cases', 'dplus', 'jours', 'km', 'nom', 'tags', 'texte', 'trace']); assert.equal(p.dplus, 750); assert.deepEqual(p.tags, ['calme']); assert.ok(p.km < longueur([boucle]));
+  const x = lireParcours('a', { ...p, pseudo: 'lea', total: 9, nb: 2 }); assert.equal(x.moyenne, 4.5); assert.equal(garderPour([x], { tag: 'calme', activite: 'trail' }).length, 1); assert.equal(garderPour([x], { tag: 'soleil' }).length, 0); const j = jalons(x.lignes); assert.ok(j.length > 5 && j.length <= 30);
+  for (const m of [{ total: 11 }, { trace: '~~' }, { activite: 'moto' }, { km: 'x' }]) assert.equal(lireParcours('a', { ...p, pseudo: 'lea', total: 9, nb: 2, ...m }), null, JSON.stringify(m));
+  assert.match(enParcours({ nom: 'x', lignes: [boucle] }, { note: 0 }, []).souci, /étoiles/); assert.match(enParcours({ nom: 'x', lignes: [ligne(5)] }, avis, []).souci, /trop peu/);
+});
+test('ni numéro, ni adresse, ni lien', () => { for (const t of ['appelle le 06 12 34 56 78', '+33612345678', 'a.b@exemple.fr', 'va sur www.x.fr', 'monsite.com']) assert.ok(souciTexte(t), t); for (const t of ['1200 m de montée, col à 2 504 m', 'J1 puis J2. Très beau', 'GR 5 et GR 54']) assert.equal(souciTexte(t), null, t); });
+test('un parcours est trouvé par le carré que la carte montre', () => { const c = casesDe([6.9, 45.9]); assert.ok(casesVues([6.8, 45.8, 7.1, 46.1]).includes(c[0])); assert.ok(casesVues([-5, 41, 10, 51]).includes(c[1])); assert.equal(casesVues([-180, -80, 180, 80]), null); });

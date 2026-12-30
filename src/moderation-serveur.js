@@ -2,9 +2,10 @@
 // Les messages joints sont fermés avec une clé née sur son téléphone : ni Firebase, ni une fuite ne les montrent.
 import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { desceller, nouvellePaire, trousseauPret } from './pret-coffre.js';
+import { modererParcours } from './parcours-serveur.js';
 const GARDE = 180 * 864e5, pareil = (a, b) => !!a && !!b && String(a) === String(b);
 export function ouvrirModeration({ db, auth, cles = trousseauPret() }) {
-  const D = (...x) => doc(db, ...x), moi = () => auth.currentUser?.uid || '', ici = () => `modo|${moi()}`, date = x => x?.toMillis?.() ?? null;
+  const D = (...x) => doc(db, ...x), moi = () => auth.currentUser?.uid || '', ici = () => `modo|${moi()}`, date = x => x?.toMillis?.() ?? null, carte = modererParcours(db);
   const publique = async () => { const d = await getDoc(D('moderation', 'cle')); return d.exists() ? d.data().cle.toUint8Array() : null; };
   const suisJe = async () => !!moi() && (await getDoc(D('moderateurs', moi()))).exists();
   // 'ici' : ce téléphone ouvre les messages joints ; 'ailleurs' : la clé est sur un autre ; 'aucune' : pas encore créée.
@@ -13,13 +14,13 @@ export function ouvrirModeration({ db, auth, cles = trousseauPret() }) {
   const joints = async (id, corps) => { if (!corps) return null; const k = await cles.lire(ici()); try { return (await desceller(k.privee, k.publique, id, corps.toUint8Array())).messages; } catch { return 'illisible'; } };
   const liste = async () => {
     const [a, b] = await Promise.all([getDocs(query(collection(db, 'signalements'), where('decision', '==', ''), limit(50))), getDocs(query(collection(db, 'profilsSignales'), limit(50)))]);
-    const l = [...await Promise.all(a.docs.map(async d => { const x = d.data(); return { genre: 'pret', id: d.id, vise: x.vise, motif: x.motif, le: date(x.le), messages: await joints(d.id, x.corps) }; })), ...b.docs.map(d => { const x = d.data(); return { genre: 'profil', id: d.id, vise: x.vise, motif: x.motif, le: date(x.le), messages: null }; })];
+    const l = [...await Promise.all(a.docs.map(async d => { const x = d.data(); return { genre: 'pret', id: d.id, vise: x.vise, motif: x.motif, le: date(x.le), messages: await joints(d.id, x.corps) }; })), ...b.docs.map(d => { const x = d.data(); return { genre: 'profil', id: d.id, vise: x.vise, motif: x.motif, le: date(x.le), messages: null }; }), ...await carte.liste()];
     return l.sort((x, y) => y.le - x.le);
   };
-  const combien = async () => { const [a, b] = await Promise.all([getDocs(query(collection(db, 'signalements'), where('decision', '==', ''), limit(50))), getDocs(query(collection(db, 'profilsSignales'), limit(50)))]); return a.size + b.size; };
+  const combien = async () => { const [a, b] = await Promise.all([getDocs(query(collection(db, 'signalements'), where('decision', '==', ''), limit(50))), getDocs(query(collection(db, 'profilsSignales'), limit(50)))]); return a.size + b.size + await carte.combien(); };
   // La réponse reste lisible par la personne qui a signalé ; les messages joints, eux, disparaissent tout de suite.
   const repondre = (id, decision) => updateDoc(D('signalements', id), { decision, corps: null });
-  const classer = s => (s.genre === 'pret' ? repondre(s.id, 'sans') : deleteDoc(D('profilsSignales', s.id)));
+  const classer = s => (s.genre === 'parcours' ? carte.classer(s) : s.genre === 'pret' ? repondre(s.id, 'sans') : deleteDoc(D('profilsSignales', s.id)));
   // Tous les signalements en attente contre la même personne reçoivent la même réponse.
   const memes = async (nom, s) => (await getDocs(query(collection(db, nom), where('vise', '==', s.vise), limit(50)))).docs;
   const exclurePret = async s => {
@@ -28,7 +29,7 @@ export function ouvrirModeration({ db, auth, cles = trousseauPret() }) {
   };
   const retirerPhoto = async s => { const b = writeBatch(db); b.set(D('exclus', s.vise), { motif: s.motif, le: serverTimestamp() }); b.delete(D('publics', s.vise)); await b.commit(); await finirProfil(s); };
   // La place du pseudo reste occupée : personne ne pourra le reprendre. Sa boîte de réception disparaît avec lui.
-  const retirerPseudo = async s => { const d = await getDoc(D('identites', s.vise)); if (d.exists()) { const b = writeBatch(db); b.delete(d.ref); if (d.data().boite) b.delete(D('boites', d.data().boite)); await b.commit(); } await finirProfil(s); };
+  const retirerPseudo = async s => { const d = await getDoc(D('identites', s.vise)); if (d.exists()) { const b = writeBatch(db); b.delete(d.ref); if (d.data().boite) b.delete(D('boites', d.data().boite)); await b.commit(); } await carte.retirerDe(s.vise); await finirProfil(s); };
   const finirProfil = async s => { for (const d of await memes('profilsSignales', s)) await deleteDoc(d.ref); };
   const exclus = async () => (await Promise.all(['pretBannis', 'exclus'].map(async nom => (await getDocs(query(collection(db, nom), limit(100)))).docs.map(d => ({ nom, uid: d.id, motif: d.data().motif || '', le: date(d.data().le) }))))).flat().sort((a, b) => b.le - a.le);
   const retablir = x => deleteDoc(D(x.nom, x.uid));
@@ -36,5 +37,5 @@ export function ouvrirModeration({ db, auth, cles = trousseauPret() }) {
   const menage = async () => { for (const d of (await getDocs(query(collection(db, 'signalements'), orderBy('le'), limit(50)))).docs) if (d.data().decision && date(d.data().le) < Date.now() - GARDE) await deleteDoc(d.ref); };
   // Ma photo retirée par la modération : la raison et la date.
   const photoExclue = async () => { const d = await getDoc(D('exclus', moi())); return d.exists() ? { motif: d.data().motif || '', le: date(d.data().le) } : null; };
-  return { photoExclue, suisJe, etatCle, creerCle, liste, combien, classer, exclurePret, retirerPhoto, retirerPseudo, exclus, retablir, menage };
+  return { photoExclue, suisJe, etatCle, creerCle, liste, combien, classer, exclurePret, retirerPhoto, retirerPseudo, retirerParcours: carte.retirer, exclus, retablir, menage };
 }

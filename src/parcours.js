@@ -1,0 +1,58 @@
+// Un itinéraire noté, puis partagé sur la carte si son auteur le veut : ce qui part, et ce qu'on accepte de lire. Calculs purs.
+// Visible par tous les comptes : pseudo, nom, texte, étoiles, tracé. Jamais : date, ville de départ, prénom, identifiant de compte, ni le début et la fin du tracé.
+import { cumul, distance } from './geo.js';
+import { coder, lireTrace, simplifier } from './groupe.js';
+import { ACTIVITES } from './sac.js';
+export const TAGS = [['beaute', 'Beau parcours'], ['spots', 'Beaux spots'], ['soleil', 'Au soleil'], ['ombre', 'À l’ombre'], ['technique', 'Technique'], ['court', 'Court'], ['doux', 'Peu de montée'], ['calme', 'Peu de monde'], ['refuges', 'Beaux refuges'], ['haut', 'En altitude']]; // les mêmes que « Trier »
+export const MOTIFS = [['danger', 'Le passage est dangereux ou interdit'], ['prive', 'Il montre une adresse ou une personne'], ['insulte', 'Le texte est insultant ou choquant'], ['pub', 'C’est de la publicité'], ['autre', 'Autre chose']];
+export const NOM_MAX = 80, TEXTE_MAX = 600, TRACE_MAX = 12000, LIMITE = 100;
+export const tagsPropres = l => TAGS.map(([k]) => k).filter(k => Array.isArray(l) && l.includes(k));
+export const noteValable = n => Number.isInteger(n) && n >= 1 && n <= 5;
+// Une adresse, un numéro ou un lien n'ont rien à faire sur une carte publique.
+export function souciTexte(t) {
+  if (/[^\s@]+@[^\s@]+\.\w/.test(t)) return 'Retire l’adresse e-mail : tout le monde la verrait.'; if (/https?:|www\.|\b[\w-]+\.(com|fr|net|org|io|app)\b/i.test(t)) return 'Retire le lien : il n’est pas permis ici.';
+  return /(?:\+|\b0)\d(?:[ .-]?\d){7,}/.test(t) ? 'Retire le numéro de téléphone : tout le monde le verrait.' : null;
+}
+// ---- Départ et arrivée cachés ----
+// Un rond de 350 à 600 m, jamais centré sur le vrai point : sinon le milieu du trou dirait où l'on habite.
+// Le même rond ressert pour tous les parcours qui partent du même endroit : plusieurs ronds différents se recouperaient sur la maison.
+export function rondPour(p, ronds, hasard = Math.random) {
+  const deja = ronds.find(r => distance(r.c, p) < r.r - 100); if (deja) return deja; const r = 350 + hasard() * 250, d = hasard() * (r - 150), a = hasard() * 2 * Math.PI;
+  const x = { c: [p[0] + d * Math.cos(a) / (111320 * Math.cos(p[1] * Math.PI / 180)), p[1] + d * Math.sin(a) / 111320], r }; ronds.push(x); return x;
+}
+// Tout ce qui passe dans un rond disparaît, même au milieu du parcours.
+export function cacherBouts(lignes, ronds, hasard) {
+  const p = lignes.flat(); if (p.length < 2) return []; const l = [rondPour(p[0], ronds, hasard), rondPour(p.at(-1), ronds, hasard)], out = [];
+  for (const ligne of lignes) {
+    let m = []; const finir = () => { if (m.length > 1) out.push(m); m = []; };
+    // Des points tous les 25 m au plus : une longue ligne droite ne traverse pas un rond sans être vue.
+    ligne.forEach((q, i) => { const a = ligne[i - 1], n = a ? Math.max(1, Math.ceil(distance(a, q) / 25)) : 1; for (let k = 1; k <= n; k++) { const y = a ? [a[0] + (q[0] - a[0]) * k / n, a[1] + (q[1] - a[1]) * k / n] : [q[0], q[1]]; if (l.some(r => distance(r.c, y) < r.r)) finir(); else m.push(y); } }); finir();
+  }
+  return out;
+}
+export const longueur = lignes => lignes.reduce((s, l) => s + cumul(l).at(-1), 0) / 1000;
+// Les carrés où chercher : 1 degré de près, 5 degrés de loin.
+const carre = (n, x, y) => `c${n}:${Math.floor(y / n)}_${Math.floor(x / n)}`;
+export const casesDe = ([x, y]) => [carre(1, x, y), carre(5, x, y)];
+// Null : la carte montre trop grand.
+export function casesVues([a, b, c, d]) { for (const n of [1, 5]) { const l = new Set(); for (let x = Math.floor(a / n); x <= Math.floor(c / n); x++) for (let y = Math.floor(b / n); y <= Math.floor(d / n); y++) { l.add(carre(n, x * n, y * n)); if (l.size > 30) break; } if (l.size <= (n === 1 ? 9 : 30)) return [...l]; } return null; }
+// Ce qui part. `x` : { nom, activite, jours, dplus, lignes } ; `avis` : { note, tags, texte }.
+export function enParcours(x, avis, ronds, hasard) {
+  const nom = String(x.nom || '').trim().slice(0, NOM_MAX), texte = String(avis.texte || '').trim().slice(0, TEXTE_MAX), non = souci => ({ souci }), s = souciTexte(`${nom}\n${texte}`);
+  if (!nom) return non('Donne un nom à l’itinéraire.'); if (!noteValable(avis.note)) return non('Choisis de 1 à 5 étoiles.'); if (s) return non(s);
+  const vues = cacherBouts(x.lignes, ronds, hasard), km = longueur(vues); if (km < 1) return non('Une fois le départ et l’arrivée cachés, il reste trop peu de tracé pour le partager.');
+  let trace = ''; for (const t of [8, 15, 30, 60, 120, 250]) { trace = vues.map(l => coder(simplifier(l, t))).join(' '); if (trace.length <= TRACE_MAX) break; } if (trace.length > TRACE_MAX) return non('Ce tracé est trop long pour la carte.');
+  const p = vues.flat(); return { parcours: { nom, texte, tags: tagsPropres(avis.tags), activite: ACTIVITES[x.activite] ? x.activite : 'rando', jours: Math.max(1, Math.min(60, Math.round(x.jours || 1))), km: Math.max(1, Math.round(km)), dplus: Math.max(0, Math.round((x.dplus || 0) / 50) * 50), cases: casesDe(p[Math.floor(p.length / 2)]), trace } };
+}
+// Écrit par quelqu'un d'autre : une fiche bancale est ignorée.
+const borne = (x, a, b) => Number.isFinite(x) && x >= a && x <= b;
+export function lireParcours(id, d) {
+  try {
+    if (typeof d?.nom !== 'string' || typeof d.pseudo !== 'string' || typeof d.trace !== 'string' || d.trace.length > TRACE_MAX || !ACTIVITES[d.activite] || !borne(d.km, 0, 2000) || !borne(d.dplus, 0, 2e5) || !borne(d.jours, 1, 60) || !borne(d.nb, 1, 1e9) || !borne(d.total, d.nb, 5 * d.nb)) return null;
+    const lignes = lireTrace(d.trace).filter(l => l.length > 1 && l.every(p => borne(p[0], -180, 180) && borne(p[1], -90, 90))); if (!lignes.length) return null;
+    return { id, pseudo: d.pseudo.slice(0, 30), nom: d.nom.slice(0, NOM_MAX), texte: String(d.texte || '').slice(0, TEXTE_MAX), tags: tagsPropres(d.tags), activite: d.activite, jours: d.jours, km: d.km, dplus: d.dplus, nb: d.nb, moyenne: d.total / d.nb, lignes };
+  } catch { return null; }
+}
+export const garderPour = (l, { activite = '', tag = '' }) => l.filter(x => (!activite || x.activite === activite) && (!tag || x.tags.includes(tag)));
+// Pour refaire le tracé soi-même : assez de points pour suivre le même chemin, pas plus que l'écran de tracé n'en accepte.
+export function jalons(lignes, max = 30) { const l = lignes.flat(), d = cumul(l), n = Math.min(max, Math.max(2, Math.round(d.at(-1) / 700) + 1)), out = []; let i = 0; for (let k = 0; k < n; k++) { const m = d.at(-1) * k / (n - 1); while (i < l.length - 1 && d[i] < m) i++; out.push({ coord: l[i].map(v => +v.toFixed(5)) }); } return out.filter((p, k) => !k || String(p.coord) !== String(out[k - 1].coord)); }

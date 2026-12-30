@@ -308,6 +308,10 @@ Les étapes 2 à 5 se font aussi d'un coup : `npx firebase-tools login`, puis `s
 
 « Faire voter le groupe » propose deux ou trois séjours, de la même recherche ou de plusieurs. Chaque membre a une voix, qu'il peut changer. La personne qui a créé le vote retient un séjour, même en cas d'égalité, et il remplace les options sur tous les téléphones. Les options sont chiffrées comme le séjour, et chaque voix est dans la fiche chiffrée de la personne : `firestore.rules` ne change pas. Une version plus ancienne de l'app ne sait pas ouvrir un lien de vote et dit que le séjour est illisible. Calculs : `src/vote.js`, essai : `node tests/navigateur.mjs vote`.
 
+### Partager un itinéraire sur la carte
+
+« Noter et partager » (`src/avis-vue.js`) garde étoiles, tags et description sur le téléphone, et ne publie que si la case est cochée. L'onglet « Carte » (`src/parcours-vue.js`) montre les itinéraires partagés et les circuits d'OpenStreetMap. Départ et arrivée sont coupés avant l'envoi (`cacherBouts`, `src/parcours.js`). Collections : `parcours` (public pour tout compte, sans identifiant), `parcoursAuteurs`, `parcoursNotes`, `parcoursSignales`. Essais : `node tests/parcours-emulateur.mjs` et `partage` dans `tests/navigateur.mjs`. Publier `firestore.rules` avant l'app.
+
 ## La collection
 
 Des cartes gagnées en marchant (`src/collection.js`), jamais en planifiant. Trois preuves : un GPX avec ses horaires, le suivi « Me guider sur place » ou l'activité du jour, ou les jours cochés dans « Stats », « Après le séjour ». Aucune carte ne récompense la vitesse ni le danger.

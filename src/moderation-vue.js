@@ -3,20 +3,22 @@ import { cadre, monProfil, quiSuisJe, session } from './compte-vue.js';
 import { dispo, enClair, serveur } from './nuage.js';
 import { MOTIFS as PROFIL } from './public.js';
 import { MOTIFS as PRET } from './pret.js';
+import { MOTIFS as PARCOURS } from './parcours.js';
 import { ouvrirProfil } from './public-vue.js';
 import { $, dire, ecrire, el, lireStock } from './ui.js';
 // Ce téléphone retient seulement quel compte modère : les autres ne demandent rien au serveur.
 const CLE = 'pm-modo', b = (classe, texte, onclick, attrs = {}) => el('button', { type: 'button', class: classe, onclick, ...attrs }, texte);
 const modo = async () => (await serveur()).moderation, jour = q => new Date(q).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-export const direMotif = k => [...PRET, ...PROFIL].find(([x]) => x === k)?.[1] || 'Autre chose';
+export const direMotif = k => [...PRET, ...PROFIL, ...PARCOURS].find(([x]) => x === k)?.[1] || 'Autre chose';
 const agir = f => async ev => { const x = ev.currentTarget; if (x.disabled) return; x.disabled = true; try { await f(x); } catch (e) { const s = $('moderation').querySelector('.alerte') || el('p', { class: 'alerte', role: 'alert' }); s.textContent = enClair(e); x.after(s); } finally { x.disabled = false; } };
 // Un geste lourd demande un second appui, à la même place.
 const surement = (texte, sur, f, attrs) => { let pret = false; return b('danger', texte, async ev => { const x = ev.currentTarget; if (!pret) { pret = true; x.textContent = sur; return; } await agir(f)({ currentTarget: x }); }, attrs); };
 function carte(s, l) {
   const n = l.filter(x => x.genre === s.genre && x.vise === s.vise).length, m = s.messages, fini = mot => async () => { await ouvrirModeration(); dire(mot); };
-  return el('article', { class: 'bloc signalement', 'data-genre': s.genre }, el('div', {}, el('small', {}, s.genre === 'pret' ? 'Prêt de matériel' : 'Profil'), el('strong', {}, direMotif(s.motif)), el('small', {}, [jour(s.le), n > 1 && `${n} signalements contre cette personne`].filter(Boolean).join(', '))),
+  return el('article', { class: 'bloc signalement', 'data-genre': s.genre }, el('div', {}, el('small', {}, s.genre === 'pret' ? 'Prêt de matériel' : s.genre === 'parcours' ? 'Itinéraire partagé' : 'Profil'), el('strong', {}, direMotif(s.motif)), el('small', {}, [jour(s.le), n > 1 && (s.genre === 'parcours' ? `${n} signalements contre cet itinéraire` : `${n} signalements contre cette personne`)].filter(Boolean).join(', '))),
     Array.isArray(m) ? el('ol', { class: 'messages' }, m.map(x => el('li', { class: x.moi ? 'moi' : null }, el('small', {}, x.moi ? 'La personne qui signale' : 'La personne signalée'), el('span', { translate: 'no' }, x.texte)))) : s.genre === 'pret' ? el('p', { class: 'note' }, m ? 'Des messages sont joints, mais ils ont été fermés pour un autre téléphone.' : 'Aucun message joint.') : null,
     ...(s.genre === 'pret' ? [surement('Exclure du prêt', 'Oui, exclure cette personne', async () => { await (await modo()).exclurePret(s); await fini('Personne exclue, annonce retirée')(); }, { 'data-geste': 'exclure' })]
+      : s.genre === 'parcours' ? [s.parcours ? el('div', { translate: 'no' }, el('strong', {}, s.parcours.nom), el('p', {}, s.parcours.texte), el('small', {}, `@${s.parcours.pseudo}`)) : el('p', { class: 'note' }, 'Cet itinéraire n’est plus partagé.'), surement('Retirer l’itinéraire', 'Oui, le retirer de la carte', async () => { await (await modo()).retirerParcours(s); await fini('Itinéraire retiré de la carte')(); }, { 'data-geste': 'parcours' })]
       : [b('second', 'Voir le profil', agir(() => ouvrirProfil(s.vise)), { 'data-geste': 'voir' }), surement('Retirer sa photo', 'Oui, retirer et bloquer sa photo', async () => { await (await modo()).retirerPhoto(s); await fini('Photo retirée')(); }, { 'data-geste': 'photo' }), surement('Retirer son pseudo', 'Oui, retirer ce pseudo', async () => { await (await modo()).retirerPseudo(s); await fini('Pseudo retiré')(); }, { 'data-geste': 'pseudo' })]),
     b('second', 'Classer sans suite', agir(async () => { await (await modo()).classer(s); await fini('Signalement classé')(); }), { 'data-geste': 'classer' }));
 }

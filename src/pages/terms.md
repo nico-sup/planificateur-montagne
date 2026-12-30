@@ -57,6 +57,8 @@ The invitation link opens the group’s content: share it only with people you t
 
 You keep your rights over what you create. You only allow us to host it and pass it on to the people you choose, for as long as the service needs.
 
+**Routes shared on the map.** Sharing is your choice, route by route. You then allow Upfar to show it to all users, who can use it for their own outings, until you remove it. Only share a permitted route, with no address, no data about another person, no insults and no advertising. These routes come from users and are not checked: a good rating does not mean a route is safe. Anyone can report one. A person reads each report and can remove the route. The author sees the reason in the app and can contest it by email.
+
 ## 7. Lending gear between users
 
 Lending exists only in the TestFlight trial version, not on the website.

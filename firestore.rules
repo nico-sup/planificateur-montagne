@@ -134,6 +134,64 @@ service cloud.firestore {
         && request.resource.data.motif in ['photo', 'usurpe', 'pseudo', 'mineur', 'autre'] && request.resource.data.le == request.time;
     }
 
+    // ---- Itinéraires partagés sur la carte ----
+    // Publics pour tout compte : aucun identifiant de compte dedans. « parcoursAuteurs » dit qui a publié, et seul l'auteur le lit.
+    // La somme des étoiles ne bouge qu'avec la note d'une personne, du même nombre : personne ne peut la gonfler.
+    function monParcours(id) { return moi() != '' && get(/databases/$(base)/documents/parcoursAuteurs/$(id)).data.uid == moi(); }
+    function noteDe(id) { return /databases/$(base)/documents/parcoursNotes/$(moi() + '_' + id); }
+    match /parcours/{id} {
+      function texte(d) {
+        return d.pseudo == get(identite()).data.pseudo && court(d.nom, 80) && d.texte is string && d.texte.size() <= 600 && d.tags is list && d.tags.size() <= 10
+          && d.tags.hasOnly(['beaute', 'spots', 'soleil', 'ombre', 'technique', 'court', 'doux', 'calme', 'refuges', 'haut']);
+      }
+      function bon(d) {
+        return d.keys().hasOnly(['pseudo', 'nom', 'texte', 'tags', 'activite', 'jours', 'km', 'dplus', 'cases', 'trace', 'total', 'nb']) && texte(d)
+          && d.activite in ['rando', 'balade', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando'] && d.jours is int && d.jours >= 1 && d.jours <= 60
+          && d.km is int && d.km >= 1 && d.km <= 2000 && d.dplus is int && d.dplus >= 0 && d.dplus <= 200000 && court(d.trace, 12000)
+          && d.cases is list && d.cases.size() == 2 && d.cases[0].matches('c1:-?[0-9]{1,3}_-?[0-9]{1,3}') && d.cases[1].matches('c5:-?[0-9]{1,3}_-?[0-9]{1,3}');
+      }
+      function compte(a, b) {
+        return (!exists(noteDe(id)) && existsAfter(noteDe(id)) && b.nb == a.nb + 1 && b.total == a.total + getAfter(noteDe(id)).data.n)
+          || (exists(noteDe(id)) && existsAfter(noteDe(id)) && b.nb == a.nb && b.total == a.total + getAfter(noteDe(id)).data.n - get(noteDe(id)).data.n)
+          || (exists(noteDe(id)) && !existsAfter(noteDe(id)) && b.nb == a.nb - 1 && b.total == a.total - get(noteDe(id)).data.n);
+      }
+      allow get: if moi() != '';
+      allow list: if moi() != '' && request.query.limit <= 100;
+      // Un par demi-minute au plus. Un itinéraire retiré par la modération ne revient pas sous le même numéro.
+      allow create: if moi() != '' && bon(request.resource.data) && request.resource.data.nb == 1 && request.resource.data.total == getAfter(noteDe(id)).data.n
+        && !exists(/databases/$(base)/documents/parcoursAuteurs/$(id)) && getAfter(/databases/$(base)/documents/parcoursAuteurs/$(id)).data.uid == moi()
+        && getAfter(/databases/$(base)/documents/envois/$(moi())).data.dernier == request.time;
+      allow update: if moi() != '' && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pseudo', 'nom', 'texte', 'tags']) && monParcours(id) && texte(request.resource.data))
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['total', 'nb']) && compte(resource.data, request.resource.data)));
+      allow delete: if monParcours(id) || modo();
+    }
+    match /parcoursAuteurs/{id} {
+      function ici() { return /databases/$(base)/documents/parcours/$(id); }
+      allow get, list: if moi() != '' && (resource.data.uid == moi() || modo());
+      allow create: if moi() != '' && request.resource.data.keys().hasOnly(['uid', 'le']) && request.resource.data.uid == moi() && request.resource.data.le == request.time && !exists(ici()) && existsAfter(ici());
+      // Retiré par la modération : l'auteur en lit le motif.
+      allow update: if modo() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['retire']) && request.resource.data.retire in ['danger', 'prive', 'insulte', 'pub', 'autre'] && !existsAfter(ici());
+      allow delete: if moi() != '' && resource.data.uid == moi() && !existsAfter(ici());
+    }
+    match /parcoursNotes/{k} {
+      function ici(d) { return /databases/$(base)/documents/parcours/$(d.id); }
+      function note(d) { return d.keys().hasOnly(['par', 'id', 'n']) && d.par == moi() && d.id is string && k == moi() + '_' + d.id && d.n is int && d.n >= 1 && d.n <= 5; }
+      allow get: if moi() != '' && k.split('_')[0] == moi();
+      allow list: if moi() != '' && resource.data.par == moi();
+      allow create: if moi() != '' && note(request.resource.data) && exists(identite()) && existsAfter(ici(request.resource.data))
+        && getAfter(ici(request.resource.data)).data.total == request.resource.data.n + (exists(ici(request.resource.data)) ? get(ici(request.resource.data)).data.total : 0);
+      allow update: if moi() != '' && note(request.resource.data) && request.resource.data.id == resource.data.id
+        && getAfter(ici(resource.data)).data.total == get(ici(resource.data)).data.total + request.resource.data.n - resource.data.n;
+      allow delete: if moi() != '' && resource.data.par == moi() && (!existsAfter(ici(resource.data)) || getAfter(ici(resource.data)).data.total == get(ici(resource.data)).data.total - resource.data.n);
+    }
+    match /parcoursSignales/{k} {
+      allow get: if moi() != '' && k.split('_')[0] == moi();
+      allow list, delete: if modo();
+      allow create: if moi() != '' && request.resource.data.keys().hasOnly(['par', 'vise', 'motif', 'le']) && request.resource.data.par == moi() && request.resource.data.vise is string
+        && k == moi() + '_' + request.resource.data.vise && exists(/databases/$(base)/documents/parcours/$(request.resource.data.vise))
+        && request.resource.data.motif in ['danger', 'prive', 'insulte', 'pub', 'autre'] && request.resource.data.le == request.time;
+    }
+
     match /groupes/{g} {
       function chemin() { return /databases/$(base)/documents/groupes/$(g); }
       function membre() { return moi() != '' && exists(/databases/$(base)/documents/groupes/$(g)/membres/$(moi())); }

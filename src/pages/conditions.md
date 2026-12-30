@@ -57,6 +57,8 @@ Le lien d’invitation ouvre le contenu du groupe : partage-le seulement avec de
 
 Tu gardes tes droits sur ce que tu crées. Tu nous autorises seulement à l’héberger et à le transmettre aux personnes que tu choisis, le temps nécessaire au service.
 
+**Itinéraires partagés sur la carte.** Partager est ton choix, itinéraire par itinéraire. Tu autorises alors Upfar à le montrer à tous les utilisateurs, qui peuvent s’en servir pour leurs sorties, jusqu’à ce que tu le retires. Partage seulement un parcours permis, sans adresse, sans données sur une autre personne, sans insulte ni publicité. Ces itinéraires viennent des utilisateurs et ne sont pas vérifiés : une bonne note ne dit pas qu’un parcours est sûr. Chacun peut en signaler un. Une personne lit chaque signalement et peut retirer l’itinéraire. L’auteur en voit la raison dans l’appli et peut contester par e-mail.
+
 ## 7. Le prêt de matériel entre utilisateurs
 
 Le prêt existe seulement dans la version d’essai TestFlight, pas sur le site.

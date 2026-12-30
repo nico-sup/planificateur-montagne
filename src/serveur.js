@@ -12,6 +12,7 @@ import { allegerDuo, lireChoix } from './duo-garde.js';
 import { ecrirePrises, lirePrises } from './sac.js';
 import { ecrirePlus, lireAi, lirePlus } from './sac-groupe.js';
 import { ouvrirEnvois } from './envoi-serveur.js';
+import { ouvrirParcours } from './parcours-serveur.js';
 import { jpegNu, MOTIFS, pratiquesPropres } from './public.js';
 import { nommer, souciPseudo } from './pseudo.js';
 import { lireVoix, lireVote, resumeOption } from './vote.js';
@@ -60,6 +61,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     const s = souciPseudo(p); if (s) throw clair(s); const x = await lireSimple(`identites/${moi()}`), { pseudo: avant, boite: b } = x.exists() ? x.data() : {}; if (avant === p) return p; const neuve = b ? null : await naitre(), boite = b || neuve.boite;
     try { await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [occuper(p, boite), { update: { name: `${RACINE}/identites/${moi()}`, fields: { pseudo: v(p), boite: v(boite) } } }, ...(avant ? [rendre(avant)] : [neuve.ecriture])] }); }
     catch (e) { if (e.code !== 'permission-denied') throw e; if (await monPseudo() === p) return p; throw await pseudoLibre(p) ? clair('Ce pseudo n’a pas pu être réservé. Réessaie plus tard.') : Object.assign(clair(`@${p} vient d’être pris. Choisis-en un autre.`), { code: 'pris' }); } // une réponse perdue en route : il est peut-être déjà à moi
+    if (avant) await presser(carte.renommer(p)).catch(() => {}); // ses itinéraires partagés portent le nouveau
     return p;
   }
   // ---- Profil visible ----
@@ -95,7 +97,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
       const u = auth.currentUser; moi(); if (!u.isAnonymous) await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, passe)); const p = await lireProfil();
       await pret.effacer().catch(e => { if (e.code !== 'permission-denied') throw e; }); // règles du prêt pas encore en ligne : rien à effacer
       for (const id of p?.groupes || []) { const g = await getDoc(G(id)).catch(() => null); if (!g?.exists()) continue; await (g.data().chef === u.uid ? groupe.terminer(id, false) : groupe.quitter(id, false)); }
-      await deleteDoc(doc(db, 'publics', u.uid)).catch(refuse); await rendrePseudo(); await deleteDoc(doc(db, 'profils', u.uid)); // Un invité n'a pas de mot de passe à redonner : si son identité est trop ancienne pour être effacée, on la quitte, vide.
+      await deleteDoc(doc(db, 'publics', u.uid)).catch(refuse); await carte.vider().catch(refuse); await rendrePseudo(); await deleteDoc(doc(db, 'profils', u.uid)); // Un invité n'a pas de mot de passe à redonner : si son identité est trop ancienne pour être effacée, on la quitte, vide.
       try { await deleteUser(u); } catch (e) { if (!u.isAnonymous || e.code !== 'auth/requires-recent-login') throw e; await signOut(auth); }
     },
   };
@@ -186,6 +188,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     await presser(appeler(`${ORIGINE.base}/v1/${racine}:commit`, { writes: [{ update: { name: `${racine}/groupes/${id}/positions/${uid}`, fields: Object.fromEntries(Object.entries(champs).map(([k, y]) => [k, v(y)])) }, updateTransforms: [{ fieldPath: 'recu', setToServerValue: 'REQUEST_TIME' }] }] }, { authorization: `Bearer ${await presser(lireJeton(uid), 20000)}` }), 20000); // sans réponse, l'envoi est compté comme raté : le suivant peut partir
   }
   const { envois, naitre, vider } = ouvrirEnvois({ db, moi, lireSimple, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), nom: c => `${RACINE}/${c}`, v, empaqueter, deballer, alleger, cles: clesEnvois });
+  const carte = ouvrirParcours({ db, moi, monPseudo });
   const { annonce, fil, ...reste } = pret;
-  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }
