@@ -19,3 +19,4 @@
 .profil-pret{display:grid;gap:.6rem}.profil-pret:empty{display:none}.profil-pret p{margin:0}
 .signalement{display:grid;gap:.7rem}.signalement>div:first-child{display:grid;gap:.1rem}.signalement strong{font-size:1.1rem}#moderation small{color:var(--doux);font-size:.92rem}.signalement .moi small{color:inherit!important;opacity:.85}
 #compte-moderation{background:var(--p);color:var(--sur-p);border-radius:var(--rp);padding:.1rem .6rem;font-size:.85rem}#compte-moderation[hidden]{display:none}.fils li>span{display:grid;min-width:0;overflow-wrap:anywhere}
+.accord{display:grid;gap:.7rem}.accord>*{margin:0}.accord dl{display:grid;gap:.1rem;margin:0}.accord dt{color:var(--doux);font-size:.92rem}.accord dd{margin:0 0 .5rem;font-weight:650;overflow-wrap:anywhere}.accord dd small{display:block;font-weight:450}.accord .paraphe{font:700 1.35rem/1.2 var(--affiche)}#pret ol:not(.messages){display:grid;gap:.6rem;padding-left:1.3rem}#pret textarea{width:100%;font:inherit}
