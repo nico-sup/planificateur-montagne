@@ -63,4 +63,4 @@ export function avisNuit(l, n = 1, an = new Date().getFullYear(), date = '') {
   return a;
 }
 // Ce qui accompagne le nom d'un repli : « non gardé, 2 places, vous êtes 6 ».
-export const precision = p => { const l = [p.garde === false && 'non gardé', p.petit, p.ferme ? 'fermé à cette date' : p.doute && 'peut être fermé'].filter(Boolean); return l.length ? ` (${l.join(', ')})` : ''; };
+export const precision = p => { const l = [p.garde === false && 'non gardé', p.petit, p.complet && 'signalé complet par toi', p.ferme ? 'fermé à cette date' : p.doute && 'peut être fermé'].filter(Boolean); return l.length ? ` (${l.join(', ')})` : ''; };

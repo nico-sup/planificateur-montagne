@@ -99,6 +99,14 @@ Tout est dans `src/univers.js` (mots, pictogrammes, 3D), `src/univers.css` (coul
 ## Points de passage
 En créant l'itinéraire, la barre de recherche de la carte propose des lieux pendant la frappe, même avec une faute (« aigulle rouge »), puis centre la carte sur le lieu choisi, à prendre comme départ, passage ou arrivée. Sur un séjour déjà tracé, une recherche sur la carte, ou un appui sur un spot, ajoute un point de passage. Chaque proposition passe par tous les points demandés, ou dit pourquoi elle n'y arrive pas.
 
+## Refuge complet
+
+Sous chaque nuit, « Refuge complet ? Dormir ailleurs » cherche où dormir à la place et refait les étapes autour. L'app ne connaît pas les places libres : c'est la personne qui signale, et chaque choix rappelle d'appeler avant. Une seule nuit change si possible, trois d'affilée au plus, jamais une nuit d'avant. Les autres étapes gardent leur trace et leurs mesures. Mêmes interdits que la recherche ; faute de refuge, des cabanes et des gîtes sont proposés, et c'est dit.
+
+« Complet aussi » écarte un choix et relance. `t.complets` retient les refuges signalés, pour ce soir-là et cette date seulement. Les deux chemins des jours changés s'effacent et se complètent d'un appui. La carte gardée sans réseau est à refaire, et un groupe déjà créé garde l'ancien séjour : l'app le dit.
+
+Code : `src/complet.js` (calcul), `src/complet-vue.js` (écran). Essais : `tests/complet.test.mjs`, et `complet` dans le navigateur.
+
 ## Passages, difficulté et chemins bis
 Chaque journée est découpée en montées, descentes et traversées, avec une couleur et un symbole : facile, moyen, difficile, très difficile. La cotation vient d'OpenStreetMap ; sans cotation, elle est estimée d'après la pente et marquée comme telle.
 Pour chaque passage, l'app cherche un autre chemin au cas où il serait fermé : soit connu avant de partir, soit découvert devant la barrière, demi-tour compris. Elle ne sait pas si un sentier vient de fermer : il faut appeler le refuge.
