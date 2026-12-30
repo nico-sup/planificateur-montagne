@@ -32,7 +32,7 @@ const ecrans = () => [
     ['Note ton matériel dans « Profil » : le groupe voit ce que tu peux apporter.', 'L’app propose qui porte quoi, à poids égal. Vous ajustez.', 'Tu le retrouves en haut du séjour et dans « Groupes ».']]] : []),
   ['Fais-en ton app', 'Des timbres à gagner et six thèmes au choix.',
     [el('span', { class: 'tuto-rond' }, picto('collection', 44)), el('span', { class: 'tuto-themes' }, ...['#faf7ee', '#16211b', '#3d2a55', '#0f4c5c', '#c8793a', '#7c8f5a'].map(c => el('i', { style: `background:${c}` })))],
-    ['En marchant, tu gagnes des cartes : cols, dénivelé, nuits en refuge. Elles sont dans « Profil », à côté de tes activités.', 'Change le thème dans « Réglages ».', 'Tu peux aussi y revoir ce tuto.']],
+    ['En marchant, tu gagnes des timbres : cols, dénivelé, nuits en refuge. Ils sont dans « Profil », à côté de tes activités.', 'Change le thème dans « Réglages ».', 'Tu peux aussi y revoir ce tuto.']],
   ['En cas de problème, touche SOS', 'Le bouton rouge est en haut de chaque page.',
     [el('span', { class: 'tuto-sos' }, 'SOS')],
     ['Il te donne le numéro à appeler et le texte à lire, avec ta position.', 'L’app peut se tromper : sur place, fie-toi au terrain et à la météo.']],
