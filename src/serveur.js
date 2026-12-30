@@ -75,7 +75,8 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified, invite: u.isAnonymous } : null);
   const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
   const compte = {
-    inscrire: async (email, passe, profil) => { const p = profilPropre(profil); if (!p.prenom) throw clair('Il manque ton prénom.'); const f = faiblesse(passe, email, p.prenom); if (f) throw clair(f); await createUserWithEmailAndPassword(auth, email.trim(), passe); return ecrireProfil({ ...VIDE, ...p }); },
+    // Sans profil : le compte d'abord, les questions ensuite (porte.js).
+    inscrire: async (email, passe, profil = null) => { const p = profil && profilPropre(profil); if (p && !p.prenom) throw clair('Il manque ton prénom.'); const f = faiblesse(passe, email, p?.prenom); if (f) throw clair(f); await createUserWithEmailAndPassword(auth, email.trim(), passe); return p && ecrireProfil({ ...VIDE, ...p }); },
     // Invité : une identité au hasard, sans adresse ni mot de passe. Elle a les mêmes droits dans un groupe, et ne vit que sur ce téléphone.
     entrerInvite: async profil => { const p = profilPropre(profil); if (!p.prenom) throw clair('Il manque ton prénom.'); await auth.authStateReady(); if (auth.currentUser && !auth.currentUser.isAnonymous) await signOut(auth); if (!auth.currentUser) await signInAnonymously(auth); return ecrireProfil({ ...VIDE, ...p, groupes: (await lireProfil())?.groupes || [] }); },
     // L'invité prend un compte : même identité, donc mêmes groupes et mêmes séjours.

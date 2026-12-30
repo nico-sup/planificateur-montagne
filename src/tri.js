@@ -12,24 +12,24 @@ export function technicite(p) {
 }
 const jourMois = c => (c.date ? `le ${new Date(`${c.date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}` : `à la mi-${c.saison === 'hiver' ? 'janvier' : 'juillet'}`);
 const direSoleil = c => `Calculé avec le relief, à l’heure où tu passes, en partant à ${DEPART} h ${jourMois(c)}. Les arbres et les nuages ne sont pas comptés.`;
-const ombre = (p, c) => { const s = partSoleil(p, c); return s == null ? null : 1 - s; };
-// nom : ce qu'on touche. val : le plus grand passe devant. dit : la mesure, écrite sur chaque séjour. note : sur quoi elle repose.
+// nom : ce qu'on touche. val : la mesure. monte : du plus petit au plus grand tant qu'on n'a rien choisi, sinon l'inverse. dit : la mesure, écrite sur chaque séjour. note : sur quoi elle repose.
 export const TRIS = {
   toi: { nom: 'Pour toi' },
-  beaute: { nom: 'Plus beau parcours', val: p => p.beaute, dit: p => (p.beaute == null ? null : `Beauté ${p.beaute} sur 100`), note: () => 'Note calculée d’après la carte : lacs, cascades, points de vue, sommets et cols sur le chemin, et part du parcours en altitude. Ce n’est pas un avis.' },
-  spots: { nom: 'Plus de beaux spots', val: p => beauxSpots(p).total, dit: p => { const { total, n } = beauxSpots(p); return total ? Object.entries(BEAUX).filter(([t]) => n[t]).map(([t, x]) => `${n[t]} ${x[+(n[t] > 1)]}`).join(', ') : 'Aucun spot repéré sur la carte'; }, note: () => 'Nombre de lacs, cascades, points de vue et sommets que la carte place près du chemin.' },
-  soleil: { nom: 'Au soleil', soleil: true, val: partSoleil, dit: (p, c) => { const s = partSoleil(p, c); return s == null ? null : `Au soleil ${pc(s)} du temps`; }, note: direSoleil },
-  ombre: { nom: 'À l’ombre', soleil: true, val: ombre, dit: (p, c) => { const s = ombre(p, c); return s == null ? null : `À l’ombre ${pc(s)} du temps`; }, note: direSoleil },
-  technique: { nom: 'Plus technique', val: p => technicite(p).note, dit: p => { const { dur, tres } = technicite(p); return [tres >= 15 && `${km(tres / 1000)} très difficiles`, dur >= 60 && `${km(dur / 1000)} difficiles`].filter(Boolean).join(', ') || 'Aucun passage difficile'; }, note: () => 'Longueur des passages difficiles (T3, câbles) et très difficiles (T4 et plus, échelles, via ferrata). Avant de partir, renseigne-toi auprès d’un professionnel : guide, gardien ou office de montagne.' },
-  court: { nom: 'Moins de km', val: p => -p.bilan.km, dit: p => `${km(p.bilan.km)} en tout`, note: () => 'Distance de tout le séjour.' },
-  doux: { nom: 'Moins de montée', val: p => -p.bilan.dplus, dit: p => `${nb(p.bilan.dplus)} m de montée en tout`, note: () => 'Dénivelé montant de tout le séjour.' },
-  duree: { nom: 'Journées plus courtes', val: p => -parJour(p), dit: p => `${heures(parJour(p))} de marche par jour`, note: () => 'Temps de marche moyen par jour à ton rythme, sans les pauses.' },
-  calme: { nom: 'Moins de monde', val: p => p.calme, dit: p => (p.calme == null ? null : `Calme ${p.calme} sur 100`), note: () => 'Estimé d’après la carte : grands itinéraires, routes, parkings et grands refuges attirent du monde.' },
-  refuges: { nom: 'Meilleurs refuges', val: p => p.refuges, dit: p => (p.refuges ? `Refuges ${p.refuges.toFixed(1).replace('.', ',')} sur 10` : null), note: () => 'Moyenne des notes des refuges où tu dors, d’après la carte.' },
-  haut: { nom: 'Plus haut', val: p => p.bilan.max, dit: p => `Point haut ${nb(p.bilan.max)} m`, note: () => 'Altitude du point le plus haut.' },
+  beaute: { nom: 'Beauté', val: p => p.beaute, dit: p => (p.beaute == null ? null : `Beauté ${p.beaute} sur 100`), note: () => 'Note calculée d’après la carte : lacs, cascades, points de vue, sommets et cols sur le chemin, et part du parcours en altitude. Ce n’est pas un avis.' },
+  spots: { nom: 'Beaux spots', val: p => beauxSpots(p).total, dit: p => { const { total, n } = beauxSpots(p); return total ? Object.entries(BEAUX).filter(([t]) => n[t]).map(([t, x]) => `${n[t]} ${x[+(n[t] > 1)]}`).join(', ') : 'Aucun spot repéré sur la carte'; }, note: () => 'Nombre de lacs, cascades, points de vue et sommets que la carte place près du chemin.' },
+  soleil: { nom: 'Soleil', soleil: true, val: partSoleil, dit: (p, c) => { const s = partSoleil(p, c); return s == null ? null : `Au soleil ${pc(s)} du temps`; }, note: direSoleil },
+  technique: { nom: 'Difficulté', val: p => technicite(p).note, dit: p => { const { dur, tres } = technicite(p); return [tres >= 15 && `${km(tres / 1000)} très difficiles`, dur >= 60 && `${km(dur / 1000)} difficiles`].filter(Boolean).join(', ') || 'Aucun passage difficile'; }, note: () => 'Longueur des passages difficiles (T3, câbles) et très difficiles (T4 et plus, échelles, via ferrata). Avant de partir, renseigne-toi auprès d’un professionnel : guide, gardien ou office de montagne.' },
+  court: { nom: 'Distance', monte: true, val: p => p.bilan.km, dit: p => `${km(p.bilan.km)} en tout`, note: () => 'Distance de tout le séjour.' },
+  doux: { nom: 'Montée', monte: true, val: p => p.bilan.dplus, dit: p => `${nb(p.bilan.dplus)} m de montée en tout`, note: () => 'Dénivelé montant de tout le séjour.' },
+  duree: { nom: 'Durée de marche', monte: true, val: parJour, dit: p => `${heures(parJour(p))} de marche par jour`, note: () => 'Temps de marche moyen par jour à ton rythme, sans les pauses.' },
+  calme: { nom: 'Tranquillité', val: p => p.calme, dit: p => (p.calme == null ? null : `Calme ${p.calme} sur 100`), note: () => 'Estimé d’après la carte : grands itinéraires, routes, parkings et grands refuges attirent du monde.' },
+  refuges: { nom: 'Note des refuges', val: p => p.refuges || null, dit: p => (p.refuges ? `Refuges ${p.refuges.toFixed(1).replace('.', ',')} sur 10` : null), note: () => 'Moyenne des notes des refuges où tu dors, d’après la carte.' },
+  haut: { nom: 'Altitude', val: p => p.bilan.max, dit: p => `Point haut ${nb(p.bilan.max)} m`, note: () => 'Altitude du point le plus haut.' },
 };
-// Rend [séjour, numéro], le premier d'abord. À égalité, l'ordre proposé. Sans mesure : à la fin.
-export function classer(props, tri, c) { const l = props.map((p, i) => [p, i]), f = TRIS[tri]?.val; if (!f) return l; const v = props.map(p => f(p, c) ?? -Infinity); return l.sort((a, b) => (v[b[1]] === v[a[1]] ? a[1] - b[1] : v[b[1]] > v[a[1]] ? 1 : -1)); }
+// Le sens : celui qu'on a choisi, sinon le plus utile pour cette mesure.
+export const sensDe = (tri, sens) => (['croissant', 'decroissant'].includes(sens) ? sens : TRIS[tri]?.monte ? 'croissant' : 'decroissant');
+// Rend [séjour, numéro], le premier d'abord. À égalité, l'ordre proposé. Sans mesure : à la fin, dans les deux sens.
+export function classer(props, tri, c, sens) { const l = props.map((p, i) => [p, i]), f = TRIS[tri]?.val; if (!f) return l; const v = props.map(p => f(p, c) ?? null), k = sensDe(tri, sens) === 'croissant' ? 1 : -1; return l.sort(([, a], [, b]) => (v[a] === v[b] ? a - b : v[a] === null ? 1 : v[b] === null ? -1 : k * (v[a] - v[b]))); }
 
 // ---- Filtres : une fourchette par mesure, bornée par les séjours trouvés ----
 export const FILTRES = {

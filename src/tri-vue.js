@@ -1,10 +1,10 @@
 // « Trier » et « Filtrer » au-dessus des séjours proposés : deux boutons, chacun ouvre son panneau sur place.
 import { $, el, picto } from './ui.js';
-import { bornes, FILTRES, filtreActif, passe, TRIS } from './tri.js';
+import { bornes, FILTRES, filtreActif, passe, sensDe, TRIS } from './tri.js';
 import { soleilConnu } from './ensoleillement.js';
 let ouvert = null; // panneau ouvert, et pour quel séjour : il le reste quand la liste se redessine
-// `trier(k)` range la liste. `calculer()` cherche l'ensoleillement manquant. `montrer(i)` met un séjour sur la carte.
-export function barreTri(s, { tri, sauver, trier, calculer, glisser, montrer, vu }) {
+// `trier(k)` range la liste, `retourner(sens)` la met dans l'autre sens. `calculer()` cherche l'ensoleillement manquant. `montrer(i)` met un séjour sur la carte.
+export function barreTri(s, { tri, sauver, trier, retourner, calculer, glisser, montrer, vu }) {
   const c = s.criteres, props = s.props, f = (s.filtres ||= {}), panneau = ouvert?.id === s.id ? ouvert.quoi : null, boutons = {}, zones = {}, compte = el('p', { class: 'compte-tri', role: 'status' });
   const ouvrir = quoi => { ouvert = quoi && { id: s.id, quoi }; for (const k in boutons) { boutons[k].setAttribute('aria-expanded', String(k === quoi)); zones[k].hidden = k !== quoi; } };
   const bouton = (k, icone, nom, id) => (boutons[k] = el('button', { type: 'button', class: 'bouton-tri', id, 'aria-expanded': String(panneau === k), 'aria-controls': `${id}-zone`, onclick: () => ouvrir(boutons[k].getAttribute('aria-expanded') === 'true' ? null : k) }, picto(icone, 20), el('span', {}, el('small', {}, nom), el('strong', {}))));
@@ -33,6 +33,7 @@ export function barreTri(s, { tri, sauver, trier, calculer, glisser, montrer, vu
   };
   const regles = Object.keys(FILTRES).map(k => (k === 'soleil' && !soleilConnu(props, c) ? el('button', { type: 'button', class: 'second', id: 'calculer-soleil', onclick: ev => calculer(ev.currentTarget) }, picto('soleil', 20), 'Filtrer selon le soleil') : reglette(k))).filter(Boolean);
   zones.filtrer = el('div', { class: 'zone-tri carton', id: 'filtrer-zone', hidden: panneau !== 'filtrer' }, regles.length ? regles : el('p', { class: 'note' }, 'Ces séjours se ressemblent trop pour être filtrés.'), compte, vider);
-  const note = TRIS[tri].note?.(c);
-  return { vue: el('section', { class: 'tri', 'aria-label': 'Trier et filtrer' }, barre, zones.trier, zones.filtrer, note ? el('p', { class: 'note', id: 'note-tri' }, note) : null), appliquer };
+  const note = TRIS[tri].note?.(c), sens = TRIS[tri].val && sensDe(tri, s.sens);
+  const ordre = sens ? el('div', { class: 'segments boutons', id: 'sens-tri', role: 'group', 'aria-label': 'Ordre du tri' }, [['croissant', 'Croissant'], ['decroissant', 'Décroissant']].map(([k, t]) => el('button', { type: 'button', 'data-sens': k, 'aria-pressed': String(k === sens), onclick: () => k !== sens && retourner(k) }, t))) : null;
+  return { vue: el('section', { class: 'tri', 'aria-label': 'Trier et filtrer' }, barre, ordre, zones.trier, zones.filtrer, note ? el('p', { class: 'note', id: 'note-tri' }, note) : null), appliquer };
 }

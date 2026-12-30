@@ -29,6 +29,7 @@ const p = (km, dplus, h, plus = {}) => ({ bilan: { km, dplus, heures: h, max: 20
 test('classer : le meilleur d’abord, sans mesure à la fin, à égalité l’ordre proposé', () => {
   const l = [p(30, 2000, 12, { beaute: 40 }), p(20, 2500, 10, { beaute: 80 }), p(25, 1500, 14)], ordre = k => classer(l, k, c).map(x => x[1]);
   assert.deepEqual(ordre('toi'), [0, 1, 2]); assert.deepEqual(ordre('beaute'), [1, 0, 2]); assert.deepEqual(ordre('court'), [1, 2, 0]); assert.deepEqual(ordre('doux'), [2, 0, 1]); assert.deepEqual(ordre('duree'), [1, 0, 2]); assert.deepEqual(ordre('soleil'), [0, 1, 2]); assert.deepEqual(ordre('inconnu'), [0, 1, 2]);
+  const sens = (k, s) => classer(l, k, c, s).map(x => x[1]); assert.deepEqual(sens('court', 'decroissant'), [0, 2, 1]); assert.deepEqual(sens('court', 'croissant'), ordre('court')); assert.deepEqual(sens('beaute', 'croissant'), [0, 1, 2], 'sans mesure à la fin, dans les deux sens'); assert.deepEqual(sens('toi', 'croissant'), [0, 1, 2]);
 });
 test('ce qui est écrit sur les séjours', () => {
   const x = p(20, 1000, 11, { spots: ['lac', 'lac', 'cascade', 'eau'].map(type => ({ type })) }); assert.equal(beauxSpots(x).total, 3); assert.equal(TRIS.spots.dit(x), '2 lacs, 1 cascade'); assert.equal(TRIS.duree.dit(x), '5 h 30 de marche par jour'); assert.equal(TRIS.technique.dit(x), 'Aucun passage difficile');

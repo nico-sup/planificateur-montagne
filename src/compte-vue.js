@@ -85,7 +85,7 @@ export const quitterCompte = () => { depart = true; return dispo && (profil || m
 export async function ouvrirCompte(ensuite = null, pourquoi = '') {
   const d = $('moi'); let ferme = false; cadre(d, 'Mon compte', el('p', { role: 'status' }, 'Connexion…')); if (!d.open) d.showModal(); d.addEventListener('close', () => { ferme = true; }, { once: true });
   try { await session(); } catch (e) { cadre(d, 'Mon compte', el('p', { class: 'alerte' }, enClair(e))); return; }
-  if (ferme) return; if (moi && profil) { if (ensuite) { d.close(); ensuite(); } else montrerCompte(); return; } d.close(); liens.porte({ pourquoi, ensuite, ecran: moi ? 'profil' : profil ? 'connecter' : 'accueil' });
+  if (ferme) return; if (moi && profil) { if (ensuite) { d.close(); ensuite(); } else montrerCompte(); return; } d.close(); liens.porte({ pourquoi, ensuite, ecran: moi ? (moi.invite ? 'invite' : 'prenom') : profil ? 'connecter' : 'accueil' });
 }
 // Un moment après l'ouverture, avec du réseau : le compte existe-t-il encore ? Jamais pendant un séjour.
 export const verifierSession = () => { if (dispo && profil && navigator.onLine && !enCours()) session().catch(() => {}); };
