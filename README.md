@@ -120,10 +120,11 @@ Un encart « Risques » dans chaque étape (`src/risques.js`, écran dans `src/r
 - `node scripts/massifs-avalanche.mjs` refait les contours des massifs français si Météo-France les change.
 
 ## Topos Camptocamp
-Sur une étape qui suit une via ferrata connue, ou passe à moins de 1,5 km d'une course connue, l'app montre un topo adapté de [Camptocamp.org](https://www.camptocamp.org/). Données dans `src/topos-camptocamp.js`, calcul dans `src/topos.js`, écran dans `src/topos-vue.js`.
-- **Licence** : ces textes sont sous [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.fr), et le fichier de données aussi. Chaque topo affiche le titre, les auteurs, le lien, la licence et la mention « résumé et réécrit », avec un lien « Corriger sur Camptocamp ».
+Sur une étape qui suit une via ferrata connue, ou passe à moins de 1,5 km d'une course connue, l'app montre un topo adapté de [Camptocamp.org](https://www.camptocamp.org/). Fiches dans `src/topos-camptocamp.js`, résumés dans `src/topos-textes.js`, calcul dans `src/topos.js`, écran dans `src/topos-vue.js`.
+- **Licence** : ces textes sont sous [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.fr), et `src/topos-textes.js` aussi. Chaque topo affiche le titre, les auteurs, le lien, la licence et la mention « résumé et réécrit », avec un lien « Corriger sur Camptocamp ».
 - **Jamais repris** : sorties, photos, commentaires (CC BY-NC-ND ou droit d'auteur).
 - **Cotations** : si Camptocamp et OpenStreetMap se contredisent, l'app le dit et retient la plus haute. Une course d'alpinisme n'est jamais annoncée « sur ton chemin ».
+- **Apps iPhone et Android** : seulement « Voir le topo sur Camptocamp ». Les textes sont retirés à chaque `cap sync` ou `cap copy` (`scripts/retirer-topos.mjs`), car CC BY-SA 3.0 refuse les protections que les magasins d'apps peuvent ajouter. Après l'accord de l'association, passer `TOPOS_DANS_APP` à `true` dans `src/topos-reglage.js`.
 - **Aucun appel à leur serveur** : quelques fiches lues à la main. Charger les topos en direct, ou en reprendre beaucoup, demande d'abord l'accord de l'association ([conditions](https://www.camptocamp.org/articles/1975413), [CGU](https://www.camptocamp.org/articles/106731)).
 - **Avant de faire payer l'app** : adhésion annuelle de la structure si l'app utilise leur API, et réponse de l'association sur la diffusion par l'App Store.
 - **Ajouter un topo** : lire la fiche et sa page « Versions », écrire un résumé avec ses propres mots, noter tous les auteurs et les dates. Une fiche vide ou douteuse n'est pas reprise.
