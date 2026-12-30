@@ -53,12 +53,14 @@ export function ecranSurprise({ niveaux, lire, niveau, ouvrir, tracer, erreur })
   choix.addEventListener('change', ev => { if (/^(periode|activite|dure)$/.test(ev.target.name)) maj(); garder(lireChoix()); });
   for (const b of choix.querySelectorAll('[data-pas]')) b.addEventListener('click', () => { const i = b.parentElement.querySelector('input'); const c = lireChoix(), [, a, z] = niveauxDe(c.activite)[c.niveau]; i.value = Math.min(+i.max, Math.max(+i.min, (+i.value || (i.name === 'kmTotal' ? Math.round((a + z) * .4 * c.jours / 5) * 5 : 0)) + +b.dataset.pas)); garder(lireChoix()); });
   choix.addEventListener('submit', ev => { ev.preventDefault(); const c = lireChoix(); garder({ ...c, vus: [] }); if (chercherMassifs(c, []).liste.length) ouvrirListe(); else erreur(new Error(pourquoiRien(c))); });
+  // Tout par défaut, sans rien dire : l'accueil repart de zéro. Rend de quoi revenir.
+  const remettre = () => { const g = lireStock(localStorage, CLE); ecrire(localStorage, CLE, null); return () => ecrire(localStorage, CLE, g); };
   $('vider-surprise').prepend(picto('vider', 22)); $('vider-surprise').addEventListener('click', () => {
     const avant = lireChoix(), { jours, personnes, mode } = DEFAUT; f.dure.value = ''; garder({ activite: undefined, dure: undefined, pays: undefined, periode: undefined, jours, personnes, mode, forme: 'libre', kmTotal: '', niveau: 1 }); f.activite[0].checked = true; preparer(); f.periode.selectedIndex = 0; maj(); f.activite[0].checked = true; maj(); f.pays.selectedIndex = 0;
     dire('Choix réinitialisés', 'Annuler', () => { garder(avant); preparer(); });
   });
   $('ouvrir-surprise')?.addEventListener('click', montrer);
-  return { ouvrir: montrer, preparer, lister, echec };
+  return { ouvrir: montrer, preparer, lister, echec, remettre };
 }
 // En tête des propositions : la date, les raisons, et de quoi demander autre chose.
 export function vueNotreChoix(s, autre) {

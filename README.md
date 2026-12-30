@@ -6,6 +6,8 @@ L'accueil demande l'essentiel : où, combien de jours, combien de personnes, que
 
 Au premier lancement, un tuto de cinq écrans explique l'app (`src/tuto.js`). On peut le passer, et le revoir dans **Réglages > Revoir le tuto**.
 
+Après un séjour affiché, revenir à l'accueil remet tout par défaut, « Propose-moi » compris. « Reprendre ma dernière recherche » rend les anciens réglages. Une recherche pas encore lancée n'est jamais vidée.
+
 ## Principe
 L'app charge une fois tous les sentiers et le relief du secteur, puis compare des milliers d'étapes sur l'appareil. Elle classe les itinéraires selon la part en altitude, le nombre de redescentes en vallée, la part sur de grands itinéraires balisés (GR, Alta Via) et les kilomètres parcourus deux fois.
 Les exclusions (câbles, via ferrata, glacier, cotation trop haute, accès privé, pentes d'avalanche en hiver) sont strictes : le tronçon est retiré du calcul, puis la trace est contrôlée une seconde fois par la géométrie.
