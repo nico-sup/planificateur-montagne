@@ -74,14 +74,14 @@ export function groupe(candidats, centre, precis = false) {
 // Relie chaque envie aux tronçons qui la satisfont. Le calcul d'itinéraire n'a plus qu'à passer par l'un d'eux, sans aller-retour.
 // L'activité est une envie comme une autre : une sortie via ferrata passe par une via ferrata, une sortie d'alpinisme par du terrain alpin. Sinon, ce serait une rando avec une étiquette.
 // Via ferrata : celles que la carte cote facile (2 au plus). Au niveau difficile, choisi exprès : celles cotées 3 ou 4, ou sans cotation, et c'est écrit. Alpinisme : sentiers alpins (T4, T5) et passages sur glacier.
-// Niveau technique : T4 en rando, T3 et T4 en trail, T5 en alpinisme.
+// Niveau technique : T4 ou T5 en rando et T3 et T4, ou T5, en trail, selon la difficulté choisie. T5 en alpinisme.
 // `minimum` : mètres à parcourir vraiment pour que l'envie soit tenue. Cent mètres de T4 ne font pas une sortie d'alpinisme.
 const VOULU = {
   ferrata: { nom: 'Via ferrata', minimum: 150 }, alpi: { nom: 'Terrain alpin', de: 4, a: 9, glacier: true, court: 150, minimum: 1500, dit: n => `Sentier alpin T${n}`, manque: 'aucun terrain alpin' },
   alpiTechnique: { nom: 'Terrain alpin T5', de: 5, a: 5, court: 60, minimum: 600, dit: n => `Sentier alpin T${n}`, manque: 'aucun sentier T5' }, randoTechnique: { nom: 'Terrain technique', de: 4, a: 4, court: 60, minimum: 600, dit: n => `Sentier T${n}, avec les mains`, manque: 'aucun sentier T4' }, trailTechnique: { nom: 'Terrain technique', de: 3, a: 4, court: 60, minimum: 4000, dit: n => `Sentier technique T${n}`, manque: 'aucun sentier T3 ou T4' },
 };
 function envieActivite(zone, c, poids) {
-  const vf = c.activite === 'ferrata', q = VOULU[vf || !c.technique ? c.activite : `${c.activite}Technique`]; if (!q) return null; const r = zone.reseau, par = new Map(), longs = new Map(); let connus = 0;
+  const vf = c.activite === 'ferrata', q = VOULU[vf || !c.technique ? c.activite : c.sac >= 5 && /^(rando|trail)$/.test(c.activite) ? 'alpiTechnique' : `${c.activite}Technique`]; if (!q) return null; const r = zone.reseau, par = new Map(), longs = new Map(); let connus = 0;
   r.aretes.forEach((a, i) => {
     const t = r.voies[a.v], n = SAC[t.sac_scale] || 0, glace = q.glacier && a.glacier > 100, oui = !vf ? (n >= q.de && n <= q.a) || glace : ferrata(t) && ferrataPermise(t, { ...c, eviterFerrata: false }) && (!c.ferrataDure || cote(t) == null || cote(t) > FACILE_MAX); if (!oui) return; connus++;
     if (poids.dir[i] === Infinity || poids.inv[i] === Infinity || (!vf && a.m < q.court)) return;

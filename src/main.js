@@ -143,7 +143,7 @@ const saison = () => (form.elements.saison.value === 'hiver' ? 'hiver' : 'ete');
 function habiller() {
   const s = saison(); document.body.dataset.saison = s; couleurBarre();
   if (ACTIVITES[activite()]?.saison !== s) $('activites').replaceChildren(...Object.entries(ACTIVITES).filter(([, a]) => a.saison === s).map(([k, a], i) => el('label', {}, el('input', { type: 'radio', name: 'activite', value: k, checked: !i }), el('span', {}, a.nom))));
-  $('champ-technique').hidden = !TECHNIQUE[activite()] || activite() === 'ferrata'; $('technique-dit').textContent = { rando: 'Sentiers T4, avec les mains par endroits', trail: 'Sentiers T3 et T4', alpi: 'Sentiers T5, escalade facile' }[activite()] || ''; if ($('champ-technique').hidden) form.elements.technique.value = 'false';
+  $('champ-technique').hidden = !TECHNIQUE[activite()] || activite() === 'ferrata'; if ($('champ-technique').hidden) form.elements.technique.value = 'false'; direTechnique();
   $('limite').textContent = LIMITES[activite()] || ''; $('limite').hidden = !LIMITES[activite()];
   $('niveaux').replaceChildren(...niveaux().map(([n, a, b], i) => el('label', {}, el('input', { type: 'radio', name: 'niveau', value: i }), el('span', {}, n, el('small', {}, `${a} à ${b} km`)))));
   $('idees').replaceChildren(...(gpsPossible() ? [el('button', { type: 'button', id: 'pres-de-moi', onclick: presDeMoi }, picto('position', 18), 'Près de moi')] : []), ...IDEES[s].map(z => el('button', { type: 'button', onclick: () => { form.elements.zone.value = z; form.elements.point.value = ''; marquer(); brouillon(); } }, z)));
@@ -194,14 +194,17 @@ glisser(ligneKm, kmMin, kmMax, ECART_KM); glisser($('fourchette-dplus'), dplusMi
 // Le nom du niveau et de l'activité, puis ce que vaudraient les lignes sans rien changer.
 const nomNiveau = c => (NIVEAUX[c.activite] || NIVEAUX[c.saison]).find(([, a, b, , r]) => a === c.kmMin && b === c.kmMax && +r === +c.rythme)?.[0] || (c.kmTotal ? [...form.elements.niveau].map((x, i) => x.checked && niveaux()[i][0]).find(Boolean) : undefined), avecNoms = c => ({ ...c, nomActivite: ACTIVITES[c.activite]?.nom, nomNiveau: nomNiveau(c) });
 const deBase = s => { const [, kmMin, kmMax, , rythme] = NIVEAUX[s][1]; return nettoyer({ saison: s, activite: Object.keys(ACTIVITES).find(k => ACTIVITES[k].saison === s), kmMin, kmMax, rythme: +rythme, sac: s === 'hiver' ? 2 : 3 }); };
-const resumer = c => majOptions(avecNoms(c), avecNoms(deBase(c.saison)));
+// Ce que « Du terrain technique » va chercher, avec la difficulté choisie juste au-dessus.
+function direTechnique() { const t5 = +form.elements.sac.value >= 5; $('technique-dit').textContent = { rando: t5 ? 'Des passages T5, escalade facile' : 'Des sentiers T4, avec les mains par endroits', trail: t5 ? 'Des passages T5, escalade facile' : 'Des sentiers T3 et T4', alpi: 'Des passages T5, escalade facile' }[activite()] || ''; }
+const resumer = c => (direTechnique(), majOptions(avecNoms(c), avecNoms(deBase(c.saison))));
 const brouillon = () => { const c = lire(); ecrire(localStorage, 'pm-criteres', JSON.stringify(c)); resumer(c); };
 form.addEventListener('input', ev => {
   const n = ev.target.name;
   if (n === 'saison') { const avant = [...form.elements.niveau].findIndex(x => x.checked), h = saison() === 'hiver'; habiller(); appliquerNiveau(avant < 0 ? 1 : avant); form.elements.sac.value = h ? 2 : 3; if (h && form.elements.mode.value === 'tente') form.elements.mode.value = 'refuge'; }
   if (n === 'activite') { const a = activite(); habiller(); appliquerNiveau(1); for (const [k, v] of Object.entries(REGLAGES[a])) form.elements[k].value = String(v); }
-  if (n === 'technique') for (const [k, v] of Object.entries((ev.target.value === 'true' ? TECHNIQUE : REGLAGES)[activite()] || {})) form.elements[k].value = String(v);
-  if (n === 'sac' && form.elements.technique.value === 'true' && +ev.target.value < 4) form.elements.technique.value = 'false';
+  if (n === 'technique') { const t5 = ev.target.value === 'true' && form.elements.sac.value === '5'; for (const [k, v] of Object.entries((ev.target.value === 'true' ? TECHNIQUE : REGLAGES)[activite()] || {})) form.elements[k].value = String(v); if (t5) form.elements.sac.value = '5'; }
+  // Choisir T4 ou T5, c'est vouloir en trouver : sans cela, le niveau n'est qu'un plafond et les séjours se ressemblent. « Non » reste possible ensuite.
+  if (n === 'sac') { const s = +ev.target.value; if (/^(rando|trail)$/.test(activite())) form.elements.technique.value = String(s >= 4); else if (activite() === 'alpi' && s < 5) form.elements.technique.value = 'false'; }
   if (n === 'ferrataDure' && ev.target.value === 'true') form.elements.eviterFerrata.value = 'false'; if (n === 'eviterFerrata' && ev.target.value === 'true') form.elements.ferrataDure.value = 'false';
   if (n === 'niveau') appliquerNiveau(ev.target.value); if (n === 'zone') { form.elements.point.value = ''; marquer(); barreDepart.proposer(); }
   if (n === 'passage') barrePassage.proposer();
@@ -617,6 +620,8 @@ addEventListener('hashchange', () => { const l = dispo && lireLien(location.hash
 async function demarrer() {
   history.replaceState({ vue: 'form' }, ''); let c = null, ou = null; try { c = JSON.parse(lireStock(localStorage, 'pm-criteres')); ou = JSON.parse(lireStock(localStorage, 'pm-ou')); } catch { /* premier passage */ }
   if (fini() && !['attente', 'choix', 'fiche', 'massifs', 'surprise'].includes(ou?.vue)) { c = null; ecrire(localStorage, 'pm-criteres', null); noterFini(false); surpriseVue.remettre(); } if (c && c.denivele == null) delete c.dplusJour; // la montée devient une option, éteinte au départ
+  // Réglage gardé d'avant : T4 ou T5 n'était qu'un plafond. Une seule fois, il devient ce qu'on cherche.
+  if (c && !lireStock(localStorage, 'pm-vise') && +c.sac >= 4 && c.saison !== 'hiver' && /^(rando|trail)$/.test(c.activite || 'rando')) c.technique = true; ecrire(localStorage, 'pm-vise', '1');
   etat.criteres = nettoyer(c || {}); remplir(etat.criteres); appliquer();
   // Dernière fiche de l'ancienne version : elle rejoint l'historique.
   try { const v = JSON.parse(lireStock(localStorage, 'pm-fiche')); if (v?.t) { await garder({ id: Date.now(), nom: v.c?.zone || v.t.nom, criteres: nettoyer(v.c || {}), pays: v.t.pays, avis: ['Séjour créé avec une ancienne version : relance la recherche pour profiter des nouveaux contrôles.'], props: [v.t], fiches: { 0: v.f } }); ecrire(localStorage, 'pm-fiche', null); } } catch { ecrire(localStorage, 'pm-fiche', null); }
