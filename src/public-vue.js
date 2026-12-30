@@ -36,11 +36,11 @@ export function monPublic() {
 }
 // ---- Celui d'une autre personne ----
 const CLE = 'pm-masques', masques = () => { try { return JSON.parse(lireStock(localStorage, CLE)) || []; } catch { return []; } };
-function montrerFiche(x, moi = false) {
+function montrerFiche(x, moi = false, dit = null) {
   const d = $('personne'), cachee = !moi && masques().includes(x.uid), basculer = () => { ecrire(localStorage, CLE, JSON.stringify(cachee ? masques().filter(u => u !== x.uid) : [...masques(), x.uid].slice(-200))); montrerFiche(x); };
-  cadre(d, 'Profil', fiche(cachee ? { ...x, photo: null } : x), cachee ? el('p', { class: 'note' }, 'Tu as masqué la photo de cette personne.') : null, moi ? el('p', { class: 'note' }, 'Voilà tout ce que les personnes de tes groupes voient sur ton profil.') : null,
+  cadre(d, 'Profil', dit ? el('p', { class: 'note', role: 'status' }, dit) : null, fiche(cachee ? { ...x, photo: null } : x), cachee ? el('p', { class: 'note' }, 'Tu as masqué la photo de cette personne.') : null, moi ? el('p', { class: 'note' }, 'Voilà tout ce que les personnes de tes groupes voient sur ton profil.') : null,
     !moi && x.photo ? el('button', { type: 'button', class: 'second', id: 'masquer-photo', onclick: basculer }, cachee ? 'Montrer la photo' : 'Masquer la photo') : null,
-    moi ? null : el('details', { class: 'plus', id: 'signaler-profil' }, el('summary', {}, 'Signaler ce profil'), el('p', {}, 'La personne n’en saura rien. Sa photo sera masquée sur ton téléphone.'), formulaire([el('fieldset', {}, el('legend', {}, 'Que se passe-t-il ?'), el('div', { class: 'puces choix' }, MOTIFS.map(([k, t], i) => el('label', {}, el('input', { type: 'radio', name: 'motif', value: k, checked: !i }), el('span', {}, t)))))], 'Envoyer le signalement', async f => { await (await serveur()).compte.signalerProfil(x.uid, f.elements.motif.value); if (!masques().includes(x.uid)) ecrire(localStorage, CLE, JSON.stringify([...masques(), x.uid].slice(-200))); montrerFiche(x); dire('Signalement envoyé'); }, 'danger')));
+    moi ? null : el('details', { class: 'plus', id: 'signaler-profil' }, el('summary', {}, 'Signaler ce profil'), el('p', {}, 'La personne n’en saura rien. Sa photo sera masquée sur ton téléphone.'), formulaire([el('fieldset', {}, el('legend', {}, 'Que se passe-t-il ?'), el('div', { class: 'puces choix' }, MOTIFS.map(([k, t], i) => el('label', {}, el('input', { type: 'radio', name: 'motif', value: k, checked: !i }), el('span', {}, t)))))], 'Envoyer le signalement', async f => { await (await serveur()).compte.signalerProfil(x.uid, f.elements.motif.value); if (!masques().includes(x.uid)) ecrire(localStorage, CLE, JSON.stringify([...masques(), x.uid].slice(-200))); montrerFiche(x, false, 'Signalement envoyé'); }, 'danger')));
   if (!d.open) d.showModal();
 }
 export async function ouvrirProfil(uid) {

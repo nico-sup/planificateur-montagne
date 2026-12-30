@@ -2,6 +2,7 @@ rules_version = '2';
 // Qui peut voir quoi. Tout ce qui n'est pas écrit ici est refusé.
 // - Un profil n'est lu que par son propriétaire.
 // - Un pseudo n'appartient qu'à un compte. On peut demander s'il est pris, jamais à qui il est ; on lit celui d'une personne si l'on connaît déjà son identifiant de compte, donc dans un groupe commun.
+// - On peut écrire à un pseudo qu'on connaît déjà, jamais en parcourir la liste. L'itinéraire envoyé est chiffré pour son destinataire, qui l'accepte ou non.
 // - Un groupe se lit avec son identifiant secret : ses membres toujours, les proches seulement si le partage est ouvert et pas expiré.
 // - Une position n'est écrite que par la personne concernée, et montrée aux proches seulement si elle l'a accepté.
 // - « corps » et « donnees » sont chiffrés sur le téléphone. La clé est dans les liens d'invitation, jamais ici.
@@ -29,26 +30,73 @@ service cloud.firestore {
     function place(p) { return /databases/$(base)/documents/pseudos/$('@' + p); }
     function identite() { return /databases/$(base)/documents/identites/$(moi()); }
 
+    function boite(b) { return /databases/$(base)/documents/boites/$(b); }
+    function maBoite() { return get(identite()).data.boite; }
+
     match /pseudos/{k} {
       allow get: if true;
-      allow create: if moi() != '' && request.resource.data.keys().hasOnly(['depuis']) && request.resource.data.depuis == request.time
-        && existsAfter(identite()) && k == '@' + getAfter(identite()).data.pseudo;
+      allow create: if moi() != '' && request.resource.data.keys().hasOnly(['boite', 'depuis']) && request.resource.data.depuis == request.time
+        && existsAfter(identite()) && k == '@' + getAfter(identite()).data.pseudo && request.resource.data.boite == getAfter(identite()).data.boite;
       allow delete: if moi() != '' && exists(identite()) && k == '@' + get(identite()).data.pseudo
         && (!existsAfter(identite()) || k != '@' + getAfter(identite()).data.pseudo);
     }
     match /identites/{uid} {
       // Un invité n'a pas d'adresse : il ne réserve pas de pseudo.
       function bon(d) {
-        return request.auth.token.get('email', '') != '' && d.keys().hasOnly(['pseudo'])
+        return request.auth.token.get('email', '') != '' && d.keys().hasOnly(['pseudo', 'boite'])
           && d.pseudo is string && d.pseudo.size() >= 3 && d.pseudo.size() <= 30
           && d.pseudo.matches('[a-z0-9_]+([.][a-z0-9_]+)*') && d.pseudo.matches('.*[a-z0-9].*')
           && !(d.pseudo in ['upfar', 'altisente', 'admin', 'support', 'moderation', 'moderateur', 'officiel', 'secours', 'sos', 'invite'])
           && !exists(place(d.pseudo)) && existsAfter(place(d.pseudo));
       }
       allow get: if moi() != '';
-      allow create: if moi() == uid && bon(request.resource.data);
-      allow update: if moi() == uid && bon(request.resource.data) && !existsAfter(place(resource.data.pseudo));
-      allow delete: if moi() == uid && !existsAfter(place(resource.data.pseudo));
+      // La boîte naît avec le premier pseudo : personne ne peut se déclarer propriétaire de celle d'un autre.
+      allow create: if moi() == uid && bon(request.resource.data) && request.resource.data.boite is string && request.resource.data.boite.matches('[A-Za-z0-9_-]{22}')
+        && !exists(boite(request.resource.data.boite)) && existsAfter(boite(request.resource.data.boite));
+      allow update: if moi() == uid && bon(request.resource.data) && request.resource.data.boite == resource.data.boite && !existsAfter(place(resource.data.pseudo));
+      allow delete: if moi() == uid && !existsAfter(place(resource.data.pseudo)) && !existsAfter(boite(resource.data.boite));
+    }
+    // ---- Itinéraires envoyés à un pseudo ----
+    // La boîte ne montre que les clés publiques de ses téléphones. Seul son propriétaire en lit le contenu, chiffré pour lui.
+    match /boites/{b} {
+      function cle(l, i) { return l.size() <= i || (l[i] is bytes && l[i].size() == 65); }
+      function cles(d) { return d.keys().hasOnly(['cles']) && d.cles is list && d.cles.size() <= 5 && cle(d.cles, 0) && cle(d.cles, 1) && cle(d.cles, 2) && cle(d.cles, 3) && cle(d.cles, 4); }
+      allow get: if moi() != '';
+      allow create: if moi() != '' && cles(request.resource.data) && getAfter(identite()).data.boite == b;
+      allow update: if moi() != '' && cles(request.resource.data) && maBoite() == b;
+      allow delete: if moi() != '' && maBoite() == b && !existsAfter(identite());
+
+      // Un seul envoi en attente par personne : son nom est la boîte de l'expéditeur. Le pseudo affiché est vérifié, pas déclaré.
+      match /colis/{par} {
+        function sceau(l, i) { return l.size() <= i || (l[i] is bytes && l[i].size() <= 700); }
+        function bon(d) {
+          return d.keys().hasOnly(['de', 'resume', 'cles', 'le', 'fin']) && d.de == get(identite()).data.pseudo && d.le == request.time
+            && d.fin is timestamp && d.fin > request.time && d.fin < request.time + duration.value(31, 'd') && d.resume is bytes && d.resume.size() <= 2000
+            && d.cles is list && d.cles.size() > 0 && d.cles.size() <= 5 && sceau(d.cles, 0) && sceau(d.cles, 1) && sceau(d.cles, 2) && sceau(d.cles, 3) && sceau(d.cles, 4);
+        }
+        allow get: if moi() != '' && maBoite() in [b, par];
+        allow list: if moi() != '' && maBoite() == b && request.query.limit <= 20;
+        // Pas bloqué, et pas plus d'un envoi toutes les 30 secondes, tous destinataires confondus.
+        allow create: if moi() != '' && maBoite() == par && par != b && exists(boite(b)) && bon(request.resource.data)
+          && !exists(/databases/$(base)/documents/boites/$(b)/bloques/$(par)) && getAfter(/databases/$(base)/documents/envois/$(moi())).data.dernier == request.time;
+        allow delete: if moi() != '' && maBoite() in [b, par];
+        match /contenu/{x} {
+          function colis() { return /databases/$(base)/documents/boites/$(b)/colis/$(par); }
+          allow get: if moi() != '' && maBoite() == b;
+          allow create, update: if x == 'sejour' && moi() != '' && maBoite() == par && !exists(colis()) && existsAfter(colis())
+            && request.resource.data.keys().hasOnly(['gz', 'donnees']) && request.resource.data.gz is bool && request.resource.data.donnees is bytes && request.resource.data.donnees.size() <= 1000000;
+          allow delete: if moi() != '' && maBoite() in [b, par];
+        }
+      }
+      match /bloques/{par} {
+        allow get, list, delete: if moi() != '' && maBoite() == b;
+        allow create, update: if moi() != '' && maBoite() == b && request.resource.data.keys().hasOnly(['de', 'le']) && request.resource.data.de is string && request.resource.data.de.size() <= 30 && request.resource.data.le == request.time;
+      }
+    }
+    match /envois/{uid} {
+      allow create: if moi() == uid && request.resource.data.keys().hasOnly(['dernier']) && request.resource.data.dernier == request.time;
+      allow update: if moi() == uid && request.resource.data.keys().hasOnly(['dernier']) && request.resource.data.dernier == request.time && request.time > resource.data.dernier + duration.value(30, 's');
+      allow delete: if moi() == uid && !existsAfter(identite());
     }
     // Ce que les autres voient en plus du pseudo : une petite photo et des activités choisies dans une liste. Aucun texte libre.
     // Un profil se lit un par un, avec l'identifiant de compte ; personne ne peut en demander la liste. Pour exclure une photo : exclus/{uid}, à la main, dans la console.

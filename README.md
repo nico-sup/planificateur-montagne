@@ -266,6 +266,17 @@ Facultatif : sans réglage, l'app marche sans compte et n'affiche rien de cette 
 - **Pas chiffré** : le pseudo, la photo et les activités, contrairement aux prénoms, séjours et positions.
 - **Mise en ligne** : publier `firestore.rules` avant l'app. Sans ces règles, on crée quand même son compte, sans pseudo.
 
+### Envoyer un itinéraire à un pseudo
+
+Sur la fiche d'un séjour, « Envoyer à un pseudo ». La personne le trouve en haut de « Séjours », sous « Reçus » : accepter, refuser ou bloquer. Rien n'entre dans ses séjours sans son accord. Code : `src/envoi.js`, `src/envoi-serveur.js`, `src/envoi-vue.js`.
+
+- **Ce qui ne part pas** : la ville de départ, la date, le budget, les notes, le groupe et la fiche rédigée. Un tracé dessiné à la main montre son départ : l'app le dit avant l'envoi.
+- **Pas de liste de pseudos** : il faut écrire le pseudo exact. Les règles refusent de lister `pseudos`. Un pseudo donne le numéro d'une boîte (`boites/{b}`, tiré au hasard, gardé même en changeant de pseudo), jamais le compte.
+- **Chiffré** pour les téléphones du destinataire, cinq au plus (`src/pret-coffre.js`, le même que le prêt de matériel). Le serveur voit quel pseudo écrit à quelle boîte, et quand. Un téléphone ajouté après l'envoi ne peut pas l'ouvrir : l'app le dit.
+- **Limites** : un seul envoi en attente par personne et par destinataire, trente secondes entre deux envois, vingt reçus lus à la fois, effacés après 30 jours quand le destinataire ouvre l'app.
+- **Bloquer** porte sur la boîte de l'expéditeur, pas sur son pseudo. Il voit seulement « Cet envoi n'est pas passé ». On débloque dans « Mon compte ».
+- **App fermée** : personne n'est prévenu. Le message s'affiche à l'ouverture suivante.
+
 ### Partir ensemble
 
 Sur « Démarrer », un séjour de groupe propose « Démarrer avec le groupe » ou « Démarrer sans partager ma position ». Celui qui part montre sa position ; les autres voient « Léa a lancé le jour 2 » et un bouton « Rejoindre ». Chacun a sa pastille, son prénom et sa couleur sur la carte, et le guidage liste qui est devant ou derrière.

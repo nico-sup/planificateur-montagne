@@ -18,7 +18,7 @@ const AILLEURS = ['p', 'reel', 'reels', 'tv', 'explore', 'accounts', 'direct', '
 export function lirePseudo(texte) {
   const t = String(texte || '').trim(), m = t.match(/(?:^|[^\w-])(?:instagram\.com|instagr\.am)\/([^\s?#]*)/i), non = souci => ({ pseudo: '', insta: !!m, souci });
   if (m) { let l = m[1].split('/').filter(Boolean); if (['_u', 'stories'].includes(l[0]?.toLowerCase())) l = l.slice(1); const p = (l[0] || '').toLowerCase(); if (!p || AILLEURS.includes(p) || !/^[a-z0-9._]+$/.test(p)) return non('Ce lien n’est pas celui d’un profil. Dans Instagram, ouvre ton profil, puis « Partager le profil » et « Copier le lien ».'); return { pseudo: p, insta: true, souci: souciPseudo(p) }; }
-  if (/[/\\]|^www\.|@.+\./i.test(t)) return non('Écris un pseudo, ou colle le lien de ton profil Instagram.');
+  if (/[/\\]|^www\.|.@.+\./i.test(t)) return non('Écris un pseudo, ou colle le lien de ton profil Instagram.');
   const pseudo = propre(t); return { pseudo, insta: false, souci: souciPseudo(pseudo) };
 }
 // Quelques idées proches quand le pseudo est pris. Le serveur dira lesquelles sont libres.
