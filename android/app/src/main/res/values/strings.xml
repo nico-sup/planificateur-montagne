@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Altisente</string>
-    <string name="title_activity_main">Altisente</string>
+    <string name="app_name">Upfar</string>
+    <string name="title_activity_main">Upfar</string>
     <string name="package_name">io.github.nicosup.altisente</string>
     <string name="custom_url_scheme">io.github.nicosup.altisente</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Suivi de la trace</string>

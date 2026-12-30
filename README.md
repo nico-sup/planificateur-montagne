@@ -1,4 +1,4 @@
-# Altisente
+# Upfar
 
 Site statique qui prépare un séjour de marche en montagne, l'été à pied ou l'hiver en raquettes : itinéraires calculés sur les vrais sentiers, fiche technique, meilleures dates, trajets, budget, matériel par activité, plans B, carte en relief, export GPX, KML (Google Earth) et dossier PDF.
 
@@ -322,6 +322,6 @@ Tests navigateur, avec Playwright et sans réseau : `node tests/navigateur.mjs t
 ## Limite
 Une trace calculée n'est pas une trace vérifiée. Fermetures, neige, câbles absents de la carte et places en refuge restent à contrôler auprès des refuges et des offices locaux.
 
-## Un nom à l'essai
+## Le nom
 
-Le site s'appelle « Altisente ». Pour essayer un autre nom sur TestFlight seulement : `NOM_ESSAI=Upside npm run app` dans un clone à part, dont on n'enregistre jamais `docs/`. `tests/nom.test.mjs` vérifie que le site n'en garde aucune trace.
+L'app s'appelle « Upfar » (avant : « Altisente »). Le nom est dans `src/nom.js`, `ios/App/App/Info.plist`, `strings.xml` et `capacitor.config.json` ; `tests/nom.test.mjs` vérifie qu'ils sont d'accord. L'identifiant `io.github.nicosup.altisente` et le projet Firebase ne changent pas.
