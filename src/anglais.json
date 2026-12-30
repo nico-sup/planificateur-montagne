@@ -3903,5 +3903,16 @@
   "En marchant, tu gagnes des timbres : cols, dénivelé, nuits en refuge. Ils sont dans « Profil », à côté de tes activités.": "By walking, you earn stamps: passes, ascent, nights in huts. They are in “Profile”, next to your activities.",
   "Timbre": "Stamp",
   "Pas encore d’idée ?": "No idea yet?",
-  "Calculé avec le relief, à l’heure où tu passes, en partant à {0} h le {1}. Les arbres et les nuages ne sont pas comptés.": "Calculated from the terrain, at the time you pass, leaving at {0}:00 on {1}. Trees and clouds are not counted."
+  "Calculé avec le relief, à l’heure où tu passes, en partant à {0} h le {1}. Les arbres et les nuages ne sont pas comptés.": "Calculated from the terrain, at the time you pass, leaving at {0}:00 on {1}. Trees and clouds are not counted.",
+  "En moyenne {0} de marche par jour.": "On average {0} of walking per day.",
+  "En moyenne {0} de marche par jour, au soleil {1} du temps.": "On average {0} of walking per day, in the sun {1} of the time.",
+  "{0} en pause": "{0} paused",
+  "Activité enregistrée : {0} km en {1}": "Activity saved: {0} km in {1}",
+  "Activité enregistrée : {0} km en {1}. Fin comptée à ton dernier mouvement": "Activity saved: {0} km in {1}. End counted at your last movement",
+  "Première étape courte": "Short first stage",
+  "Si on te propose de l’ouvrir en app web, laisse l’option activée.": "If you are offered to open it as a web app, leave the option on.",
+  "et autres": "and others",
+  "{0} point de vue": "{0} viewpoint",
+  "{0} points de vue": "{0} viewpoints",
+  ". Si on te propose de l’ouvrir en app web, laisse l’option activée.": ". If you are offered to open it as a web app, leave the option on."
 }
