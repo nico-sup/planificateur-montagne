@@ -27,8 +27,8 @@ export function ouvrirModeration({ db, auth, cles = trousseauPret() }) {
     for (const d of await memes('signalements', s)) if (!d.data().decision) await repondre(d.id, 'exclu'); return c.exists();
   };
   const retirerPhoto = async s => { const b = writeBatch(db); b.set(D('exclus', s.vise), { motif: s.motif, le: serverTimestamp() }); b.delete(D('publics', s.vise)); await b.commit(); await finirProfil(s); };
-  // La place du pseudo reste occupée : personne ne pourra le reprendre.
-  const retirerPseudo = async s => { await deleteDoc(D('identites', s.vise)); await finirProfil(s); };
+  // La place du pseudo reste occupée : personne ne pourra le reprendre. Sa boîte de réception disparaît avec lui.
+  const retirerPseudo = async s => { const d = await getDoc(D('identites', s.vise)); if (d.exists()) { const b = writeBatch(db); b.delete(d.ref); if (d.data().boite) b.delete(D('boites', d.data().boite)); await b.commit(); } await finirProfil(s); };
   const finirProfil = async s => { for (const d of await memes('profilsSignales', s)) await deleteDoc(d.ref); };
   const exclus = async () => (await Promise.all(['pretBannis', 'exclus'].map(async nom => (await getDocs(query(collection(db, nom), limit(100)))).docs.map(d => ({ nom, uid: d.id, motif: d.data().motif || '', le: date(d.data().le) }))))).flat().sort((a, b) => b.le - a.le);
   const retablir = x => deleteDoc(D(x.nom, x.uid));

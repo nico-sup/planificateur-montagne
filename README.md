@@ -264,8 +264,18 @@ Facultatif : sans réglage, l'app marche sans compte et n'affiche rien de cette 
 - **Photo** : redessinée sur le téléphone en 320 × 320, 40 ko au plus, sans aucune donnée cachée (lieu, date, appareil). Elle est dans Firestore, pas dans Cloud Storage, qui demande la formule payante.
 - **Signaler** : `profilsSignales/{auteur}_{visé}`, à lire dans la console Firebase. Pour empêcher un compte de publier : créer `exclus/{uid}` et effacer `publics/{uid}`, à la main.
 - **Pas chiffré** : le pseudo, la photo et les activités, contrairement aux prénoms, séjours et positions.
-- **Anglais** : textes traduits dans `scripts/a-reunir/pseudo-anglais.json`, à verser dans `src/anglais.json` à la réunion avec cette branche.
 - **Mise en ligne** : publier `firestore.rules` avant l'app. Sans ces règles, on crée quand même son compte, sans pseudo.
+
+### Envoyer un itinéraire à un pseudo
+
+Sur la fiche d'un séjour, « Envoyer à un pseudo ». La personne le trouve en haut de « Séjours », sous « Reçus » : accepter, refuser ou bloquer. Rien n'entre dans ses séjours sans son accord. Code : `src/envoi.js`, `src/envoi-serveur.js`, `src/envoi-vue.js`.
+
+- **Ce qui ne part pas** : la ville de départ, la date, le budget, les notes, le groupe et la fiche rédigée. Un tracé dessiné à la main montre son départ : l'app le dit avant l'envoi.
+- **Pas de liste de pseudos** : il faut écrire le pseudo exact. Les règles refusent de lister `pseudos`. Un pseudo donne le numéro d'une boîte (`boites/{b}`, tiré au hasard, gardé même en changeant de pseudo), jamais le compte.
+- **Chiffré** pour les téléphones du destinataire, cinq au plus (`src/pret-coffre.js`, le même que le prêt de matériel). Le serveur voit quel pseudo écrit à quelle boîte, et quand. Un téléphone ajouté après l'envoi ne peut pas l'ouvrir : l'app le dit.
+- **Limites** : un seul envoi en attente par personne et par destinataire, trente secondes entre deux envois, vingt reçus lus à la fois, effacés après 30 jours quand le destinataire ouvre l'app.
+- **Bloquer** porte sur la boîte de l'expéditeur, pas sur son pseudo. Il voit seulement « Cet envoi n'est pas passé ». On débloque dans « Mon compte ».
+- **App fermée** : personne n'est prévenu. Le message s'affiche à l'ouverture suivante.
 
 ### Partir ensemble
 
@@ -376,6 +386,20 @@ Tests navigateur, avec Playwright et sans réseau : `node tests/navigateur.mjs t
 
 ## Limite
 Une trace calculée n'est pas une trace vérifiée. Fermetures, neige, câbles absents de la carte et places en refuge restent à contrôler auprès des refuges et des offices locaux.
+
+## Langue
+
+L'app travaille en français : les textes du code, les séjours gardés et ce que partage un groupe restent en français. L'anglais se pose par-dessus, à l'affichage, seulement pour qui l'a choisi.
+
+- `src/anglais.json` : le dictionnaire, une phrase française par ligne. `{0}`, `{1}` sont les parties qui changent ; `{1?people:person}` choisit selon que la partie 1 est remplie ou vide.
+- `src/traduire.js` : le moteur. Il cherche la phrase entière, puis un modèle, puis morceau par morceau. Ce qu'il ne connaît pas (noms de lieux, messages des gens) reste tel quel.
+- `src/anglais.js` : devient `en.js`, chargé avant la page par `avant.js`. Il traduit chaque texte avant qu'il soit peint. `translate="no"` protège un élément. En français, rien n'est chargé en plus.
+- `src/langue.js` : la langue choisie, et `dit()` pour ce qui ne passe pas par la page (PDF, notifications, messages à partager).
+- `src/langue-vue.js` : la question à la toute première ouverture, avant le compte et le tuto, et le choix dans les réglages.
+
+**Après avoir ajouté ou changé un texte** : `node scripts/textes-a-traduire.mjs` donne les lignes à compléter dans `src/anglais.json` (un essai le vérifie). Un nom propre va dans `scripts/textes-sans-traduction.json`. Pour relire ce qui s'affiche vraiment : `TEXTES=/tmp/t.txt node tests/navigateur.mjs tel /tmp`, puis `node scripts/textes-a-traduire.mjs /tmp/t.txt`. Parcours en anglais : `node tests/navigateur.mjs langue /tmp`.
+
+Ne jamais lire un texte français dans la page pour décider de quelque chose : passer par `enFrancais()`.
 
 ## Le nom
 

@@ -8,3 +8,8 @@
 .fiche-publique{display:grid;justify-items:center;gap:.7rem;text-align:center;padding:.5rem 0 1rem}.fiche-publique>strong{font:800 1.7rem/1.15 var(--affiche)}
 .pratiques{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem}.pratiques li{margin:0;padding:.35rem .8rem;border-radius:var(--rp);background:var(--teinte);color:var(--encre)}
 #mon-public fieldset{border:0;margin:0;padding:0;min-width:0}#mon-public legend{padding:0;font-weight:650;margin-bottom:.5rem}#mon-public{display:grid;gap:.8rem}#mon-public>*{margin:0}
+/* Les itinéraires reçus. */
+.recus[hidden]{display:none}.recus ul,.bloques{list-style:none;margin:0;padding:0;display:grid;gap:.8rem}.recus h2{margin:0 0 .7rem}
+.recu{margin:0;padding:1rem;border:2px solid var(--bord);border-radius:var(--rc);background:var(--papier);display:grid;gap:.7rem}.recu p{margin:0;overflow-wrap:anywhere}.recu-nom{display:grid;gap:.15rem}.recu-nom strong{font-size:1.15rem}.recu-nom small{color:var(--doux)}
+.bloques li{margin:0;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.recu details p{margin:.4rem 0 .8rem}

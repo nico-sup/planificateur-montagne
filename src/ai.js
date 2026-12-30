@@ -1,6 +1,7 @@
 import { urgences } from './pays.js';
 import { allure, arriveesPossibles, bilan, cadre, departsPossibles, hauteur, nettoyer, nuitsPossibles, seuilVallee, tracerEtape } from './planner.js';
 import { distance, heures } from './geo.js';
+import { anglais } from './langue.js';
 
 export const MODELES = { 'claude-opus-5-6': { nom: 'Opus 5.6, le plus fiable', e: 4, s: 20, c: .2 }, 'claude-sonnet-5-6': { nom: 'Sonnet 5.6, deux fois moins cher', e: 2, s: 10, c: .1 } };
 export const conso = { dollars: 0, recherches: 0 };
@@ -22,7 +23,9 @@ export function expliquer(e) {
   if (e instanceof Anthropic.APIError) return `Erreur de l'IA (${e.status ?? 'réseau'}) : ${e.message.slice(0, 180)}`;
   return e.message || String(e);
 }
+const EN_ANGLAIS = '\n\nCette personne utilise l’app en anglais : tout ce qui lui est destiné (réponses, titres, résumés, conseils) est écrit en anglais simple, malgré la consigne de langue plus haut. Garde les noms de lieux et les valeurs imposées par le format tels quels.';
 async function demander(params) {
+  if (anglais() && typeof params.system === 'string') params = { ...params, system: params.system + EN_ANGLAIS };
   const flux = (await ouvrirIa()).beta.messages.stream({ model: modele, max_tokens: 32000, thinking: { type: 'adaptive' }, cache_control: { type: 'ephemeral' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', ...params });
   const r = await flux.finalMessage(), p = MODELES[modele], u = r.usage;
   conso.dollars += ((u.input_tokens || 0) * p.e + (u.cache_creation_input_tokens || 0) * p.e * 1.25 + (u.cache_read_input_tokens || 0) * p.c + (u.output_tokens || 0) * p.s) / 1e6;

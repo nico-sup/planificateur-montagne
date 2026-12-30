@@ -11,6 +11,7 @@ import { ouvrirModeration } from './moderation-serveur.js';
 import { allegerDuo, lireChoix } from './duo-garde.js';
 import { ecrirePrises, lirePrises } from './sac.js';
 import { ecrirePlus, lireAi, lirePlus } from './sac-groupe.js';
+import { ouvrirEnvois } from './envoi-serveur.js';
 import { jpegNu, MOTIFS, pratiquesPropres } from './public.js';
 import { nommer, souciPseudo } from './pseudo.js';
 import { lireVoix, lireVote, resumeOption } from './vote.js';
@@ -31,13 +32,13 @@ const LIMITE = 950000;
 // Hors réseau, Firebase garde l'écriture et n'en dit rien : au bout de 15 s on le dit.
 const presser = (p, delai = 15000) => { let m; return Promise.race([p, new Promise((_, non) => { m = setTimeout(() => non(Object.assign(new Error('hors réseau'), { code: 'unavailable' })), delai); })]).finally(() => clearTimeout(m)); };
 // Envoyer ou recevoir un séjour entier prend du temps en montagne : ces trois-là ont leur propre patience.
-const LONGS = { creer: 9e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4, equiper: 6e4, voter: 6e4, proposer: 9e4, retenir: 9e4, effacer: 6e4, menage: 6e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
+const LONGS = { creer: 9e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4, equiper: 6e4, voter: 6e4, proposer: 9e4, envoyer: 9e4, ouvrir: 9e4, recus: 4e4, retenir: 9e4, effacer: 6e4, menage: 6e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
 // Safari garde parfois pour lui ce que Firebase envoie au fil de l'eau : là, on lui demande des réponses entières.
 const safari = () => { const n = globalThis.navigator?.userAgent || ''; return /AppleWebKit/.test(n) && !/Chrome|Chromium|Android/.test(n); };
 const poster1 = async (url, corps, entetes) => { const q = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) }); return { status: q.status, data: await q.json().catch(() => null) }; };
 
 // `poster` : dans l'application, l'envoi passe par le téléphone, car Android ralentit le réseau de la page après 5 minutes écran éteint.
-export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = poster1, cles = trousseau() } = {}) {
+export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = poster1, cles = trousseau(), clesEnvois } = {}) {
   const app = initializeApp(config, nom), auth = initializeAuth(app, { persistence: globalThis.indexedDB ? [indexedDBLocalPersistence, browserLocalPersistence] : inMemoryPersistence }), db = initializeFirestore(app, safari() ? { experimentalForceLongPolling: true } : {});
   auth.languageCode = 'fr';
   if (essai) { connectAuthEmulator(auth, `http://${essai}:9099`, { disableWarnings: true }); connectFirestoreEmulator(db, essai, 8085); }
@@ -53,10 +54,10 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   // ---- Pseudo ----
   // Deux écritures d'un coup, la place et son propriétaire. Les règles refusent tout si la place est prise, même à la même seconde.
   const refuse = e => { if (e.code === 'permission-denied') return null; throw e; }, pseudoDe = async uid => { const d = await lireSimple(`identites/${uid}`); return d.exists() ? d.data().pseudo : null; }, monPseudo = async () => { await auth.authStateReady(); return pseudoDe(moi()); }, pseudoLibre = async p => !(await lireSimple(`pseudos/@${p}`)).exists();
-  const occuper = p => ({ update: { name: `${RACINE}/pseudos/@${p}`, fields: {} }, updateTransforms: [{ fieldPath: 'depuis', setToServerValue: 'REQUEST_TIME' }] }), rendre = p => ({ delete: `${RACINE}/pseudos/@${p}` });
+  const occuper = (p, boite) => ({ update: { name: `${RACINE}/pseudos/@${p}`, fields: { boite: v(boite) } }, updateTransforms: [{ fieldPath: 'depuis', setToServerValue: 'REQUEST_TIME' }] }), rendre = p => ({ delete: `${RACINE}/pseudos/@${p}` });
   async function choisirPseudo(p) {
-    const s = souciPseudo(p); if (s) throw clair(s); const avant = await monPseudo(); if (avant === p) return p;
-    try { await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [occuper(p), { update: { name: `${RACINE}/identites/${moi()}`, fields: { pseudo: v(p) } } }, ...(avant ? [rendre(avant)] : [])] }); }
+    const s = souciPseudo(p); if (s) throw clair(s); const x = await lireSimple(`identites/${moi()}`), { pseudo: avant, boite: b } = x.exists() ? x.data() : {}; if (avant === p) return p; const neuve = b ? null : await naitre(), boite = b || neuve.boite;
+    try { await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [occuper(p, boite), { update: { name: `${RACINE}/identites/${moi()}`, fields: { pseudo: v(p), boite: v(boite) } } }, ...(avant ? [rendre(avant)] : [neuve.ecriture])] }); }
     catch (e) { if (e.code !== 'permission-denied') throw e; if (await monPseudo() === p) return p; throw await pseudoLibre(p) ? clair('Ce pseudo n’a pas pu être réservé. Réessaie plus tard.') : Object.assign(clair(`@${p} vient d’être pris. Choisis-en un autre.`), { code: 'pris' }); } // une réponse perdue en route : il est peut-être déjà à moi
     return p;
   }
@@ -69,7 +70,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   // Une fois par personne. Signaler deux fois ne change rien : la première suffit, et on ne le dit pas comme une erreur.
   const signalerProfil = async (vise, motif) => { if (!MOTIFS.some(([k]) => k === motif)) throw clair('Choisis un motif.'); const chemin = `profilsSignales/${moi()}_${vise}`; try { await ecrireSimple(chemin, { par: moi(), vise, motif }, 'le'); } catch (e) { if (e.code !== 'permission-denied' || !(await lireSimple(chemin)).exists()) throw e; } };
   // Rendu avec le compte : quelqu'un d'autre pourra le prendre. Un serveur sans ces règles n'a rien à rendre.
-  const rendrePseudo = async () => { const p = await monPseudo().catch(refuse); if (p) await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), { delete: `${RACINE}/identites/${moi()}` }] }); };
+  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
   const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified, invite: u.isAnonymous } : null);
   const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
   const compte = {
@@ -169,7 +170,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     if (!invite) l.push(onSnapshot(collection(db, 'groupes', id, 'membres'), s => lire('membres', () => Promise.all(s.docs.map(d => lireMembre(id, d))), membres => ({ membres })), rate)); if (fini) fin(); return fin;
   };
   // Une seule écriture directe, sans file d'attente cachée : on sait si la position est partie ou non.
-  const ORIGINE = { jeton: essai ? `http://${essai}:9099/securetoken.googleapis.com` : 'https://securetoken.googleapis.com', base: essai ? `http://${essai}:8085` : 'https://firestore.googleapis.com' }, v = x => (x == null ? { nullValue: null } : typeof x === 'boolean' ? { booleanValue: x } : typeof x === 'number' ? { doubleValue: x } : x instanceof Uint8Array ? { bytesValue: vers64(x) } : { stringValue: x }); let jeton = null;
+  const ORIGINE = { jeton: essai ? `http://${essai}:9099/securetoken.googleapis.com` : 'https://securetoken.googleapis.com', base: essai ? `http://${essai}:8085` : 'https://firestore.googleapis.com' }, v = x => (x == null ? { nullValue: null } : typeof x === 'boolean' ? { booleanValue: x } : typeof x === 'number' ? { doubleValue: x } : x instanceof Uint8Array ? { bytesValue: vers64(x) } : Array.isArray(x) ? { arrayValue: { values: x.map(v) } } : { stringValue: x }); let jeton = null;
   async function appeler(url, corps, entetes) { let q; try { q = await poster(url, corps, entetes); } catch { throw Object.assign(new Error('hors réseau'), { code: 'unavailable' }); } if (q.status === 200) return q.data; const m = q.data?.error?.status || q.data?.[0]?.error?.status || ''; throw Object.assign(new Error(m || `Réponse ${q.status}`), { code: q.status === 401 || q.status === 403 || /TOKEN|USER_/.test(q.data?.error?.message || '') ? 'permission-denied' : q.status === 429 ? 'resource-exhausted' : 'unavailable' }); }
   async function lireJeton(uid) { if (jeton?.uid === uid && jeton.fin > Date.now() + 3e5) return jeton.id; const r = await appeler(`${ORIGINE.jeton}/v1/token?key=${config.apiKey}`, { grantType: 'refresh_token', refreshToken: auth.currentUser.refreshToken }); jeton = { uid, id: r.id_token, fin: Date.now() + (+r.expires_in || 3600) * 1000 }; return jeton.id; }
   // Un document lu ou écrit d'un coup. Trois essais : un réseau qui revient ne doit pas coûter toute l'opération.
@@ -183,5 +184,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     const uid = moi(), point = { prenom: x.prenom, lat: x.p[1], lon: x.p[0], alt: x.alt == null ? null : Math.round(x.alt), precision: Math.round(x.precision || 0), quand: x.quand, jour: x.jour ?? null, km: x.km ?? null, hors: !!x.hors, fil: x.fil || '', etat: x.etat || 'marche', ...(x.lance ? { lance: x.lance, jourLance: x.jourLance ?? null } : {}) }; if (!positionSaine(point)) throw clair('Position illisible : elle n’est pas partie.'); const champs = { proches: !!x.proches, corps: await fermerJson(cleDe(id), lieuDe.position(id, uid), point) }, racine = `projects/${config.projectId}/databases/(default)/documents`;
     await presser(appeler(`${ORIGINE.base}/v1/${racine}:commit`, { writes: [{ update: { name: `${racine}/groupes/${id}/positions/${uid}`, fields: Object.fromEntries(Object.entries(champs).map(([k, y]) => [k, v(y)])) }, updateTransforms: [{ fieldPath: 'recu', setToServerValue: 'REQUEST_TIME' }] }] }, { authorization: `Bearer ${await presser(lireJeton(uid), 20000)}` }), 20000); // sans réponse, l'envoi est compté comme raté : le suivant peut partir
   }
-  const { annonce, fil, ...reste } = pret; return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  const { envois, naitre, vider } = ouvrirEnvois({ db, moi, lireSimple, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), nom: c => `${RACINE}/${c}`, v, empaqueter, deballer, alleger, cles: clesEnvois });
+  const { annonce, fil, ...reste } = pret;
+  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

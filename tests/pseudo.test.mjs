@@ -18,3 +18,6 @@ test('photo : rien de caché ne passe', () => {
   const bloc = (m, t) => { const x = Buffer.from(t); return [0xff, m, (x.length + 2) >> 8, (x.length + 2) & 255, ...x]; }, suite = [0xff, 0xda, 0, 2, ...Array(200).fill(7), 0xff, 0xd9], sale = Uint8Array.from([0xff, 0xd8, ...bloc(0xe0, 'JFIF'), ...bloc(0xe1, 'Exif GPS 45.09'), ...bloc(0xfe, 'chez moi'), ...bloc(0xdb, 'table'), ...suite]);
   assert.equal(jpegNu(sale), false); const net = denuder(sale); assert.equal(jpegNu(net), true); assert.ok(!Buffer.from(net).includes('GPS') && !Buffer.from(net).includes('chez moi') && Buffer.from(net).includes('table')); assert.equal(jpegNu(new Uint8Array(50000)), false); assert.equal(denuder(Uint8Array.from([1, 2, 3, 4])), null); assert.deepEqual(carre(900, 600), { x: 150, y: 0, c: 600 }); assert.deepEqual(pratiquesPropres(['trail', 'x', 'rando', 'trail']), ['rando', 'trail']);
 });
+test('un pseudo avec un @ devant et un point dedans se lit ; une adresse e-mail, non', () => {
+  assert.equal(lirePseudo('@Tom.rando').pseudo, 'tom.rando'); assert.ok(lirePseudo('tom@exemple.fr').souci);
+});

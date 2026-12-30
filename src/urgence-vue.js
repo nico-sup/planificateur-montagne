@@ -2,6 +2,7 @@
 import { dernierePosition, ecouterPosition, noterPosition } from './derniere.js';
 import { etapeDuJour } from './calendrier.js';
 import { gpsPossible, natif, partagerTexte, partageTexte, PLATEFORME, suivreGps } from './natif.js';
+import { anglais } from './langue.js';
 import { numeros, PAYS_CONNUS } from './pays.js';
 import { altitudeDe } from './relief.js';
 import { situerSurTrace } from './terrain.js';
@@ -17,7 +18,7 @@ export const urgenceEnCours = () => { try { const x = JSON.parse(lireStock(local
 export function fermerUrgence() { if (!v) return; v.arret?.(); v.sourd?.(); clearInterval(v.tic); clearTimeout(v.attente); v = null; garder(); }
 export function ouvrirUrgence({ t = null, c = {} } = {}, avant = null) {
   const d = $('urgence'); fermerUrgence(); const j0 = t && c.date ? Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(c.date)) / 864e5) : -1, j = j0 >= 0 ? etapeDuJour(t, j0) : -1;
-  v = { t, c, cas: null, combien: null, repond: null, ciel: null, ...avant, choisi: avant?.pays || null, repere: avant?.repere || null, ou: dernierePosition(), etat: 'cherche', jour: j >= 0 ? j : 0, anglais: false }; v.choisi ||= null; const moi = v;
+  v = { t, c, cas: null, combien: null, repond: null, ciel: null, ...avant, choisi: avant?.pays || null, repere: avant?.repere || null, ou: dernierePosition(), etat: 'cherche', jour: j >= 0 ? j : 0, anglais: anglais() }; v.choisi ||= null; const moi = v;
   v.sourd = ecouterPosition(f => { if (v !== moi) return; const premier = !v.ou || Date.now() - v.ou.quand > FRAIS; v.ou = f; v.etat = 'trouve'; altitude(moi); majTexte(); if (premier) majPosition(); });
   suivre(moi);
   v.attente = setTimeout(() => { if (v === moi && v.etat === 'cherche') { v.etat = 'perdu'; majPosition(); majTexte(); } }, 12000); v.tic = setInterval(() => { if (!v.ou || Date.now() - v.ou.quand > 6e4) suivre(moi); if (v.ou && v.etat === 'trouve' && Date.now() - v.ou.quand > FRAIS && !$('urgence').querySelector('.lieu-urgence')?.childElementCount) majPosition(); majTexte(); }, 15000);
@@ -49,7 +50,7 @@ function lieu() {
 }
 function majTexte() {
   const b = $('urgence').querySelector('.a-lire'); if (!b || !v) return; const x = contexte(), p = x.ou?.repere?.coord || x.ou?.p, lignes = texteAppel(x, v.anglais), cle = lignes.join('|'); if (b.dataset.cle === cle) return; b.dataset.cle = cle;
-  b.replaceChildren(...lignes.map(l => el('p', { class: p && l.includes(position(p)) ? 'coord' : null, lang: v.anglais ? 'en' : null }, l)), ...(p ? [el('p', { class: 'note' }, `En degrés et minutes : ${degres(p)}.`)] : []));
+  b.replaceChildren(...lignes.map(l => el('p', { class: p && l.includes(position(p)) ? 'coord' : null, lang: v.anglais ? 'en' : 'fr', translate: 'no' }, l)), ...(p ? [el('p', { class: 'note' }, `En degrés et minutes : ${degres(p)}.`)] : []));
 }
 const deplie = (nom, ouvert, ...x) => el('details', { class: 'plus', open: ouvert }, el('summary', {}, nom), ...x);
 const ligneNumero = (num, nom, note, href) => el('li', {}, el('a', { href: href || lienTel(num) }, picto('telephone', 20), el('span', {}, el('strong', {}, nom), note ? el('small', {}, note) : null), el('b', {}, num)));
@@ -61,7 +62,7 @@ function tousNumeros() {
 }
 function dessiner() {
   const d = $('urgence'), haut = d.querySelector('.corps-urgence')?.scrollTop || 0, c = casDe(v.cas), n = numeros(pays()), hiver = v.c.saison === 'hiver', dejaOuvert = [...d.querySelectorAll('details')].map(x => x.open); if (dejaOuvert.length) v.numeros ||= dejaOuvert.at(-1);
-  const partager = async copie => { const texte = messageUrgence(contexte(), v.anglais); try { if (copie) { await navigator.clipboard.writeText(texte); dire('Message copié'); } else if (await partagerTexte(texte) === 'copie') dire('Message copié'); } catch { dire('L’envoi n’a pas marché : lis le message au téléphone'); } };
+  const partager = async copie => { const texte = messageUrgence(contexte(), v.anglais); try { if (copie) { await navigator.clipboard.writeText(texte); dire('Message copié'); } else if (await partagerTexte(texte, true) === 'copie') dire('Message copié'); } catch { dire('L’envoi n’a pas marché : lis le message au téléphone'); } };
   d.replaceChildren(el('div', { class: 'tete-feuille' }, el('h2', { id: 't-urgence' }, 'Urgence'), el('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: fermer }, picto('fermer'))),
     el('div', { class: 'corps-urgence' },
       c ? el('div', { class: 'cas-choisi' }, el('i', {}, picto(c.picto, 26)), el('strong', {}, c.nom), el('button', { type: 'button', class: 'lien', onclick: () => { v.cas = null; garder(); dessiner(); } }, 'Changer'))

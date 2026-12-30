@@ -1,11 +1,14 @@
 // L'application installée (iPhone, Android) et le site partagent le même code. Tout ce qui change dans l'application passe par ici ; sur le site, les modules natifs ne sont jamais chargés.
+import { dit } from './langue.js';
 const ou = globalThis.location, pont = globalThis.androidBridge && ou?.hostname === 'localhost' ? 'android' : globalThis.webkit?.messageHandlers?.bridge && ou?.protocol === 'capacitor:' ? 'ios' : '';
 export const PLATEFORME = pont, natif = !!pont;
 const outils = () => import('./natif-outils.js');
 
 // Un texte à envoyer : feuille de partage du téléphone, sinon presse-papiers. Rend « partage », « copie », ou null si l'on a refermé la feuille.
 export const partageTexte = () => natif || !!globalThis.navigator?.share;
-export async function partagerTexte(texte) {
+// `tel` : un message pour les secours part exactement comme il est écrit.
+export async function partagerTexte(texte, tel = false) {
+  if (!tel) texte = dit(texte);
   if (natif) return (await outils()).partager({ text: texte });
   if (navigator.share) { try { await navigator.share({ text: texte }); return 'partage'; } catch (e) { if (e.name === 'AbortError') return null; throw e; } }
   await navigator.clipboard.writeText(texte); return 'copie';
@@ -30,7 +33,7 @@ function ouvrirGps(recu, rate, muet) {
 export const gpsPossible = () => natif || !!globalThis.navigator?.geolocation;
 export const ouvrirReglages = () => outils().then(o => o.ouvrirReglages()).catch(() => {});
 // Sonnerie et message sur l'écran verrouillé. Sans effet sur le site.
-export const notifier = (titre, texte) => { if (natif) outils().then(o => o.notifier(titre, texte)).catch(() => {}); };
+export const notifier = (titre, texte) => { if (natif) outils().then(o => o.notifier(dit(titre), dit(texte))).catch(() => {}); };
 
 // Écrire sur le serveur du groupe. Dans l'application, c'est le téléphone qui envoie : Android ralentit le réseau de la page après 5 minutes écran éteint.
 export const posterNatif = async (url, corps, entetes) => (await outils()).poster(url, corps, entetes);
