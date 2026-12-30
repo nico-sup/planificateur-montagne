@@ -1,5 +1,6 @@
 // La carte, ses fonds et ses calques. Les données s'affichent directement dessus.
 import { image, photo, reseauFaible } from './reserve.js';
+import { brancherFiche } from './fiche-carte.js';
 import { precision } from './toit.js';
 import L from 'leaflet';
 import { CouchePente, FIABLE, morceauxFiables, morceauxRaides, NIVEAU_TRAIT, partFiable, PENTES, RAIDEUR } from './calques.js';
@@ -17,10 +18,8 @@ import { jauges, virgule } from './refuge-vue.js';
 import { $, dire, ecrire, el, km, lireStock, nb, pc, picto, web } from './ui.js';
 
 const large = matchMedia('(min-width:960px)');
-// Une bulle s'ouvre sous la barre de recherche et les calques, jamais derrière.
-const placer = L.Popup.prototype._adjustPan; L.Popup.include({ _adjustPan() { this.options.autoPanPaddingTopLeft = large.matches ? [24, 24] : [12, document.body.classList.contains('carte-pleine') ? ($('jours-carte').hidden ? 132 : 184) : 70]; this.options.autoPanPaddingBottomRight = [12, 28]; return placer.call(this); } });
 export const carte = L.map('carte', { zoomControl: false, zoomSnap: .5, attributionControl: true }).setView([45.6, 7.0], 8);
-carte.attributionControl.setPrefix(false); { const c = carte.attributionControl.getContainer(); c.addEventListener('click', e => { if (!e.target.closest('a')) c.classList.toggle('ouverte'); }); } L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
+brancherFiche(carte, src => { if (!src || !gMarque.hasLayer(src)) fermerPortion(); $('fonds').hidden = true; }); carte.attributionControl.setPrefix(false); { const c = carte.attributionControl.getContainer(); c.addEventListener('click', e => { if (!e.target.closest('a')) c.classList.toggle('ouverte'); }); } L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
 // Chaque morceau de carte est lu sur l'appareil d'abord : préparé pour un séjour, ou déjà vu depuis moins de 30 jours. Un morceau sorti de l'écran n'est plus téléchargé.
 const CoucheGardee = L.TileLayer.extend({
   options: { updateWhenZooming: false }, // pas de téléchargement des niveaux traversés pendant un zoom
@@ -104,7 +103,7 @@ const ll = c => [c[1], c[0]];
 const pastille = (classe, contenu, t = 30) => L.divIcon({ className: '', html: el('span', { class: `pastille ${classe}` }, contenu), iconSize: [t, t], iconAnchor: [t / 2, t / 2], popupAnchor: [0, -t / 2] });
 function infos(p, role, nuit) {
   const r = ['refuge', 'cabane', 'camping', 'gite', 'bivouac'].includes(p.type) ? reserver(p, { ...contexte, nuit })[0] : null;
-  return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), p.notes ? jauges(p.notes) : null, r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, /^(Départ|Arrivée|Nuit)/.test(role) ? null : boutonPassage(p), ...liensLieu(p));
+  return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), p.notes ? jauges(p.notes) : null, r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, /^(Départ|Arrivée|Nuit)/.test(role) ? null : boutonPassage(p), el('div', { class: 'liens-lieu' }, ...liensLieu(p)));
 }
 function tracer() {
   dessin.clearLayers(); gDoutes.clearLayers(); if (!sejour) return; const mode = LIGNES.find(k => actifs.has(k)), F = { niveau: [morceauxNiveaux, x => [NIVEAUX[x.k].couleur, NIVEAU_TRAIT[x.k], NIVEAUX[x.k].nom + (x.estime ? ' (estimé)' : '')]], fiable: [morceauxFiables, x => [FIABLE[x.k][0], FIABLE[x.k][2], FIABLE[x.k][1]]], raideur: [morceauxRaides, x => [RAIDEUR[x.k][1], null, RAIDEUR[x.k][2]]] }[mode];
@@ -123,7 +122,7 @@ let toucher = null; export const surTrace = f => { toucher = f; };
 const gDoutes = L.layerGroup().addTo(carte), feuille = $('portion'); let portionOuverte = null;
 // Le panneau du bas laisse la carte visible : la portion et son détour y sont déjà dessinés.
 function ouvrirPortion(j, p) {
-  const e = sejour?.etapes[j]; if (!e || !toucher) return; const v = projeter(p, e.coords).m / 1000, poser = () => {
+  const e = sejour?.etapes[j]; if (!e || !toucher) return; carte.closePopup(); const v = projeter(p, e.coords).m / 1000, poser = () => {
     const x = toucher(j, v); if (!x) return; const haut = portionOuverte ? feuille.scrollTop : 0; portionOuverte = { refaire: poser }; feuille.replaceChildren(el('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: fermerPortion }, picto('fermer')), x.vue); feuille.hidden = false; feuille.scrollTop = haut; document.body.classList.add('sur-portion');
     const bas = feuille.getBoundingClientRect(); if (x.lignes) souligner(x.lignes, bas); else { gMarque.clearLayers(); L.circleMarker(ll(p), { radius: 9, color: '#fff', weight: 3, fillColor: '#2136d1', fillOpacity: 1, interactive: false }).addTo(gMarque); if (!large.matches) { const q = carte.latLngToContainerPoint(ll(p)), libre = carte.getSize().y - bas.height - 50; if (q.y > libre) carte.panBy([0, q.y - libre + 40]); } }
   }; if (!large.matches && !document.body.classList.contains('carte-pleine')) { plein(true); setTimeout(poser, 80); } else poser();
@@ -213,9 +212,9 @@ const gParcouru = L.layerGroup().addTo(carte); carte.createPane('parcouru').styl
 export function montrerParcouru(l) { gParcouru.clearLayers(); for (const x of l || []) { const p = x.map(ll); L.polyline(p, { color: '#16211b', weight: 7, opacity: .9, interactive: false, pane: 'parcouru' }).addTo(gParcouru); L.polyline(p, { color: '#ffd95e', weight: 4, interactive: false, pane: 'parcouru' }).addTo(gParcouru); } }
 
 // ---- Commandes de la carte ----
-export function plein(oui) { if (!oui) { fermerPortion(); quitterLieu(); } document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); if (oui && carte._popup?.isOpen()) carte._popup.update(); }
+export function plein(oui) { if (!oui) { fermerPortion(); quitterLieu(); carte.closePopup(); } document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); if (oui && carte._popup?.isOpen()) carte._popup.update(); }
 $('plein').append(picto('plein')); $('ouvrir-fonds').append(picto('fond'));
 $('plein').addEventListener('click', () => { plein(!document.body.classList.contains('carte-pleine')); if (sejour) cadrer(sejour, seule); });
-$('ouvrir-fonds').addEventListener('click', () => { $('fonds').hidden = !$('fonds').hidden; });
+$('ouvrir-fonds').addEventListener('click', () => { $('fonds').hidden = !$('fonds').hidden; if (!$('fonds').hidden) { carte.closePopup(); fermerPortion(); } });
 new ResizeObserver(() => carte.invalidateSize()).observe($('carte'));
 listerFonds(); appliquer(); echelle();

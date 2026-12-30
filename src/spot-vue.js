@@ -9,5 +9,5 @@ export function vueSpot(s, change = () => {}, ...plus) {
   if (s.type !== 'eau') { dire('Recherche de photos prises ici…');
     photosSpot(s).then(l => (l.length ? zone.replaceChildren(galerie(l, f => `à ${nb(Math.round(f.ecart / 10) * 10)} m, ${f.auteur}, ${f.licence}`)) : dire('Aucune photo libre prise à moins de 1,5 km.')), () => dire(navigator.onLine ? 'Le service de photos ne répond pas. Réessaie dans un instant.' : 'Photos indisponibles sans réseau.')).then(change); }
   return el('div', { class: 'bulle-carte spot-vue' }, el('strong', {}, s.nom), el('span', {}, [`${s.type[0].toUpperCase()}${s.type.slice(1)}`, s.alt && `${nb(s.alt)} m`, `à ${nb(s.ecart)} m du chemin, J${s.jour}`].filter(Boolean).join(', ')), s.type === 'eau' ? null : zone,
-    images ? web(images, `Chercher « ${s.images} »`, 'fort') : null, ...liensLieu(s), ...plus.filter(Boolean));
+    images ? web(images, 'Plus de photos sur Google', 'fort') : null, ...plus.filter(Boolean), el('div', { class: 'liens-lieu' }, ...liensLieu(s)));
 }

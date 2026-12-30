@@ -1,0 +1,14 @@
+/* Fiche d'un élément de la carte : au-dessus de la carte en plein écran (40) et de la barre d'onglets, sous les messages (60) et les fenêtres. */
+#fiche-carte{position:fixed;z-index:52;left:0;right:0;bottom:0;pointer-events:none}
+#fiche-carte .leaflet-popup{position:relative;display:flex;flex-direction:column;max-height:min(62dvh,34rem);margin:0;pointer-events:auto;background:var(--papier);color:var(--encre);border-radius:var(--rc) var(--rc) 0 0;box-shadow:0 -8px 30px #14201a55;text-align:left}
+#fiche-carte .leaflet-popup-content-wrapper{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:none!important;border-radius:inherit;box-shadow:none;padding:0}
+#fiche-carte .leaflet-popup-content{width:auto;margin:0;padding:1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom));font-size:1rem;line-height:1.4}#fiche-carte .leaflet-popup-tip-container{display:none}
+#fiche-carte .leaflet-popup-close-button{position:absolute;z-index:2;top:.6rem;right:.7rem;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--fond);color:var(--encre);font-size:1.7rem;line-height:1;text-decoration:none;cursor:pointer}
+#fiche-carte .bulle-carte{gap:.6rem}#fiche-carte .bulle-carte>strong:first-child{padding-right:3.6rem;font-size:1.2rem;line-height:1.25;overflow-wrap:anywhere}#fiche-carte .bulle-carte>strong:first-child+span{padding-right:3.6rem;margin-top:-.35rem}
+#fiche-carte .bulle-carte.photo{padding-top:3.2rem}#fiche-carte .bulle-carte.photo>strong{padding:0}#fiche-carte .bulle-carte img{max-height:13rem}
+#fiche-carte .photos:has(>a:only-child){grid-auto-columns:100%}#fiche-carte .photos-spot .photos{grid-auto-columns:min(78%,17rem)}#fiche-carte .photos-spot .photos:has(>a:only-child){grid-auto-columns:100%}#fiche-carte .photos img{height:10.5rem;aspect-ratio:auto}
+#fiche-carte .bulle-carte .fort{display:grid;place-items:center;min-height:48px;padding:.5rem .9rem;border-radius:var(--r);background:var(--p);color:var(--sur-p);font-weight:700;text-align:center;text-decoration:none}#fiche-carte .bulle-carte>button{min-height:48px}
+.liens-lieu{display:flex;flex-wrap:wrap;gap:0 1.2rem}.liens-lieu a{display:inline-grid;align-content:center;min-height:44px;color:var(--p2)}
+@media(prefers-reduced-motion:no-preference){#fiche-carte .leaflet-popup{animation:fiche-monte .2s ease-out}@keyframes fiche-monte{from{transform:translateY(2.5rem);opacity:.3}}}
+@media(max-width:959px){body:has(#fiche-carte .leaflet-popup) #toast{bottom:auto!important;top:calc(.7rem + env(safe-area-inset-top));right:.75rem!important}}
+@media(min-width:960px){#fiche-carte{display:none}body:has(.leaflet-popup-pane .leaflet-popup) .legende-carte{visibility:hidden}}@media print{#fiche-carte{display:none}}

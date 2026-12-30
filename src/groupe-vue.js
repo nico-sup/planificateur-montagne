@@ -7,7 +7,7 @@ import { natif, partagerTexte } from './natif.js';
 import { dispo, enClair, serveur } from './nuage.js';
 import { cacher, commencer, oublierPartage, partage } from './partage.js';
 import { $, dire, ecrire, el, jourFr, km, nb, picto, web } from './ui.js';
-let liens = {}, vie = null, versSac = null, versChemins = null; const site = () => (natif ? SITE : location.href.split('#')[0].split('?')[0]);
+let liens = {}, vie = null, versSac = null, direSac = null, versChemins = null; const site = () => (natif ? SITE : location.href.split('#')[0].split('?')[0]);
 const clair = t => Object.assign(new Error(t), { clair: true });
 // Ce qu'on peut dire d'une position, sans jamais laisser croire qu'elle est plus fraîche qu'elle ne l'est.
 export function lignes(x, jours) {
@@ -16,7 +16,7 @@ export function lignes(x, jours) {
   if (j && !x.hors) l.push(`Jour ${x.jour + 1}, km ${km(x.km)}${x.km > j.km + .3 ? '' : ` sur ${km(j.km)}`}, vers ${j.a}`); if (x.hors) l.push('À l’écart de la trace'); if (x.alt != null) l.push(`${nb(x.alt)} m d’altitude`); return l;
 }
 // Le sac du séjour affiché suit le groupe : qui porte le matériel commun.
-export function surSac(f) { versSac = f; if (vie?.e && !vie.o) f(vie.id, vie.e); }
+export function surSac(f, resume = null) { versSac = f; direSac = resume; if (vie?.e && !vie.o) f(vie.id, vie.e); }
 // Qui prend le chemin tranquille ou le sportif, jour par jour (src/duo-vue.js).
 export function surChemins(f) { versChemins = f; if (vie?.e && !vie.o) f(vie.id, vie.e); }
 export async function direMonChemin(id, choix) { try { await (await serveur()).groupe.choisirChemins(id, choix); } catch (e) { throw Object.assign(new Error('refus'), { dit: enClair(e) }); } }
@@ -57,9 +57,9 @@ function dessinerGroupe(s, e) {
   const lesGens = el('div', { class: 'bloc' }, el('h3', {}, `Le groupe, ${e.membres.length} personne${e.membres.length > 1 ? 's' : ''}`), el('ul', { class: 'membres' }, e.membres.map(m => personne(m.uid === moi ? `${m.prenom} (toi)` : m.prenom, m.uid, P.get(m.uid), g.jours, chef && m.uid !== moi ? bouton('Retirer', 'lien', async () => { await (await S()).retirer(id, m.uid); dire(g.proches ? `${m.prenom} n’est plus dans le groupe, mais connaît encore le lien des proches : coupe-le si besoin` : `${m.prenom} n’est plus dans le groupe`); }) : null))),
       a && r && a < r ? el('p', { class: 'note' }, `Allure du groupe : ${km(a)} km/h, celle de la personne la plus lente d’après les profils. Ce séjour est calculé à ${km(r)} km/h : compte environ ${Math.round((r / a - 1) * 100)} % de temps en plus.`, liens.chemins ? el('button', { type: 'button', class: 'lien', id: 'vers-chemins', onclick: () => { d.close(); liens.chemins(); } }, ' Prévoir deux chemins par jour') : null) : null,
       bouton('Inviter quelqu’un', seul ? 'principal' : 'second', async () => envoyerLien(`On part ensemble : ${g.nom}. Ouvre ce lien pour rejoindre le groupe : ${lienMembre(id, ...await S().then(G => Promise.all([G.code(id), G.cle(id)])), site())}`), 'inviter'), el('p', { class: 'note' }, 'Ce lien fait entrer dans le groupe : ne l’envoie qu’à ceux qui marchent.'));
-  const leSac = el('div', { class: 'bloc' }, el('h3', {}, 'Le sac du groupe'), el('p', {}, 'Chacun dit ce qu’il a, l’app propose qui porte quoi, et vous ajustez.'), el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', id: 'voir-sac', onclick: () => { d.close(); liens.sac(); } }, 'Voir le sac')));
+  const leSac = el('div', { class: 'bloc' }, el('h3', {}, 'Le sac du groupe'), ...(!seul && direSac?.(e.membres) || [el('p', {}, 'Chacun dit ce qu’il a, l’app propose qui porte quoi, et vous ajustez.')]), el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', id: 'voir-sac', onclick: () => { d.close(); liens.sac(); } }, 'Voir le sac')));
   cadre(d, g.nom, e.enLigne === false ? el('p', { class: 'alerte' }, 'Pas de réseau : voici ce que ton téléphone savait.') : null,
-    ...(seul ? [lesGens, maPosition] : [maPosition, lesGens]), leSac,
+    ...(seul ? [lesGens, leSac, maPosition] : [leSac, maPosition, lesGens]),
     el('div', { class: 'bloc' }, el('h3', {}, 'Les proches'), el('p', {}, g.proches ? `Ceux qui ont le lien voient le parcours et les positions que chacun accepte de montrer, jusqu’au ${jourFr(new Date(g.fin).toISOString().slice(0, 10))}.` : 'Un lien pour suivre de la maison, sans compte. Il est fermé.'), el('div', { class: 'rang' }, g.proches ? bouton('Envoyer le lien aux proches', 'second', async () => envoyerLien(`Suis notre marche en direct, ${g.nom} : ${lienProches(id, await (await S()).cle(id), site())}`), 'lien-proches') : null, chef ? bouton(g.proches ? 'Couper le lien' : 'Ouvrir aux proches', g.proches ? 'second' : 'principal', async () => { await (await S()).ouvrirAuxProches(id, !g.proches); dire(g.proches ? 'Lien coupé : plus personne ne voit rien' : 'Lien ouvert'); }, 'ouvrir-proches') : null)),
     sortie(s, chef, deplie)); d.scrollTop = haut;
 }
@@ -113,7 +113,7 @@ export function reperer(l) { const n = l.filter(s => s.groupe).length; if (!disp
 export async function listerGroupes() {
   const l = (await liens.lister()).filter(s => s.groupe), coller = collerLien();
   $('vue-groupes').replaceChildren(el('header', { class: 'titre' }, el('h1', {}, 'Mes groupes'), el('p', { class: 'note' }, 'Le même itinéraire pour tous, et chacun visible sur la carte s’il le veut.')),
-    l.length ? el('ul', { class: 'groupes', id: 'liste-groupes' }, l.map(s => el('li', {}, el('button', { type: 'button', onclick: () => ouvert(s) }, el('span', { class: 'rond-groupe', 'aria-hidden': 'true' }, picto('groupe', 24)), el('span', {}, el('strong', {}, s.groupe.nom), el('small', {}, `${s.groupe.vote ? `Vote ouvert entre ${s.props.length} séjours` : `${s.criteres.jours} jour${s.criteres.jours > 1 ? 's' : ''}${s.criteres.date ? `, départ le ${jourFr(s.criteres.date)}` : ''}`}. ${s.groupe.chef ? 'Créé par toi' : 'Tu l’as rejoint'}`)), picto('retour', 20)))))
+    l.length ? el('ul', { class: 'groupes', id: 'liste-groupes' }, l.map(s => el('li', {}, el('button', { type: 'button', onclick: () => ouvert(s) }, el('span', { class: 'rond-groupe', 'aria-hidden': 'true' }, picto('groupe', 24)), el('span', {}, el('strong', {}, s.groupe.nom), el('small', {}, `${s.groupe.vote ? `Vote ouvert entre ${s.props.length} séjours` : `${s.criteres.jours} jour${s.criteres.jours > 1 ? 's' : ''}${s.criteres.date ? `, départ le ${jourFr(s.criteres.date)}` : ''}`}. ${s.groupe.chef ? 'Créé par toi' : 'Tu l’as rejoint'}`)), picto('retour', 20)), s.groupe.vote ? null : el('button', { type: 'button', class: 'second du-groupe sac-direct', 'aria-label': `Le sac du groupe : ${s.groupe.nom}`, onclick: async () => { await liens.ouvrir(s.id, s.groupe.i); liens.sac(); } }, picto('sac', 20), 'Le sac du groupe'))))
       : el('div', { class: 'vide' }, el('h2', {}, 'Partir à plusieurs'), el('ol', {}, el('li', {}, 'Ouvre un de tes séjours.'), el('li', {}, 'Touche « Partir en groupe ».'), el('li', {}, 'Envoie le lien : un prénom suffit pour entrer.')), el('button', { type: 'button', class: 'principal', onclick: () => liens.sejours() }, 'Choisir un séjour')),
     bouton('Faire voter entre plusieurs séjours', 'second', () => proposerVote(), 'voter-groupe'), coller);
 }
