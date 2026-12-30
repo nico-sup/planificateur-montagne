@@ -2,7 +2,7 @@
 import { monProfil, quiSuisJe } from './compte-vue.js';
 import { contexteSac } from './fiche.js';
 import { porterAuGroupe, surSac } from './groupe-vue.js';
-import { comparer, lireMateriel, nomObjet, nomType, pourGroupe, TYPES } from './materiel.js';
+import { avis, comparer, lireMateriel, nomComplet, nomType, pourGroupe, precision, TYPES } from './materiel.js';
 import { allerMateriel, jeLAi } from './materiel-vue.js';
 import { aChercher } from './pret.js';
 import { pretVisible } from './pret-vue.js';
@@ -22,7 +22,9 @@ export function ongletSac({ t, f, c, s, sauver, groupe, allerAuSac }) {
   const nomDe = o => (o.n > 1 ? `${o.nom} (il en faut ${o.n})` : o.nom);
   // `m` : mon matériel comparé à ce sac. Un objet que j'ai est montré avec son nom et son vrai poids.
   let m = { ai: {}, manque: [], ecart: 0 };
-  const ligne = o => { const l = m.ai[o.id], g = l && !o.commun && l[0].g ? l[0].g : o.g * o.n; return el('li', {}, el('label', {}, dessin(o.id), coche(o), el('span', {}, nomDe(o), l ? el('small', { class: 'mien-sac' }, `Tu l’as${l.some(x => x.nom) ? ` : ${l.map(nomObjet).join(' ou ')}` : ''}. ${TYPES[o.id].verifier || ''}`.trim()) : o.allege ? el('small', { class: 'allege' }, 'Allégé pour tenir le poids') : null), o.g && !o.soi ? el('span', { class: 'gr' }, direPoids(g)) : null)); };
+  const ligne = o => { const l = m.ai[o.id], g = l && !o.commun && l[0].g ? l[0].g : o.g * o.n; return el('li', {}, el('label', {}, dessin(o.id), coche(o), el('span', {}, nomDe(o), l ? el('small', { class: 'mien-sac' }, `Tu l’as${l.some(precision) ? ` : ${(o.n > 1 ? l : l.slice(0, 1)).map(nomComplet).join(' ou ')}` : ''}. ${avis(o, l[0])}`.trim()) : o.allege ? el('small', { class: 'allege' }, 'Allégé pour tenir le poids') : null), o.g && !o.soi ? el('span', { class: 'gr' }, direPoids(g)) : null), l?.length > 1 && o.n === 1 ? lequel(o, l) : null); };
+  // Plusieurs modèles du même objet : on propose les miens, le plus adapté d'abord. Le choix reste avec les cases du séjour, sous le seul repère de l'objet.
+  const cleChoix = id => `${t.nom}|modele|${id}`, lequel = (o, l) => el('select', { class: 'lequel', 'aria-label': `Lequel prends-tu ? ${nomType(o.id, choisie())}`, onchange: ev => { coches[cleChoix(o.id)] = ev.target.value; sauver(); dessiner(); } }, l.map((x, i) => el('option', { value: x.id, selected: !i }, nomComplet(x))));
   // Ce que mon profil change à ce sac. En groupe, le matériel commun a déjà sa liste « À trouver ».
   function monMateriel(r, k, seul) {
     const vu = r.objets.filter(o => TYPES[o.id] && (seul || !o.commun)), manque = vu.filter(o => !m.ai[o.id]), n = vu.length - manque.length, b = (classe, texte) => el('button', { type: 'button', class: classe, id: 'vers-materiel', onclick: () => allerMateriel(k) }, texte);
@@ -76,7 +78,7 @@ export function ongletSac({ t, f, c, s, sauver, groupe, allerAuSac }) {
   function majCarte() { const x = resume(gens()); carte.hidden = !x; if (x) carte.replaceChildren(el('h2', { id: 't-carte-sac' }, picto('sac', 24), 'Le sac du groupe'), ...x, el('button', { type: 'button', class: 'principal', id: 'ouvrir-sac-groupe', onclick: allerAuSac }, 'Voir qui porte quoi')); }
   const direPoids0 = g => (g ? direPoids(g) : 'rien');
   function dessiner() {
-    const k = choisie(), G = gens(), x = { ...contexteSac(t, c), personnes: Math.max(c.personnes || 1, G.length) }, r = preparer(k, x), l = listeCommune(objets = r.objets, G), moi = quiSuisJe()?.uid || s.groupe?.sac?.moi, porte = poidsDe(lirePrises(G.find(p => p.uid === moi)?.sac), l), choisi = G.some(p => Object.keys(lirePrises(p.sac)).length); m = comparer(r.objets, lireMateriel(), k); const total = r.propre + m.ecart + (choisi ? porte : r.part), trop = total - r.cible, cats = [...new Set(r.objets.filter(o => !o.commun).map(o => o.cat))];
+    const k = choisie(), G = gens(), x = { ...contexteSac(t, c), personnes: Math.max(c.personnes || 1, G.length) }, r = preparer(k, x), l = listeCommune(objets = r.objets, G), moi = quiSuisJe()?.uid || s.groupe?.sac?.moi, porte = poidsDe(lirePrises(G.find(p => p.uid === moi)?.sac), l), choisi = G.some(p => Object.keys(lirePrises(p.sac)).length); m = comparer(r.objets, lireMateriel(), k, Object.fromEntries(r.objets.map(o => [o.id, coches[cleChoix(o.id)]]))); const total = r.propre + m.ecart + (choisi ? porte : r.part), trop = total - r.cible, cats = [...new Set(r.objets.filter(o => !o.commun).map(o => o.cat))];
     const foyer = boite.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || document.activeElement.dataset.activite : null;
     boite.replaceChildren(...[el('h2', { class: 'cache' }, 'Le sac'), el('div', { class: 'puces tris', role: 'group', 'aria-label': 'Type de séjour' }, Object.entries(ACTIVITES).filter(([, a]) => a.saison === ACTIVITES[mien].saison).map(([q, a]) => el('button', { type: 'button', 'data-activite': q, 'aria-pressed': String(q === k), onclick: () => { f.sac = q; sauver(); dessiner(); } }, a.nom))), LIMITES[k] ? el('p', { class: 'note' }, LIMITES[k]) : null, dedans() && G.length ? partage(r, l) : null,
       el('section', { class: `poids-sac${trop > 50 ? ' trop' : ''}`, id: 'poids-sac' }, el('h2', {}, 'Ton sac'), el('p', { class: 'grand' }, el('strong', {}, kilos(total)), el('span', {}, `pour ${kilos(r.cible)} au plus`)), el('div', { class: 'jauge', 'aria-hidden': 'true' }, el('i', { style: `width:${Math.min(100, total / r.cible * 100).toFixed(0)}%` })), el('p', {}, r.regle), trop > 50 ? el('p', { class: 'alerte' }, `Encore ${direPoids(trop)} de trop. ${r.part && r.personnes > 1 ? 'Répartis mieux ce qui se partage, ou prévois' : 'Prévois'} un ravitaillement en route. Ne retire rien de ce qui te protège.`) : null,
@@ -85,7 +87,7 @@ export function ongletSac({ t, f, c, s, sauver, groupe, allerAuSac }) {
       el('div', { class: 'listes' }, cats.map(q => el('div', {}, el('h3', {}, q), el('ul', { class: 'coches' }, r.objets.filter(o => o.cat === q && !o.commun).map(ligne))))),
       r.laisse.length ? bloc('Laisse à la maison', el('ul', {}, r.laisse.map(y => el('li', {}, y)))) : null,
       f.parIA && f.materiel?.length ? el('details', { class: 'plus' }, el('summary', {}, 'Les conseils de l’IA pour ce séjour'), f.materiel.map(m => el('div', {}, el('h3', {}, m.nom), el('ul', {}, m.objets.map(o => el('li', {}, o)))))) : null].filter(Boolean));
-    majCarte(); if (foyer) [...boite.querySelectorAll('button')].find(b => !b.disabled && (b.getAttribute('aria-label') === foyer || b.dataset.activite === foyer))?.focus({ preventScroll: true });
+    majCarte(); if (foyer) [...boite.querySelectorAll('button,.lequel')].find(b => !b.disabled && (b.getAttribute('aria-label') === foyer || b.dataset.activite === foyer))?.focus({ preventScroll: true });
   }
   dessiner();
   // En direct : on ne redessine que si la répartition a changé, pour ne pas bouger la page sous le doigt.

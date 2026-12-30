@@ -7,6 +7,9 @@
 .mon-materiel li{margin:0;display:flex;flex-direction:column;align-items:center;gap:.5rem;padding:.9rem .7rem .8rem;text-align:center;background:var(--papier);border-radius:18px}.mon-materiel li>span{width:100%;font:400 1.22rem/1.12 var(--main);overflow-wrap:anywhere}.mon-materiel li>.second{min-height:44px;margin-top:auto;padding:.3rem 1.4rem}
 .mon-materiel .eu{padding:0;background:var(--teinte)}.mon-materiel .eu button{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;gap:.5rem;padding:.9rem .7rem .8rem;border-radius:18px;background:none;color:var(--p2)}.mon-materiel .eu button:focus-visible{outline-offset:-3px}
 .mon-materiel .eu i{position:absolute;right:.6rem;top:.6rem;display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--p);color:var(--sur-p)}.mon-materiel .eu span{display:grid;gap:.25rem;width:100%;min-width:0;overflow-wrap:anywhere}.mon-materiel .eu strong{font:400 1.22rem/1.12 var(--main)}.mon-materiel .eu small{font:450 .88rem/1.3 var(--titre)}
-#materiel .choix label{display:block}
+.mon-materiel .eu .encore{height:auto;min-height:44px;padding:.3rem .5rem;border-top:1px solid var(--trait);border-radius:0 0 18px 18px;font:650 .92rem/1.2 var(--titre)}.mon-materiel .eu button:first-child{flex:1}
+#materiel .choix label{display:block}#materiel input{scroll-margin:6rem 0 2rem}
 /* Dans le sac d'un séjour : ce que j'ai, ce qu'il me manque. */
+/* Plusieurs modèles pour un même objet : lequel part. */
+#pan6 .coches li:has(.lequel){grid-template-rows:1fr auto;gap:.4rem}.lequel{width:100%;min-width:0;min-height:44px;padding-inline:.6rem;text-overflow:ellipsis}
 .mien-sac{display:block;color:var(--p2);font-size:.9rem;font-weight:650}.a-trouver{list-style:none;margin:0;padding:0;display:grid}.a-trouver li{margin:0;display:flex;align-items:center;gap:.8rem;min-height:56px;border-top:1px solid var(--trait)}.a-trouver li:first-child{border-top:0}.a-trouver span{flex:1;min-width:0;overflow-wrap:anywhere}.a-trouver button{flex:none;min-height:44px;padding:.3rem 1rem}
