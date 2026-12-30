@@ -48,6 +48,10 @@ Un lieu écrit dans « Où veux-tu partir ? », ou touché dans la recherche de 
 
 Code : `src/circuits.js` (question et lecture), `src/classiques.js` (calcul), `src/classiques-vue.js` (écran).
 
+## L'écran « Créer »
+
+« Je sais où », « Propose-moi » et « Entraînement » partagent un seul haut de page (`#tete-creer`) : il ne bouge pas, seul le contenu dessous glisse. Revenir sur « Créer » depuis un autre onglet rouvre la recherche, les résultats ou le séjour, au même endroit de la page. Un second appui repart du début. Cet endroit est oublié si l'app est fermée. Style : `src/creer.css`, essai : `node tests/navigateur.mjs creer`.
+
 ## Entraînement
 
 Sur l'accueil, « Séjour » ou « Entraînement ». L'entraînement rassemble les sorties d'un jour, en courant ou à pied, à part des séjours : celles que l'app trouve autour d'un lieu (ci-dessus), et celles qu'on trace soi-même. Dans la page « Séjours », elles ont leur onglet « Sorties ». Une sortie est un séjour d'un jour (`s.classique`) : fiche, « Démarrer », GPX, groupe et collection marchent sans rien de plus.

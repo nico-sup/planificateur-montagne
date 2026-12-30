@@ -59,7 +59,7 @@ export function ecranSurprise({ niveaux, lire, niveau, ouvrir, tracer, erreur })
     const avant = lireChoix(), { jours, personnes, mode } = DEFAUT; f.dure.value = ''; garder({ activite: undefined, dure: undefined, pays: undefined, periode: undefined, jours, personnes, mode, forme: 'libre', kmTotal: '', niveau: 1 }); f.activite[0].checked = true; preparer(); f.periode.selectedIndex = 0; maj(); f.activite[0].checked = true; maj(); f.pays.selectedIndex = 0;
     dire('Choix réinitialisés', 'Annuler', () => { garder(avant); preparer(); });
   });
-  $('ouvrir-surprise')?.addEventListener('click', montrer);
+  $('ouvrir-surprise')?.addEventListener('click', () => { if ($('vue-surprise').hidden) montrer(); });
   return { ouvrir: montrer, preparer, lister, echec, remettre };
 }
 // En tête des propositions : la date, les raisons, et de quoi demander autre chose.
