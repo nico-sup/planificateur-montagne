@@ -1,0 +1,22 @@
+// Circuits balisés, parkings et sommets autour d'un lieu : la question à OpenStreetMap et la lecture de la réponse. Aucun calcul de trajet ici.
+export const RAYON_CLASSIQUES = 8; // km : assez pour une sortie, bien plus léger que le secteur d'un séjour
+const AUTOUR = 4000;
+export const court = c => c.map(v => v.toFixed(5)).reverse().join();
+export function requeteCircuits(coord, km = RAYON_CLASSIQUES) {
+  const dy = km / 111.32, dx = dy / Math.cos(coord[1] * Math.PI / 180), b = [coord[1] - dy, coord[0] - dx, coord[1] + dy, coord[0] + dx].map(v => v.toFixed(5)).join(',');
+  return `[out:json][timeout:40];relation["route"~"^(hiking|foot|running|walking)$"](around:${AUTOUR},${court(coord)});out geom(${b});nwr["amenity"="parking"]["access"!~"^(private|no|customers|permit)$"]["parking"!~"^(underground|multi-storey|street_side|lane)$"](around:${AUTOUR},${court(coord)});out tags center;node["natural"~"^(peak|volcano)$"]["name"](around:4500,${court(coord)});out;`;
+}
+// Circuits locaux et parkings, tels que la carte les donne. Les grandes traversées (GR) ne servent qu'à reconnaître les chemins balisés.
+export function lireCircuits(json) {
+  const circuits = [], parkings = [], sommets = [], balises = new Set();
+  for (const e of json.elements || []) {
+    const t = e.tags || {};
+    if (e.type === 'node' && /^(peak|volcano)$/.test(t.natural || '')) { sommets.push({ type: 'sommet', nom: t.name, coord: [e.lon, e.lat], alt: Math.round(parseFloat(t.ele)) || null }); continue; }
+    if (e.type !== 'relation') { const c = e.lon != null ? [e.lon, e.lat] : e.center && [e.center.lon, e.center.lat]; if (c && t.amenity === 'parking') parkings.push({ nom: t.name || null, coord: c, alt: Math.round(parseFloat(t.ele)) || null }); continue; }
+    if (t.amenity) continue; const voies = (e.members || []).filter(m => m.type === 'way' && !/^(alternat|excursion|approach|connection)/.test(m.role || '')); for (const m of voies) balises.add(m.ref);
+    if (/^(iwn|nwn)$/.test(t.network || '') || !(t.name || t.ref)) continue;
+    const lignes = voies.map(m => (m.geometry || []).filter(Boolean).map(p => [p.lon, p.lat])); if (!lignes.length || voies.some(m => !m.geometry || m.geometry.some(p => !p))) continue; // sort du secteur : trop long pour une sortie
+    circuits.push({ id: e.id, nom: t.name || t.ref, ref: t.ref || null, km: parseFloat(String(t.distance || '').replace(',', '.')) || null, gestion: t.operator || null, course: t.route === 'running', voies: voies.map(m => m.ref), lignes });
+  }
+  return { circuits, parkings, sommets, balises: [...balises] };
+}

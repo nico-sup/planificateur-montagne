@@ -35,6 +35,15 @@ Repasser par le même endroit un autre jour compte aussi, même sans refaire le 
 ## Distance souhaitée
 « Pour tout le séjour » donne la distance totale : la fourchette par jour en découle, et les séjours les plus proches passent devant. À plus de 15 %, l'app le dit.
 
+## Sorties d'un jour autour d'un lieu
+Un lieu écrit dans « Où veux-tu partir ? », ou touché dans la recherche de la carte, propose ses **sorties d'un jour** : jusqu'à huit parcours, avec départ, distance, dénivelé et temps en course ou en marche.
+- **Circuit balisé** : une relation de randonnée ou de course d'OpenStreetMap, suivie sur le réseau de l'app depuis le parking le plus proche. Un circuit ouvert, incomplet ou dont la trace s'écarte est écarté.
+- **Tracé par l'app** : la boucle la plus nette qui passe par le lieu, depuis les parkings proches, seule puis avec un sommet ou un col voisin.
+- L'ordre favorise les vraies boucles, les sentiers, le balisage et les départs de parking. L'app ne connaît pas la fréquentation : elle ne dit jamais « populaire ».
+- Si le serveur de cartes est occupé, les boucles sont calculées sans les circuits balisés, et c'est écrit.
+
+Code : `src/circuits.js` (question et lecture), `src/classiques.js` (calcul), `src/classiques-vue.js` (écran).
+
 ## Description libre
 « Plateau d'Emparis, Goléon, 3000 m » est compris sans IA. Chaque lieu est situé par l'IGN, Nominatim et la carte des sentiers, puis relié aux tronçons qui y passent : col, lac ou refuge du même nom. Ces lieux deviennent des points de passage, jamais des allers-retours. « Éviter… » et « rester sous… » ferment vraiment les chemins. Si tout ne tient pas, l'app propose des variantes et dit quel critère elle a changé.
 

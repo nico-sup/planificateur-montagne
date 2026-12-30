@@ -40,6 +40,8 @@ export const LIEUX = { elements: [lieu(P.D, 'Le Hameau', { amenity: 'parking' })
 // En option : une seconde route au Col du Vent, pour les essais de traversée.
 export function secondeRoute() { LIEUX.elements.push(lieu(P.C2, 'Parking du Vent', { amenity: 'parking' })); }
 export const SENTIERS = { elements: ways };
+// Un circuit balisé en boucle : Le Hameau, Refuge des Lacs, Refuge de la Crête, et un GR qui sort du secteur.
+export const CIRCUITS = { elements: [{ type: 'relation', id: 77, tags: { route: 'hiking', network: 'lwn', name: 'Tour des Lacs', operator: 'Commune-Essai' }, members: [ways[0], ways[8], ways[9]].map(w => ({ type: 'way', ref: w.id, role: '', geometry: w.geometry })) }, { type: 'relation', id: 78, tags: { route: 'hiking', network: 'nwn', name: 'GR des Essais' }, members: [{ type: 'way', ref: ways[7].id, role: '', geometry: [null, ways[7].geometry[0]] }] }, ...LIEUX.elements.filter(e => e.tags?.amenity === 'parking')] };
 // Dix ans de météo inventée : sec en septembre, pluvieux en juillet.
 export function archive() { const d = { time: [], precipitation_sum: [], snowfall_sum: [], temperature_2m_min: [], temperature_2m_max: [], wind_gusts_10m_max: [] }; for (let t = Date.UTC(2016, 0, 1), i = 0; t < Date.UTC(2026, 0, 1); t += 864e5, i++) { const j = new Date(t), m = j.getUTCMonth() + 1; d.time.push(j.toISOString().slice(0, 10)); d.precipitation_sum.push(i % 10 < (m === 9 ? 1 : m === 7 ? 6 : 4) ? 8 : 0); d.snowfall_sum.push(m < 5 || m > 10 ? 3 : 0); d.temperature_2m_min.push(m > 5 && m < 10 ? 4 : -9); d.temperature_2m_max.push(m > 5 && m < 10 ? 14 : -1); d.wind_gusts_10m_max.push(i % 10 === 9 ? 80 : 30); } return { daily: d }; }
 // Réponse simulée à une adresse, ou null si on ne la connaît pas.
@@ -68,6 +70,7 @@ export function repondre(u, corps = '') {
   if (/navigation\/itineraire/.test(u)) return j({ distance: 337, duration: 263 });
   if (/geocodage\/search.*autocomplete=1/.test(u)) return j({ features: /perd/i.test(decodeURIComponent(u)) ? [{ geometry: { coordinates: geo(...P.C3) }, properties: { name: ['Col Perdu'], category: ['col', 'détail orographique'] } }] : [] });
   if (/geocodage\/search/.test(u)) return j({ features: [] });
+  if (/overpass/.test(u) && /hiking\|foot\|running/.test(q)) return j(CIRCUITS);
   if (/overpass/.test(u) && /share_taxi/.test(q)) return j(BUS);
   if (/api\.transitous\.org/.test(u)) return j(horairesFabriques(new URL(u).searchParams));
   if (/overpass/.test(u) && /\^\(peak\|volcano\|saddle/.test(q)) return j(SOMMETS);

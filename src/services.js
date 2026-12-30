@@ -2,7 +2,7 @@ import { aPeuPres } from './apeupres.js'; import { lireRegles, requeteRegles } f
 import { etatOsm, etatRi, fusionToit, signalement } from './toit.js';
 import { confortOsm, confortRi } from './confort.js';
 import { lireElements, lireLignes } from './flux.js'; import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
-import { horsLigne } from './reserve.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
+import { horsLigne } from './reserve.js'; import { lireCircuits, requeteCircuits } from './circuits.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
 
 export class ErreurService extends Error {
   constructor(service, detail) { super(`${service} : ${detail}`); this.service = service; }
@@ -342,6 +342,11 @@ export async function overpassLeger(requete) {
   let erreur; for (const u of ordre) try { const r = await fetch(u, { method: 'POST', body: new URLSearchParams({ data: requete }), signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`erreur ${r.status}`); const j = await r.json(); if (/error|timed out|out of memory/i.test(j.remark || '')) throw new Error('calcul coupé'); return j; } catch (e) { erreur = e; }
   throw erreur;
 }
+// Circuits balisés, parkings et sommets autour d'un lieu, gardés 30 jours. Trois essais : sans eux, les sorties se calculent quand même.
+export async function circuitsAutour(coord) {
+  const cle = `circuits|${coord.map(v => v.toFixed(3))}`, garde = await memoZone(cle); if (garde) return garde; let erreur;
+  for (const attente of [0, 3000, 8000]) try { await pause(attente); const l = lireCircuits(await overpassLeger(requeteCircuits(coord))); memoZone(cle, l); return l; } catch (e) { erreur = e; } throw erreur;
+}
 // Trajet en voiture entre deux points proches (navette), sur les routes d'OpenStreetMap.
 const trajetsVus = new Map();
 export async function routeVoiture(a, b) {
@@ -352,7 +357,7 @@ export async function routeVoiture(a, b) {
   } catch { return null; }
 }
 // Suggestions pendant la frappe. France : complétion officielle de l'IGN. Ailleurs : Photon, moteur libre sur OpenStreetMap fait pour ça.
-const GENRES = [[/^(peak|sommet|volcano)$|pic|^sommet/i, 'sommet', 'Sommet'], [/saddle|mountain_pass|^col$/i, 'col', 'Col'], [/alpine_hut|wilderness_hut|refuge/i, 'refuge', 'Refuge'], [/^(lac|water|lake)$|glacier/i, 'lac', 'Lac'], [/^(city|town|village|hamlet|commune|municipality|suburb|locality|quartier|lieu-dit habité)$/i, 'lieu', 'Village'], [/station|gare/i, 'gare', 'Gare']];
+const GENRES = [[/^(peak|sommet|volcano|volcan)$|pic|^sommet/i, 'sommet', 'Sommet'], [/saddle|mountain_pass|^col$/i, 'col', 'Col'], [/alpine_hut|wilderness_hut|refuge/i, 'refuge', 'Refuge'], [/^(lac|water|lake)$|glacier/i, 'lac', 'Lac'], [/^(city|town|village|hamlet|commune|municipality|suburb|locality|quartier|lieu-dit habité)$/i, 'lieu', 'Village'], [/station|gare/i, 'gare', 'Gare']];
 const genre = l => { for (const [r, t, n] of GENRES) if (l.some(x => r.test(x))) return [t, n]; return ['lieu', 'Lieu']; };
 const suggIgn = async (texte, signal) => { const j = await (await fetch(`https://data.geopf.fr/geocodage/completion?text=${encodeURIComponent(texte)}&type=PositionOfInterest&maximumResponses=8`, { signal })).json();
   return (j.results || []).filter(r => r.metropole !== false && !/cours d'eau|mairie|office|route|voie|parking|canal|construction|quartier|t[ée]l[ée]ph[ée]rique|remont[ée]e/i.test((r.poiType || []).join()) && ((r.poiType || []).includes('commune') || !(r.poiType || []).includes('administratif'))).map(r => { const [type, sorte] = genre(r.poiType || []), nom = r.names?.[0] || r.fulltext.split(',')[0]; return { nom, detail: [sorte === 'Lieu' ? r.poiType?.[0] : sorte, r.zipcode && `${r.zipcode.slice(0, 2)}, France`].filter(Boolean).join(', '), type, coord: [r.x, r.y], pays: 'fr', rang: /commune/.test(r.poiType?.join()) ? 3 : type !== 'lieu' || r.poiType?.includes('montagne') ? 2 : 1 }; }); };
@@ -368,7 +373,7 @@ function reunir(t, listes) {
 // `partiel` reçoit les premiers résultats sans attendre le service le plus lent. Photon en panne est laissé de côté deux minutes.
 let pannePhoton = 0;
 export async function suggerer(texte, signal, pres = null, partiel = null) {
-  const t = texte.trim(), cle = `${t.toLowerCase()}|${pres ? pres.map(v => v.toFixed(1)) : ''}`; if (t.length < 2) return []; if (vuesSugg.has(cle)) return vuesSugg.get(cle);
+  const t = texte.trim().replace(/^(le )?sommet (du |de la |de l['’]|des |de |d['’])(?=\p{L}{2})/iu, ''), cle = `${t.toLowerCase()}|${pres ? pres.map(v => v.toFixed(1)) : ''}`; if (t.length < 2) return []; if (vuesSugg.has(cle)) return vuesSugg.get(cle);
   const recus = [[], []], suivre = (k, f) => f.then(l => { recus[k] = l; if (l.length && !signal?.aborted) partiel?.(reunir(t, recus)); });
   const r = await Promise.allSettled([suivre(0, suggIgn(t, signal)), Date.now() - pannePhoton < 120000 ? Promise.reject(new Error('en pause')) : suivre(1, suggPhoton(t, signal, pres).catch(e => { if (!signal?.aborted) pannePhoton = Date.now(); throw e; }))]); if (signal?.aborted && !recus.flat().length) return [];
   const l = reunir(t, recus); if (r.every(x => x.status === 'fulfilled')) vuesSugg.set(cle, l); else if (!l.length && r.every(x => x.status === 'rejected')) throw new Error('Suggestions indisponibles'); return l;

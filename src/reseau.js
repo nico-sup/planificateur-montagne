@@ -72,7 +72,7 @@ export class Reseau {
   ajouter(json) {
     const { voies, grands } = json.voies ? json : compacter(json);
     for (const e of voies) {
-      if (this.vus.has(e.id)) continue; const t = { ...e.t }; this.vus.set(e.id, t);
+      if (this.vus.has(e.id)) continue; const t = Object.defineProperty({ ...e.t }, 'id', { value: e.id }); this.vus.set(e.id, t); // numéro de la voie, pour reconnaître un circuit balisé
       if (!praticable(t)) continue;
       const v = this.voies.push(t) - 1; let p = [];
       const finir = () => { if (p.length > 1) this.morceaux.push({ p, v }); p = []; };

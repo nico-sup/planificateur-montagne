@@ -317,3 +317,5 @@ body:not(.invite) #toast{bottom:calc(var(--bas) + 1.4rem)}body:is([data-vue=form
 /* Les idées de lieux tiennent sur une ligne, à faire glisser */
 #idees{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-1rem;padding-inline:1rem}#idees button{flex:none}
 .sejours .principal{background:var(--a);color:var(--sur-a)}.sejours .principal:hover:enabled{background:var(--a);filter:brightness(1.06)}
+/* Sorties d'un jour */
+.sorties-ici{width:100%;display:flex;align-items:center;justify-content:center;gap:.6rem;background:var(--teinte);color:var(--p2);box-shadow:none}.sorties-ici span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.choix-lieu button:nth-child(4){grid-column:1/-1}
