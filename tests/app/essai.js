@@ -17,7 +17,7 @@ async function reserve() { // La réserve hors réseau marche-t-elle dans l'appl
 }
 const garder = () => new Promise((ok, non) => { const r = indexedDB.open('sejours', 1); r.onupgradeneeded = () => r.result.createObjectStore('sejours', { keyPath: 'id' }); r.onerror = () => non(r.error); r.onsuccess = () => { const t = r.result.transaction('sejours', 'readwrite'); t.objectStore('sejours').put(sejour); t.oncomplete = ok; t.onerror = () => non(t.error); }; });
 async function aller() {
-  await reserve(); await document.fonts.ready; vu.police = [...document.fonts].some(f => /Mona Sans/.test(f.family) && f.status === 'loaded'); vu.titre = document.querySelector('h1')?.textContent; await ecrire();
+  await reserve(); await document.fonts.ready; vu.police = [...document.fonts].some(f => /Red Hat Text Variable/.test(f.family) && f.status === 'loaded'); vu.titre = document.querySelector('h1')?.textContent; await ecrire();
   if (!localStorage.getItem('essai')) { await attendre(9000); await garder(); localStorage.setItem('essai', '1'); localStorage.setItem('pm-criteres', JSON.stringify(sejour.criteres)); const jour = n => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE'); /* un séjour en cours s'ouvre sans compte ni réseau */ localStorage.setItem('pm-sejour', JSON.stringify({ id: sejour.id, i: 0, nom: 'Essai', debut: jour(0), fin: jour(2), jours: 3 })); location.reload(); return; }
   await attendre(5000); document.querySelector('#ma-position').click(); let avant = '';
   // L'activité du jour : ses kilomètres doivent avancer aussi app en arrière-plan.
