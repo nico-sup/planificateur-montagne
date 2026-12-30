@@ -25,7 +25,12 @@ function montrer(x) {
 // Le nombre de timbres pas encore vus : sur l'onglet du bas, et sur le volet « Timbres ».
 let neuvesVues = 0; const NOM_ONGLET = 'Profil : mes activités, mon matériel et mes timbres';
 export const pastilleCartes = () => el('b', { class: 'nombre-neuf', 'aria-label': `${neuvesVues} à découvrir`, hidden: !neuvesVues }, String(neuvesVues));
-function direNeuves(n) { neuvesVues = n; $('nombre-cartes').hidden = !n; $('nombre-cartes').textContent = n; $('ouvrir-profil').setAttribute('aria-label', n ? `${NOM_ONGLET}, ${n} nouveau${n > 1 ? 'x' : ''} timbre${n > 1 ? 's' : ''}` : NOM_ONGLET); for (const b of document.querySelectorAll('.nombre-neuf')) b.replaceWith(pastilleCartes()); }
+// La pastille de « Profil » : activités enregistrées et timbres gagnés depuis la dernière ouverture de l'onglet. Gardée sur le téléphone, même app fermée. `t` : timbres déjà annoncés.
+const PASTILLE = 'pm-profil-neuf', lirePastille = () => { try { const { a = 0, t = 0 } = JSON.parse(lireStock(localStorage, PASTILLE)) || {}; return { a, t }; } catch { return { a: 0, t: 0 }; } };
+function majPastille(x) { ecrire(localStorage, PASTILLE, JSON.stringify(x)); const n = x.a + Math.max(0, neuvesVues - x.t); $('nombre-cartes').hidden = !n; $('nombre-cartes').textContent = n; $('ouvrir-profil').setAttribute('aria-label', n ? `${NOM_ONGLET}, ${n} à découvrir` : NOM_ONGLET); }
+export const activiteNeuve = () => { const x = lirePastille(); majPastille({ ...x, a: x.a + 1 }); };
+export const profilOuvert = () => majPastille({ a: 0, t: neuvesVues });
+function direNeuves(n) { neuvesVues = n; const x = lirePastille(); majPastille({ ...x, t: ['activites', 'materiel', 'collection'].includes(document.body.dataset.vue) ? n : Math.min(x.t, n) }); for (const b of document.querySelectorAll('.nombre-neuf')) b.replaceWith(pastilleCartes()); }
 // Appelé après chaque enregistrement : la pastille suit, et une carte gagnée s'annonce, jamais par-dessus le guidage ni un bouton « Annuler ».
 export function majCollection(sejours, libres = []) {
   r = collection(exploits(sejours, lireCarnet(), libres)); const l = gagnees(r), vues = lireVues(), neuves = l.filter(x => !vues.has(x.id)); direNeuves(neuves.length);

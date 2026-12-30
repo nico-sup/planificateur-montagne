@@ -1,4 +1,5 @@
 // Marcher en groupe : la feuille du groupe, et la page que les proches ouvrent avec leur lien, sans compte.
+import { direGroupes } from './journal-vue.js';
 import { cadre, collerLien, monProfil, ouvrirCompte, quiSuisJe, relireProfil, session, uidGarde } from './compte-vue.js';
 import { allerA, cadrerTout, couleurDe, effacerGroupe, montrerGens, montrerTrace, repartir } from './groupe-carte.js';
 import { age, allureGroupe, fraicheur, initiales, lienMembre, lienProches, lireTrace, sejourSain, SITE } from './groupe.js';
@@ -127,10 +128,10 @@ export async function rejoindre(l) {
   } finally { clearTimeout(lent); }
 }
 // ---- La page « Groupes » et sa pastille ----
-export function reperer(l) { const n = l.filter(s => s.groupe).length; if (!dispo) return; $('ouvrir-groupes').hidden = false; $('nombre-groupes').hidden = !n; $('nombre-groupes').textContent = n; $('ouvrir-groupes').setAttribute('aria-label', n ? `Mes groupes : ${n}` : 'Mes groupes'); if (!$('vue-groupes').hidden) listerGroupes(); }
+export function reperer(l) { const n = l.filter(s => s.groupe).length; if (!dispo) return; direGroupes(n); if (!$('vue-groupes').hidden) listerGroupes(); }
 export async function listerGroupes() {
   const l = (await liens.lister()).filter(s => s.groupe), coller = collerLien();
-  $('vue-groupes').replaceChildren(el('header', { class: 'titre' }, el('h1', {}, 'Mes groupes'), el('p', { class: 'note' }, 'Le même itinéraire pour tous, et chacun visible sur la carte s’il le veut.')),
+  $('vue-groupes').replaceChildren(liens.haut(), el('header', { class: 'titre' }, el('h1', {}, 'Mes groupes'), el('p', { class: 'note' }, 'Le même itinéraire pour tous, et chacun visible sur la carte s’il le veut.')),
     l.length ? el('ul', { class: 'groupes', id: 'liste-groupes' }, l.map(s => el('li', {}, el('button', { type: 'button', onclick: () => ouvert(s) }, el('span', { class: 'rond-groupe', 'aria-hidden': 'true' }, picto('groupe', 24)), el('span', {}, el('strong', {}, s.groupe.nom), el('small', {}, `${s.groupe.vote ? `Vote ouvert entre ${s.props.length} séjours` : `${s.criteres.jours} jour${s.criteres.jours > 1 ? 's' : ''}${s.criteres.date ? `, départ le ${jourFr(s.criteres.date)}` : ''}`}. ${s.groupe.chef ? 'Créé par toi' : 'Tu l’as rejoint'}`)), picto('retour', 20)), s.groupe.vote ? null : el('button', { type: 'button', class: 'second du-groupe sac-direct', 'aria-label': `Le sac du groupe : ${s.groupe.nom}`, onclick: async () => { await liens.ouvrir(s.id, s.groupe.i); liens.sac(); } }, picto('sac', 20), 'Le sac du groupe'))))
       : el('div', { class: 'vide' }, el('h2', {}, 'Partir à plusieurs'), el('ol', {}, el('li', {}, 'Ouvre un de tes séjours.'), el('li', {}, 'Touche « Partir en groupe ».'), el('li', {}, 'Envoie le lien : un prénom suffit pour entrer.')), el('button', { type: 'button', class: 'principal', onclick: () => liens.sejours() }, 'Choisir un séjour')),
     bouton('Faire voter entre plusieurs séjours', 'second', () => proposerVote(), 'voter-groupe'), coller);
@@ -151,7 +152,7 @@ export function suivreProches({ id, cle }) {
       el('p', { class: 'note' }, `Ce lien s’arrête le ${jourFr(new Date(g.fin).toISOString().slice(0, 10))}, ou avant si le groupe le coupe.`)].filter(Boolean));
   }, { invite: true, cle });
 }
-export function brancherGroupe(x) { liens = x; if (!dispo) return; $('ouvrir-groupes').prepend(picto('groupe')); $('ouvrir-groupes').hidden = false; $('ouvrir-groupes').addEventListener('click', () => { liens.page(); listerGroupes(); }); $('groupe').addEventListener('click', ev => { if (ev.target === $('groupe')) $('groupe').close(); }); }
+export function brancherGroupe(x) { liens = x; if (!dispo) return; $('groupe').addEventListener('click', ev => { if (ev.target === $('groupe')) $('groupe').close(); }); }
 // Au démarrage, on ne réveille le serveur que si un groupe est attaché au séjour affiché.
 export async function reprendreGroupe(s) { if (!dispo || !s?.groupe || !monProfil()) return; if (vie?.id === s.groupe.id && !vie.o) return suivreGroupe(s); quitterDirect(); aRevoir = s; if (s.groupe.i != null) direGens(s, RIEN); try { await session(); if (aRevoir === s) suivreGroupe(s); } catch { /* sans réseau : les derniers points connus restent, et on réessaie au retour du réseau */ } }
 addEventListener('online', () => { if (aRevoir && !vie) reprendreGroupe(aRevoir); });

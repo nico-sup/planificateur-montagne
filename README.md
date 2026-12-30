@@ -310,7 +310,7 @@ Les étapes 2 à 5 se font aussi d'un coup : `npx firebase-tools login`, puis `s
 
 ### Partager un itinéraire sur la carte
 
-« Noter et partager » (`src/avis-vue.js`) garde étoiles, tags et description sur le téléphone, et ne publie que si la case est cochée. L'onglet « Carte » (`src/parcours-vue.js`) montre les itinéraires partagés et les circuits d'OpenStreetMap. Départ et arrivée sont coupés avant l'envoi (`cacherBouts`, `src/parcours.js`). Collections : `parcours` (public pour tout compte, sans identifiant), `parcoursAuteurs`, `parcoursNotes`, `parcoursSignales`. Essais : `node tests/parcours-emulateur.mjs` et `partage` dans `tests/navigateur.mjs`. Publier `firestore.rules` avant l'app.
+« Noter et partager » (`src/avis-vue.js`) garde étoiles, tags et description sur le téléphone, et ne publie que si la case est cochée. L'onglet « Carte » (`src/parcours-vue.js`) montre le départ des itinéraires partagés et des circuits d'OpenStreetMap ; le tracé et la fiche s'ouvrent au toucher. Départ et arrivée sont coupés avant l'envoi (`cacherBouts`, `src/parcours.js`). Collections : `parcours` (public pour tout compte, sans identifiant), `parcoursAuteurs`, `parcoursNotes`, `parcoursSignales`. Essais : `node tests/parcours-emulateur.mjs` et `partage` dans `tests/navigateur.mjs`. Publier `firestore.rules` avant l'app. Après « Terminer », `proposerAvis` invite à noter s'il y a une trace.
 
 ## La collection
 

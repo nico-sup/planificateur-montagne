@@ -3,13 +3,16 @@ import { gpxActivite, journee, morceaux, temps } from './activite.js';
 import { nomFichier, telecharger } from './export.js';
 import { pastilleCartes } from './collection-vue.js';
 import { allure, aRecaler } from './libre.js';
+import { dispo } from './nuage.js';
 import { $, el, km, nb, picto, svg } from './ui.js';
 const quand = q => { const d = new Date(q); return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`; };
 const chiffres = l => el('dl', { class: 'chiffres' }, l.filter(Boolean).map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b))));
 const jour = a => (a.jours > 1 ? `Jour ${a.x.j + 1}` : null), sousTitre = a => [jour(a), a.titre !== a.nom && a.titre].filter(Boolean).join(' : ');
 // Ce qui est préparé d'un côté (« Séjours »), ce qui est à moi de l'autre (« Profil »).
-const PREPARE = [['sejours', 'Séjours'], ['sorties', 'Sorties']], PROFIL = [['activites', 'Activités'], ['materiel', 'Matériel'], ['collection', 'Timbres']];
-export const onglets = (actif, aller) => el('div', { class: 'segments boutons onglets-sejours', role: 'group', 'aria-label': 'Ce que tu veux voir' }, (PROFIL.some(([k]) => k === actif) ? PROFIL : PREPARE).map(([k, n]) => el('button', { type: 'button', 'data-onglet': k, 'aria-pressed': String(k === actif), onclick: () => k !== actif && aller(k) }, n, k === 'collection' ? pastilleCartes() : null)));
+const PREPARE = [['sejours', 'Séjours'], ['sorties', 'Sorties'], ...(dispo ? [['groupes', 'Groupes']] : [])], PROFIL = [['activites', 'Activités'], ['materiel', 'Matériel'], ['collection', 'Timbres']];
+let nbGroupes = 0; const pastilleGroupes = () => el('b', { class: 'nombre-groupes', 'aria-label': `${nbGroupes} en cours`, hidden: !nbGroupes }, String(nbGroupes));
+export function direGroupes(n) { nbGroupes = n; for (const b of document.querySelectorAll('.nombre-groupes')) b.replaceWith(pastilleGroupes()); }
+export const onglets = (actif, aller) => el('div', { class: 'segments boutons onglets-sejours', role: 'group', 'aria-label': 'Ce que tu veux voir' }, (PROFIL.some(([k]) => k === actif) ? PROFIL : PREPARE).map(([k, n]) => el('button', { type: 'button', 'data-onglet': k, 'aria-pressed': String(k === actif), onclick: () => k !== actif && aller(k) }, n, k === 'collection' ? pastilleCartes() : k === 'groupes' ? pastilleGroupes() : null)));
 // Le dessin de la trace, en petit, sans carte ni réseau.
 function vignette(x) {
   const l = morceaux(x), p = l.flat(); if (p.length < 2) return el('span', { class: 'vignette' }, picto('trace', 28)); const T = 64, B = 8, c = Math.cos(p[0][1] * Math.PI / 180), X = p.map(q => q[0] * c), Y = p.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), e = (T - 2 * B) / Math.max(x1 - x0, y1 - y0, 1e-6), mx = (T - (x1 - x0) * e) / 2, my = (T - (y1 - y0) * e) / 2;
@@ -21,9 +24,9 @@ export function montrerJournal(l, { ouvrir, haut, demarrer }) {
     ...(l.length ? [l.length > 1 ? chiffres([['Activités', nb(l.length)], ['Distance', `${km(tout.km)} km`], ['Montée', `${nb(tout.dplus)} m`]]) : null, el('ul', { class: 'activites' }, l.map(carte))].filter(Boolean) : [el('div', { class: 'vide' }, el('h2', {}, 'Rien pour l’instant'), el('p', {}, 'Touche « Démarrer » au départ, puis « Terminer » à l’arrivée : ta trace se range ici toute seule.'), el('button', { type: 'button', class: 'principal', onclick: demarrer }, 'Démarrer une activité'))]));
 }
 // `voirSejour` manque quand le séjour a été supprimé.
-export function montrerActivite(a, { voirSejour, supprimer, toutes, avis = null }) {
+export function montrerActivite(a, { voirSejour, supprimer, toutes, avis = null, proposer = null }) {
   const { x } = a, trace = morceaux(x).length > 0, sansAlt = x.libre && x.max == null;
-  $('vue-activite').replaceChildren(...[el('header', { class: 'titre' }, el('h1', {}, a.nom), sousTitre(a) ? el('p', {}, sousTitre(a)) : null, el('p', { class: 'note' }, quand(x.debut))),
+  $('vue-activite').replaceChildren(...[el('header', { class: 'titre' }, el('h1', {}, a.nom), sousTitre(a) ? el('p', {}, sousTitre(a)) : null, el('p', { class: 'note' }, quand(x.debut))), proposer,
     chiffres([['Distance', `${km(x.km)} km`], ['Montée', sansAlt ? '–' : `${nb(x.dplus)} m`], ['Descente', sansAlt ? '–' : `${nb(x.dmoins)} m`], ['Temps', temps(x.duree)], [x.libre ? 'En mouvement' : 'En marche', temps(x.mouvement)], allure(x.km, x.mouvement, x.type) && ['Allure', allure(x.km, x.mouvement, x.type)], Number.isFinite(x.max) && ['Point haut', `${nb(x.max)} m`]]),
     a.prevu ? el('p', { class: 'note' }, `Prévu ce jour-là : ${km(a.prevu.km)} km et ${nb(a.prevu.dplus)} m de montée.`) : null,
     aRecaler(x) ? el('p', { class: 'note', id: 'a-recaler' }, sansAlt ? 'Le téléphone n’a pas donné l’altitude. Je calcule la montée avec le relief dès qu’il y a du réseau.' : 'Montée mesurée par le téléphone. Je l’affine avec le relief dès qu’il y a du réseau.') : null,
