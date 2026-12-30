@@ -23,7 +23,8 @@ export function ecranParcours({ chercher, depart, sorties, refaire }) {
   const cadreVu = () => carte.getBounds().pad(.1), touche = l => { const b = cadreVu(); return l.flat().some(p => b.contains(ll(p))); };
   // Un circuit connu n'a ni tag ni auteur : choisir un tag ne montre que les partagés.
   const partages = () => (filtre.sorte === 'connus' ? [] : garderPour([...new Map([...vus.values()].flatMap(v => v.l).map(x => [x.id, x])).values()], filtre).filter(x => !masques().includes(x.id) && touche(x.lignes)).sort((a, b) => b.moyenne - a.moyenne || b.nb - a.nb));
-  const connus = () => (filtre.sorte === 'partages' || filtre.tag || !['', 'rando', 'trail', 'balade'].includes(filtre.activite) || carte.getZoom() < PRES - 1.5 ? [] : [...new Map([...circuits.values()].flat().map(c => [c.id, c])).values()].filter(c => (filtre.activite !== 'trail' || c.course) && touche(c.lignes)));
+  // Moins d'un kilomètre : une simple liaison entre deux sentiers, pas une sortie.
+  const connus = () => (filtre.sorte === 'partages' || filtre.tag || !['', 'rando', 'trail', 'balade'].includes(filtre.activite) || carte.getZoom() < PRES - 1.5 ? [] : [...new Map([...circuits.values()].flat().map(c => [c.id, c])).values()].filter(c => (filtre.activite !== 'trail' || c.course) && kmDe(c) >= 1 && touche(c.lignes)));
   const kmDe = c => c.km || c.lignes.reduce((s, l) => s + cumul(l).at(-1), 0) / 1000;
   function dessiner() {
     if (!visible()) return; calque.clearLayers(); const p = partages(), c = connus(), trait = (x, sorte) => { const oui = choisi && choisi.x.id === x.id, t = x.lignes.map(l => l.map(ll)), ouvrir = ev => { L.DomEvent.stop(ev); choisir(x, sorte); };
