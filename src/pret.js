@@ -24,8 +24,9 @@ export const aPreter = materiel => objetsPropres(materiel.filter(o => o.pret).ma
 // ---- Le nom de prêt ----
 // Un nombre, jamais un texte : l'app en fait un nom, dans la langue de chacun. Il ne dit rien du prénom ni du compte.
 const BETES = ['Marmotte', 'Hermine', 'Chouette', 'Mésange', 'Belette', 'Loutre', 'Bergeronnette', 'Martre', 'Perdrix', 'Buse', 'Coccinelle', 'Truite'], TONS = ['des lacs', 'des crêtes', 'du matin', 'des mélèzes', 'du vallon', 'des névés', 'du col', 'des alpages', 'de granit', 'du torrent'];
+const BETES_EN = ['Marmot', 'Stoat', 'Owl', 'Bluetit', 'Weasel', 'Otter', 'Wagtail', 'Marten', 'Partridge', 'Buzzard', 'Ladybird', 'Trout'], TONS_EN = ['Lake', 'Ridge', 'Morning', 'Larch', 'Valley', 'Snow', 'Pass', 'Meadow', 'Granite', 'Torrent'];
 export const NOMS = BETES.length * TONS.length * 90;
-export const nomDePret = n => { if (!Number.isInteger(n) || n < 0 || n >= NOMS) return 'Quelqu’un'; const r = Math.floor(n / 90); return `${BETES[Math.floor(r / TONS.length)]} ${TONS[r % TONS.length]} ${10 + n % 90}`; };
+export const nomDePret = n => { if (!Number.isInteger(n) || n < 0 || n >= NOMS) return 'Quelqu’un'; const r = Math.floor(n / 90); if (globalThis.__anglais) return `${TONS_EN[r % TONS.length]} ${BETES_EN[Math.floor(r / TONS.length)]} ${10 + n % 90}`; return `${BETES[Math.floor(r / TONS.length)]} ${TONS[r % TONS.length]} ${10 + n % 90}`; };
 const hasard = n => { const b = new Uint32Array(1); crypto.getRandomValues(b); return b[0] % n; };
 export const nouveauNom = () => hasard(NOMS);
 // L'identité de prêt : tirée au hasard, sans lien visible avec le compte.

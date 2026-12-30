@@ -38,7 +38,7 @@ export function listerMateriel() {
     ...(autres.length ? [el('section', { class: 'mon-materiel' }, el('h2', {}, 'En plus'), el('ul', {}, autres.map(mien)))] : []),
     ...[blocPret()].filter(Boolean),
     el('button', { type: 'button', class: 'second', id: 'ajouter-materiel', onclick: () => modifier(null, listerMateriel) }, 'Ajouter un autre objet'),
-    el('p', { class: 'note' }, `Cette liste reste sur ton téléphone${pretVisible ? ', sauf le type des objets que tu choisis de prêter' : ''}. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…`));
+    el('p', { class: 'note' }, (pretVisible ? 'Cette liste reste sur ton téléphone, sauf le type des objets que tu choisis de prêter. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…' : 'Cette liste reste sur ton téléphone. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…')));
   if (foyer) $('vue-materiel').querySelector(`[data-activite=${foyer}]`)?.focus({ preventScroll: true });
 }
 export const allerMateriel = activite => { if (activite) ecrire(localStorage, VU, activite); liens.page(); };

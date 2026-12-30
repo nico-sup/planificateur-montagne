@@ -14,3 +14,7 @@ test('conversation : les deux téléphones se lisent, un troisième non, un mess
   assert.equal((await fermerTexte(ka, 'x', { t: 'oui' })).length, (await fermerTexte(ka, 'x', { t: 'non, désolé, elle est déjà prise' })).length); assert.equal(await codeCommun(a.publique, b.publique), await codeCommun(b.publique, a.publique)); assert.notEqual(await codeCommun(a.publique, b.publique), await codeCommun(a.publique, c.publique)); await assert.rejects(crypto.subtle.exportKey('pkcs8', a.privee)); await assert.rejects(cleCommune(a.privee, new Uint8Array(65), a.publique, 'k'), /illisible/);
 });
 test('signalement : seule la modération l’ouvre', async () => { const m = await nouvellePaire(), x = await nouvellePaire(), o = await sceller(m.publique, 's', { messages: ['a'] }); assert.deepEqual(await desceller(m.privee, m.publique, 's', o), { messages: ['a'] }); await assert.rejects(desceller(x.privee, x.publique, 's', o)); });
+test('le prêt se montre dans l’application installée, jamais sur le site', async () => {
+  const { PRET, pretOuvert, pretOuvertPour } = await import('../src/pret-reglage.js');
+  assert.equal(PRET.ou, 'app'); assert.equal(pretOuvert, false); assert.equal(pretOuvertPour('app', true), true); assert.equal(pretOuvertPour('app', false), false); assert.equal(pretOuvertPour('', true), false);
+});
