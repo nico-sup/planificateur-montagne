@@ -324,4 +324,4 @@ Une trace calculée n'est pas une trace vérifiée. Fermetures, neige, câbles a
 
 ## Un nom à l'essai
 
-Le site s'appelle « Altisente ». Pour essayer un autre nom sur TestFlight seulement : `NOM_ESSAI=Upside npm run app` dans un clone à part, dont on n'enregistre jamais `docs/`. `tests/nom.test.mjs` vérifie que le site n'en garde aucune trace.
+Le site s'appelle « Altisente ». Pour essayer un autre nom sur TestFlight seulement : `NOM_ESSAI=Upwild npm run app` dans un clone à part, dont on n'enregistre jamais `docs/`. `tests/nom.test.mjs` vérifie que le site n'en garde aucune trace.
