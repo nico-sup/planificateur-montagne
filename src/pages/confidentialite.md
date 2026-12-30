@@ -1,0 +1,135 @@
+# Politique de confidentialité d’Upfar
+
+Version du 30 décembre 2026
+
+Upfar garde le moins de données possible. Tes recherches, tes séjours et tes activités restent sur ton téléphone. Ce qui part vers notre serveur sert à ton compte et à tes groupes, et le contenu de tes groupes y est chiffré. Il n’y a ni publicité, ni mesure d’audience, ni vente de données.
+
+## Qui est responsable
+
+Upfar. L’appli est en version d’essai et n’a pas encore de société.
+
+Pour toute question sur tes données : nicowebdev.dev@gmail.com
+
+## Ce qui reste sur ton téléphone
+
+- Tes séjours, tes tracés, tes activités, ton matériel, ta taille, ton sexe, ta fréquence de sport, tes cartes gagnées et tes réglages.
+- L’image de la caméra, qui sert à nommer les sommets. Elle n’est ni enregistrée ni envoyée.
+- Ce que tu choisis dans l’écran SOS. Tu décides toi-même d’appeler ou d’envoyer le texte.
+
+Tu peux effacer ces données dans Réglages, « Mes données », ou en supprimant l’appli. Sur le site, elles sont gardées dans ton navigateur. Nous n’utilisons pas de cookie publicitaire.
+
+## Ce que notre serveur garde
+
+| Donnée | Pourquoi | Base légale | Jusqu’à quand |
+| --- | --- | --- | --- |
+| Adresse e-mail, mot de passe (géré par Firebase, nous ne le voyons pas) | Ouvrir et retrouver ton compte | Contrat | Jusqu’à l’effacement du compte |
+| Prénom | Te reconnaître dans un groupe | Contrat | Jusqu’à l’effacement du compte |
+| Liste de tes groupes, qui en est membre et qui l’a créé | Faire marcher le groupe | Contrat | Jusqu’à la fin du groupe |
+| Contenu du groupe : séjour, prénoms, allure, votes, matériel (chiffré) | Préparer et marcher ensemble | Contrat | Jusqu’à la fin du groupe |
+| Ta position en direct et tes derniers points (chiffrés) | Te montrer à ton groupe, et à tes proches si tu le veux | Ton accord | Voir « Ta position » |
+| Adresse IP et type d’appareil à la connexion | Protéger les comptes contre les abus | Intérêt légitime : la sécurité | Quelques semaines pour l’adresse IP, selon Google |
+
+L’e-mail, le mot de passe et le prénom sont nécessaires pour un compte. Sans compte, tu peux entrer en invité avec un prénom, qui peut être un surnom. La taille, le sexe et le sport ne sont jamais obligatoires et restent sur ton téléphone. Si tu les avais donnés dans une version plus ancienne de l’appli, notre serveur les garde encore : ils partent avec ton compte, ou sur simple demande.
+
+Un groupe prend fin le lendemain du dernier jour du séjour. Sans date, il dure le nombre de jours du séjour plus sept jours. Ses données sont effacées à l’ouverture suivante de l’appli par la personne qui l’a créé.
+
+## Ton pseudo et ton profil visible
+
+Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes activités préférées. Les personnes de tes groupes les voient, ainsi que celles à qui tu montres ton profil dans une conversation de prêt. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés n’y figurent jamais.
+
+Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, pas le lien, et rien n’est demandé à Instagram. La photo est réduite sur ton téléphone, et le lieu et la date cachés dedans sont retirés avant l’envoi.
+
+| Donnée | Pourquoi | Base légale | Jusqu’à quand |
+| --- | --- | --- | --- |
+| Pseudo | Te distinguer des autres | Contrat | Jusqu’à l’effacement du compte |
+| Itinéraire envoyé à un pseudo (chiffré ; nous voyons qui envoie à qui, et quand) | Le remettre à la bonne personne | Contrat | Jusqu’à la réponse de la personne. Sans réponse, il expire après 30 jours et s’efface à l’ouverture suivante de son appli |
+| Pseudos que tu bloques | Ne plus recevoir leurs envois | Contrat | Jusqu’à ce que tu les débloques ou effaces ton compte |
+| Photo, activités (facultatives) | Te faire reconnaître | Ton accord | Jusqu’à ce que tu les retires |
+| Signalement d’un profil : qui signale, qui est signalé, motif, date | Protéger les utilisateurs | Intérêt légitime : la sécurité | Le temps de le traiter et de protéger les utilisateurs |
+
+## Le prêt de matériel
+
+Le prêt existe seulement dans la version d’essai TestFlight, pas sur le site.
+
+Le prêt est réservé aux personnes de 18 ans ou plus, avec une adresse e-mail confirmée. Tu apparais sous un nom tiré au hasard. Ta position GPS n’est pas utilisée : tu écris ta commune, et l’appli publie seulement un carré d’environ 11 km de côté. Les autres voient une distance arrondie.
+
+| Donnée | Pourquoi | Base légale | Jusqu’à quand |
+| --- | --- | --- | --- |
+| Annonce : nom de prêt, secteur, objets | Te mettre en contact | Contrat | Jusqu’à ce que tu la retires. Elle n’est plus montrée après six mois au plus |
+| Lien entre ton compte et ton nom de prêt, déclaration « 18 ans ou plus » | Faire marcher le prêt et empêcher les abus | Contrat | Jusqu’à ce que tu arrêtes le prêt |
+| Qui écrit à qui, quand, et à qui tu montres ton profil | Remettre les messages | Contrat | Effacé à l’ouverture suivante de l’appli par l’une des deux personnes, 30 jours après le dernier message ou après le retour du matériel |
+| Messages et accord de prêt (chiffrés, illisibles pour nous) | Vous entendre sur le prêt | Contrat | Même durée ; l’accord reste aussi sur vos deux téléphones |
+| Signalement, avec les messages que tu choisis de joindre | Protéger les utilisateurs | Intérêt légitime : la sécurité | Les messages joints : jusqu’à la réponse. Le reste : le temps de protéger les utilisateurs |
+
+Effacer ton compte arrête aussi le prêt. Les signalements ne sont pas effacés avec le compte, car ils protègent les autres.
+
+## Ce que veut dire « chiffré »
+
+Le contenu d’un groupe est chiffré sur ton téléphone avant de partir. La clé se trouve dans le lien d’invitation et sur les téléphones du groupe, jamais sur notre serveur. Nous ne pouvons donc pas lire ce contenu. Nous pouvons voir qui est dans quel groupe, et quand une donnée a été envoyée.
+
+Toute personne qui reçoit le lien peut ouvrir ce qu’il partage : envoie-le seulement à des personnes de confiance.
+
+Ton prénom, ton pseudo, ta photo et tes activités préférées ne sont pas chiffrés de cette façon : nous y avons techniquement accès.
+
+## Ta position
+
+Upfar utilise ta position pour te situer sur le tracé, te prévenir si tu t’en éloignes et enregistrer ton activité, même écran éteint pendant la marche. Ces calculs se font sur ton téléphone.
+
+Ta position quitte ton téléphone dans trois cas seulement :
+
+1. **Tu la partages avec ton groupe.** Elle part chiffrée, au plus une fois par minute, avec tes derniers points. Tes proches la voient seulement si tu l’acceptes et qu’ils ont le lien de suivi. Ils n’ont pas besoin de compte.
+2. **Tu demandes des itinéraires près de toi ou depuis ta position.** Ces coordonnées partent vers les services de cartes, qui cherchent les sentiers autour.
+3. **Tu envoies toi-même un message** qui la contient, par exemple depuis l’écran SOS.
+
+Quand tu arrêtes le partage, ton point est effacé du serveur, dès que le réseau le permet. Si tu choisis de signaler ton arrivée, le dernier point reste visible jusqu’à la fin du groupe. Le partage s’arrête aussi de lui-même 30 minutes après l’arrivée ou 16 heures après le départ, si l’appli tourne encore.
+
+Tu peux retirer l’autorisation à tout moment dans les réglages de ton iPhone.
+
+## À qui les données sont transmises
+
+**Google (Firebase)** héberge les comptes et les groupes pour notre compte. L’authentification est traitée aux États-Unis. Google déclare adhérer au cadre de protection des données entre l’Union européenne et les États-Unis. La région où se trouve la base des groupes sera précisée ici avant la sortie publique. Tu peux nous la demander.
+
+**GitHub** héberge notre site et enregistre l’adresse IP des visiteurs pour la sécurité.
+
+**Les services de cartes, de météo et de transport** reçoivent directement de ton téléphone ce qu’il faut pour répondre : ton adresse IP, le lieu cherché ou la zone affichée. Nous ne leur envoyons ni ton nom, ni ton e-mail, ni ton compte.
+
+| Service | À quoi il sert |
+| --- | --- |
+| IGN Géoplateforme, OpenTopoMap, swisstopo (geo.admin.ch) | Cartes, lieux, altitudes |
+| Nominatim, Overpass (overpass-api.de et private.coffee), Photon (Komoot) | Recherche de lieux et de sentiers |
+| BRouter | Calcul d’itinéraire |
+| refuges.info | Refuges |
+| Terrain Tiles (Amazon Web Services) | Relief |
+| Open-Meteo | Météo |
+| Transitous | Horaires de bus et de train |
+| avalanche.report, SLF, BRGM | Risques en montagne |
+| Wikimedia Commons, Wikidata | Photos |
+
+Ces services appliquent leurs propres règles de confidentialité. Certains peuvent se trouver hors de l’Union européenne.
+
+**Anthropic (assistant IA, facultatif)** reçoit ta demande et les critères de ton séjour seulement si tu ajoutes ta propre clé dans les réglages. Sans clé, rien ne lui est envoyé.
+
+Les liens vers d’autres sites ou applis (Google Maps, Strava, météo officielle…) ouvrent ces services, qui suivent leurs propres règles.
+
+## Tes droits
+
+Tu peux demander l’accès à tes données, leur correction, leur effacement, leur copie dans un format réutilisable, ou la limitation de leur usage. Tu peux aussi t’opposer à un usage fondé sur notre intérêt légitime, et retirer ton accord à tout moment.
+
+- **Copier ce que garde ton téléphone** : Réglages, « Mes données », « Télécharger mes données ».
+- **Corriger ton profil** : « Mon compte ».
+- **Effacer ton compte** : « Mon compte », « Effacer mon compte ». Ton profil, tes positions, ta présence dans les groupes et les groupes que tu as créés sont effacés, ainsi que tes séjours sur ce téléphone. En invité, « Quitter le mode invité » efface ce que le serveur garde sur toi. Google peut mettre jusqu’à 180 jours à retirer les copies de ses systèmes.
+- **Tout le reste** : écris à nicowebdev.dev@gmail.com. Nous répondons sous un mois.
+
+Si la réponse ne te convient pas, tu peux [déposer une plainte auprès de la CNIL](https://www.cnil.fr/plaintes).
+
+## Âge
+
+Le compte et le mode invité s’adressent aux personnes de 15 ans ou plus, et le prêt de matériel aux personnes de 18 ans ou plus. Avant 15 ans, un parent doit donner son accord. Si tu penses qu’un enfant nous a donné des données sans cet accord, écris-nous et nous les effacerons.
+
+## Sécurité
+
+Les échanges avec notre serveur passent par une connexion sécurisée, et des règles d’accès limitent qui peut lire quoi. Aucun système n’est sans risque. Si une fuite crée un risque pour toi, nous prévenons la CNIL. Si ce risque est élevé, nous te prévenons aussi.
+
+## Changements
+
+Nous mettons cette page à jour quand l’appli change. Si un changement compte pour tes données, nous te le disons dans l’appli avant qu’il s’applique.

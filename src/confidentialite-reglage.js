@@ -1,2 +1,5 @@
-// Adresses de la page de confidentialité, en français et en anglais. Vides tant qu'elle n'est pas publiée : la ligne reste alors cachée dans Réglages. Apple exige ce lien pour l'App Store.
-export const PAGES = { fr: '', en: '' };
+// Les pages légales, écrites dans src/pages et fabriquées par build.mjs. Elles s'ouvrent sur le site : Apple exige ce lien, et il doit marcher aussi hors de l'app.
+import { SITE } from './groupe.js';
+import { anglais } from './langue.js';
+const ouvrir = (fr, en) => window.open(`${SITE}${anglais() ? en : fr}.html`, '_blank', 'noopener');
+export const ouvrirConfidentialite = () => ouvrir('confidentialite', 'privacy'), ouvrirConditions = () => ouvrir('conditions', 'terms');
