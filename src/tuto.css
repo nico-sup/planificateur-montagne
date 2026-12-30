@@ -11,3 +11,4 @@
 @media(prefers-reduced-motion:no-preference){.tuto-scene{animation:tuto .22s ease-out}.tuto-scene.avant{--de:-24px}@keyframes tuto{from{opacity:0;transform:translateX(var(--de,24px))}}}
 .garder{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}.garder.fait,.garder.fait:hover:enabled{background:var(--vert);color:var(--sur-vert);border-color:transparent}#recentes>.note{margin-bottom:.7rem}
 #lancer-jour:has(+.garder){flex:1 1 9rem;min-width:0;padding-inline:.6rem}#lancer-jour+.garder{min-height:62px;padding-inline:.6rem}
+.reprendre-recherche{width:100%;display:flex;align-items:center;justify-content:center;gap:.6rem}.reprendre-recherche span{min-width:0;overflow-wrap:anywhere;line-height:1.3}
