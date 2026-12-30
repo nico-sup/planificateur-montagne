@@ -66,7 +66,7 @@ export function classiques(zone, voulu, c, { circuits = [], parkings = [], somme
   if (!village && !cible) throw new Error(`Aucun sentier de la carte ne passe près de « ${nom} ».`);
   const garder = (o, chemin) => { if (chemin?.length) trouves.push({ ...o, chemin, ...mesurerChemin(r, chemin, balises) }); };
   // 1. Les circuits balisés qui passent par le lieu, ou tout près.
-  for (const x of circuits) { const d = Math.min(...x.lignes.map(l => distanceLigne(lieu.coord, l))), t = suivreCircuit(zone, w, x, acces); if (t) garder({ balisage: { nom: x.nom, ref: x.ref, gestion: x.gestion, id: x.id }, depart: t.depart, buts: [], loin: d }, t.chemin); }
+  for (const x of circuits) { const d = Math.min(...x.lignes.map(l => distanceLigne(lieu.coord, l))), t = suivreCircuit(zone, w, x, acces); if (t) garder({ balisage: { nom: x.nom, ref: x.ref, gestion: x.gestion, id: x.id, camptocamp: x.camptocamp }, depart: t.depart, buts: [], loin: d }, t.chemin); }
   // 2. Les boucles qui montent au lieu, seul puis avec un voisin.
   const autres = buts.filter(x => x.loin > 350 && ressemble(nom, x.nom) !== 3).slice(0, 14).map(viser).filter(Boolean).slice(0, village ? 10 : 7);
   const bouts = s => { const a = r.aretes[idx(s)]; return s > 0 ? [a.de, a.a] : [a.a, a.de]; };
@@ -81,7 +81,7 @@ export function classiques(zone, voulu, c, { circuits = [], parkings = [], somme
   return choisir(trouves, r, combien).map(x => proposer(x, zone, c, lieu, village));
 }
 // Note d'un parcours : une vraie boucle, sur sentier, balisée, qui part d'un parking. Plus c'est bas, mieux c'est.
-const noter = x => 90 * x.repete + 45 * x.route - 14 * x.balise + 3 * x.depart.rang + 5 * (x.buts.length - 1) + (x.buts.some((b, i) => i && b.type === 'col') ? 4 : 0) + .5 * x.effort + (x.balisage ? -6 + Math.min(45, x.loin / 40) : 0);
+const noter = x => 90 * x.repete + 45 * x.route - 14 * x.balise + 3 * x.depart.rang + 5 * (x.buts.length - 1) + (x.buts.some((b, i) => i && b.type === 'col') ? 4 : 0) + .5 * x.effort + (x.balisage ? (x.balisage.camptocamp ? -12 : -6) + Math.min(45, x.loin / 40) : 0);
 const pareil = (r, a, b) => { const l = new Set(a.chemin.map(idx)); let m = 0; for (const i of new Set(b.chemin.map(idx))) if (l.has(i)) m += r.aretes[i].m; return m / 1000 / Math.max(a.km, b.km); };
 // Même but, et deux parkings côte à côte : une seule des deux suffit.
 const memeSortie = (a, b) => !a.balisage && !b.balisage && a.buts.map(x => x.nom).join() === b.buts.map(x => x.nom).join() && distance(a.depart.coord, b.depart.coord) < 900 && Math.abs(a.km - b.km) < 3;
@@ -95,5 +95,5 @@ export function choisir(l, r, combien) {
 function proposer(x, zone, c, lieu, village) {
   const { depart: { noeud, rang, ...depart } } = x, points = [depart, depart], e = { ...etapeDe(x.chemin, points, zone, c), titre: '' }, b = bilan([e], c, zone), noms = x.buts.map(nomDe);
   const nom = `${x.balisage ? x.balisage.nom : x.retour ? `Aller-retour ${au(noms[0])}` : `Boucle ${noms.map(du).join(' et ')}`}${x.balisage ? '' : ` depuis ${depuis(depart.nom)}`}`; e.titre = nom;
-  return { nom, accroche: x.balisage ? `Circuit balisé${x.balisage.ref && x.balisage.ref !== x.balisage.nom ? ` ${x.balisage.ref}` : ''}${x.balisage.gestion ? `, ${x.balisage.gestion}` : ''}.${!village && x.loin > PRES_DU_LIEU ? ` Passe à ${(x.loin / 1000).toFixed(1).replace('.', ',')} km ${du(nomDe(lieu))}.` : ''}` : '', atouts: [], limites: [], etapes: [e], bilan: b, classique: x.balisage ? 'balise' : 'calcule', ...(x.balisage ? { circuit: x.balisage.id } : {}), ...(!village && x.balisage && x.loin > PRES_DU_LIEU ? { voisin: true } : {}) };
+  return { nom, accroche: x.balisage ? `${x.balisage.camptocamp ? 'Itinéraire de Camptocamp' : 'Circuit balisé'}${x.balisage.ref && x.balisage.ref !== x.balisage.nom ? ` ${x.balisage.ref}` : ''}${x.balisage.gestion ? `, ${x.balisage.gestion}` : ''}.${!village && x.loin > PRES_DU_LIEU ? ` Passe à ${(x.loin / 1000).toFixed(1).replace('.', ',')} km ${du(nomDe(lieu))}.` : ''}` : '', atouts: [], limites: [], etapes: [e], bilan: b, classique: x.balisage?.camptocamp ? 'camptocamp' : x.balisage ? 'balise' : 'calcule', ...(x.balisage?.camptocamp ? { camptocamp: x.balisage.camptocamp } : x.balisage ? { circuit: x.balisage.id } : {}), ...(!village && x.balisage && x.loin > PRES_DU_LIEU ? { voisin: true } : {}) };
 }

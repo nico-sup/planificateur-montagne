@@ -1,7 +1,7 @@
 import { arreterTerrain, suivre, surBoutonSommets, surBoutonUrgence } from './terrain-vue.js';
 import { chargerTout, chargerZone, chercherLieu, chercherPartout, circuitsAutour, reglesAutour, suggerer, suggererPres } from './services.js';
 import { classiques } from './classiques.js';
-import { RAYON_CLASSIQUES } from './circuits.js';
+import { RAYON_CLASSIQUES } from './circuits.js'; import { tracesAutour } from './traces-camptocamp.js';
 import { ALLURES, allureSortie, boutonSorties, changerAllure, criteresSortie, listeSorties } from './classiques-vue.js';
 import { ajouter as ajouterA, ecrirePassages, lieuTouche, lirePassages, trouverDans } from './passages.js';
 import { altitudeDe } from './relief.js';
@@ -359,7 +359,7 @@ async function sortiesIci(voulu) {
     const zone = await chargerTout(secteur.coord, secteur.rayonKm, t => { garde(); progres(0, t, part = Math.min(60, part + 10)); }); garde(); zone.pays = lieu.pays; zone.depart = zone.arrivee = null; zone.nuits = new Map(); etat.zone = zone;
     let sansCircuits = false; progres(0, 'Circuits balisés et parkings', 66); let info; try { info = await circuitsAutour(lieu.coord); } catch { sansCircuits = true; } garde();
     progres(1, 'Boucles depuis les parkings proches', 76); await new Promise(r => setTimeout(r)); const c = nettoyer(criteresSortie(lieu, allureSortie(), etat.criteres.personnes));
-    let props = classiques(zone, lieu, c, info); if (!props.length) throw new Error(`Aucune sortie trouvée autour de « ${lieu.nom} ». Essaie un sommet, un lac ou un village proche.`);
+    let props = classiques(zone, lieu, c, { ...info, circuits: [...tracesAutour(lieu.coord), ...(info?.circuits || [])] }); if (!props.length) throw new Error(`Aucune sortie trouvée autour de « ${lieu.nom} ». Essaie un sommet, un lac ou un village proche.`);
     progres(2, 'Second contrôle des passages et des altitudes', 88); props = ecarterInterdits(await Promise.all(props.map(p => controler(p, zone, c, lieu.pays === 'fr')))); garde();
     for (const p of props) { enrichir(p, zone, lieu.pays, false); p.beaute = beaute(p, zone); p.calme = calme(p, zone); p.planB = plansB(p, zone, c); await new Promise(r => setTimeout(r)); } garde();
     etat.criteres = c; etat.s = nouvelle({ id: Date.now(), classique: true, nom: lieu.nom, versNom: null, secteur, depart: null, arrivee: null, compris: null, ignores: [], envies: null, criteres: c, pays: lieu.pays, coord: lieu.coord, avis: [], ...(sansCircuits ? { sansCircuits: { nom: lieu.nom, coord: lieu.coord, type: lieu.type, pays: lieu.pays } } : {}), secondes: Math.round((performance.now() - t0) / 1000), props, refuges: [], fiches: {} }); etat.i = -1;

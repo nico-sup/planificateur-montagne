@@ -1,5 +1,5 @@
 import { build } from 'esbuild'; import { copyFileSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto';
-import { NOM } from './src/nom.js'; import { CONFIG } from './src/serveur-config.js'; import { MOT, NOM_DESSINE, SYMBOLE } from './src/logos.js'; import { voie } from './src/voie.js';
+import { NOM } from './src/nom.js'; import { CONFIG } from './src/serveur-config.js'; import { MOT, NOM_DESSINE, SYMBOLE } from './src/logos.js'; import { voie } from './src/voie.js'; import { enGeojson, FICHIER } from './src/traces-camptocamp.js';
 // ESSAI=127.0.0.1 SORTIE=/tmp/x : version de test branchée sur le serveur local, jamais publiée.
 const { ESSAI = '', SORTIE = 'docs' } = process.env, serveur = !!(CONFIG || ESSAI); if (ESSAI && SORTIE === 'docs') throw new Error('Une version de test ne va pas dans docs');
 rmSync(SORTIE, { recursive: true, force: true }); mkdirSync(SORTIE, { recursive: true });
@@ -14,6 +14,8 @@ await build({ entryPoints: { app: 'src/app.css' }, bundle: true, minify: true, o
 for (const f of ['icone.svg', 'icone-180.png', 'icone-512.png', 'icone-pleine-512.png']) copyFileSync(`src/${f}`, `${SORTIE}/${f}`);
 writeFileSync(`${SORTIE}/app.webmanifest`, JSON.stringify({ name: NOM, short_name: NOM, description: 'Des séjours en montagne qui restent là-haut.', lang: 'fr', start_url: './', scope: './', display: 'standalone', background_color: '#fbf7ee', theme_color: '#33564a', icons: [{ src: 'icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: 'icone-pleine-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: 'icone.svg', sizes: 'any', type: 'image/svg+xml' }] }));
 writeFileSync(`${SORTIE}/.nojekyll`, '');
+// La copie libre des traces Camptocamp, demandée par la licence ODbL.
+writeFileSync(`${SORTIE}/${FICHIER}`, JSON.stringify(enGeojson()));
 copyFileSync('src/polices/licences.txt', `${SORTIE}/polices-licences.txt`);
 // Tout ce qu'il faut pour marcher sans réseau, morceaux à la demande compris.
 const hors = readdirSync(SORTIE).filter(f => /\.(js|css|ttf|woff2|webp)$/.test(f) && f !== 'app.js' && f !== 'app.css');

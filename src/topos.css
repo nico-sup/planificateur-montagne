@@ -3,3 +3,4 @@
 .topo>*+*{margin-top:.6rem}.topo .rang a{text-decoration:none}.credit-topo{color:var(--doux);font-size:.88rem;border-top:1px solid var(--trait);padding-top:.6rem}.credit-topo p{margin:0}.auteurs-topo>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}
 .jour .topo dl.faits-topo{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:.5rem .9rem}.jour .topo dl.faits-topo>div{display:block;margin:0;min-width:0}.jour .topo dl.faits-topo>div:first-child,.jour .topo dl.faits-topo>div.large{grid-column:1/-1}
 .lien-topo{border:1px solid var(--trait);border-radius:16px;padding:.9rem;display:grid;gap:.6rem;justify-items:start}.lien-topo p{margin:0}.lien-topo a{text-decoration:none}
+.credit-trace{margin-top:12px}.credit-trace .note{margin:0 0 8px}

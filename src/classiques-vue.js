@@ -4,6 +4,7 @@ import { duree } from './geo.js';
 import { imagesSejour } from './apercu-vue.js';
 import { vitesse } from './tente.js';
 import { REGLAGES } from './sac.js';
+import { creditTrace } from './traces-vue.js';
 import { el, picto, ecrire, lireStock } from './ui.js';
 // Course ou marche : seuls le temps et le sac changent, pas les chemins. Le choix est gardé d'une fois à l'autre.
 export const ALLURES = { trail: ['Course', 7], rando: ['Marche', 4] }, CLE = 'pm-allure-sortie';
@@ -16,9 +17,9 @@ export function changerAllure(s, a) {
 export const saufHiver = t => { const m = t.getMonth(); return m > 3 && m < 10; };
 export function listeSorties(s, { voir, choisir, garder, surCarte, allure, reessayer, aujourdhui = new Date() }) {
   const a = s.criteres.activite, course = a === 'trail', carte = (p, i) => el('div', { class: 'proposition sortie', id: `p${i}`, onclick: ev => ev.target.closest('button,summary,a') || voir(i) },
-    hautProp(p, el('p', { class: 'variante' }, p.classique === 'balise' ? 'Circuit balisé' : 'Tracé par l’app'), course ? 'Course' : 'Marche'), p.accroche ? el('p', {}, p.accroche) : null,
+    hautProp(p, el('p', { class: 'variante' }, p.classique === 'camptocamp' ? 'Trace Camptocamp' : p.classique === 'balise' ? 'Circuit balisé' : 'Tracé par l’app'), course ? 'Course' : 'Marche'), p.accroche ? el('p', {}, p.accroche) : null,
     el('dl', { class: 'trajet' }, el('div', {}, el('dt', {}, 'Départ'), el('dd', {}, p.etapes[0].points[0].nom))), imagesSejour(p, s.props), enBref(p), profil(p, false), alertes(p.bilan.graves),
-    el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'principal', onclick: () => choisir(i) }, 'Voir cette sortie'), el('button', { type: 'button', class: 'second', onclick: () => surCarte(i, p) }, 'Sur la carte'), garder?.(i)));
+    el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'principal', onclick: () => choisir(i) }, 'Voir cette sortie'), el('button', { type: 'button', class: 'second', onclick: () => surCarte(i, p) }, 'Sur la carte'), garder?.(i)), creditTrace(p.camptocamp));
   const ici = s.props.map((p, i) => [p, i]).filter(([p]) => !p.voisin), pres = s.props.map((p, i) => [p, i]).filter(([p]) => p.voisin), haut = Math.max(...s.props.map(p => p.bilan.max));
   return [
     el('div', { class: 'segments boutons', role: 'group', 'aria-label': 'Course ou marche' }, Object.entries(ALLURES).map(([k, [t]]) => el('button', { type: 'button', 'aria-pressed': String(k === a), onclick: () => k !== a && allure(k) }, t))),

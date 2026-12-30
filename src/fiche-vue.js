@@ -1,4 +1,5 @@
 // Affichage d'un séjour : aperçu, étapes, stats et Strava, période, budget, sac, sécurité.
+import { creditTrace } from './traces-vue.js';
 import { duoSejour } from './duo-vue.js';
 import { direCroisements } from './redites.js';
 import { alerteDe } from './sac.js';
@@ -212,7 +213,7 @@ export function afficherFiche({ t, f, c, s, sauver, relief, suivreIci, lancerJou
         source('Altitudes', ign === n, ign === n ? 'IGN' : ign ? `IGN sur ${ign} jour${ign > 1 ? 's' : ''}` : 'Relief ouvert', ign === n ? 'Modèle officiel RGE ALTI.' : 'Relief ouvert à maille d’environ 25 m : la montée peut varier de 5 à 10 %.'),
         source('Difficulté', flou < 20, flou < 20 ? 'Renseignée' : `${flou} % inconnus`, 'Cotation des contributeurs OpenStreetMap.'),
         source('Câbles, via ferrata, passages délicats', false, 'À confirmer', 'Seuls les passages recensés sont détectés. Demande aux refuges.'),
-        source('Avalanche, fermetures, éboulements', false, 'En partie', 'Lus à la source en France et en Suisse, dans l’encart « Risques » de chaque étape. Tout n’y est pas déclaré.'), source('Neige au sol, places', false, 'À confirmer', 'Aucune carte ouverte ne les donne en temps réel.')), el('p', { class: 'note' }, "Personne n'a vérifié cette trace sur le terrain. Compare-la avec une carte officielle.")),
+        source('Avalanche, fermetures, éboulements', false, 'En partie', 'Lus à la source en France et en Suisse, dans l’encart « Risques » de chaque étape. Tout n’y est pas déclaré.'), source('Neige au sol, places', false, 'À confirmer', 'Aucune carte ouverte ne les donne en temps réel.')), el('p', { class: 'note' }, "Personne n'a vérifié cette trace sur le terrain. Compare-la avec une carte officielle."), creditTrace(t.camptocamp)),
       f.sources.length ? bloc('Pages à consulter', el('ul', {}, f.sources.map(x => el('li', {}, web(x.url, x.titre))))) : null]];
   // Toutes les rubriques d'un coup d'œil, puis un titre qui reste en haut pour savoir où l'on est et en changer.
   const court = { 'Météo et dates': 'Météo', 'Stats et Strava': 'Stats' }, pictos = ['oeil', 'trace', 'car', 'soleil', 'niveau', 'budget', 'sac', 'telephone'];
