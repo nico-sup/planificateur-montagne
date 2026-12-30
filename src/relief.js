@@ -1,4 +1,5 @@
 // Relief mondial (tuiles « terrarium », données ouvertes SRTM, EU-DEM, etc.) : altitudes et pentes, calculées sur l'appareil.
+import { horsLigne } from './reserve.js';
 export const Z = 12, URL_RELIEF = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const N = 256, rad = Math.PI / 180;
 export const monde = (lon, lat, z) => { const n = 2 ** z * N, s = Math.sin(lat * rad); return [(lon + 180) / 360 * n, (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
@@ -10,13 +11,14 @@ async function decoderNavigateur(blob) {
   toile.clearRect(0, 0, N, N); toile.drawImage(image, 0, 0); image.close?.(); return toile.getImageData(0, 0, N, N).data;
 }
 const enMemoire = new Map();
-export async function tuile(z, x, y, decoder = decoderNavigateur) {
+export async function tuile(z, x, y, decoder = decoderNavigateur, local = false) {
   const cle = `${z}/${x}/${y}`;
   if (!enMemoire.has(cle)) {
     const p = (async () => {
       const u = URL_RELIEF(z, x, y); let cache = null, r = null;
       try { cache = await caches.open('relief-v1'); r = await cache.match(u); } catch { /* pas de cache : on télécharge */ }
-      for (let essai = 0; !r; essai++) try { const f = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (!f.ok) throw new Error(`relief : erreur ${f.status}`); r = f; cache?.put(u, f.clone()).catch(() => {}); } catch (e) { if (essai > 1) throw e; }
+      if (!r && local) throw new Error('relief absent de l’appareil');
+      for (let essai = 0; !r; essai++) try { const f = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (!f.ok) throw new Error(`relief : erreur ${f.status}`); r = f; cache?.put(u, f.clone()).catch(() => {}); } catch (e) { if (essai > 1 || horsLigne()) throw e; await new Promise(ok => setTimeout(ok, 700 * (essai + 1))); }
       return hauteurs(await decoder(await r.blob()));
     })();
     enMemoire.set(cle, p); p.catch(() => enMemoire.delete(cle));

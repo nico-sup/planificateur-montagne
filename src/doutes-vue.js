@@ -6,6 +6,9 @@ import { gpxPlanB, nomFichier, telecharger } from './export.js';
 import { cumul, heures } from './geo.js';
 import { badge } from './sections-vue.js';
 import { destination, titreSection } from './sections.js';
+import { liensPassage } from './lieu-maps.js';
+import { photosSpot } from './spots.js';
+import { galerie } from './spot-vue.js';
 import { el, km, nb } from './ui.js';
 const signe = (v, texte) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${texte}`, duree = h => { const m = Math.round(Math.abs(h) * 12) * 5; return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${m} min`; };
 const indice = (d, v) => { let k = 0; while (k < d.length - 1 && d[k] < v * 1000 - 5) k++; return k; };
@@ -29,10 +32,17 @@ export function vueDetour(t, j, x, { prendre, nom, surCarte = false, versCarte =
   return loin ? el('div', { class: 'detour' }, el('p', { class: 'aucun-bis' }, `Si ça ne passe pas, fais demi-tour${bis ? ' ou suis le plan B de la journée' : ''}. Le seul détour trouvé ${d.plusDur ? 'est plus difficile que cette portion' : `ferait ${heures(d.heures)} de marche ce jour-là`}.`), el('details', { class: 'petites' }, el('summary', {}, d.plusDur ? 'Voir ce détour difficile' : 'Voir ce long détour'), el('div', { class: 'detour' }, ...suite))) : el('div', { class: 'detour' }, el('strong', {}, 'Si ça ne passe pas'), ...suite);
 }
 const entete = (j, x) => el('div', { class: 'tete-portion' }, el('strong', {}, `J${j + 1}, ${longueur(x)} ${x.dur > x.flou ? 'délicats' : 'à vérifier'}`), el('span', {}, `Du km ${aKm(x.km0)} au km ${aKm(x.km1)}`), x.dur ? badge({ n: x.n, estime: x.estime }) : null);
+// Le milieu de la portion, là où la carte pose son « ! ».
+export const milieu = (e, x) => { const d = cumul(e.coords), m = (x.km0 + x.km1) * 500; return e.coords[Math.max(0, d.findIndex(v => v >= m))]; };
+// À quoi ça ressemble : Maps, la vue Google la plus proche, et les photos libres prises autour, s'il y en a.
+function apercu(e, x, photos) {
+  const p = milieu(e, x), zone = el('div', { class: 'photos-spot' }); if (photos) photosSpot({ coord: p }, 4).then(l => { if (l.length) zone.replaceChildren(galerie(l, f => `à ${nb(Math.round(f.ecart / 10) * 10)} m, ${f.auteur}, ${f.licence}`)); }, () => {});
+  return el('div', { class: 'apercu-portion' }, liensPassage(p), el('p', { class: 'note' }, 'Vue Google la plus proche, parfois à 2 ou 3 km. Rien ne s’affiche ? Google n’a pas de vue à montrer ici.'), photos ? zone : null);
+}
 // Un appui sur la trace, n'importe où : la portion délicate s'il y en a une, sinon le passage et son chemin bis.
 export function vuePortion(t, j, v, actions = {}) {
   const e = t.etapes[j], x = portionA(e, v), boite = (...c) => el('div', { class: 'detour' }, ...c);
-  if (x) return { vue: boite(entete(j, x), el('p', {}, pourquoi(x)), vueDetour(t, j, x, actions)), lignes: x.detour && !tropLong(x.detour) ? lignesDe(e, x) : [lignesDe(e, { ...x, detour: { trace: [] } })[0]] };
+  if (x) return { vue: boite(entete(j, x), el('p', {}, pourquoi(x)), apercu(e, x, true), vueDetour(t, j, x, actions)), lignes: x.detour && !tropLong(x.detour) ? lignesDe(e, x) : [lignesDe(e, { ...x, detour: { trace: [] } })[0]] };
   const s = (e.sections || []).find(s => v <= s.km0 + s.km + .01), b = s?.demi || s?.bis;
   return { lignes: null, vue: boite(el('div', { class: 'tete-portion' }, el('strong', {}, `J${j + 1}, km ${aKm(v)}`), s ? el('span', {}, `${titreSection(s)} vers ${destination(s)}`) : null, s?.niveau != null ? badge({ n: s.niveau, estime: s.estime }) : null), ...(e.doutes === undefined ? [el('p', {}, actions.enCours?.() ? 'Je prépare les détours…' : 'Les détours de ce séjour ne sont pas encore calculés.'), actions.calculer && !actions.enCours?.() ? el('button', { type: 'button', class: 'second', onclick: ev => actions.calculer(ev.currentTarget) }, 'Chercher les détours') : null] : [el('p', {}, 'Rien de délicat ici d’après la carte.'),
     b ? el('button', { type: 'button', class: 'second', onclick: () => souligner([{ coords: boutDe(e, s.km0, s.km0 + s.km), couleur: '#c92a2a', tirets: '2 11', texte: 'Passage fermé', croix: true }, { coords: ouvrir(b.voie.trace), couleur: '#101a3c', texte: 'Chemin bis' }], document.getElementById('portion').getBoundingClientRect()) }, 'Si c’est fermé : voir le chemin bis') : null])) };
@@ -40,6 +50,6 @@ export function vuePortion(t, j, v, actions = {}) {
 // Dans la fiche : les portions à préparer avant de partir, une ligne chacune.
 export function listeDoutes(t, j, actions) {
   const l = (t.etapes[j].doutes || []).filter(x => !x.court && x.m >= 60); if (!l.length) return null; const gros = l.filter(x => x.m >= 250 || x.n >= 3), petits = l.filter(x => !gros.includes(x));
-  const ligne = x => el('li', {}, el('details', {}, el('summary', {}, el('span', { class: `puce-niv ${x.dur > x.flou ? `n${x.n}` : 'flou'}`, 'aria-hidden': 'true' }, '!'), el('strong', {}, `Km ${aKm(x.km0)} : ${longueur(x)} ${x.dur > x.flou ? 'délicats' : 'à vérifier'}`), el('small', {}, !x.detour ? 'Pas de détour sûr' : tropLong(x.detour) ? 'Demi-tour conseillé' : `Détour prêt : ${signe(x.detour.dh, duree(x.detour.dh))}`)), el('div', { class: 'dedans' }, el('p', { class: 'note' }, pourquoi(x)), vueDetour(t, j, x, actions))));
+  const ligne = x => el('li', {}, el('details', {}, el('summary', {}, el('span', { class: `puce-niv ${x.dur > x.flou ? `n${x.n}` : 'flou'}`, 'aria-hidden': 'true' }, '!'), el('strong', {}, `Km ${aKm(x.km0)} : ${longueur(x)} ${x.dur > x.flou ? 'délicats' : 'à vérifier'}`), el('small', {}, !x.detour ? 'Pas de détour sûr' : tropLong(x.detour) ? 'Demi-tour conseillé' : `Détour prêt : ${signe(x.detour.dh, duree(x.detour.dh))}`)), el('div', { class: 'dedans' }, el('p', { class: 'note' }, pourquoi(x)), apercu(t.etapes[j], x, false), vueDetour(t, j, x, actions))));
   return el('div', { class: 'bloc' }, el('h4', {}, l.length > 1 ? `${l.length} portions à préparer` : 'Une portion à préparer'), gros.length ? el('ul', { class: 'sections doutes' }, gros.map(ligne)) : null, petits.length ? (gros.length ? el('details', { class: 'petites' }, el('summary', {}, petits.length > 1 ? `Et ${petits.length} plus courtes` : 'Et une plus courte'), el('ul', { class: 'sections doutes' }, petits.map(ligne))) : el('ul', { class: 'sections doutes' }, petits.map(ligne))) : null);
 }

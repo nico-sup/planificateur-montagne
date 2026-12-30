@@ -1,10 +1,11 @@
 // Beaux spots le long de la trace, et photos libres de Wikimedia Commons prises sur place.
+import { LARGEUR, reponse } from './reserve.js';
 import { abrite } from './toit.js';
 import { cumul, distance, distanceLigne, echantillon } from './geo.js';
 const RAYON = { lac: 400, cascade: 400, 'point de vue': 400, sommet: 600, eau: 120 };
 // Beaucoup de points de vue et de cascades n'ont pas de vrai nom sur la carte : « Point de vue », « Viewpoint »...
 const BANAL = /^(?:le |la |les |l['’]|il )?(?:point de vue|view ?point|panorama|punto panoramico|aussichtspunkt|aussicht|mirador|belv[ée]d[èe]re|cascade|cascata|waterfall|wasserfall|table d['’]orientation|eau potable)$/i;
-const banal = s => BANAL.test(s.nom.trim());
+export const banal = s => BANAL.test(s.nom.trim());
 // On leur donne le lieu connu le plus proche, dans le nom affiché et dans la recherche d'images. Un spot nommé garde son nom, précisé par le secteur.
 export function situerSpots(t, lieux = []) {
   const reperes = [...lieux.filter(l => ['col', 'refuge', 'cabane', 'sommet', 'village'].includes(l.type)), ...(t.cols || []), ...t.etapes.flatMap(e => e.points), ...(t.autour || []), ...(t.spots || []).filter(s => s.type !== 'eau' && !s.situe && !banal(s))].filter(l => l.nom && l.coord && l.type !== 'parking' && !banal(l));
@@ -26,20 +27,30 @@ export function spotsSurTrace(etapes, spots) {
   return out;
 }
 const texte = h => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
-export function lirePhotos(json) {
-  return Object.values(json.query?.pages || {}).map(p => { const i = p.imageinfo?.[0], m = i?.extmetadata || {}, c = p.coordinates?.[0]; if (!c || !i || !/jpe?g|webp/.test(i.mime || '') || i.width < 800) return null;
+// `complet` : aussi les sujets, la forme et les distinctions, pour choisir la meilleure image d'un lieu.
+export function lirePhotos(json, complet = false) {
+  return Object.values(json.query?.pages || {}).map(p => { const i = p.imageinfo?.[0], m = i?.extmetadata || {}, c = p.coordinates?.[0]; if ((!c && complet !== 'nommees') || !i || !/jpe?g|webp/.test(i.mime || '') || i.width < 800) return null;
     const ok = u => (/^https:\/\/(upload|thumb|commons)\.wikimedia\.org\//.test(u || '') ? u : null);
-    return ok(i.thumburl) && ok(i.descriptionurl) ? { nom: p.title.replace(/^File:/, '').replace(/\.\w+$/, '').replace(/_/g, ' '), coord: [c.lon, c.lat], vignette: i.thumburl, page: i.descriptionurl, auteur: texte(m.Artist?.value).slice(0, 60) || 'Auteur sur la page', licence: texte(m.LicenseShortName?.value) || 'voir la page' } : null; }).filter(Boolean);
+    return ok(i.thumburl) && ok(i.descriptionurl) ? { nom: p.title.replace(/^File:/, '').replace(/\.\w+$/, '').replace(/_/g, ' '), coord: c ? [c.lon, c.lat] : null, vignette: i.thumburl, page: i.descriptionurl, auteur: texte(m.Artist?.value).slice(0, 60) || 'Auteur sur la page', licence: texte(m.LicenseShortName?.value) || 'voir la page', ...(complet ? { sujets: `${texte(m.ImageDescription?.value).slice(0, 300)} ${String(m.Categories?.value || '').replace(/\|/g, ' ')}`, large: i.width, haut: i.height, prime: /quality|featured|valued/i.test(m.Assessments?.value || '') } : {}) } : null; }).filter(Boolean);
 }
-const demanderPhotos = async (p, rayon, limite) => {
-  const u = new URL('https://commons.wikimedia.org/w/api.php'); u.search = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'geosearch', ggscoord: `${p[1].toFixed(5)}|${p[0].toFixed(5)}`, ggsradius: String(rayon), ggslimit: String(limite), ggsnamespace: '6', prop: 'imageinfo|coordinates', colimit: '50', iiprop: 'url|mime|size|extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName', iiurlwidth: '500' });
-  const r = await fetch(u, { signal: AbortSignal.timeout(15000) }), j = r.ok ? await r.json() : null; if (!j || j.error) throw Object.assign(new Error('Photos indisponibles'), { occupe: r.status === 429 || !!j?.error }); return lirePhotos(j); // un service saturé répond parfois « 200 » avec une erreur dedans
+const demanderPhotos = async (p, rayon, limite, complet = false) => {
+  const u = new URL('https://commons.wikimedia.org/w/api.php'); u.search = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'geosearch', ggscoord: `${p[1].toFixed(5)}|${p[0].toFixed(5)}`, ggsradius: String(rayon), ggslimit: String(limite), ggsnamespace: '6', prop: 'imageinfo|coordinates', colimit: '50', iiprop: 'url|mime|size|extmetadata', iiextmetadatafilter: `Artist|LicenseShortName${complet ? '|ImageDescription|Categories|Assessments' : ''}`, iiurlwidth: String(LARGEUR) });
+  const r = await reponse(u, { bonne: x => !x.error }), j = r.ok ? r.j : null; if (!j || j.error) throw Object.assign(new Error('Photos indisponibles'), { occupe: r.status === 429 || !!j?.error }); return lirePhotos(j, complet); // un service saturé répond parfois « 200 » avec une erreur dedans
 };
+// Un service occupé a droit à une seconde demande, un peu plus tard.
+const insister = async lire => { try { return await lire(); } catch (e) { if (!e.occupe) throw e; await new Promise(r => setTimeout(r, 1800)); return lire(); } };
+// Des images dont on connaît déjà le fichier : seulement leur auteur et leur licence, sans recherche.
+export const photosNommees = noms => insister(async () => {
+  const u = new URL('https://commons.wikimedia.org/w/api.php'); u.search = new URLSearchParams({ action: 'query', format: 'json', origin: '*', titles: noms.map(n => `File:${n}`).join('|'), prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName', iiurlwidth: String(LARGEUR) });
+  const r = await reponse(u, { bonne: x => !x.error }), j = r.ok ? r.j : null; if (!j || j.error) throw Object.assign(new Error('Photos indisponibles'), { occupe: r.status === 429 || !!j?.error }); const de = Object.fromEntries((j.query?.normalized || []).map(x => [x.to, x.from]));
+  return Object.values(j.query?.pages || {}).flatMap(p => lirePhotos({ query: { pages: [p] } }, 'nommees').map(f => ({ ...f, fichier: (de[p.title] || p.title).replace(/^File:/, '') })));
+});
+export const photosAutour = (coord, rayon, limite = 50) => insister(() => demanderPhotos(coord, rayon, limite, true));
 // Photos prises à l'endroit même d'un spot, de la plus proche à la plus lointaine.
 const parSpot = new Map();
 export async function photosSpot(s, max = 6) {
   const cle = s.coord.map(v => v.toFixed(4)).join(); if (parSpot.has(cle)) return parSpot.get(cle);
-  const lire = () => demanderPhotos(s.coord, 1500, 50); let l; try { l = await lire(); } catch (e) { if (!e.occupe) throw e; await new Promise(r => setTimeout(r, 1800)); l = await lire(); }
+  let l = await insister(() => demanderPhotos(s.coord, 1500, 50));
   l = l.map(x => ({ ...x, ecart: Math.round(distance(x.coord, s.coord)) })).filter(x => x.ecart <= 1600).sort((a, b) => a.ecart - b.ecart).slice(0, max); parSpot.set(cle, l); return l;
 }
 export async function photosJour(e, max = 6) {

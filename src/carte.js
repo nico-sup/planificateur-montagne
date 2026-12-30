@@ -1,5 +1,5 @@
 // La carte, ses fonds et ses calques. Les données s'affichent directement dessus.
-import { imageGardee, natif } from './natif.js';
+import { image, photo, reseauFaible } from './reserve.js';
 import { precision } from './toit.js';
 import L from 'leaflet';
 import { CouchePente, FIABLE, morceauxFiables, morceauxRaides, NIVEAU_TRAIT, partFiable, PENTES, RAIDEUR } from './calques.js';
@@ -12,35 +12,41 @@ import { projeter } from './terrain.js';
 import { TITRES } from './planb.js';
 import { vueSpot } from './spot-vue.js';
 import { reserver } from './resa.js';
+import { liensLieu } from './lieu-maps.js';
 import { jauges, virgule } from './refuge-vue.js';
 import { $, dire, ecrire, el, km, lireStock, nb, pc, picto, web } from './ui.js';
 
 const large = matchMedia('(min-width:960px)');
 // Une bulle s'ouvre sous la barre de recherche et les calques, jamais derrière.
-const placer = L.Popup.prototype._adjustPan; L.Popup.include({ _adjustPan() { this.options.autoPanPaddingTopLeft = large.matches ? [24, 24] : [12, document.body.classList.contains('carte-pleine') ? 132 : 70]; this.options.autoPanPaddingBottomRight = [12, 28]; return placer.call(this); } });
+const placer = L.Popup.prototype._adjustPan; L.Popup.include({ _adjustPan() { this.options.autoPanPaddingTopLeft = large.matches ? [24, 24] : [12, document.body.classList.contains('carte-pleine') ? ($('jours-carte').hidden ? 132 : 184) : 70]; this.options.autoPanPaddingBottomRight = [12, 28]; return placer.call(this); } });
 export const carte = L.map('carte', { zoomControl: false, zoomSnap: .5, attributionControl: true }).setView([45.6, 7.0], 8);
 carte.attributionControl.setPrefix(false); { const c = carte.attributionControl.getContainer(); c.addEventListener('click', e => { if (!e.target.closest('a')) c.classList.toggle('ouverte'); }); } L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
-// Dans l'application, une image IGN préparée pour le séjour est lue sur le téléphone, même sans réseau.
-const CoucheGardee = L.TileLayer.extend({ createTile(c, fait) {
-  const i = document.createElement('img'), u = this.getTileUrl(c); i.alt = ''; let local = null;
-  i.onload = () => { if (local) URL.revokeObjectURL(local); this._tileOnLoad(fait, i); }; i.onerror = e => this._tileOnError(fait, i, e);
-  imageGardee(u).then(b => { i.src = b ? (local = URL.createObjectURL(b)) : u; }); return i;
-} }), coucheIgn = (u, o) => (natif ? new CoucheGardee(u, o) : L.tileLayer(u, o));
+// Chaque morceau de carte est lu sur l'appareil d'abord : préparé pour un séjour, ou déjà vu depuis moins de 30 jours. Un morceau sorti de l'écran n'est plus téléchargé.
+const CoucheGardee = L.TileLayer.extend({
+  options: { updateWhenZooming: false }, // pas de téléchargement des niveaux traversés pendant un zoom
+  initialize(u, o) { L.TileLayer.prototype.initialize.call(this, u, o); this.on('tileunload', e => e.tile.arret?.abort()); },
+  createTile(c, fait) {
+    const i = document.createElement('img'), arret = i.arret = new AbortController(); i.alt = ''; let local = null; i.onload = () => { URL.revokeObjectURL(local); this._tileOnLoad(fait, i); }; i.onerror = e => this._tileOnError(fait, i, e);
+    image(this.getTileUrl(c), { prepare: true, arret: arret.signal }).then(b => { if (!arret.signal.aborted) i.src = local = URL.createObjectURL(b); }, e => { if (!arret.signal.aborted) this._tileOnError(fait, i, e); }); return i;
+  },
+  // Leaflet croit finie une image qui n'a pas encore d'adresse : les morceaux de l'ancien niveau sont arrêtés ici.
+  _abortLoading() { for (const [k, t] of Object.entries(this._tiles)) if (t.coords.z !== this._tileZoom && !t.loaded) { t.el.arret?.abort(); t.el.remove(); delete this._tiles[k]; this.fire('tileabort', { tile: t.el, coords: t.coords }); } },
+}), couche = (u, o) => new CoucheGardee(u, o);
 const ign = (couche, fmt, prive) => `https://data.geopf.fr/${prive ? 'private/' : ''}wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${couche}&STYLE=normal&FORMAT=image/${fmt}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}${prive ? `&apikey=${encodeURIComponent(prive)}` : ''}`;
 const FONDS = {
-  topo: ['Topo', 'Monde entier', L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { className: 'fond-carte', maxNativeZoom: 17, maxZoom: 18, attribution: '© contributeurs OpenStreetMap, SRTM | OpenTopoMap (CC-BY-SA)' })],
-  ign: ['Plan IGN', 'France', coucheIgn(ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'png'), { className: 'fond-carte', maxZoom: 18, attribution: '© IGN Géoplateforme' })],
-  photo: ['Photos IGN', 'France, vue du ciel', L.tileLayer(ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg'), { maxZoom: 18, attribution: '© IGN Géoplateforme' })],
-  suisse: ['Swisstopo', 'Suisse et bordures', L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { className: 'fond-carte', maxZoom: 18, attribution: '© swisstopo' })],
+  topo: ['Topo', 'Monde entier', couche('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', { className: 'fond-carte', maxNativeZoom: 17, maxZoom: 18, attribution: '© contributeurs OpenStreetMap, SRTM | OpenTopoMap (CC-BY-SA)' })],
+  ign: ['Plan IGN', 'France', couche(ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'png'), { className: 'fond-carte', maxZoom: 18, attribution: '© IGN Géoplateforme' })],
+  photo: ['Photos IGN', 'France, vue du ciel', couche(ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg'), { maxZoom: 18, attribution: '© IGN Géoplateforme' })],
+  suisse: ['Swisstopo', 'Suisse et bordures', couche('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { className: 'fond-carte', maxZoom: 18, attribution: '© swisstopo' })],
 };
 // Pentes officielles, plus fines que notre calcul, mais vides hors du pays : à lire avec la légende.
-const PENTES_OFFICIELLES = { fr: ['IGN', 'France', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN', 'png'), { opacity: .6, zIndex: 6, minZoom: 10, maxNativeZoom: 17, maxZoom: 18, attribution: '© IGN Géoplateforme' })], ch: ['swisstopo', 'Suisse', L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.hangneigung-ueber_30/default/current/3857/{z}/{x}/{y}.png', { opacity: .6, zIndex: 6, minZoom: 10, maxNativeZoom: 17, maxZoom: 18, attribution: '© swisstopo' })] };
+const PENTES_OFFICIELLES = { fr: ['IGN', 'France', couche(ign('GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN', 'png'), { opacity: .6, zIndex: 6, minZoom: 10, maxNativeZoom: 17, maxZoom: 18, attribution: '© IGN Géoplateforme' })], ch: ['swisstopo', 'Suisse', couche('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.hangneigung-ueber_30/default/current/3857/{z}/{x}/{y}.png', { opacity: .6, zIndex: 6, minZoom: 10, maxNativeZoom: 17, maxZoom: 18, attribution: '© swisstopo' })] };
 FONDS.relief = ['Relief', 'Marche sans réseau', new CoucheRelief()];
 let fond = 'topo', manuel = false; FONDS.topo[2].addTo(carte);
-export function choisirFond(k, parMoi = false) { if (!FONDS[k] || (manuel && !parMoi)) return; FONDS[fond][2].remove(); fond = k; FONDS[k][2].addTo(carte).bringToBack(); manuel ||= parMoi; if (dessous) { dessous = false; rates = 0; if (k !== 'relief') FONDS.relief[2].remove(); } listerFonds(); }
+export function choisirFond(k, parMoi = false) { if (!FONDS[k] || (manuel && !parMoi)) return; FONDS[fond][2].remove(); fond = k; if (k === 'relief') FONDS.relief[2].options.local = false; FONDS[k][2].addTo(carte).bringToBack(); manuel ||= parMoi; if (dessous) { dessous = false; rates = 0; if (k !== 'relief') FONDS.relief[2].remove(); } listerFonds(); }
 // Plus de réseau, ou serveur de cartes en panne : le relief se glisse dessous et remplit les trous. Les morceaux préparés à l'avance restent visibles.
 let rates = 0, dessous = false;
-const renfort = oui => { if (oui === dessous) return; dessous = oui; const c = FONDS.relief[2]; if (oui) { if (fond !== 'relief') c.addTo(carte).bringToBack(); } else if (fond !== 'relief') c.remove(); };
+const renfort = oui => { if (oui === dessous) return; dessous = oui; const c = FONDS.relief[2]; c.options.local = oui && reseauFaible(); if (oui) { if (fond !== 'relief') c.addTo(carte).bringToBack(); } else if (fond !== 'relief') c.remove(); };
 for (const [k, [, , c]] of Object.entries(FONDS)) if (k !== 'relief') { c.on('tileload', () => { rates = 0; }); c.on('tileerror', () => { if (fond !== k || dessous || ++rates < (navigator.onLine ? 8 : 3)) return; renfort(true); dire(navigator.onLine ? 'Ce fond de carte répond mal : le relief prend le relais' : 'Sans réseau : le relief prend le relais'); }); }
 addEventListener('online', () => { rates = 0; renfort(false); FONDS[fond][2].redraw(); });
 export const fondPays = pays => choisirFond({ fr: 'ign', ch: 'suisse', li: 'suisse' }[pays] || 'topo');
@@ -96,10 +102,9 @@ carte.on('zoomend', () => { echelle(); if (actifs.has('pente')) appliquer(); });
 export const curseur = L.circleMarker([0, 0], { radius: 8, color: '#0f1840', weight: 3, fillColor: '#ffc42e', fillOpacity: 1, interactive: false });
 const ll = c => [c[1], c[0]];
 const pastille = (classe, contenu, t = 30) => L.divIcon({ className: '', html: el('span', { class: `pastille ${classe}` }, contenu), iconSize: [t, t], iconAnchor: [t / 2, t / 2], popupAnchor: [0, -t / 2] });
-const maps = p => web(`https://www.google.com/maps/search/?api=1&query=${p.coord[1]},${p.coord[0]}`, 'Ouvrir dans Maps');
 function infos(p, role, nuit) {
   const r = ['refuge', 'cabane', 'camping', 'gite', 'bivouac'].includes(p.type) ? reserver(p, { ...contexte, nuit })[0] : null;
-  return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), p.notes ? jauges(p.notes) : null, r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, /^(Départ|Arrivée|Nuit)/.test(role) ? null : boutonPassage(p), maps(p));
+  return el('div', { class: 'bulle-carte' }, el('strong', {}, p.nom), el('span', {}, [role, p.alt && `${nb(p.alt)} m`, p.places && `${p.places} places`].filter(Boolean).join(', ')), p.notes ? jauges(p.notes) : null, r ? web(r.url, r.texte, 'fort') || el('a', { href: r.url, class: 'fort' }, r.texte) : null, /^(Départ|Arrivée|Nuit)/.test(role) ? null : boutonPassage(p), ...liensLieu(p));
 }
 function tracer() {
   dessin.clearLayers(); gDoutes.clearLayers(); if (!sejour) return; const mode = LIGNES.find(k => actifs.has(k)), F = { niveau: [morceauxNiveaux, x => [NIVEAUX[x.k].couleur, NIVEAU_TRAIT[x.k], NIVEAUX[x.k].nom + (x.estime ? ' (estimé)' : '')]], fiable: [morceauxFiables, x => [FIABLE[x.k][0], FIABLE[x.k][2], FIABLE[x.k][1]]], raideur: [morceauxRaides, x => [RAIDEUR[x.k][1], null, RAIDEUR[x.k][2]]] }[mode];
@@ -157,7 +162,7 @@ export function montrerSpots(t) {
   marqueurs.clear(); gSpots.clearLayers(); gPhotos.clearLayers(); gRefuges.clearLayers();
   // La bulle est construite une seule fois par ouverture : la redessiner ne relance pas la recherche de photos.
   for (const s of t.spots || []) { if (s.jour && !montre(s.jour - 1)) continue; let vue = null; const m = L.marker(ll(s.coord), { icon: pastille(s.type === 'eau' ? 'eau' : 'spot', picto(s.type, 17), 30), title: s.nom }).bindPopup(() => vue ??= vueSpot(s, () => m.getPopup()?.isOpen() && m.getPopup().update(), s.type === 'eau' ? null : boutonPassage(s)), { minWidth: s.type === 'eau' ? 180 : 250, maxWidth: 290 }).on('popupclose', () => { vue = null; }).addTo(gSpots); marqueurs.set(s, m); }
-  for (const f of (t.photos || []).flatMap((x, j) => (Array.isArray(x) && !montre(j) ? [] : x)).filter(Boolean)) L.marker(ll(f.coord), { icon: pastille('vignette', el('img', { src: f.vignette, alt: '', loading: 'lazy' }), 46), title: f.nom, zIndexOffset: 200 }).bindPopup(() => el('div', { class: 'bulle-carte photo' }, el('img', { src: f.vignette, alt: f.nom }), el('strong', {}, f.nom), el('span', {}, `${f.auteur}, ${f.licence}`), web(f.page, 'Voir la photo en grand', 'fort')), { minWidth: 230 }).addTo(gPhotos);
+  for (const f of (t.photos || []).flatMap((x, j) => (Array.isArray(x) && !montre(j) ? [] : x)).filter(Boolean)) L.marker(ll(f.coord), { icon: pastille('vignette', photo(el('img', { alt: '' }), f.vignette), 46), title: f.nom, zIndexOffset: 200 }).bindPopup(() => el('div', { class: 'bulle-carte photo' }, photo(el('img', { alt: f.nom }), f.vignette), el('strong', {}, f.nom), el('span', {}, `${f.auteur}, ${f.licence}`), web(f.page, 'Voir la photo en grand', 'fort')), { minWidth: 230 }).addTo(gPhotos);
   for (const p of t.autour || []) if (seule == null || presDe(p.coord, t.etapes[seule].coords, 2500)) L.marker(ll(p.coord), { icon: pastille('repli', picto('refuge', 16), 28), title: p.nom }).bindPopup(() => infos(p, { refuge: 'Refuge', cabane: 'Cabane non gardée', camping: 'Camping', gite: 'Gîte' }[p.type] || p.type, 0)).addTo(gRefuges);
 }
 // Points de passage choisis : toujours visibles, au-dessus du reste.

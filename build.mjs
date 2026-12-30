@@ -29,4 +29,4 @@ const page = readFileSync('src/index.html', 'utf8').replace('<link rel="styleshe
 for (const r of ['__SERVEUR_IMG__', '__SERVEUR_CSP__', '__MARQUE__', '__NOM__']) if (!readFileSync('src/index.html', 'utf8').includes(r)) throw new Error(`Repère ${r} absent de src/index.html`);
 if (/__[A-Z_]+__/.test(page.replaceAll('__MARQUE__', marque))) throw new Error('Repère non rempli dans index.html');
 writeFileSync(`${SORTIE}/index.html`, page.replaceAll('__MARQUE__', marque));
-writeFileSync(`${SORTIE}/sw.js`, readFileSync('src/sw.js', 'utf8').replace("'__FICHIERS__'", JSON.stringify(hors).slice(1, -1)).replaceAll('__MARQUE__', marque));
+writeFileSync(`${SORTIE}/sw.js`, readFileSync('src/sw.js', 'utf8').replace("'__FICHIERS__'", JSON.stringify(hors).slice(1, -1)).replace("'__SIGNES__'", JSON.stringify(Object.fromEntries(hors.map(f => [f, createHash('sha1').update(readFileSync(`${SORTIE}/${f}`)).digest('hex').slice(0, 10)])))).replaceAll('__MARQUE__', marque));
