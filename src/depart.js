@@ -1,10 +1,11 @@
 // Au moment de partir : quel séjour, quel itinéraire et quel jour proposer. Calculs purs.
 import { dureeSejour, etapeDuJour } from './calendrier.js';
+import { enregistres } from './enregistrer.js';
 const jours = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 // L'itinéraire retenu dans une recherche qui en propose plusieurs. -1 : rien ne le dit, la personne choisit.
 export function tracePrevue(s, ec = null) {
   const n = s.props.length, bon = i => Number.isInteger(i) && i >= 0 && i < n, par = nom => s.props.findIndex(t => t.nom === nom);
-  if (s.groupe?.vote) return -1; if (ec?.id === s.id && bon(ec.i)) return ec.i; if (n === 1) return 0; if (bon(s.groupe?.i)) return s.groupe.i;
+  if (s.groupe?.vote) return -1; if (ec?.id === s.id && bon(ec.i)) return ec.i; if (n === 1) return 0; if (bon(s.groupe?.i)) return s.groupe.i; const g = enregistres(s); if (g.length === 1) return g[0];
   for (const nom of [s.ouverte, ...Object.keys(s.activites || {}), ...Object.keys(s.marche || {})]) { const i = nom == null ? -1 : par(nom); if (i >= 0) return i; }
   const lues = Object.keys(s.fiches || {}).map(Number).filter(bon); return lues.length === 1 ? lues[0] : -1;
 }

@@ -30,7 +30,7 @@ function lancer(a, t) {
   }, e => { if (vif && (e.code === 1 || !vif.a.la)) { vif.souci = e.code === 1 ? 'Position bloquée : le temps tourne, mais les kilomètres ne comptent pas. Autorise-la dans les réglages.' : 'Je cherche encore ta position.'; maj(); } });
   vif.tic = setInterval(() => { if (document.visibilityState === 'visible') tic(); }, 1000); pastille(); maj();
 }
-export function demarrer(s, i, j) { if (vif || !gpsPossible()) return; const t = s.props[i]; lancer(creer({ sejour: s.id, i, nom: t.nom, j, type: liens.type(s) }), t); dire(`Jour ${j + 1} lancé. Bonne marche`); }
+export function demarrer(s, i, j) { if (vif || !gpsPossible()) return; const t = s.props[i]; liens.partir?.(s, i); lancer(creer({ sejour: s.id, i, nom: t.nom, j, type: liens.type(s) }), t); dire(`Jour ${j + 1} lancé. Bonne marche`); }
 function lacher() { if (!vif) return; vif.arret?.(); clearInterval(vif.tic); vif = null; ecran(); montrerParcouru(null); pastille(); maj(); }
 // Tout est effacé du téléphone : l'activité aussi.
 export function abandonner() { lacher(); ecrire(localStorage, CLE, null); }

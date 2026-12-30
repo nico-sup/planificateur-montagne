@@ -4,6 +4,8 @@ Site statique qui prépare un séjour de marche en montagne, l'été à pied ou 
 
 L'accueil demande l'essentiel : où, combien de jours, combien de personnes, quel niveau. Tout tient sur une seule page, sans onglets : le lieu, la saison et la durée, puis une ligne par réglage du trajet. Chaque ligne affiche ce qui est choisi, s'ouvre au toucher et referme les autres ; une ligne changée ressort en couleur. « Réinitialiser » et le bouton de recherche restent toujours visibles. Dans un séjour, les huit rubriques (Aperçu, Étapes, Trajets…) se voient d'un coup, et un titre collé en haut dit où l'on est. Une barre mène aux pages Créer, Séjours, Groupes et Compte ; les groupes ont leur propre couleur (`--g`) dans chaque ambiance. « Comment ça marche » explique les couleurs, les boutons de la carte et les mots de la montagne.
 
+Au premier lancement, un tuto de cinq écrans explique l'app (`src/tuto.js`). On peut le passer, et le revoir dans **Réglages > Revoir le tuto**.
+
 ## Principe
 L'app charge une fois tous les sentiers et le relief du secteur, puis compare des milliers d'étapes sur l'appareil. Elle classe les itinéraires selon la part en altitude, le nombre de redescentes en vallée, la part sur de grands itinéraires balisés (GR, Alta Via) et les kilomètres parcourus deux fois.
 Les exclusions (câbles, via ferrata, glacier, cotation trop haute, accès privé, pentes d'avalanche en hiver) sont strictes : le tronçon est retiré du calcul, puis la trace est contrôlée une seconde fois par la géométrie.
@@ -119,6 +121,7 @@ Un encart « Risques » dans chaque étape (`src/risques.js`, écran dans `src/r
 - **Ma position** : place sur la trace, ce qui reste, prochain passage, abris les plus proches, alerte si l'on s'écarte. Sur le site, le suivi s'arrête quand l'écran s'éteint ; dans l'application, il continue.
 - **Démarrer** : le bouton rond au milieu de la barre, présent sur toutes les pages. Il ouvre une page (`src/depart-vue.js`) avec le séjour du moment, le jour à marcher et un seul bouton. L'ordre des séjours et le jour proposé se calculent dans `src/depart.js` : séjour en cours, puis date du jour, puis séjour déjà commencé. Pendant une activité, le même bouton y ramène.
 - **Activité du jour** : lancée depuis « Démarrer » (`src/activite.js`, écran dans `src/activite-vue.js`). Temps, kilomètres, montée, temps en marche, et le point sur la carte et sur le profil. Pause, reprise, puis un bilan par jour dans « Stats », avec un GPX à envoyer à Strava.
+  - **Mes activités** : second onglet de « Séjours », avec un raccourci sur l'accueil (`src/journal.js`, écrans dans `src/journal-vue.js`). Chaque activité terminée y reste avec sa trace. Elle vit dans son séjour (`s.activites`) ; si le séjour est supprimé, elle passe dans une base à part (`activites`). Le fichier « Mes données » contient les deux.
   - Écran verrouillé ou autre app : l'application continue, le site non. Au retour, si la personne est encore sur la même étape à une allure de marche, le trou est rempli avec la trace et compté « estimé ». Il reste vide dans le GPX.
   - App fermée par le téléphone : l'activité est gardée sur l'appareil et reprend à l'ouverture. Oubliée, elle s'arrête au dernier mouvement.
   - Au-delà de 25 km/h (90 à ski), c'est un véhicule : rien n'est compté.
@@ -264,7 +267,7 @@ La clé IGN ne sert qu'à la carte SCAN 25. Le Plan IGN est libre.
 Ce sont des serveurs publics partagés : usage personnel et modéré.
 
 ## Ce que l'app garde
-Les 40 dernières recherches, les favoris et les activités importées restent dans le navigateur (IndexedDB). Rien n'est envoyé. Safari peut effacer ces données après 7 jours sans visite, sauf si l'app est ajoutée à l'écran d'accueil.
+Une recherche n'entre dans « Mes séjours » que si la personne touche « Enregistrer » (`src/enregistrer.js`). Démarrer, suivre, préparer hors ligne, partir en groupe, cocher son sac ou mettre en favori enregistre aussi. Les 3 dernières recherches pas enregistrées restent dans « Dernières recherches » ; un séjour enregistré ne s'efface jamais tout seul. Tout reste dans le navigateur (IndexedDB). Rien n'est envoyé. Safari peut effacer ces données après 7 jours sans visite, sauf si l'app est ajoutée à l'écran d'accueil.
 Dans **Réglages > Mes données** : « Exporter » donne un fichier lisible, sans aucune clé, et « Tout effacer » vide l'appareil.
 
 ## Ce que les mesures veulent dire
