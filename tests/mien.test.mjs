@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 const stockage = () => { const o = {}; return new Proxy(o, { get: (_, k) => (k === 'getItem' ? n => o[n] ?? null : k === 'setItem' ? (n, v) => { o[n] = String(v); } : k === 'removeItem' ? n => { delete o[n]; } : o[k]), ownKeys: () => Object.keys(o), getOwnPropertyDescriptor: (_, k) => (k in o ? { value: o[k], enumerable: true, configurable: true } : undefined) }); };
 globalThis.localStorage = stockage(); globalThis.sessionStorage = stockage();
-const { estInvite, jeter, noterInvite, noterProfil, profilGarde, ranger, reprendre, uidGarde } = await import('../src/mien.js'), { adopter, garder, lire, lister, rendre, sansCompte } = await import('../src/stock.js');
+const { corpsGarde, noterCorps, estInvite, jeter, noterInvite, noterProfil, profilGarde, ranger, reprendre, uidGarde } = await import('../src/mien.js'), { adopter, garder, lire, lister, rendre, sansCompte } = await import('../src/stock.js');
 const L = globalThis.localStorage, s = id => ({ id, nom: `S${id}`, criteres: {}, props: [{ etapes: [] }] });
 test('ce qui existait avant la connexion revient au premier compte, et à lui seul', async () => {
   L.setItem('pm-criteres', '{"zone":"Ceillac"}'); await garder(s(1)); assert.equal(await sansCompte(), 1);
@@ -20,4 +20,10 @@ test('compte effacé : ses réglages ne sont pas rangés, ceux des autres resten
 test('invité qui part : ses séjours restent, sans groupe, et le compte suivant les reprend', async () => {
   reprendre('invite-1'); noterInvite(true); assert.equal(estInvite(), true); await garder({ ...s(9), groupe: { id: 'g', i: 0 } }); await rendre(uidGarde()); jeter(); assert.equal(estInvite(), false); assert.equal(uidGarde(), null); assert.equal(await sansCompte(), 1);
   reprendre('eva'); await adopter('eva'); assert.deepEqual((await lister()).map(x => [x.id, x.groupe]), [[9, undefined]]); jeter();
+});
+test('taille, sexe et sport : sur ce téléphone seulement, rangés avec la personne, effacés avec elle', async () => {
+  const { avecCorps } = await import('../src/profil.js'), ancien = { prenom: 'Zoé', taille: 170, genre: 'femme', sport: 'rare', groupes: [] };
+  reprendre('zoe'); assert.equal(corpsGarde(), null); assert.equal(avecCorps(ancien, corpsGarde()).taille, 170); noterCorps({ taille: null, genre: '', sport: 'souvent' });
+  assert.deepEqual(avecCorps(ancien, corpsGarde()), { ...ancien, taille: null, genre: '', sport: 'souvent' }); ranger(); assert.equal(corpsGarde(), null);
+  reprendre('zoe'); assert.equal(corpsGarde().sport, 'souvent'); jeter(); assert.equal(corpsGarde(), null); assert.ok(!/zoe/.test(L.getItem('pm-range') || ''));
 });

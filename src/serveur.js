@@ -33,7 +33,7 @@ const safari = () => { const n = globalThis.navigator?.userAgent || ''; return /
 const poster1 = async (url, corps, entetes) => { const q = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) }); return { status: q.status, data: await q.json().catch(() => null) }; };
 
 // `poster` : dans l'application, l'envoi passe par le téléphone, car Android ralentit le réseau de la page après 5 minutes écran éteint.
-export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = poster1, cles = trousseau() } = {}) {
+export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = poster1, cles = trousseau(), sport = () => null } = {}) {
   const app = initializeApp(config, nom), auth = initializeAuth(app, { persistence: globalThis.indexedDB ? [indexedDBLocalPersistence, browserLocalPersistence] : inMemoryPersistence }), db = initializeFirestore(app, safari() ? { experimentalForceLongPolling: true } : {});
   auth.languageCode = 'fr';
   if (essai) { connectAuthEmulator(auth, `http://${essai}:9099`, { disableWarnings: true }); connectFirestoreEmulator(db, essai, 8085); }
@@ -42,7 +42,8 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
 
   // ---- Compte et profil ----
   const lireProfil = async () => { const d = await getDoc(doc(db, 'profils', moi())); return d.exists() ? profilPropre(d.data()) : null; };
-  const ecrireProfil = async p => { const x = profilPropre(p); if (!x.prenom) throw clair('Il manque ton prénom.'); await setDoc(doc(db, 'profils', moi()), { ...x, maj: serverTimestamp() }); return x; };
+  // Taille, sexe et sport ne partent jamais : un nouveau profil les laisse vides, car les règles d'accès les attendent. Ce qu'un ancien compte y a laissé n'est pas touché.
+  const ecrireProfil = async p => { const x = profilPropre(p); if (!x.prenom) throw clair('Il manque ton prénom.'); const d = doc(db, 'profils', moi()), y = { prenom: x.prenom, groupes: x.groupes, maj: serverTimestamp() }; await ((await getDoc(d)).exists() ? updateDoc(d, y) : setDoc(d, { ...VIDE, ...y })); return { prenom: x.prenom, groupes: x.groupes }; };
   const noterGroupe = async (id, dedans) => { const p = await lireProfil(); if (!p) return; await ecrireProfil({ ...p, groupes: dedans ? [...p.groupes, id] : p.groupes.filter(g => g !== id) }); };
   const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified, invite: u.isAnonymous } : null);
   const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
@@ -77,7 +78,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const lirePosition = async (id, d) => { try { const b = d.data({ serverTimestamps: 'estimate' }), x = await lireBoite(id, lieuDe.position(id, d.id), b.corps), recu = date(b.recu); if (!positionSaine(x)) return null; return { uid: d.id, prenom: x.prenom, p: [x.lon, x.lat], alt: x.alt, precision: x.precision, quand: Math.min(x.quand, recu), recu, jour: x.jour, km: x.km, hors: !!x.hors, proches: b.proches, fil: x.fil, etat: x.etat, lance: x.lance ?? null, jourLance: x.jourLance ?? null }; } catch { return null; } };
   const lireMembre = async (id, d) => { try { const x = await lireBoite(id, lieuDe.membre(id, d.id), d.data().corps); return { uid: d.id, prenom: String(x.prenom || '?').slice(0, 30), rythme: x.rythme >= 2 && x.rythme <= 12 ? x.rythme : 4, sac: ecrirePrises(lirePrises(x.sac)), ai: lireAi(x.ai), plus: ecrirePlus(lirePlus(x.plus)), vote: lireVoix(x.vote), chemins: lireChoix(x.chemins) }; } catch { return { uid: d.id, prenom: 'Inconnu', rythme: NaN, vote: null }; } };
   const lireGroupe = async d => { const b = d.data(), x = await lireBoite(d.id, lieuDe.groupe(d.id), b.corps); return { id: d.id, nom: String(x.nom), chef: b.chef, proches: b.proches, debut: x.debut, fin: date(b.fin), jours: x.jours, trace: x.trace, vote: lireVote(x.vote) }; };
-  const fiche = async (id, uid, p, code) => ({ corps: await boite(id, lieuDe.membre(id, uid), { prenom: p.prenom, rythme: rythmeConseille(p.sport) || 4 }), code, depuis: serverTimestamp() });
+  const fiche = async (id, uid, p, code) => ({ corps: await boite(id, lieuDe.membre(id, uid), { prenom: p.prenom, rythme: rythmeConseille(sport() ?? p.sport) || 4 }), code, depuis: serverTimestamp() });
   // Un séjour trop lourd part sans ses à-côtés, que chaque téléphone sait retrouver.
   const alleger = s => { const { refuges, ...x } = s, { planB, autour, photos, risques, ...t } = s.props[0]; if (t.duo) t.duo = allegerDuo(t.duo); return { ...x, props: [t] }; }, TROP = 'Ce séjour est trop long pour être partagé.';
   const resume = s => { const t = s.props[0], d = s.criteres.date || '', r = resumer(t, d); return { corps: { nom: (t.nom || s.nom || 'Séjour').slice(0, 80), debut: d, jours: r.jours, trace: r.trace }, fin: finPrevue(d, jourDe(t, t.etapes.length - 1) + 1) }; };

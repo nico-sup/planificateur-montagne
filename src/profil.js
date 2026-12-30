@@ -1,7 +1,9 @@
-// Profil facultatif : il ne sert qu'à régler l'allure de départ et le matériel. Il reste privé, le groupe n'en voit que le prénom et l'allure.
+// Profil facultatif : il ne sert qu'à régler l'allure de départ et le matériel. Taille, sexe et sport restent sur le téléphone ; le groupe n'en voit que le prénom et l'allure.
 export const SPORTS = [['rare', 'Rarement', 3.2], ['hebdo', 'Une fois par semaine', 3.2], ['souvent', '2 à 3 fois par semaine', 4], ['intense', '4 fois ou plus', 5.5]];
 export const GENRES = [['femme', 'Femme'], ['homme', 'Homme'], ['autre', 'Autre'], ['', 'Ne pas dire']];
 export const VIDE = { prenom: '', taille: null, genre: '', sport: '', groupes: [] };
+// Ce que le téléphone garde passe avant ce qu'un ancien compte avait laissé au serveur.
+export const avecCorps = (p, corps) => { const { taille, genre, sport } = profilPropre({ ...p, ...corps }); return { ...p, taille, genre, sport }; };
 export function profilPropre(p = {}) {
   const taille = Math.round(+String(p.taille ?? '').replace(',', '.')); return { prenom: String(p.prenom || '').trim().replace(/\s+/g, ' ').slice(0, 30), taille: taille >= 100 && taille <= 230 ? taille : null, genre: GENRES.some(([k]) => k === p.genre) ? p.genre : '', sport: SPORTS.some(([k]) => k === p.sport) ? p.sport : '', groupes: Array.isArray(p.groupes) ? [...new Set(p.groupes.filter(g => /^[\w-]{22}$/.test(g)))].slice(-50) : [] };
 }

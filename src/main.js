@@ -49,7 +49,7 @@ import { garder, lire as lireSejour, lister, oublier, recentes } from './stock.j
 import { enregistrer, enregistres, estEnregistre, nouvelle } from './enregistrer.js';
 import { brancherTuto, proposerTuto } from './tuto.js';
 import { couleurBarre, ouvrirThemes, vetir } from './themes-vue.js';
-import { demanderLangue, ouvrirLangue } from './langue-vue.js'; import { enFrancais } from './langue.js';
+import { demanderLangue, ouvrirLangue } from './langue-vue.js'; import { enFrancais, langue } from './langue.js'; import { PAGES } from './confidentialite-reglage.js';
 import { installer, majInstaller } from './installer.js';
 import { ouvrirAide } from './aide.js';
 import { mesDonnees, reprendreDonnees, toutEffacer } from './donnees.js';
@@ -720,7 +720,7 @@ $('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = tr
 $('form-reglages').addEventListener('submit', () => { const cle = $('cle').value.trim() || null, g = $('garder').checked; ecrire(sessionStorage, 'pm-cle', cle); ecrire(localStorage, 'pm-cle', g ? cle : null); ecrire(localStorage, 'pm-modele', $('modele').value); ecrire(localStorage, 'pm-ign', $('cle-ign').value.trim() || null); appliquer(); if (etat.vue === 'choix') montrerChoix(false); });
 $('effacer').addEventListener('click', () => { for (const s of [sessionStorage, localStorage]) for (const k of ['pm-cle', 'pm-ign']) ecrire(s, k, null); appliquer(); $('reglages').close(); });
 
-brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('reglages-langue').addEventListener('click', () => { $('reglages').close(); ouvrirLangue(); }); $('reglages-themes').addEventListener('click', () => { $('reglages').close(); ouvrirThemes(); }); vetir(); majInstaller();
+brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('ligne-confidentialite').hidden = !PAGES.fr; $('reglages-confidentialite').addEventListener('click', () => window.open(PAGES[langue()] || PAGES.fr, '_blank', 'noopener')); $('reglages-langue').addEventListener('click', () => { $('reglages').close(); ouvrirLangue(); }); $('reglages-themes').addEventListener('click', () => { $('reglages').close(); ouvrirThemes(); }); vetir(); majInstaller();
 $('reglages-accueil').addEventListener('click', () => { $('reglages').close(); installer(); });
 
 // ---- Compte et groupe ----
