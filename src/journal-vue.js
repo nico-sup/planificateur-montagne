@@ -9,7 +9,7 @@ const quand = q => { const d = new Date(q); return `${d.toLocaleDateString('fr-F
 const chiffres = l => el('dl', { class: 'chiffres' }, l.filter(Boolean).map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b))));
 const jour = a => (a.jours > 1 ? `Jour ${a.x.j + 1}` : null), sousTitre = a => [jour(a), a.titre !== a.nom && a.titre].filter(Boolean).join(' : ');
 // Ce qui est préparé d'un côté (« Séjours »), ce qui est à moi de l'autre (« Profil »).
-const PREPARE = [['sejours', 'Séjours'], ['sorties', 'Sorties'], ...(dispo ? [['groupes', 'Groupes']] : [])], PROFIL = [['activites', 'Activités'], ['materiel', 'Matériel'], ['collection', 'Timbres']];
+const PREPARE = [['sejours', 'Séjours'], ['sorties', 'Sorties'], ...(dispo ? [['groupes', 'Groupes']] : [])], PROFIL = [['activites', 'Activités'], ['materiel', 'Mes affaires'], ['collection', 'Timbres']];
 let nbGroupes = 0; const pastilleGroupes = () => el('b', { class: 'nombre-groupes', 'aria-label': `${nbGroupes} en cours`, hidden: !nbGroupes }, String(nbGroupes));
 export function direGroupes(n) { nbGroupes = n; for (const b of document.querySelectorAll('.nombre-groupes')) b.replaceWith(pastilleGroupes()); }
 export const onglets = (actif, aller) => el('div', { class: 'segments boutons onglets-sejours', role: 'group', 'aria-label': 'Ce que tu veux voir' }, (PROFIL.some(([k]) => k === actif) ? PROFIL : PREPARE).map(([k, n]) => el('button', { type: 'button', 'data-onglet': k, 'aria-pressed': String(k === actif), onclick: () => k !== actif && aller(k) }, n, k === 'collection' ? pastilleCartes() : k === 'groupes' ? pastilleGroupes() : null)));

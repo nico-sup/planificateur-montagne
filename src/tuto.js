@@ -32,7 +32,7 @@ const ecrans = () => [
     ['Vous hésitez ? Le groupe vote entre deux ou trois séjours.', 'Démarrez ensemble : chacun voit les autres sur la carte, seulement s’ils le veulent.', 'Tes proches peuvent te suivre avec un simple lien.']],
   ['Partagez le sac', 'Une seule tente, une seule pharmacie : inutile de tout porter en double.',
     [fiche('sac', 'Le sac du groupe', 'Il reste 3 objets à prendre'), bouton('groupe', 'Je prends ma part', 'du-groupe')],
-    ['Note ton matériel dans « Profil » : le groupe voit ce que tu peux apporter.', 'L’app propose qui porte quoi, à poids égal. Vous ajustez.', 'Tu le retrouves en haut du séjour et dans « Séjours », « Groupes ».']]] : []),
+    ['Note ton matériel dans « Profil », « Mes affaires » : le groupe voit ce que tu peux apporter.', 'L’app propose qui porte quoi, à poids égal. Vous ajustez.', 'Tu le retrouves en haut du séjour et dans « Séjours », « Groupes ».']]] : []),
   ['Fais-en ton app', 'Des timbres à gagner et six thèmes au choix.',
     [el('span', { class: 'tuto-rond' }, picto('collection', 44)), el('span', { class: 'tuto-themes' }, ...['#faf7ee', '#16211b', '#3d2a55', '#0f4c5c', '#c8793a', '#7c8f5a'].map(c => el('i', { style: `background:${c}` })))],
     ['En marchant, tu gagnes des timbres : cols, dénivelé, nuits en refuge. Ils sont dans « Profil », à côté de tes activités.', 'Change le thème dans « Réglages ».', 'Tu peux aussi y revoir ce tuto.']],
