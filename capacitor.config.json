@@ -12,7 +12,7 @@
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_suivi",
-      "iconColor": "#2437C9",
+      "iconColor": "#33564A",
       "presentationOptions": [
         "sound",
         "banner",

@@ -1,4 +1,5 @@
 // Modules du téléphone, chargés seulement dans l'application.
+import { NOM } from './nom.js';
 import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -21,7 +22,7 @@ export async function notifier(titre, texte) {
 export async function suivreGps(recu, rate, muet) {
   // Android n'accepte qu'une question à la fois : les notifications d'abord. Sur iPhone la position part tout de suite, la question vient à la première mesure.
   const notifications = () => demander().then(ok => { if (!ok) muet(); }); let demande = android; if (android) await notifications();
-  const id = await Gps.addWatcher({ backgroundTitle: 'Suivi de ta trace', backgroundMessage: 'Altisente te prévient si tu t’en éloignes. Arrête le suivi en arrivant.', requestPermissions: true, stale: false, distanceFilter: 10 }, (p, e) => {
+  const id = await Gps.addWatcher({ backgroundTitle: 'Suivi de ta trace', backgroundMessage: `${NOM} te prévient si tu t’en éloignes. Arrête le suivi en arrivant.`, requestPermissions: true, stale: false, distanceFilter: 10 }, (p, e) => {
     if (!demande) { demande = true; notifications(); }
     if (e) return rate({ code: e.code === 'NOT_AUTHORIZED' ? 1 : 2 }); if (!p || p.accuracy < 0) return; // précision négative : mesure à jeter
     recu({ coords: { longitude: p.longitude, latitude: p.latitude, accuracy: p.accuracy, altitude: p.altitude == null || p.altitudeAccuracy < 0 ? null : p.altitude }, timestamp: p.time });

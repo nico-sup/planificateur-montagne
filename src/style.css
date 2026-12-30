@@ -330,6 +330,8 @@ body[data-vue=activite] #ouvrir-passage{display:none}
 .haut-prop h2{font-size:1.95rem;line-height:.98;max-width:56%;overflow-wrap:anywhere;text-shadow:0 1px 10px #0005}.haut-prop .chiffres{grid-template-columns:repeat(4,auto)}.haut-prop .chiffres dt{color:inherit}.haut-prop .trace-prop{position:absolute;z-index:-1;right:1rem;top:4.6rem;width:39%;height:calc(100% - 5.6rem)}.trace-prop polyline{fill:none;stroke-linejoin:round;stroke-linecap:round}.haut-prop .variante{margin:0 0 .5rem;width:max-content;max-width:100%}
 .haut-prop::before{content:"";position:absolute;inset:0;z-index:-2;opacity:.16;background:url(./images/courbes.svg) 50%/34rem}
 .proposition[aria-current=true]{outline:3px solid var(--p);outline-offset:0;box-shadow:none!important}
+/* Logos à l'essai */
+.mot-texte{font-size:1.7rem}.symbole{height:32px;width:auto;display:block}.mot-logo{height:46px;width:auto;display:block}
 @media(max-width:959px){.panneau{min-height:calc(100dvh - var(--h))}}
 [data-mode=sombre] :is(.cas-urgence,.cas-choisi) i{color:#ff9a90}
 .grand strong,.total,.chrono,.note-ronde{font-family:var(--affiche);font-weight:800}
