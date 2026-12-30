@@ -2,6 +2,7 @@
 // Restent ouverts sans compte : le bouton SOS, et le lien de suivi des proches.
 import { accueillir, champ, champPasse, collerLien, formulaire, noter, relireProfil, segments, session } from './compte-vue.js';
 import { noterPseudo } from './mien.js';
+import { ouvrirConditions, ouvrirConfidentialite } from './confidentialite-reglage.js';
 import { serveur } from './nuage.js';
 import { champPseudo } from './pseudo-vue.js';
 import { faiblesse, GENRES, SPORTS, VIDE } from './profil.js';
@@ -44,7 +45,7 @@ const ECRANS = {
   // Sans compte : un prénom, rien d'autre. Mêmes droits dans un groupe, sur ce téléphone seulement.
   invite: () => poser('invite', 'Comment tu t’appelles ?', [formulaire([champ('prenom', { autocomplete: 'given-name', autocapitalize: 'words', maxlength: 30, enterkeyhint: 'go', value: R.prenom || null }, 'Prénom', 'C’est le seul nom que ton groupe et tes proches verront.')], 'Entrer en invité', async f => {
     R.prenom = f.elements.prenom.value.trim(); const c = (await serveur()).compte, p = await c.entrerInvite({ prenom: R.prenom }); await accueillir(await c.qui()); noter(p); session().catch(() => {}); await entrer(true);
-  }), el('p', { class: 'note' }, 'Ni e-mail, ni mot de passe. Ta position n’est envoyée que si tu la partages. Tes groupes ne vivent que sur ce téléphone : tu pourras créer un compte plus tard pour tout garder.')], { retour: () => aller('accueil'), t: .5 }),
+  }), el('p', { class: 'note' }, 'Ni e-mail, ni mot de passe. Ta position n’est envoyée que si tu la partages. Tes groupes ne vivent que sur ce téléphone : tu pourras créer un compte plus tard pour tout garder.'), accord()], { retour: () => aller('accueil'), t: .5 }),
   prenom: () => etape('prenom', 'Comment tu t’appelles ?', [champ('prenom', { autocomplete: 'given-name', autocapitalize: 'words', maxlength: 30, enterkeyhint: 'next', value: R.prenom || null }, 'Prénom', 'Ton groupe et tes proches le verront.'), el('p', { class: 'alerte', role: 'alert', id: 'sans-prenom', hidden: true }, 'Écris ton prénom pour continuer.')], f => { R.prenom = f.elements.prenom.value.trim(); $('sans-prenom').hidden = !!R.prenom; if (!R.prenom) f.elements.prenom.focus(); return !!R.prenom; }, 'accueil'),
   // Le prénom peut être le même que celui d'un autre, pas le pseudo. Il n'est réservé qu'une fois le compte créé.
   pseudo() { const c = champPseudo(R.pseudo); poser('pseudo', 'Choisis ton pseudo', [el('p', {}, 'Il est à toi seul : tes amis te reconnaissent, même s’il y a plusieurs personnes du même prénom.'), formulaire([c.boite], 'Continuer', async () => { R.pseudo = await c.lire(); aller('toi'); })], { retour: () => aller('prenom') }); },
@@ -69,7 +70,7 @@ const ECRANS = {
       const c = (await serveur()).compte; let p; try { p = await c.inscrire(email, passe, R); } catch (e) { if (e.code === 'auth/email-already-in-use') throw Object.assign(new Error('Un compte existe déjà avec cette adresse.'), { clair: true, suite: el('button', { type: 'button', class: 'lien', onclick: () => aller('connecter') }, 'Me connecter') }); if (!await c.qui()) throw e; p = await c.ecrireProfil(R); }
       await accueillir(await c.qui()); noter(p, R); session().catch(() => {}); c.confirmer().catch(() => {}); if (!await reserver(c)) return aller('pris'); await entrer(true);
     }); f.addEventListener('input', ev => { if (ev.target.name === 'email') R.email = ev.target.value.trim(); if (ev.target.name !== 'passe') return; const x = faiblesse(ev.target.value, R.email, R.prenom); juge.textContent = x || 'Bon mot de passe.'; juge.classList.toggle('bon', !x); });
-    poser('compte', 'Dernière étape', [f, el('p', { class: 'note' }, 'Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport restent sur ce téléphone. Ton pseudo est visible par tes groupes. Séjours partagés et positions sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».')], { retour: () => aller('theme') });
+    poser('compte', 'Dernière étape', [f, el('p', { class: 'note' }, 'Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport restent sur ce téléphone. Ton pseudo est visible par tes groupes. Séjours partagés et positions sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».'), accord()], { retour: () => aller('theme') });
   },
   connecter() {
     const f = formulaire([champ('email', { type: 'email', autocomplete: 'username', inputmode: 'email', spellcheck: 'false', autocapitalize: 'none', value: R.email || null }, 'Adresse e-mail'), champPasse(), el('button', { type: 'button', class: 'lien', id: 'passe-oublie', onclick: () => { R.email = f.elements.email.value.trim(); aller('oublie'); } }, 'Mot de passe oublié')], 'Me connecter', async f => {
@@ -84,6 +85,8 @@ const ECRANS = {
 };
 // Rend faux seulement si un autre l'a pris. Pour tout autre souci, on entre quand même : « Mon compte » le proposera à nouveau.
 const reserver = async c => { if (!R.pseudo) return true; try { noterPseudo(await c.choisirPseudo(R.pseudo)); return true; } catch (e) { return e.code !== 'pris'; } };
+// L'âge et les règles, dits avant d'entrer.
+const accord = () => el('p', { class: 'note', id: 'accord-entree' }, 'Dès 15 ans. En entrant, tu acceptes les conditions d’utilisation. ', el('button', { type: 'button', class: 'lien', onclick: ouvrirConditions }, 'Lire les conditions'), ' ', el('button', { type: 'button', class: 'lien', onclick: ouvrirConfidentialite }, 'Lire la confidentialité'));
 const lireMot = () => { const m = lireStock(sessionStorage, 'pm-mot'); ecrire(sessionStorage, 'pm-mot', null); return m ? el('p', { class: 'avis', role: 'status' }, m) : null; };
 const aller = nom => ECRANS[nom]();
 

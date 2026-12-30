@@ -1,0 +1,135 @@
+# Upfar privacy policy
+
+Version of 30 December 2026
+
+Upfar keeps as little data as possible. Your searches, trips and activities stay on your phone. What goes to our server is for your account and your groups, and the content of your groups is encrypted there. There are no ads, no analytics and no sale of data.
+
+## Who is responsible
+
+Upfar. The app is a trial version and has no company yet.
+
+For any question about your data: nicowebdev.dev@gmail.com
+
+## What stays on your phone
+
+- Your trips, routes, activities, gear, height, gender, how often you exercise, earned cards and settings.
+- The camera image used to name the summits. It is neither saved nor sent.
+- What you choose on the SOS screen. You decide whether to call or send the text.
+
+You can erase this data in Settings, “My data”, or by deleting the app. On the website, it is kept in your browser. We do not use advertising cookies.
+
+## What our server keeps
+
+| Data | Why | Legal basis | Until when |
+| --- | --- | --- | --- |
+| Email address, password (handled by Firebase, we never see it) | Open and recover your account | Contract | Until you delete the account |
+| First name | Recognise you in a group | Contract | Until you delete the account |
+| Your list of groups, who is a member and who created them | Run the group | Contract | Until the group ends |
+| Group content: trip, first names, pace, votes, gear (encrypted) | Plan and walk together | Contract | Until the group ends |
+| Your live location and latest points (encrypted) | Show you to your group, and to your family and friends if you want | Your consent | See “Your location” |
+| IP address and device type at sign-in | Protect accounts against abuse | Legitimate interest: security | A few weeks for the IP address, according to Google |
+
+Email, password and first name are required for an account. Without an account, you can enter as a guest with a first name, which can be a nickname. Height, gender and exercise are never required and stay on your phone. If you gave them in an older version of the app, our server still keeps them: they go with your account, or whenever you ask.
+
+A group ends the day after the last day of the trip. Without a date, it lasts for the length of the trip plus seven days. Its data is erased the next time the person who created it opens the app.
+
+## Your username and visible profile
+
+If you have an account, you choose a username. You can add a photo and your favourite activities. People in your groups see them, and so do those you show your profile to in a loan conversation. Someone who knows your username can send you a route, which you accept or refuse. Your email, height, gender, trips and routes never appear there.
+
+You can paste the link to your Instagram profile: we keep only the name, not the link, and nothing is requested from Instagram. The photo is resized on your phone, and the place and date hidden in it are removed before it is sent.
+
+| Data | Why | Legal basis | Until when |
+| --- | --- | --- | --- |
+| Username | Tell you apart from others | Contract | Until you delete the account |
+| Route sent to a username (encrypted; we see who sends to whom, and when) | Deliver it to the right person | Contract | Until the person answers. Without an answer, it expires after 30 days and is erased the next time they open the app |
+| Usernames you block | Stop receiving what they send | Contract | Until you unblock them or delete your account |
+| Photo, activities (optional) | Help people recognise you | Your consent | Until you remove them |
+| Profile report: who reports, who is reported, reason, date | Protect users | Legitimate interest: safety | For as long as needed to handle it and protect users |
+
+## Gear lending
+
+Lending exists only in the TestFlight trial version, not on the website.
+
+Lending is for people aged 18 or over with a confirmed email address. You appear under a random name. Your GPS location is not used: you type your town, and the app publishes only a square about 11 km wide. Others see a rounded distance.
+
+| Data | Why | Legal basis | Until when |
+| --- | --- | --- | --- |
+| Listing: lending name, area, items | Put you in touch | Contract | Until you remove it. It stops being shown after six months at most |
+| Link between your account and lending name, “18 or over” statement | Run lending and prevent abuse | Contract | Until you stop lending |
+| Who writes to whom, when, and who you show your profile to | Deliver messages | Contract | Erased the next time either person opens the app, 30 days after the last message or after the gear is returned |
+| Messages and loan agreement (encrypted, unreadable to us) | Agree on the loan | Contract | Same period; the agreement also stays on both your phones |
+| Report, with the messages you choose to attach | Protect users | Legitimate interest: safety | Attached messages: until we answer. The rest: for as long as needed to protect users |
+
+Deleting your account also stops lending. Reports are not erased with the account, because they protect other people.
+
+## What “encrypted” means
+
+The content of a group is encrypted on your phone before it is sent. The key is in the invitation link and on the group’s phones, never on our server. So we cannot read that content. We can see who is in which group, and when data was sent.
+
+Anyone who receives the link can open what it shares: only send it to people you trust.
+
+Your first name, username, photo and favourite activities are not encrypted this way: we technically have access to them.
+
+## Your location
+
+Upfar uses your location to place you on the route, warn you if you move away from it and record your activity, even with the screen off while you walk. This is worked out on your phone.
+
+Your location leaves your phone in three cases only:
+
+1. **You share it with your group.** It is sent encrypted, at most once a minute, with your latest points. Family and friends see it only if you agree and they have the follow link. They do not need an account.
+2. **You ask for routes near you or starting from your location.** Those coordinates go to the map services, which look for paths around them.
+3. **You send a message yourself** that contains it, for example from the SOS screen.
+
+When you stop sharing, your point is erased from the server as soon as the network allows. If you choose to report your arrival, the last point stays visible until the group ends. Sharing also stops by itself 30 minutes after arrival or 16 hours after the start, if the app is still running.
+
+You can withdraw permission at any time in your iPhone settings.
+
+## Who receives data
+
+**Google (Firebase)** hosts accounts and groups on our behalf. Authentication is processed in the United States. Google states that it is certified under the EU-US Data Privacy Framework. The region of the group database will be stated here before the public release. You can ask us for it.
+
+**GitHub** hosts our website and logs visitors’ IP addresses for security.
+
+**Map, weather and transport services** receive what they need to answer directly from your phone: your IP address, the place you search for or the area shown. We do not send them your name, your email or your account.
+
+| Service | What it is for |
+| --- | --- |
+| IGN Géoplateforme, OpenTopoMap, swisstopo (geo.admin.ch) | Maps, places, elevations |
+| Nominatim, Overpass (overpass-api.de and private.coffee), Photon (Komoot) | Finding places and paths |
+| BRouter | Route calculation |
+| refuges.info | Mountain huts |
+| Terrain Tiles (Amazon Web Services) | Terrain |
+| Open-Meteo | Weather |
+| Transitous | Bus and train times |
+| avalanche.report, SLF, BRGM | Mountain hazards |
+| Wikimedia Commons, Wikidata | Photos |
+
+These services apply their own privacy rules. Some may be outside the European Union.
+
+**Anthropic (AI assistant, optional)** receives your request and your trip criteria only if you add your own key in the settings. Without a key, nothing is sent to it.
+
+Links to other sites or apps (Google Maps, Strava, official weather services…) open those services, which follow their own rules.
+
+## Your rights
+
+You can ask to access your data, correct it, erase it, receive a copy in a reusable format, or restrict its use. You can also object to a use based on our legitimate interest, and withdraw your consent at any time.
+
+- **Copy what your phone keeps**: Settings, “My data”, “Download my data”.
+- **Correct your profile**: “My account”.
+- **Delete your account**: “My account”, “Delete my account”. Your profile, your locations, your place in groups and the groups you created are erased, along with your trips on this phone. As a guest, leaving guest mode erases what the server keeps about you. Google can take up to 180 days to remove copies from its systems.
+- **Anything else**: write to nicowebdev.dev@gmail.com. We answer within one month.
+
+If the answer does not suit you, you can [file a complaint with the CNIL](https://www.cnil.fr/plaintes), the French data protection authority, or with the authority in your country.
+
+## Age
+
+Accounts and guest mode are for people aged 15 or over, and gear lending for people aged 18 or over. Below 15, a parent must agree. If you think a child has given us data without that agreement, write to us and we will erase it.
+
+## Security
+
+Exchanges with our server use a secure connection, and access rules limit who can read what. No system is free of risk. If a breach creates a risk for you, we notify the CNIL. If that risk is high, we notify you too.
+
+## Changes
+
+We update this page when the app changes. If a change matters for your data, we tell you in the app before it applies.
