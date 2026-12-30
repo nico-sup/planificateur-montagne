@@ -57,9 +57,9 @@ Lending is for people aged 18 or over with a confirmed email address. You appear
 | --- | --- | --- | --- |
 | Listing: lending name, area, items | Put you in touch | Contract | Until you remove it. It stops being shown after six months at most |
 | Link between your account and lending name, “18 or over” statement | Run lending and prevent abuse | Contract | Until you stop lending |
-| Who writes to whom, when, and who you show your profile to | Deliver messages | Contract | Erased the next time either person opens the app, 30 days after the last message or after the gear is returned |
-| Messages and loan agreement (encrypted, unreadable to us) | Agree on the loan | Contract | Same period; the agreement also stays on both your phones |
-| Report, with the messages you choose to attach | Protect users | Legitimate interest: safety | Attached messages: until we answer. The rest: for as long as needed to protect users |
+| Who writes to whom, when, and who you show your profile to | Deliver messages | Contract | Erased the next time either person opens the app, 30 days after the last message or after the planned return date |
+| Messages and loan agreement (encrypted, unreadable to us) | Agree on the loan | Contract | Same period; the agreement also stays on each phone until its owner erases it |
+| Report, with the messages you choose to attach | Protect users | Legitimate interest: safety | Attached messages: until we answer. The answer: 6 months. If someone is excluded, the reason and date: for as long as it lasts |
 
 Deleting your account also stops lending. Reports are not erased with the account, because they protect other people.
 

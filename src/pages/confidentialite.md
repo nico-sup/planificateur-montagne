@@ -57,9 +57,9 @@ Le prêt est réservé aux personnes de 18 ans ou plus, avec une adresse e-mail 
 | --- | --- | --- | --- |
 | Annonce : nom de prêt, secteur, objets | Te mettre en contact | Contrat | Jusqu’à ce que tu la retires. Elle n’est plus montrée après six mois au plus |
 | Lien entre ton compte et ton nom de prêt, déclaration « 18 ans ou plus » | Faire marcher le prêt et empêcher les abus | Contrat | Jusqu’à ce que tu arrêtes le prêt |
-| Qui écrit à qui, quand, et à qui tu montres ton profil | Remettre les messages | Contrat | Effacé à l’ouverture suivante de l’appli par l’une des deux personnes, 30 jours après le dernier message ou après le retour du matériel |
-| Messages et accord de prêt (chiffrés, illisibles pour nous) | Vous entendre sur le prêt | Contrat | Même durée ; l’accord reste aussi sur vos deux téléphones |
-| Signalement, avec les messages que tu choisis de joindre | Protéger les utilisateurs | Intérêt légitime : la sécurité | Les messages joints : jusqu’à la réponse. Le reste : le temps de protéger les utilisateurs |
+| Qui écrit à qui, quand, et à qui tu montres ton profil | Remettre les messages | Contrat | Effacé à l’ouverture suivante de l’appli par l’une des deux personnes, 30 jours après le dernier message ou après la date de retour prévue |
+| Messages et accord de prêt (chiffrés, illisibles pour nous) | Vous entendre sur le prêt | Contrat | Même durée ; l’accord reste aussi sur chaque téléphone, jusqu’à ce que son propriétaire l’efface |
+| Signalement, avec les messages que tu choisis de joindre | Protéger les utilisateurs | Intérêt légitime : la sécurité | Les messages joints : jusqu’à la réponse. La réponse : 6 mois. En cas d’exclusion, la raison et la date : tant qu’elle dure |
 
 Effacer ton compte arrête aussi le prêt. Les signalements ne sont pas effacés avec le compte, car ils protègent les autres.
 
