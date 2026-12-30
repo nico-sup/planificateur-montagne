@@ -1,4 +1,5 @@
 // Le compte : la session, et la feuille « Mon compte » (profil, conseils, déconnexion). L'inscription et la connexion se font à la porte d'entrée (porte.js).
+import { effacerMiennes } from './journal.js';
 import { lireLien } from './groupe.js';
 import { estInvite, jeter, noterInvite, noterProfil, profilGarde, ranger, reprendre, uidGarde } from './mien.js';
 import { dispo, enClair, serveur } from './nuage.js';
@@ -59,7 +60,7 @@ function blocsInvite(marche) {
 }
 function montrerCompte() {
   const d = $('moi'), p = profil || VIDE, l = conseils(p), n = niveauConseille(p.sport), marche = !!enCours(), invite = !!moi?.invite;
-  const effacer = el('details', { class: 'plus' }, el('summary', {}, 'Effacer mon compte'), el('p', {}, 'Tout disparaît : ton profil, tes positions, les groupes que tu as créés, et tes séjours sur ce téléphone. Pour garder tes séjours, télécharge-les d’abord dans Réglages, « Mes données ».'), formulaire([champPasse()], 'Tout effacer', async f => { depart = true; try { await (await serveur()).compte.supprimer(f.elements.passe.value); } catch (e) { depart = false; throw e; } for (const s of await lister()) await oublier(s.id); d.close(); sortir('Ton compte est effacé.', true); }, 'danger'));
+  const effacer = el('details', { class: 'plus' }, el('summary', {}, 'Effacer mon compte'), el('p', {}, 'Tout disparaît : ton profil, tes positions, les groupes que tu as créés, et tes séjours sur ce téléphone. Pour garder tes séjours, télécharge-les d’abord dans Réglages, « Mes données ».'), formulaire([champPasse()], 'Tout effacer', async f => { depart = true; try { await (await serveur()).compte.supprimer(f.elements.passe.value); } catch (e) { depart = false; throw e; } for (const s of await lister()) await oublier(s.id); await effacerMiennes(); d.close(); sortir('Ton compte est effacé.', true); }, 'danger'));
   const partir = el('button', { type: 'button', class: 'second', id: 'me-deconnecter', onclick: async ev => { ev.currentTarget.disabled = true; await quitterCompte(); sortir('À bientôt. Tes séjours restent rangés ici, pour ta prochaine connexion.'); } }, 'Me déconnecter');
   cadre(d, p.prenom || 'Mon compte', invite ? el('p', { class: 'note' }, 'Tu es en invité : tout marche, mais seulement sur ce téléphone.') : adresse(), formulaire(champsProfil(p), 'Enregistrer', async f => { noter(await (await serveur()).compte.ecrireProfil({ ...lireChamps(f), groupes: (await relireProfil())?.groupes || [] })); montrerCompte(); dire('Profil enregistré'); }),
     l.length ? el('div', { class: 'bloc' }, el('h3', {}, 'Pour ton sac'), el('ul', {}, l.map(x => el('li', {}, x)))) : null,

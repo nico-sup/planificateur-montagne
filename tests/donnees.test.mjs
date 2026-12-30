@@ -11,3 +11,7 @@ test('réglages : rien de présent n’est remplacé, ni clé, ni profil, ni sé
   await reprendreDonnees(t); await reprendreDonnees(t); assert.equal(localStorage.getItem('pm-univers'), 'classique'); assert.equal(localStorage.getItem('pm-mode'), 'sombre'); assert.equal(localStorage.getItem('pm-aide'), '1');
   for (const k of ['pm-cle', 'pm-profil', 'pm-sejour']) assert.equal(localStorage.getItem(k), null); assert.equal(JSON.parse(localStorage.getItem('pm-carnet')).length, 2);
 });
+test('les activités gardées sans leur séjour partent dans le fichier et reviennent une seule fois', async () => {
+  const { garderApart, lireApart, retirer } = await import('../src/journal.js'), { mesDonnees } = await import('../src/donnees.js'), a = { id: 5, sejour: 1, nom: 'Tour', jours: 2, titre: 'A à B', x: { id: 5, j: 0, debut: 5, km: 3, dplus: 10, duree: 60, mouvement: 50, pts: [[6, 45, 1000, 0, 1]] } };
+  await garderApart(a); const f = await mesDonnees(); await retirer(5); assert.equal((await lireApart()).length, 0); const d = JSON.parse(f); d.activites.push({ id: 6, nom: 'abîmée' }); const g = JSON.stringify(d); await reprendreDonnees(g); await reprendreDonnees(g); const l = await lireApart(); assert.equal(l.length, 1); assert.deepEqual(l[0].x, a.x); await retirer(5);
+});

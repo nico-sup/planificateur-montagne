@@ -3,6 +3,7 @@ import { auBout, avancer, chrono, continuer, creer, enPause, gpxActivite, journe
 import { montrerParcouru } from './carte.js';
 import { couleur, nomFichier, telecharger } from './export.js';
 import { cumul } from './geo.js';
+import { retirer } from './journal.js';
 import { gpsPossible, natif, notifier, suivreGps } from './natif.js';
 import { $, dire, ecrire, el, km, lireStock, nb, picto, svg } from './ui.js';
 const CLE = 'pm-activite', CLE_ECRAN = 'pm-ecran'; let vif = null, liens = null, vue = null, verrou = null;
@@ -35,7 +36,7 @@ function lacher() { if (!vif) return; vif.arret?.(); clearInterval(vif.tic); vif
 export function abandonner() { lacher(); ecrire(localStorage, CLE, null); }
 async function finir() {
   const { a } = vif, x = terminer(a); sauver(); const ok = await liens.deposer(a, x); if (!ok) return dire('Ta journée n’a pas pu être enregistrée. Elle est gardée : réessaie.');
-  abandonner(); liens.finie(a); dire(`J${a.j + 1} enregistré : ${km(x.km)} km en ${temps(x.duree)}${x.recale ? '. Fin comptée à ton dernier mouvement' : ''}`);
+  abandonner(); liens.finie(a, x); dire(`J${a.j + 1} enregistré : ${km(x.km)} km en ${temps(x.duree)}${x.recale ? '. Fin comptée à ton dernier mouvement' : ''}`);
 }
 // Au démarrage : le téléphone avait fermé l'app, l'activité reprend. Oubliée depuis plus de douze heures, elle est rangée telle quelle.
 export async function reprendre() {
@@ -93,7 +94,7 @@ export function bilanJournees({ s, t, sauver: garder, refaire }) {
   const l = s.activites?.[t.nom] || [], tout = journee(l), boite = el('section', { class: 'bloc', id: 'journees' }, el('h2', {}, 'Tes journées')); if (!tout) { boite.append(el('p', {}, 'Touche « Démarrer » chaque matin : ton temps, tes kilomètres et ta montée s’affichent ici.')); return boite; }
   const cel = (x, n = true) => el('td', { class: n ? 'n' : null }, x), ligne = (nom, x, e) => el('tr', {}, cel(nom, false), cel(temps(x.duree)), cel([`${km(x.km)} km`, e ? el('small', {}, `prévu ${km(e.km)}`) : null]), cel([`${nb(x.dplus)} m`, e ? el('small', {}, `prévu ${nb(e.dplus)}`) : null]), cel(temps(x.mouvement))), jours = t.etapes.flatMap((e, j) => { const x = journee(l, j); return x ? [ligne(`J${j + 1}`, x, e)] : []; });
   const heure = q => new Date(q).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  const supprimer = (x, ev) => { const b = ev.currentTarget; if (!b.dataset.sur) { b.dataset.sur = '1'; b.textContent = 'Confirmer'; return; } s.activites = { ...s.activites, [t.nom]: l.filter(y => y !== x) }; if (!s.activites[t.nom].length) delete s.activites[t.nom]; garder(); refaire(); dire('Journée supprimée', 'Annuler', () => { s.activites = { ...s.activites, [t.nom]: l }; garder(); refaire(); }); };
+  const supprimer = (x, ev) => { const b = ev.currentTarget; if (!b.dataset.sur) { b.dataset.sur = '1'; b.textContent = 'Confirmer'; return; } s.activites = { ...s.activites, [t.nom]: l.filter(y => y !== x) }; if (!s.activites[t.nom].length) delete s.activites[t.nom]; garder(); retirer(x.id); refaire(); dire('Journée supprimée', 'Annuler', () => { s.activites = { ...s.activites, [t.nom]: l }; garder(); refaire(); }); };
   boite.append(...[el('div', { class: 'defile' }, el('table', {}, el('thead', {}, el('tr', {}, ['Jour', 'Temps', 'Distance', 'Montée', 'En mouvement'].map((x, k) => el('th', { class: k ? 'n' : null }, x)))), el('tbody', {}, jours, jours.length > 1 ? ligne('Total', tout) : null))),
     tout.estime > .05 ? el('p', { class: 'note' }, `Dont ${km(tout.estime)} km estimés, pendant que le téléphone ne mesurait pas ta position.`) : null, el('details', { class: 'plus' }, el('summary', {}, 'Chaque enregistrement'), el('ul', { class: 'enregistrements' }, l.map(x => el('li', {}, el('span', {}, `J${x.j + 1}, le ${heure(x.debut)} : ${km(x.km)} km`), el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', onclick: () => telecharger(`${nomFichier(t.nom)}_j${x.j + 1}_marche.gpx`, gpxActivite(x, `${t.nom}, J${x.j + 1}`), 'application/gpx+xml') }, 'GPX pour Strava'), el('button', { type: 'button', class: 'second', onclick: ev => supprimer(x, ev) }, 'Supprimer'))))), el('p', { class: 'note' }, 'Supprimer un enregistrement ne retire pas les cartes déjà gagnées dans ta collection.'))].filter(Boolean)); return boite;
 }
