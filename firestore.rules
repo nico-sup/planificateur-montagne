@@ -63,5 +63,90 @@ service cloud.firestore {
         allow delete: if moi() == uid || get(chemin()).data.chef == moi();
       }
     }
+
+    // ---- Prêt de matériel ----
+    // Des inconnus se parlent : adulte déclaré, adresse e-mail confirmée, compte pas exclu. Personne ne lit l'identifiant de compte d'un autre.
+    // Un « carnet » est une identité au hasard. Seul son propriétaire peut lire à quel compte il appartient.
+    // Annonce : aucun texte libre. Messages : octets chiffrés, lisibles seulement par les deux téléphones.
+    function pret() { return moi() != '' && request.auth.token.get('email_verified', false) == true && !exists(/databases/$(base)/documents/pretBannis/$(moi())); }
+    function aMoi(c) { return moi() != '' && get(/databases/$(base)/documents/carnets/$(c)).data.uid == moi(); }
+    function bloque(qui, par) { return exists(/databases/$(base)/documents/bloques/$(par)/qui/$(qui)); }
+    function estCarnet(c) { return c is string && c.matches('^[a-z2-7]{20}$'); }
+
+    match /pretComptes/{uid} {
+      allow get, delete: if moi() == uid;
+      allow create: if pret() && moi() == uid && request.resource.data.keys().hasOnly(['carnet', 'majeur', 'regles', 'depuis'])
+        && request.resource.data.majeur == true && request.resource.data.regles == 1 && request.resource.data.depuis == request.time
+        && estCarnet(request.resource.data.carnet) && getAfter(/databases/$(base)/documents/carnets/$(request.resource.data.carnet)).data.uid == uid;
+    }
+    match /carnets/{c} {
+      allow get, delete: if resource.data.uid == moi();
+      allow create: if pret() && estCarnet(c) && request.resource.data.keys().hasOnly(['uid', 'dernier']) && request.resource.data.uid == moi()
+        && request.resource.data.dernier is timestamp && getAfter(/databases/$(base)/documents/pretComptes/$(moi())).data.carnet == c;
+      // Une nouvelle conversation par minute, au plus.
+      allow update: if pret() && resource.data.uid == moi() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dernier'])
+        && request.resource.data.dernier == request.time && request.time > resource.data.dernier + duration.value(60, 's');
+    }
+    match /annonces/{c} {
+      function annonce(d) {
+        return d.keys().hasOnly(['nom', 'zone', 'objets', 'cle', 'fin']) && d.nom is int && d.nom >= 0 && d.nom < 10800
+          && d.zone is string && d.zone.matches('^-?[0-9]{1,3}_-?[0-9]{1,4}$')
+          && d.objets is list && d.objets.size() > 0 && d.objets.size() <= 13
+          && d.objets.hasOnly(['tente', 'duvet', 'matelas', 'rechaud', 'popote', 'filtre', 'sac', 'batons', 'chaussures', 'raquettes', 'frontale', 'batterie', 'carte'])
+          && d.cle is bytes && d.cle.size() == 65 && d.fin is timestamp && d.fin < request.time + duration.value(200, 'd');
+      }
+      allow get: if pret();
+      allow list: if pret() && request.query.limit <= 30;
+      allow create, update: if pret() && aMoi(c) && annonce(request.resource.data);
+      allow delete: if aMoi(c);
+    }
+    match /bloques/{c}/qui/{autre} {
+      allow get, list, delete: if aMoi(c);
+      allow create: if aMoi(c) && estCarnet(autre) && request.resource.data.keys().hasOnly(['le']) && request.resource.data.le == request.time;
+      allow update: if aMoi(c) && request.resource.data.keys().hasOnly(['le']) && request.resource.data.le == request.time;
+    }
+    match /conversations/{k} {
+      function ici() { return /databases/$(base)/documents/conversations/$(k); }
+      function dedans(d) { return aMoi(d.a) || aMoi(d.b); }
+      function delai(d) { return d.fin is timestamp && d.fin > request.time && d.fin < request.time + duration.value(31, 'd'); }
+      function autreDe(d, c) { return d.a == c ? d.b : d.a; }
+      function entamer(d) {
+        return d.keys().hasOnly(['a', 'b', 'par', 'clePar', 'cleAutre', 'ouverte', 'fin']) && estCarnet(d.a) && estCarnet(d.b) && d.a < d.b && k == d.a + '_' + d.b
+          && d.par in [d.a, d.b] && aMoi(d.par) && d.ouverte == false && delai(d) && d.clePar is bytes && d.clePar.size() == 65
+          && d.cleAutre == get(/databases/$(base)/documents/annonces/$(autreDe(d, d.par))).data.cle
+          && !bloque(d.par, autreDe(d, d.par)) && getAfter(/databases/$(base)/documents/carnets/$(d.par)).data.dernier == request.time;
+      }
+      allow get: if dedans(resource.data);
+      allow create: if pret() && entamer(request.resource.data);
+      // Seule la personne contactée ouvre la conversation, en répondant.
+      allow update: if pret() && dedans(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fin', 'ouverte']) && delai(request.resource.data)
+        && (request.resource.data.ouverte == resource.data.ouverte || (request.resource.data.ouverte == true && aMoi(autreDe(resource.data, resource.data.par))));
+      allow delete: if dedans(resource.data);
+
+      match /messages/{m} {
+        function fil() { return getAfter(ici()).data; }
+        allow list: if dedans(get(ici()).data) && request.query.limit <= 100;
+        // Tant que l'autre n'a pas répondu, un seul message : celui qui part avec la conversation.
+        allow create: if pret() && request.resource.data.keys().hasOnly(['de', 'corps', 'le']) && request.resource.data.le == request.time
+          && request.resource.data.corps is bytes && request.resource.data.corps.size() <= 4000
+          && request.resource.data.de in [fil().a, fil().b] && aMoi(request.resource.data.de) && fil().fin > request.time
+          && (fil().ouverte || !exists(ici())) && !bloque(request.resource.data.de, autreDe(fil(), request.resource.data.de));
+        allow delete: if dedans(get(ici()).data);
+      }
+    }
+    // Où chacun retrouve ses conversations. L'autre peut seulement y poser l'heure du dernier message.
+    match /boites/{c}/fils/{k} {
+      function fil() { return getAfter(/databases/$(base)/documents/conversations/$(k)).data; }
+      allow get, list, delete: if aMoi(c);
+      allow create, update: if pret() && request.resource.data.keys().hasOnly(['le']) && request.resource.data.le == request.time
+        && c in [fil().a, fil().b] && (aMoi(fil().a) || aMoi(fil().b)) && !bloque(c == fil().a ? fil().b : fil().a, c);
+    }
+    // On écrit un signalement, personne ne le relit depuis l'app. Exclure un compte se fait à la main, dans la console : pretBannis/{uid}.
+    match /signalements/{id} {
+      allow create, update: if pret() && request.resource.data.keys().hasOnly(['par', 'vise', 'motif', 'corps', 'le']) && aMoi(request.resource.data.par)
+        && estCarnet(request.resource.data.vise) && id == request.resource.data.par + '_' + request.resource.data.vise
+        && request.resource.data.motif in ['insulte', 'sexuel', 'arnaque', 'rendu', 'mineur', 'autre'] && request.resource.data.le == request.time
+        && (request.resource.data.corps == null || (request.resource.data.corps is bytes && request.resource.data.corps.size() <= 40000));
+    }
   }
 }
