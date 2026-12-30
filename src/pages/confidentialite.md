@@ -87,7 +87,7 @@ Tu peux retirer l’autorisation à tout moment dans les réglages de ton iPhone
 
 ## À qui les données sont transmises
 
-**Google (Firebase)** héberge les comptes et les groupes pour notre compte. L’authentification est traitée aux États-Unis. Google déclare adhérer au cadre de protection des données entre l’Union européenne et les États-Unis. La région où se trouve la base des groupes sera précisée ici avant la sortie publique. Tu peux nous la demander.
+**Google (Firebase)** héberge les comptes et les groupes pour notre compte. L’authentification est traitée aux États-Unis. Google déclare adhérer au cadre de protection des données entre l’Union européenne et les États-Unis. La base de données (profils, pseudos, groupes) est hébergée dans l’Union européenne, dans la zone « eur3 » de Google.
 
 **GitHub** héberge notre site et enregistre l’adresse IP des visiteurs pour la sécurité.
 

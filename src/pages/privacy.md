@@ -87,7 +87,7 @@ You can withdraw permission at any time in your iPhone settings.
 
 ## Who receives data
 
-**Google (Firebase)** hosts accounts and groups on our behalf. Authentication is processed in the United States. Google states that it is certified under the EU-US Data Privacy Framework. The region of the group database will be stated here before the public release. You can ask us for it.
+**Google (Firebase)** hosts accounts and groups on our behalf. Authentication is processed in the United States. Google states that it is certified under the EU-US Data Privacy Framework. The database (profiles, usernames, groups) is hosted in the European Union, in Google’s “eur3” location.
 
 **GitHub** hosts our website and logs visitors’ IP addresses for security.
 
