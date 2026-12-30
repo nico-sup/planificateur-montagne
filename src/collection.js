@@ -65,8 +65,10 @@ export function garderAcquis(m, avant, i) { if (!m) return m; const y = !m.dits?
 const CARNET = 'pm-carnet'; export const lireCarnet = () => { try { const l = JSON.parse(lireStock(localStorage, CARNET)); return Array.isArray(l) ? l : []; } catch { return []; } };
 export const bilans = l => l.flatMap(s => (s.fait || s.marche ? s.props.map(t => bilan(s, t)).filter(Boolean) : []));
 export function plier(s) { const l = bilans([s]); if (l.length) ecrire(localStorage, CARNET, JSON.stringify([...lireCarnet().filter(x => x.sejour !== s.id), ...l])); }
+// Une activité libre supprimée laisse ses cartes, comme un séjour.
+export const plierLibre = x => { if (x) ecrire(localStorage, CARNET, JSON.stringify([...lireCarnet().filter(y => y.cle !== x.cle), x])); };
 // Tout ce qui compte, dans l'ordre. La même activité importée dans deux séjours ne compte qu'une fois.
-export function exploits(sejours, carnet = []) { const ici = new Set(sejours.map(s => s.id)), vus = new Set(); return [...bilans(sejours), ...carnet.filter(x => !ici.has(x.sejour))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.sejour - b.sejour)).filter(x => !x.debut || (!vus.has(x.debut) && vus.add(x.debut))); }
+export function exploits(sejours, carnet = [], libres = []) { const ici = new Set(sejours.map(s => s.id)), vus = new Set(); return [...bilans(sejours), ...libres, ...carnet.filter(x => !ici.has(x.sejour))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.sejour - b.sejour)).filter(x => !x.debut || (!vus.has(x.debut) && vus.add(x.debut))); }
 
 // ---- Les cartes ----
 export const NIVEAUX = { bronze: 'Bronze', argent: 'Argent', or: 'Or', legende: 'Légendaire' };
