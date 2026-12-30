@@ -41,7 +41,7 @@ import { garder, lire as lireSejour, lister, oublier } from './stock.js';
 import { couleurBarre, ouvrirUnivers, vetir } from './univers-vue.js';
 import { installer, majInstaller } from './installer.js';
 import { ouvrirAide } from './aide.js';
-import { mesDonnees, toutEffacer } from './donnees.js';
+import { mesDonnees, reprendreDonnees, toutEffacer } from './donnees.js';
 import { brancherOptions, deplier, majOptions, ouvrirReglage } from './options.js';
 import { brancherCompte, dedans, monProfil, quitterCompte, verifierSession } from './compte-vue.js';
 import { brancherPorte, fermee, laisserPorte, ouvrirPorte } from './porte.js';
@@ -518,6 +518,12 @@ function appliquer() {
 $('ouvrir-reglages').addEventListener('click', () => $('reglages').showModal()); $('fermer-reglages').append(picto('fermer')); $('fermer-reglages').addEventListener('click', () => $('reglages').close()); $('reglages').addEventListener('close', () => { $('confirmer-effacer').hidden = true; }); $('reglages').addEventListener('click', ev => { if (ev.target === $('reglages')) $('reglages').close(); });
 $('ouvrir-aide').hidden = lireStock(localStorage, 'pm-aide') === '1'; $('ouvrir-aide').addEventListener('click', ouvrirAide); $('reglages-aide').addEventListener('click', () => { $('reglages').close(); ouvrirAide(); }); $('aide').addEventListener('click', ev => { if (ev.target === $('aide')) $('aide').close(); });
 $('exporter-donnees').addEventListener('click', async () => telecharger(`mes_donnees_${new Date().toISOString().slice(0, 10)}.json`, await mesDonnees(), 'application/json'));
+$('reprendre-donnees').addEventListener('click', () => $('fichier-donnees').click());
+$('fichier-donnees').addEventListener('change', async ev => {
+  const f = ev.target.files[0]; if (!f) return; let r = null; try { r = await reprendreDonnees(await f.text()); } catch { /* fichier illisible */ } ev.target.value = '';
+  if (!r) return dire('Ce fichier ne vient pas de « Télécharger mes données »'); const s = n => `${n} séjour${n > 1 ? 's' : ''}`;
+  compter(); vetir(); $('reglages').close(); dire([r.repris || !(r.deja || r.rates) ? `${s(r.repris)} repris` : '', r.deja ? `${s(r.deja)} déjà ici` : '', r.rates ? `${s(r.rates)} illisible${r.rates > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '));
+});
 $('effacer-donnees').addEventListener('click', () => { $('effacer-compte').hidden = !monProfil(); $('effacer-sejour').hidden = !sejourEnCours(); $('confirmer-effacer').hidden = false; $('effacer-non').focus(); }); $('effacer-non').addEventListener('click', () => { $('confirmer-effacer').hidden = true; });
 $('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = true; etat.course++; if (partage()) await Promise.race([cacher(), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}); oublierPartage(); arreterTerrain(); abandonner(); quitterDirect(); await quitterCompte(); await toutEffacer(); location.replace(location.pathname); });
 $('form-reglages').addEventListener('submit', () => { const cle = $('cle').value.trim() || null, g = $('garder').checked; ecrire(sessionStorage, 'pm-cle', cle); ecrire(localStorage, 'pm-cle', g ? cle : null); ecrire(localStorage, 'pm-modele', $('modele').value); ecrire(localStorage, 'pm-ign', $('cle-ign').value.trim() || null); appliquer(); if (etat.vue === 'choix') montrerChoix(false); });
