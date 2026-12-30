@@ -30,7 +30,7 @@
   <button type="button" class="rond repere" id="ouvrir-sejours"><span class="court">Séjours</span><b id="compte" hidden></b></button>
   <button type="button" class="rond repere" id="ouvrir-demarrer"><i></i><span class="court">Démarrer</span></button>
   <button type="button" class="rond repere" id="ouvrir-groupes" aria-label="Mes groupes" hidden><span class="court">Groupes</span><b id="nombre-groupes" aria-hidden="true" hidden></b></button>
-  <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b></button>
+  <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b><b id="compte-pret" aria-hidden="true" hidden></b></button>
   </nav>
   <button type="button" class="rond repere" id="ouvrir-reglages" aria-label="Réglages"><span class="court">Réglages</span></button>
   <button type="button" class="sos" id="ouvrir-urgence" aria-label="Urgence : appeler les secours">SOS</button>
@@ -180,6 +180,7 @@
   <div class="tete-feuille"><h2 id="t-reglages">Réglages</h2><button type="button" class="rond" id="fermer-reglages" aria-label="Fermer"></button></div>
   <ul class="menu">
     <li><button type="button" id="ouvrir-moi" hidden><strong>Mon compte</strong><small>Ton profil, ton allure, ta connexion</small></button></li>
+    <li><button type="button" id="ouvrir-moderation" hidden><strong>Signalements <b id="compte-moderation" hidden></b></strong><small>Lire, exclure, rétablir</small></button></li>
     <li><button type="button" id="reglages-tuto"><strong>Revoir le tuto</strong><small>L’app expliquée, écran par écran</small></button></li>
     <li><button type="button" id="reglages-aide"><strong>Comment ça marche</strong><small>Les couleurs, les mots de la montagne, les secours</small></button></li>
     <li><button type="button" id="reglages-themes"><strong>Thèmes</strong><small>Clair, sombre, et quatre autres couleurs</small></button></li>
@@ -218,6 +219,8 @@
 <dialog id="carte-collection" class="feuille" aria-label="Timbre"></dialog>
 <dialog id="souvenir" class="feuille" aria-labelledby="t-souvenir"></dialog>
 <dialog id="materiel" class="feuille" aria-labelledby="t-materiel"></dialog>
+<dialog id="moderation" class="feuille" aria-labelledby="t-moderation"></dialog>
+<dialog id="pret" class="feuille" aria-labelledby="t-pret"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
 <script src="app.js?v=__MARQUE__" type="module"></script>

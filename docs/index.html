@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=b7841eb1f7"></script>
-<link rel="modulepreload" href="chunk-5FXSWSZP.js"><link rel="modulepreload" href="chunk-EJ5QGBR5.js"><link rel="modulepreload" href="chunk-NULK2EZJ.js"><link rel="modulepreload" href="chunk-2JWML5HA.js"><link rel="modulepreload" href="chunk-MOXVKOE6.js"><link rel="modulepreload" href="chunk-6WKEGNJX.js"><link rel="modulepreload" href="chunk-RIZBG5PO.js"><link rel="modulepreload" href="chunk-BZ4MC3KL.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-D26YN2PZ.js"><link rel="modulepreload" href="chunk-UW5LJUR2.js"><link rel="modulepreload" href="chunk-AJJBEFJQ.js"><link rel="modulepreload" href="chunk-DPK7VUE2.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-K7XMVRDY.js"><link rel="modulepreload" href="chunk-PF53WZOF.js"><link rel="modulepreload" href="chunk-UVAH63KV.js"><link rel="modulepreload" href="chunk-VGLWDOCE.js"><link rel="modulepreload" href="chunk-2IF4R247.js"><link rel="stylesheet" href="app.css?v=b7841eb1f7">
+<script src="avant.js?v=ad02cebde1"></script>
+<link rel="modulepreload" href="chunk-H7727QBJ.js"><link rel="modulepreload" href="chunk-POKL5JUZ.js"><link rel="modulepreload" href="chunk-OE26XWVV.js"><link rel="modulepreload" href="chunk-L74VLMNL.js"><link rel="modulepreload" href="chunk-MOXVKOE6.js"><link rel="modulepreload" href="chunk-6WKEGNJX.js"><link rel="modulepreload" href="chunk-RIZBG5PO.js"><link rel="modulepreload" href="chunk-BZ4MC3KL.js"><link rel="modulepreload" href="chunk-35Q7I2TE.js"><link rel="modulepreload" href="chunk-DNSNMRX6.js"><link rel="modulepreload" href="chunk-UW5LJUR2.js"><link rel="modulepreload" href="chunk-CCNKJVBJ.js"><link rel="modulepreload" href="chunk-VSRU4GXS.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-33SV337F.js"><link rel="modulepreload" href="chunk-PF53WZOF.js"><link rel="modulepreload" href="chunk-5IZPMDQM.js"><link rel="modulepreload" href="chunk-VGLWDOCE.js"><link rel="modulepreload" href="chunk-QZRQ26C5.js"><link rel="stylesheet" href="app.css?v=ad02cebde1">
 </head>
 <body data-vue="form" data-saison="ete">
 <div id="porte">
@@ -30,7 +30,7 @@
   <button type="button" class="rond repere" id="ouvrir-sejours"><span class="court">Séjours</span><b id="compte" hidden></b></button>
   <button type="button" class="rond repere" id="ouvrir-demarrer"><i></i><span class="court">Démarrer</span></button>
   <button type="button" class="rond repere" id="ouvrir-groupes" aria-label="Mes groupes" hidden><span class="court">Groupes</span><b id="nombre-groupes" aria-hidden="true" hidden></b></button>
-  <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b></button>
+  <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b><b id="compte-pret" aria-hidden="true" hidden></b></button>
   </nav>
   <button type="button" class="rond repere" id="ouvrir-reglages" aria-label="Réglages"><span class="court">Réglages</span></button>
   <button type="button" class="sos" id="ouvrir-urgence" aria-label="Urgence : appeler les secours">SOS</button>
@@ -180,6 +180,7 @@
   <div class="tete-feuille"><h2 id="t-reglages">Réglages</h2><button type="button" class="rond" id="fermer-reglages" aria-label="Fermer"></button></div>
   <ul class="menu">
     <li><button type="button" id="ouvrir-moi" hidden><strong>Mon compte</strong><small>Ton profil, ton allure, ta connexion</small></button></li>
+    <li><button type="button" id="ouvrir-moderation" hidden><strong>Signalements <b id="compte-moderation" hidden></b></strong><small>Lire, exclure, rétablir</small></button></li>
     <li><button type="button" id="reglages-tuto"><strong>Revoir le tuto</strong><small>L’app expliquée, écran par écran</small></button></li>
     <li><button type="button" id="reglages-aide"><strong>Comment ça marche</strong><small>Les couleurs, les mots de la montagne, les secours</small></button></li>
     <li><button type="button" id="reglages-themes"><strong>Thèmes</strong><small>Clair, sombre, et quatre autres couleurs</small></button></li>
@@ -218,8 +219,10 @@
 <dialog id="carte-collection" class="feuille" aria-label="Timbre"></dialog>
 <dialog id="souvenir" class="feuille" aria-labelledby="t-souvenir"></dialog>
 <dialog id="materiel" class="feuille" aria-labelledby="t-materiel"></dialog>
+<dialog id="moderation" class="feuille" aria-labelledby="t-moderation"></dialog>
+<dialog id="pret" class="feuille" aria-labelledby="t-pret"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=b7841eb1f7" type="module"></script>
+<script src="app.js?v=ad02cebde1" type="module"></script>
 </body>
 </html>

@@ -65,7 +65,9 @@ import { doubler, fiche as ficheActivite, garderApart, lireApart, rassembler, re
 import { montrerActivite, montrerJournal, onglets } from './journal-vue.js';
 import { brancherMateriel, listerMateriel } from './materiel-vue.js';
 import { blocRecus, brancherEnvoi, proposerEnvoi, relever } from './envoi-vue.js';
-import { brancherPublic } from './public-vue.js';
+import { brancherModeration, verifierModeration } from './moderation-vue.js';
+import { brancherPret, verifierPret } from './pret-vue.js';
+import { brancherPublic, ouvrirProfil } from './public-vue.js';
 import { hautProfil, majHautProfil } from './profil-vue.js';
 import { morceaux } from './activite.js';
 import { abandonner, blocActivite, blocLibre, brancherActivite, changerTrace, demarrer as demarrerJour, demarrerLibre, enMarche, guidee, reprendre } from './activite-vue.js';
@@ -734,7 +736,7 @@ brancherGroupe({ sauver: async s => { let x = s; if (etat.s?.id === s.id && etat
   // Le vote est clos : le séjour retenu prend la place des options, sans couper un guidage en cours.
   remplacer: async s => { await garder(s); compter(); if (etat.s?.id !== s.id || document.body.classList.contains('sur-terrain')) return; etat.s = s; etat.i = 0; if (['choix', 'fiche'].includes(etat.vue)) await ouvrir(s.id, 0, false); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, enMarche, demarrer: s => allerDemarrer({ id: s.id, i: s.groupe.i }), sac: allerAuSac, chemins: () => $('o1')?.click(), lister, page: () => { etat.course++; montrer('groupes'); dessiner(null); }, sejours: () => $('ouvrir-sejours').click(), trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
 brancherEnsemble({ lister, enMarche, change: () => { if (etat.vue === 'demarrer') redireDepart?.(); }, rejoindre: (s, j) => partirJour(s, s.groupe.i, s.props[s.groupe.i].etapes[j] ? j : jourPrevu(s, s.props[s.groupe.i]) ?? 0, true) });
-brancherMateriel({ page: () => allerRange('materiel'), haut: haut('materiel') }); $('moi').addEventListener('close', majHautProfil); brancherPublic();
+brancherMateriel({ page: () => allerRange('materiel'), haut: haut('materiel') }); $('moi').addEventListener('close', majHautProfil); brancherPublic(); brancherModeration(); brancherPret({ profil: ouvrirProfil, refaire: () => { if (etat.vue === 'materiel') listerMateriel(); } }); { let vu = 0; document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - vu > 3e5) { vu = Date.now(); verifierPret(); } }); }
 brancherEnvoi({ page: () => $('ouvrir-sejours').click(), ouvrir: (id, i) => ouvrir(id, i), sauver: async s => { if (!await garder(s)) throw Object.assign(new Error('Ce téléphone n’a pas pu le garder. Libère de la place, puis réessaie.'), { clair: true }); compter(); } });
 brancherCollection({ existe: id => !!compter.ids?.has(id), page: () => allerRange('activites'), cartes: () => allerRange('collection'), haut: haut('collection'), sejours: () => $('ouvrir-sejours').click(), ouvrir: async (id, nom) => { const s = await lireSejour(id), i = s?.props.findIndex(t => t.nom === nom); if (s) ouvrir(id, i >= 0 ? i : null); } });
 addEventListener('hashchange', () => { const l = dispo && lireLien(location.hash); if (l) lireLienRecu(l); });
@@ -766,7 +768,7 @@ function reglerSur(r) {
   ecrire(localStorage, 'pm-criteres', JSON.stringify({ ...c, ...(r.sport ? { kmMin: a, kmMax: b, rythme: +v, denivele: false, dplusMin: Math.round(d * .3 / 50) * 50, dplusMax: Math.round(d * 1.3 / 50) * 50 } : {}), mode: r.mode, personnes: r.personnes }));
 }
 brancherPorte(() => sos());
-const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); setTimeout(verifierSession, 4000); setTimeout(veiller, 1500); });
+const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); setTimeout(verifierSession, 4000); setTimeout(verifierPret, 4500); setTimeout(verifierModeration, 6000); setTimeout(veiller, 1500); });
 await demanderLangue(); // la toute première question, avant le compte et le tuto
 {
   // Le formulaire est prêt avant tout : un lien de proche peut arriver alors que la porte est encore fermée.

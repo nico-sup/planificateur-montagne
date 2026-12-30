@@ -8,6 +8,7 @@ import { FIABLE, partFiable } from './calques.js';
 import { basculer, cadrer, carte, curseur, detailB, gpxB, montrerRisques, montrerSpots, nomB, ouvrirSpot, plein, isoler } from './carte.js';
 import { couleur, gpx, kml, nomFichier, telecharger } from './export.js';
 import { total } from './fiche.js';
+import { ongletPret, pretVisible } from './pret-vue.js';
 import { ongletSac } from './sac-vue.js';
 import { daterPlansB, TITRES } from './planb.js';
 import { completerVoyage, coutRoute, voyager } from './trajet.js';
@@ -185,6 +186,7 @@ export function afficherFiche({ t, f, c, s, sauver, envoyer = null, relief, suiv
   } });
   const dossier = async ev => { const b = ev.currentTarget, nomB2 = [...b.childNodes]; b.disabled = true; b.textContent = 'Un instant…'; try { await detours?.pret(); const [v, { dossierPdf }] = await Promise.all([completerVoyage(t, c).then(r => r.voyage).catch(() => voyager(t, c)), import('./pdf.js')]); await telecharger(`${nom}.pdf`, await dossierPdf(t, f, c, v), 'application/pdf'); } catch (e) { console.error(e); dire(/import|fetch|module/i.test(e.message) ? 'Le PDF n’a pas pu se préparer. Réessaie avec du réseau.' : e.message); } finally { b.disabled = false; b.replaceChildren(...nomB2); } };
 
+  const pret = pretVisible ? ongletPret({ sac: () => panSac.objets(), dates: () => (c.date ? [c.date, jourA(n - 1)] : null) }) : null;
   const panSac = ongletSac({ t, f, c, s, sauver, groupe, allerAuSac });
 
   // --- Quand partir
@@ -221,13 +223,13 @@ export function afficherFiche({ t, f, c, s, sauver, envoyer = null, relief, suiv
         source('Difficulté', flou < 20, flou < 20 ? 'Renseignée' : `${flou} % inconnus`, 'Cotation des contributeurs OpenStreetMap.'),
         source('Câbles, via ferrata, passages délicats', false, 'À confirmer', 'Seuls les passages recensés sont détectés. Demande aux refuges.'),
         source('Avalanche, fermetures, éboulements', false, 'En partie', 'Lus à la source en France et en Suisse, dans l’encart « Risques » de chaque étape. Tout n’y est pas déclaré.'), source('Neige au sol, places', false, 'À confirmer', 'Aucune carte ouverte ne les donne en temps réel.')), el('p', { class: 'note' }, "Personne n'a vérifié cette trace sur le terrain. Compare-la avec une carte officielle.")),
-      f.sources.length ? bloc('Pages à consulter', el('ul', {}, f.sources.map(x => el('li', {}, web(x.url, x.titre))))) : null]];
+      f.sources.length ? bloc('Pages à consulter', el('ul', {}, f.sources.map(x => el('li', {}, web(x.url, x.titre))))) : null], ...(pret ? [['Prêt de matériel', pret.boite]] : [])];
   // Toutes les rubriques d'un coup d'œil, puis un titre qui reste en haut pour savoir où l'on est et en changer.
-  const court = { 'Météo et dates': 'Météo', 'Stats et Strava': 'Stats' }, pictos = ['oeil', 'trace', 'car', 'soleil', 'niveau', 'budget', 'sac', 'telephone'];
+  const court = { 'Météo et dates': 'Météo', 'Stats et Strava': 'Stats', 'Prêt de matériel': 'Prêt' }, pictos = ['oeil', 'trace', 'car', 'soleil', 'niveau', 'budget', 'sac', 'telephone', 'aller-retour'];
   const onglets = pans.map(([x], i) => el('button', { type: 'button', role: 'tab', id: `o${i}`, 'aria-controls': `pan${i}`, 'aria-label': court[x] ? x : null, onclick: () => ouvrir(i) }, picto(pictos[i], 24), el('span', {}, court[x] || x)));
   const corps = pans.map(([, ...x], i) => el('div', { class: 'pan', role: 'tabpanel', id: `pan${i}`, 'aria-labelledby': `o${i}` }, ...x.filter(Boolean), i < pans.length - 1 ? el('button', { type: 'button', class: 'second suite', onclick: () => ouvrir(i + 1) }, `Suite : ${pans[i + 1][0]}`, picto('retour', 20)) : null));
-  const barre = el('div', { class: 'rubriques', role: 'tablist', 'aria-label': 'Rubriques du séjour' }, onglets), titre = el('strong', {}), rappel = el('div', { class: 'rubrique' }, titre, el('button', { type: 'button', class: 'lien', id: 'rubriques', onclick: () => { barre.scrollIntoView({ block: 'center' }); onglets[afficherFiche.onglet].focus({ preventScroll: true }); } }, 'Toutes les rubriques'));
-  function ouvrir(i, defile = true) { afficherFiche.onglet = i; titre.textContent = pans[i][0]; onglets.forEach((o, j) => { o.setAttribute('aria-selected', String(i === j)); o.tabIndex = i === j ? 0 : -1; corps[j].hidden = i !== j; }); if (i === 1) chercherPhotos(); if (i === 2) trajets.ouvrir(); if (i === 3) ouvrirQuand(); if (defile) { const p = $('panneau'), large = getComputedStyle(p).overflowY === 'auto', h = large ? p.getBoundingClientRect().top : document.querySelector('.haut').getBoundingClientRect().bottom; (large ? p : window).scrollBy(0, corps[i].getBoundingClientRect().top - rappel.offsetHeight - h - 12); } }
+  const barre = el('div', { class: `rubriques${pans.length === 9 ? ' neuf' : ''}`, role: 'tablist', 'aria-label': 'Rubriques du séjour' }, onglets), titre = el('strong', {}), rappel = el('div', { class: 'rubrique' }, titre, el('button', { type: 'button', class: 'lien', id: 'rubriques', onclick: () => { barre.scrollIntoView({ block: 'center' }); onglets[afficherFiche.onglet].focus({ preventScroll: true }); } }, 'Toutes les rubriques'));
+  function ouvrir(i, defile = true) { afficherFiche.onglet = i; titre.textContent = pans[i][0]; onglets.forEach((o, j) => { o.setAttribute('aria-selected', String(i === j)); o.tabIndex = i === j ? 0 : -1; corps[j].hidden = i !== j; }); if (i === 1) chercherPhotos(); if (i === 2) trajets.ouvrir(); if (i === 3) ouvrirQuand(); if (i === 8) pret?.ouvrir(); if (defile) { const p = $('panneau'), large = getComputedStyle(p).overflowY === 'auto', h = large ? p.getBoundingClientRect().top : document.querySelector('.haut').getBoundingClientRect().bottom; (large ? p : window).scrollBy(0, corps[i].getBoundingClientRect().top - rappel.offsetHeight - h - 12); } }
   barre.addEventListener('keydown', ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (!d) return; ev.preventDefault(); const i = (onglets.indexOf(document.activeElement) + d + onglets.length) % onglets.length; ouvrir(i); onglets[i].focus({ preventScroll: true }); });
   const etoile = el('button', { type: 'button', class: 'rond etoile', id: 'favori', 'aria-pressed': String(!!s.favori), 'aria-label': 'Garder en favori', onclick: () => { s.favori = !s.favori; if (s.favori) enregistrer?.(); etoile.setAttribute('aria-pressed', String(s.favori)); sauver(); dire(s.favori ? 'Gardé dans tes favoris' : 'Retiré des favoris'); } }, picto('etoile'));
   const versJour = i => { ouvrir(1, false); const x = corps[1].querySelectorAll(':scope>.jour')[i]; (x || corps[1]).scrollIntoView({ block: 'start' }); };

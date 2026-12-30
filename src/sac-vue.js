@@ -4,13 +4,15 @@ import { contexteSac } from './fiche.js';
 import { porterAuGroupe, surSac } from './groupe-vue.js';
 import { comparer, lireMateriel, nomObjet, nomType, pourGroupe, TYPES } from './materiel.js';
 import { allerMateriel, jeLAi } from './materiel-vue.js';
+import { aChercher } from './pret.js';
+import { pretVisible } from './pret-vue.js';
 import { conseils } from './profil.js';
 import { ACTIVITES, activiteDe, direPoids, ecrirePrises, LIMITES, lirePrises, preparer, raisons } from './sac.js';
 import { ajouterObjet, direCeQueJai } from './sac-groupe-vue.js';
 import { dessin } from './dessins.js';
 import { aRepondu, ecrirePlus, equilibrer, lirePlus, listeCommune, MAX_PLUS, nouveauRepere, poidsDe, proposer, sansPerdus } from './sac-groupe.js';
 import { age } from './groupe.js';
-import { dire, el, picto } from './ui.js';
+import { $, dire, el, picto } from './ui.js';
 const bloc = (titre, ...x) => el('section', { class: 'bloc' }, el('h2', {}, titre), ...x), kilos = g => `${(g / 1000).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
 
 export function ongletSac({ t, f, c, s, sauver, groupe, allerAuSac }) {
@@ -26,7 +28,7 @@ export function ongletSac({ t, f, c, s, sauver, groupe, allerAuSac }) {
     const vu = r.objets.filter(o => TYPES[o.id] && (seul || !o.commun)), manque = vu.filter(o => !m.ai[o.id]), n = vu.length - manque.length, b = (classe, texte) => el('button', { type: 'button', class: classe, id: 'vers-materiel', onclick: () => allerMateriel(k) }, texte);
     if (!lireMateriel().length) return el('section', { class: 'bloc', id: 'mon-sac' }, el('h2', {}, 'Ce que tu as déjà'), el('p', {}, 'Note ton matériel une fois dans ton profil : chaque sac te dira ce qu’il te manque.'), b('second', 'Noter mon matériel'));
     return el('section', { class: 'bloc', id: 'mon-sac' }, el('h2', {}, 'Ce que tu as déjà'), el('p', {}, manque.length ? `Tu as ${n} objet${n > 1 ? 's' : ''} sur ${vu.length}, d’après ton profil.` : 'Tu as tout ce qu’il faut, d’après ton profil.'), el('div', { class: 'jauge', 'aria-hidden': 'true' }, el('i', { style: `width:${n / Math.max(1, vu.length) * 100}%` })),
-      manque.length ? el('details', { class: 'plus', open: deplie ?? manque.length < 7, ontoggle: ev => { deplie = ev.target.open; } }, el('summary', {}, `À trouver : ${manque.length} objet${manque.length > 1 ? 's' : ''}`), el('ul', { class: 'a-trouver' }, manque.map(o => el('li', {}, el('span', {}, o.nom), el('button', { type: 'button', class: 'second', 'aria-label': `Je l’ai : ${nomType(o.id, k)}`, onclick: () => jeLAi(o.id, k, dessiner) }, 'Je l’ai'))))) : null, b('second', 'Voir mon matériel'));
+      manque.length ? el('details', { class: 'plus', open: deplie ?? manque.length < 7, ontoggle: ev => { deplie = ev.target.open; } }, el('summary', {}, `À trouver : ${manque.length} objet${manque.length > 1 ? 's' : ''}`), el('ul', { class: 'a-trouver' }, manque.map(o => el('li', {}, el('span', {}, o.nom), el('button', { type: 'button', class: 'second', 'aria-label': `Je l’ai : ${nomType(o.id, k)}`, onclick: () => jeLAi(o.id, k, dessiner) }, 'Je l’ai'))))) : null, pretVisible && aChercher(manque).length ? el('button', { type: 'button', class: 'second', id: 'vers-pret', onclick: () => $('o8').click() }, picto('aller-retour', 20), 'Emprunter près de chez toi') : null, b('second', 'Voir mon matériel'));
   }
 
   // Changer ma fiche dans le groupe. On n'affiche que ce que le serveur a accepté.
@@ -93,5 +95,5 @@ export function ongletSac({ t, f, c, s, sauver, groupe, allerAuSac }) {
     const l = e.membres.map(m => ({ uid: m.uid, prenom: m.prenom, sac: m.sac || '', ai: m.ai ?? null, plus: m.plus || '' })).sort((a, b) => (a.uid < b.uid ? -1 : 1)), avant = s.groupe.sac, change = JSON.stringify(avant?.gens) !== JSON.stringify(l), relie = e.enLigne !== false; if (relie) s.groupe.sac = { quand: Date.now(), moi: quiSuisJe()?.uid, gens: l };
     if (change && relie) sauver(); if ((change && relie) || relie !== direct) { direct = relie; dessiner(); } completer();
   }, resume);
-  return Object.assign(boite, { carte });
+  return Object.assign(boite, { carte, objets: () => objets });
 }

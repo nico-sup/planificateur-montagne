@@ -1,0 +1,22 @@
+/* Prêt de matériel : la feuille, l'onglet du séjour et les conversations. */
+#pret.avec-retour .tete-feuille{grid-template-columns:auto minmax(0,1fr) auto}
+.points-pret,.fils,.messages,.a-preter{list-style:none;margin:0;padding:0;display:grid;gap:.9rem}.points-pret li,.fils li,.messages li{margin:0}
+.points-pret li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:.8rem;align-items:start}.points-pret i{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--vert);color:var(--sur-vert)}.points-pret span,#pret .case span{display:grid;line-height:1.35}
+#pret small,.preteur small{color:var(--doux);font-size:.92rem;font-weight:450}#pret .case span{flex:1;min-width:0;overflow-wrap:anywhere}
+.nom-pret{display:grid;gap:.3rem;justify-items:start}.nom-pret strong{font:800 1.5rem/1.15 var(--affiche)}
+#pret .a-preter{gap:0;background:var(--fond)}.a-preter .case{width:100%;min-height:52px}.a-preter input{width:26px;height:26px;flex:none}.a-preter span{display:grid}
+.preteurs{display:grid;gap:.8rem}.preteur{display:grid;gap:.7rem}.preteur>div{display:grid}.preteur strong{font-size:1.1rem}.compris .neutre{background:var(--teinte);color:var(--p2)}
+#pret-sejour .puces [aria-pressed=true]{background:var(--p) var(--deg-p);color:var(--sur-p)}
+.fils{gap:.5rem}.fils li{display:flex;align-items:center;gap:.7rem}.fils li>span{flex:1}.fils li>button:only-child{width:100%;display:flex;align-items:center;gap:.7rem;min-height:60px;padding:.5rem 1rem;text-align:left;background:var(--fond);border-radius:var(--r)}.fils button>span{flex:1;display:grid;min-width:0;overflow-wrap:anywhere}.fils button>.picto{rotate:180deg}.fils b{background:var(--p);color:var(--sur-p);border-radius:var(--rp);padding:.15rem .7rem;font-size:.85rem}
+.chiffre-pret{display:flex;gap:.6rem;background:var(--vert);color:var(--sur-vert);border-radius:var(--r);padding:.6rem .8rem;font-size:.92rem;line-height:1.35}.chiffre-pret .picto{flex:none;margin-top:.1rem}
+.messages{gap:.6rem}.messages li{display:grid;gap:.15rem;justify-self:start;max-width:85%;padding:.6rem .9rem;border-radius:18px 18px 18px 5px;background:var(--fond);overflow-wrap:anywhere;white-space:pre-wrap}.messages .moi{justify-self:end;border-radius:18px 18px 5px;background:var(--inv);color:var(--sur-inv)}#pret .messages .moi small{color:inherit;opacity:.85}.messages small{font-size:.8rem!important}
+.saisie-pret textarea{width:100%;resize:vertical;font:inherit}
+#ouvrir-profil b[hidden]{display:none}#compte-pret{left:auto!important;right:calc(50% + 4px)}
+.rubriques.neuf{grid-template-columns:repeat(3,minmax(0,1fr))}
+#pret fieldset{border:0;margin:0;padding:0;min-width:0;display:grid;gap:.5rem}#pret legend{padding:0;margin-bottom:.5rem;font-weight:700}
+#pret button:has(>.picto):not(.rond,[data-fil]),#pret-sejour button:has(>.picto){display:inline-flex;align-items:center;justify-content:center;gap:.5rem}
+#pret-sejour{display:grid;gap:1rem}#pret-sejour h2{margin:0}
+.profil-pret{display:grid;gap:.6rem}.profil-pret:empty{display:none}.profil-pret p{margin:0}
+.signalement{display:grid;gap:.7rem}.signalement>div:first-child{display:grid;gap:.1rem}.signalement strong{font-size:1.1rem}#moderation small{color:var(--doux);font-size:.92rem}.signalement .moi small{color:inherit!important;opacity:.85}
+#compte-moderation{background:var(--p);color:var(--sur-p);border-radius:var(--rp);padding:.1rem .6rem;font-size:.85rem}#compte-moderation[hidden]{display:none}.fils li>span{display:grid;min-width:0;overflow-wrap:anywhere}
+.accord{display:grid;gap:.7rem}.accord>*{margin:0}.accord dl{display:grid;gap:.1rem;margin:0}.accord dt{color:var(--doux);font-size:.92rem}.accord dd{margin:0 0 .5rem;font-weight:650;overflow-wrap:anywhere}.accord dd small{display:block;font-weight:450}.accord .paraphe{font:700 1.35rem/1.2 var(--affiche)}#pret ol:not(.messages){display:grid;gap:.6rem;padding-left:1.3rem}#pret textarea{width:100%;font:inherit}

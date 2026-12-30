@@ -6,6 +6,8 @@ import { Bytes, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, ge
 import { finPrevue, nouveauCode, nouvelId, nouvelleCle, positionSaine, resumer } from './groupe.js';
 import { estCle, fermer, fermerJson, ouvrir, ouvrirJson, trousseau, vers64, depuis64url } from './coffre.js';
 import { faiblesse } from './profil.js';
+import { ouvrirPret } from './pret-serveur.js';
+import { ouvrirModeration } from './moderation-serveur.js';
 import { allegerDuo, lireChoix } from './duo-garde.js';
 import { ecrirePrises, lirePrises } from './sac.js';
 import { ecrirePlus, lireAi, lirePlus } from './sac-groupe.js';
@@ -30,7 +32,7 @@ const LIMITE = 950000;
 // Hors réseau, Firebase garde l'écriture et n'en dit rien : au bout de 15 s on le dit.
 const presser = (p, delai = 15000) => { let m; return Promise.race([p, new Promise((_, non) => { m = setTimeout(() => non(Object.assign(new Error('hors réseau'), { code: 'unavailable' })), delai); })]).finally(() => clearTimeout(m)); };
 // Envoyer ou recevoir un séjour entier prend du temps en montagne : ces trois-là ont leur propre patience.
-const LONGS = { creer: 9e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4, equiper: 6e4, voter: 6e4, proposer: 9e4, envoyer: 9e4, ouvrir: 9e4, recus: 4e4, retenir: 9e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
+const LONGS = { creer: 9e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4, equiper: 6e4, voter: 6e4, proposer: 9e4, envoyer: 9e4, ouvrir: 9e4, recus: 4e4, retenir: 9e4, effacer: 6e4, menage: 6e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
 // Safari garde parfois pour lui ce que Firebase envoie au fil de l'eau : là, on lui demande des réponses entières.
 const safari = () => { const n = globalThis.navigator?.userAgent || ''; return /AppleWebKit/.test(n) && !/Chrome|Chromium|Android/.test(n); };
 const poster1 = async (url, corps, entetes) => { const q = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) }); return { status: q.status, data: await q.json().catch(() => null) }; };
@@ -42,6 +44,8 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   if (essai) { connectAuthEmulator(auth, `http://${essai}:9099`, { disableWarnings: true }); connectFirestoreEmulator(db, essai, 8085); }
   const moi = () => { if (!auth.currentUser) throw clair('Connecte-toi d’abord.'); return auth.currentUser.uid; }, G = (id, ...x) => doc(db, 'groupes', id, ...x);
   const date = t => t?.toMillis?.() ?? null;
+
+  const pret = ouvrirPret({ db, auth }), moderation = ouvrirModeration({ db, auth });
 
   // ---- Compte et profil ----
   const lireProfil = async () => { const d = await getDoc(doc(db, 'profils', moi())); return d.exists() ? profilPropre(d.data()) : null; };
@@ -89,6 +93,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     // Tout part : groupes créés, présence dans les autres, positions, profil, puis le compte.
     supprimer: async passe => {
       const u = auth.currentUser; moi(); if (!u.isAnonymous) await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, passe)); const p = await lireProfil();
+      await pret.effacer().catch(e => { if (e.code !== 'permission-denied') throw e; }); // règles du prêt pas encore en ligne : rien à effacer
       for (const id of p?.groupes || []) { const g = await getDoc(G(id)).catch(() => null); if (!g?.exists()) continue; await (g.data().chef === u.uid ? groupe.terminer(id, false) : groupe.quitter(id, false)); }
       await deleteDoc(doc(db, 'publics', u.uid)).catch(refuse); await rendrePseudo(); await deleteDoc(doc(db, 'profils', u.uid)); // Un invité n'a pas de mot de passe à redonner : si son identité est trop ancienne pour être effacée, on la quitte, vide.
       try { await deleteUser(u); } catch (e) { if (!u.isAnonymous || e.code !== 'auth/requires-recent-login') throw e; await signOut(auth); }
@@ -181,5 +186,6 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     await presser(appeler(`${ORIGINE.base}/v1/${racine}:commit`, { writes: [{ update: { name: `${racine}/groupes/${id}/positions/${uid}`, fields: Object.fromEntries(Object.entries(champs).map(([k, y]) => [k, v(y)])) }, updateTransforms: [{ fieldPath: 'recu', setToServerValue: 'REQUEST_TIME' }] }] }, { authorization: `Bearer ${await presser(lireJeton(uid), 20000)}` }), 20000); // sans réponse, l'envoi est compté comme raté : le suivant peut partir
   }
   const { envois, naitre, vider } = ouvrirEnvois({ db, moi, lireSimple, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), nom: c => `${RACINE}/${c}`, v, empaqueter, deballer, alleger, cles: clesEnvois });
-  return { envois: presserTout(envois), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  const { annonce, fil, ...reste } = pret;
+  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }
