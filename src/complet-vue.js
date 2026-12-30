@@ -14,7 +14,7 @@ const lien = x => web(x.url, x.texte, 'second') || (/^(tel|mailto):/.test(x.url)
 export function blocComplet({ t, c, i, chercher, versCarte }) {
   const p = t.etapes[i].points.at(-1), zone = el('div', { class: 'zone-complet' }), pleins = completsDe(t, c, i).map(x => x.nom).filter(x => x !== p.nom);
   return el('div', { class: 'complet' }, pleins.length ? el('p', { class: 'note' }, `Signalé complet par toi : ${liste(pleins)}. Ici aussi, la place reste à confirmer.`) : null,
-    el('details', { class: 'planb refuge-complet', ontoggle: ev => { if (ev.target.open && !zone.childElementCount) chercher(i, zone, versCarte); } }, el('summary', {}, picto('lune', 20), tente(p) ? 'Pas de place ici' : p.type === 'refuge' ? 'Refuge complet' : 'C’est complet'), zone));
+    el('details', { class: 'planb refuge-complet', ontoggle: ev => { if (ev.target.open && !zone.childElementCount) chercher(i, zone, versCarte); } }, el('summary', {}, picto('lune', 20), tente(p) ? 'Pas de place ? Dormir ailleurs' : p.type === 'refuge' ? 'Refuge complet ? Dormir ailleurs' : 'C’est complet ? Dormir ailleurs'), zone));
 }
 // Une journée changée, avec ce qu'elle était avant.
 const jour = (e, avant, j) => el('li', {}, el('b', {}, `J${j + 1}`), el('span', {}, `${km(e.km)} km, ${nb(e.dplus)} m de montée, ${heures(e.heures)}`, el('small', {}, `Avant : ${km(avant.km)} km, ${nb(avant.dplus)} m, ${heures(avant.heures)}`)));
