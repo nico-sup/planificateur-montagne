@@ -71,7 +71,7 @@ jobs:
           # Personne ne peut toucher « Autoriser » dans le simulateur : la version d'essai demande des notifications sans question.
           F=node_modules/@capacitor/local-notifications/ios/Sources/LocalNotificationsPlugin/LocalNotificationsHandler.swift
           sed -i '' 's/\[.badge, .alert, .sound\]/[.badge, .alert, .sound, .provisional]/' "$F" && grep -q provisional "$F"
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulateur CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | sort -u
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulateur ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | sort -u
           test ${PIPESTATUS[0]} -eq 0
       - name: Essai dans un iPhone simulé
         timeout-minutes: 14
