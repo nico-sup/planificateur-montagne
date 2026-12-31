@@ -9,3 +9,6 @@ if (premiereFois()) document.documentElement.classList.add('sans-langue');
 // Sans connexion gardée, ni séjour en cours, ni lien de suivi : l'écran d'entrée est là dès la première image. main.js décide ensuite pour de bon.
 if (__SERVEUR__ && !lireStock(localStorage, 'pm-profil') && !lireStock(localStorage, 'pm-sejour') && !/[#]suivre=/.test(location.hash)) document.documentElement.classList.add('ferme');
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); globalThis.invitation = ev; dispatchEvent(new Event('installable')); });
+// Réglages de l'iPhone > Luminosité > Taille du texte : la page suit, jusqu'à une fois et demie. 17 points est la taille normale d'iOS.
+const suivreTexte = () => { if (!/iPhone|iPad|iPod/.test(navigator.userAgent) || !CSS.supports('font', '-apple-system-body')) return; const r = document.documentElement, avant = r.style.font; r.style.font = '-apple-system-body'; const n = parseFloat(getComputedStyle(r).fontSize) / 17; r.style.font = avant; if (n > 0) r.style.setProperty('--gros', String(Math.min(1.5, Math.max(1, n)))); };
+suivreTexte(); document.addEventListener('visibilitychange', () => { if (!document.hidden) suivreTexte(); });

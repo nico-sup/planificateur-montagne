@@ -213,7 +213,7 @@ export function montrerParcouru(l) { gParcouru.clearLayers(); for (const x of l 
 
 // ---- Commandes de la carte ----
 export function plein(oui) { if (!oui) { fermerPortion(); quitterLieu(); carte.closePopup(); } document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); if (oui && carte._popup?.isOpen()) carte._popup.update(); }
-$('plein').append(picto('plein')); $('ouvrir-fonds').append(picto('fond'));
+$('plein').append(picto('plein')); $('ouvrir-fonds').prepend(picto('fond'));
 $('plein').addEventListener('click', () => { plein(!document.body.classList.contains('carte-pleine')); if (sejour) cadrer(sejour, seule); });
 $('ouvrir-fonds').addEventListener('click', () => { $('fonds').hidden = !$('fonds').hidden; if (!$('fonds').hidden) { carte.closePopup(); fermerPortion(); } });
 new ResizeObserver(() => carte.invalidateSize()).observe($('carte'));

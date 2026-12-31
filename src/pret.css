@@ -20,7 +20,7 @@
 .messages{gap:.6rem}.messages li{display:grid;gap:.15rem;justify-self:start;max-width:85%;padding:.6rem .9rem;border-radius:18px 18px 18px 5px;background:var(--fond);overflow-wrap:anywhere;white-space:pre-wrap}.messages .moi{justify-self:end;border-radius:18px 18px 5px;background:var(--inv);color:var(--sur-inv)}#pret .messages .moi small{color:inherit;opacity:.85}.messages small{font-size:.8rem!important}
 .saisie-pret textarea{width:100%;resize:vertical;font:inherit}
 #ouvrir-profil b[hidden]{display:none}#compte-pret{left:auto!important;right:calc(50% + 4px)}
-.rubriques.neuf{grid-template-columns:repeat(3,minmax(0,1fr))}
+
 #pret fieldset{border:0;margin:0;padding:0;min-width:0;display:grid;gap:.5rem}#pret legend{padding:0;margin-bottom:.5rem;font-weight:700}
 #pret button:has(>.picto):not(.rond,[data-fil]),:is(#pret-sejour,.autour-pret) button:has(>.picto){display:inline-flex;align-items:center;justify-content:center;gap:.5rem}
 :is(#pret-sejour,.autour-pret){display:grid;gap:1rem}:is(#pret-sejour,.autour-pret) h2{margin:0}

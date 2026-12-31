@@ -11,7 +11,7 @@ export const choixEtoiles = (note, change = null) => el('fieldset', { class: 'ch
 export const avecCompte = suite => { if (!quiSuisJe() || !monProfil() || estInvite() || !pseudoGarde()) { ouvrirCompte(suite, 'Pour partager ou noter sur la carte, il faut un compte et un pseudo.'); return false; } return true; };
 // Le bouton de la fiche et de l'activité.
 export const boutonAvis = (avis, onclick, id = 'noter-partager') => el('button', { type: 'button', class: 'second', id, onclick }, avis ? etoiles(avis.note) : null, el('span', {}, avis ? 'Modifier mon avis' : 'Noter et partager'));
-// Juste après « Terminer », quand il y a une trace. Toucher une étoile ouvre l'avis avec cette note.
+// Juste après « J’ai fini », quand il y a une trace. Toucher une étoile ouvre l'avis avec cette note.
 export const proposerAvis = (noter, passer) => el('section', { class: 'carton', id: 'proposer-avis' }, el('h2', {}, 'C’était comment ?'), choixEtoiles(null, noter), el('p', { class: 'note' }, 'Note ta sortie. Tu peux ensuite la partager sur la carte, si tu veux.'), el('div', { class: 'rang' }, el('button', { type: 'button', class: 'principal', id: 'noter-activite', onclick: () => noter(0) }, 'Noter et partager'), el('button', { type: 'button', class: 'second', id: 'passer-avis', onclick: passer }, 'Passer')));
 // `x` : { nom, activite, jours, dplus, lignes }. `garder(avis)` écrit sur le téléphone.
 export async function ouvrirAvis(x, avis, garder) {

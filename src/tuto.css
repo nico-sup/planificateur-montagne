@@ -7,7 +7,7 @@
 .tuto-reperes{display:flex;gap:.8rem}.tuto-reperes b{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;color:#6b2206;border:2px solid #fff}.tuto-reperes .nuit{background:var(--inv);color:var(--soleil)}.tuto-reperes .doute{background:#c92a2a;color:#fff}
 .tuto-themes{display:flex;gap:.5rem}.tuto-themes i{width:34px;height:34px;border-radius:50%;border:3px solid var(--papier)}
 @media(max-height:720px){.tuto-image{height:10rem;gap:.7rem;padding:.7rem}.tuto-scene{gap:.6rem}.tuto-liste{gap:.45rem}}@media(max-height:480px){.tuto-image{height:9rem}}
-.tuto-choix{display:flex;gap:.3rem;padding:.3rem;border-radius:var(--r);background:var(--papier)}.tuto-choix>*{padding:.55rem .9rem;border-radius:12px;font-weight:650}.tuto-choix b{background:var(--p);color:var(--sur-p)}
+.tuto-choix{display:grid;width:min(17rem,100%);gap:.3rem;padding:.3rem;border-radius:var(--r);background:var(--papier)}.tuto-choix>*{padding:.55rem .9rem;border-radius:12px;font-weight:650}.tuto-choix b{background:var(--p);color:var(--sur-p)}
 .tuto-champ{width:min(17rem,100%);padding:.75rem 1rem;border-radius:var(--r);background:var(--papier);border:2px solid var(--bord);color:var(--doux)}
 .tuto-bouton{display:inline-flex;align-items:center;gap:.5rem;padding:.7rem 1.3rem;border-radius:var(--r);background:var(--act);color:var(--sur-act);font-weight:750}.tuto-bouton.du-groupe{background:var(--g);color:var(--sur-g)}
 .tuto-trace{width:min(15rem,100%);height:auto}.tuto-trace path{fill:none;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.tuto-trace .fond{stroke:var(--bord)}.tuto-trace .fait{stroke:var(--p)}.tuto-trace circle{fill:var(--a);stroke:var(--papier);stroke-width:3}

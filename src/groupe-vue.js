@@ -132,7 +132,7 @@ export async function rejoindre(l) {
   } finally { clearTimeout(lent); }
 }
 // Arrivé par un lien : rien ne part avant ce second appui.
-function proposerCourse(d, g) { cadre(d, 'Partir ensemble', el('p', {}, el('strong', {}, g.nom)), el('p', {}, 'Ton activité démarre, et vous vous voyez sur la carte jusqu’à « Terminer ».'), bouton('Rejoindre et démarrer', 'principal', async () => { d.close(); liens.course(g.libre, { id: g.id, fin: g.fin }); }, 'rejoindre-course')); }
+function proposerCourse(d, g) { cadre(d, 'Partir ensemble', el('p', {}, el('strong', {}, g.nom)), el('p', {}, 'Ton activité démarre, et vous vous voyez sur la carte jusqu’à « J’ai fini ».'), bouton('Rejoindre et démarrer', 'principal', async () => { d.close(); liens.course(g.libre, { id: g.id, fin: g.fin }); }, 'rejoindre-course')); }
 export const lienCourse = async id => { const G = (await serveur()).groupe, [code, cle] = await Promise.all([G.code(id), G.cle(id)]); return `${deQui()}On part ensemble, maintenant. Ouvre ce lien pour me voir sur la carte : ${lienMembre(id, code, cle, site())}`; };
 // ---- La page « Groupes » et sa pastille ----
 export function reperer(l, ec = null) {
@@ -143,7 +143,7 @@ export function reperer(l, ec = null) {
   c.replaceChildren(el('button', { type: 'button', id: 'ouvrir-mon-groupe', onclick: () => ouvert(s) }, el('span', { class: 'rond-groupe', 'aria-hidden': 'true' }, picto('groupe', 24)), el('span', {}, el('strong', {}, s.groupe.nom), el('small', {}, quand)), picto('retour', 20)));
 }
 export async function listerGroupes() {
-  const l = (await liens.lister()).filter(s => s.groupe), coller = collerLien();
+  const l = (await liens.lister()).filter(s => s.groupe), coller = collerLien(); coller.open = !l.length; // sans groupe, le lien reçu est la première chose à faire
   $('vue-groupes').replaceChildren(el('header', { class: 'titre' }, el('h1', {}, 'Mes groupes'), el('p', { class: 'note' }, 'Le même itinéraire pour tous, et chacun visible sur la carte s’il le veut.')),
     l.length ? el('ul', { class: 'groupes', id: 'liste-groupes' }, l.map(s => el('li', {}, el('button', { type: 'button', onclick: () => ouvert(s) }, el('span', { class: 'rond-groupe', 'aria-hidden': 'true' }, picto('groupe', 24)), el('span', {}, el('strong', {}, s.groupe.nom), el('small', {}, `${s.groupe.vote ? `Vote ouvert entre ${s.props.length} séjours` : `${s.criteres.jours} jour${s.criteres.jours > 1 ? 's' : ''}${s.criteres.date ? `, départ le ${jourFr(s.criteres.date)}` : ''}`}. ${s.groupe.chef ? 'Créé par toi' : 'Tu l’as rejoint'}`)), picto('retour', 20)), s.groupe.vote ? null : el('button', { type: 'button', class: 'second du-groupe sac-direct', 'aria-label': `Le sac du groupe : ${s.groupe.nom}`, onclick: async () => { await liens.ouvrir(s.id, s.groupe.i); liens.sac(); } }, picto('sac', 20), 'Le sac du groupe'))))
       : el('div', { class: 'vide' }, el('h2', {}, 'Partir à plusieurs'), el('ol', {}, el('li', {}, 'Ouvre un de tes séjours.'), el('li', {}, 'Touche « Partir en groupe ».'), el('li', {}, 'Envoie le lien : un prénom suffit pour entrer.')), el('button', { type: 'button', class: 'principal', onclick: () => liens.sejours() }, 'Choisir un séjour')),
