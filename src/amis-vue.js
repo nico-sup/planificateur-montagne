@@ -21,11 +21,13 @@ async function relire(force = false) {
   r = l; quand = Date.now(); const avant = JSON.stringify(lireCercle()); noterCercle(r); direDemandes(r.demandes.length); if (JSON.stringify(lireCercle()) !== avant) { majHautProfil(); liens.compter?.(); } return r;
 }
 // À l'ouverture de l'app : une demande nouvelle se dit une fois.
-export const releverAmis = () => relire(true).then(x => { const neufs = (x?.demandes || []).filter(d => !vues.has(d.b)); for (const d of neufs) vues.add(d.b); if (neufs.length && document.body.dataset.vue !== 'amis') dire(neufs.length > 1 ? `${neufs.length} personnes te demandent en ami` : `@${neufs[0].de} te demande en ami`, 'Voir', () => liens.page()); }).catch(() => {});
+export const releverAmis = () => relire(true).then(x => { const neufs = (x?.demandes || []).filter(d => !vues.has(d.b)); for (const d of neufs) vues.add(d.b); if (x) dessiner(); if (neufs.length && document.body.dataset.vue !== 'amis') dire(neufs.length > 1 ? `${neufs.length} personnes te demandent en ami` : `@${neufs[0].de} te demande en ami`, 'Voir', () => liens.page()); }).catch(() => {});
 // ---- La page ----
 const apres = async mot => { dire(mot); await relire(true).catch(() => {}); dessiner(); };
 const personne = (x, ...actions) => el('li', { class: 'ami' }, x.uid ? el('button', { type: 'button', class: 'lien voir-profil', 'aria-label': `Profil de @${x.de}`, onclick: () => liens.profil(x.uid) }, arobase(x.de)) : arobase(x.de), el('div', { class: 'rang' }, actions));
 const groupe = (titre, l, ligne, id) => (l.length ? el('section', { class: 'cercle', id }, el('h2', {}, titre), el('ul', {}, l.map(ligne))) : null);
+// Un seul bloc, gardé d'un dessin à l'autre : ni le texte tapé ni le message d'erreur ne se perdent quand la liste arrive.
+let ajout = null;
 function ajouterQuelquun() {
   const i = el('input', { id: 'ami-pseudo', type: 'text', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'send', placeholder: '@pseudo' }), souci = el('p', { class: 'alerte', role: 'alert', hidden: true });
   const envoyer = type => async () => { souci.hidden = true; try { const x = lirePseudo(i.value); if (!i.value.trim()) throw clair('Écris le pseudo de la personne.'); if (x.souci) throw clair(x.souci); await lier(x.pseudo, type); i.value = ''; } catch (e) { souci.textContent = enClair(e); souci.hidden = false; } };
@@ -34,20 +36,20 @@ function ajouterQuelquun() {
 }
 async function lier(pseudo, type) { const x = await (await A()).demander(pseudo, type); await apres(x === 'ami' ? `@${pseudo} et toi êtes amis` : x === 'demande' ? `Demande envoyée à @${pseudo}` : `Tu es abonné à @${pseudo}`); }
 function dessiner(souci = '') {
-  if (document.body.dataset.vue !== 'amis') return; const v = $('vue-amis'), foyer = document.activeElement?.id === 'ami-pseudo', ecrit = $('ami-pseudo')?.value || '', tete = [...liens.haut(), el('header', { class: 'titre' }, el('h1', {}, 'Mes amis'))];
+  if (document.body.dataset.vue !== 'amis') return; const v = $('vue-amis'), foyer = document.activeElement?.id === 'ami-pseudo', tete = [...liens.haut(), el('header', { class: 'titre' }, el('h1', {}, 'Mes amis'))];
   if (!pret()) return v.replaceChildren(...tete, el('div', { class: 'vide' }, el('h2', {}, 'Il te faut un pseudo'), el('p', {}, 'C’est lui que tes amis cherchent, et le seul nom qu’ils voient.'), dispo ? el('button', { type: 'button', class: 'principal', id: 'amis-compte', onclick: () => ouvrirCompte() }, 'Ouvrir mon compte') : null));
   const S = (texte, faire, mot, classe = 'lien') => bouton(texte, classe, async () => { await faire(await A()); await apres(mot); });
   const bloquer = x => el('details', { class: 'plus' }, el('summary', {}, 'Bloquer cette personne'), el('p', {}, 'Elle ne pourra plus te demander en ami, s’abonner ni rien t’envoyer. Elle n’en sera pas prévenue.'), S('Bloquer', a => a.bloquer(x.b, x.de), `@${x.de} est bloqué`, 'danger'));
   v.replaceChildren(...[...tete, souci ? el('p', { class: 'alerte', role: 'alert' }, souci) : !r ? el('p', { role: 'status' }, 'Un instant…') : null,
     r && groupe('Demandes reçues', r.demandes, x => { const l = personne(x, S('Accepter', a => a.accepter(x.b, x.de), `@${x.de} et toi êtes amis`, 'principal'), S('Refuser', a => a.retirer(x.b), 'Demande refusée', 'second')); l.append(bloquer(x)); return l; }, 'demandes-amis'),
-    ajouterQuelquun(),
+    ajout ||= ajouterQuelquun(),
     r && groupe(`Amis : ${r.amis.length}`, r.amis, x => personne(x, S('Retirer', a => a.retirer(x.b), `@${x.de} n’est plus dans tes amis`)), 'liste-amis'),
     r && groupe('Demandes envoyées', r.attente, x => personne(x, S('Annuler', a => a.quitter(x.b), 'Demande annulée')), 'attente-amis'),
     r && groupe(`Abonnements : ${r.suivis.length}`, r.suivis, x => personne(x, el('button', { type: 'button', class: 'second', onclick: () => sesItineraires(x) }, 'Ses itinéraires'), S('Se désabonner', a => a.quitter(x.b), `Tu n’es plus abonné à @${x.de}`)), 'liste-suivis'),
     r && el('section', { class: 'cercle', id: 'liste-abonnes' }, el('h2', {}, `Abonnés : ${r.abonnes.length}`), r.abonnes.length ? el('ul', {}, r.abonnes.map(x => { const l = personne(x, x.retour ? null : S('S’abonner aussi', a => a.suivreAussi(x.b, x.de), `Tu es abonné à @${x.de}`, 'second'), S('Retirer', a => a.oterAbonne(x.b), `@${x.de} n’est plus abonné`)); l.append(bloquer(x)); return l; })) : el('p', { class: 'note' }, 'Personne pour l’instant. Donne ton pseudo, ou partage un itinéraire sur la carte.'))].filter(Boolean));
-  if (ecrit) $('ami-pseudo').value = ecrit; if (foyer) $('ami-pseudo').focus({ preventScroll: true });
+  if (foyer) $('ami-pseudo').focus({ preventScroll: true });
 }
-export function listerAmis() { dessiner(); if (pret()) relire(true).then(() => dessiner(), e => dessiner(enClair(e))); }
+export function listerAmis() { ajout = null; dessiner(); if (pret()) relire(true).then(() => dessiner(), e => dessiner(enClair(e))); }
 async function sesItineraires(x) {
   const d = $('amis'); cadre(d, `@${x.de}`, el('p', { role: 'status' }, 'Un instant…')); if (!d.open) d.showModal(); let ferme = false; d.addEventListener('close', () => { ferme = true; }, { once: true });
   try {
