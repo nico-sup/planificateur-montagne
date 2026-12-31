@@ -13,7 +13,7 @@ function moi() {
 }
 export const hautProfil = (actif, aller) => [moi(), onglets(actif, aller)];
 // Le bouton « Profil », en haut de l'écran : ma photo, sinon mes initiales.
-function majRond() { const p = monProfil(); $('rond-moi').replaceChildren(p && !estInvite() && pseudoGarde() && portraitGarde() ? portrait(portraitGarde(), 28) : p ? initiales(p.prenom) : picto('personne', 20)); }
+function majRond() { const p = monProfil(); $('rond-moi').replaceChildren(p && !estInvite() && pseudoGarde() && portraitGarde() ? portrait(portraitGarde(), 44) : p ? initiales(p.prenom) : picto('personne', 26)); }
 document.addEventListener('profil', majRond); majRond();
 // Le prénom vient de changer dans « Mon compte ».
 export const majHautProfil = () => { majRond(); for (const x of document.querySelectorAll('.moi-profil')) x.replaceWith(moi()); };
