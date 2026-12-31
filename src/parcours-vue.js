@@ -109,7 +109,7 @@ export function ecranParcours({ chercher, depart, refaire, abonner = () => null,
     if (b === boucles) { b.cours = false; dessiner(); }
   }
   // Ma position et les départs les plus proches tiennent dans la carte.
-  function cadrerAutour() { if (cadre && !cadre.equals(carte.getCenter())) return; /* la personne a bougé la carte */ const l = [...tracees(), ...partages(), ...connus()].sort((a, b) => loin(a) - loin(b)).slice(0, 8); if (l.length) carte.fitBounds([ll(autour.p), ...l.map(debut)], { paddingTopLeft: [40, 70], paddingBottomRight: [70, 56], maxZoom: 14, animate: false }); cadre = carte.getCenter(); }
+  function cadrerAutour() { if (cadre && !cadre.equals(carte.getCenter())) return; /* la personne a bougé la carte */ const l = tracees().length ? [...tracees()] : [...partages(), ...connus()].sort((a, b) => loin(a) - loin(b)).slice(0, 8); if (l.length) carte.fitBounds([ll(autour.p), ...l.map(debut)], { paddingTopLeft: [40, 70], paddingBottomRight: [70, 56], maxZoom: 14, animate: false }); cadre = carte.getCenter(); }
   // Une seule mesure, puis le téléphone arrête de chercher. La position sert à placer la carte et à chercher autour : elle n'est ni gardée avec un itinéraire, ni envoyée à d'autres.
   let cherche = null, vuMoi = false; const moi = $('carte-moi'), finMoi = () => { cherche?.(); cherche = null; moi.removeAttribute('aria-busy'); }; moi.prepend(picto('position', 20)); moi.hidden = !gpsPossible();
   moi.addEventListener('click', () => {

@@ -1,8 +1,15 @@
 // Petites boucles autour de soi : ce qu'on demande au calcul d'itinéraire, et ce qu'on garde de ses réponses. Calculs purs.
 import { distance, distanceLigne } from './geo.js'; import { simplifier } from './groupe.js';
 const COTES = ['au nord', 'au nord-est', 'à l’est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l’ouest', 'au nord-ouest'];
-// Deux tailles, dans huit directions : de quoi remplir les alentours sans charger le serveur gratuit.
-export const demandesBoucles = p => [[90, 1500], [0, 900], [180, 900], [270, 1500], [45, 900], [225, 900], [135, 1500], [0, 1500]].map(([cap, r]) => `https://brouter.de/brouter?${new URLSearchParams({ lonlats: p.join(), profile: 'hiking-mountain', alternativeidx: '0', format: 'geojson', engineMode: '4', roundTripDistance: String(r), direction: String(cap), 'profile:SAC_scale_limit': '2', 'profile:SAC_scale_preferred': '1', 'profile:via_ferrata_scale_limit': '-1' })}`);
+const demande = (points, alt, plus = {}) => `https://brouter.de/brouter?${new URLSearchParams({ lonlats: points.map(p => p.join()).join('|'), profile: 'hiking-mountain', alternativeidx: String(alt), format: 'geojson', ...plus, 'profile:SAC_scale_limit': '2', 'profile:SAC_scale_preferred': '1', 'profile:via_ferrata_scale_limit': '-1' })}`;
+// Deux buts nommés, l'un proche et l'autre plus loin : un col d'abord, sinon un lac ou un refuge, sinon un sommet.
+export function buts(p, noms) { const l = noms.filter(([, , x, y]) => { const d = distance(p, [x, y]); return d > 2000 && d < 7000; }), choix = [['col'], ['lac', 'refuge'], ['sommet']].map(g => l.filter(n => g.includes(n[1]))).find(x => x.length) || [], pour = m => [...choix].sort((a, b) => Math.abs(distance(p, a.slice(2)) - m) - Math.abs(distance(p, b.slice(2)) - m))[0]; return [...new Set([pour(6400), pour(3500)])].filter(Boolean); }
+// Chaque demande : une boucle toute faite dans une direction, ou un aller vers un but et un retour par un autre chemin. De petites d'abord ; en tout, de quoi remplir les alentours sans charger le serveur gratuit.
+export function demandesBoucles(p, noms = []) {
+  const tour = ([cap, r]) => [demande([p], 0, { engineMode: '4', roundTripDistance: String(r), direction: String(cap) })], vers = n => [demande([p, n.slice(2)], 0), demande([n.slice(2), p], 1)], [loin, pres] = buts(p, noms);
+  return [tour([90, 700]), tour([0, 900]), loin && vers(loin), tour([180, 900]), pres && vers(pres), tour([270, 900]), tour([90, 1500]), tour([225, 1500]), tour([0, 1500])].filter(Boolean);
+}
+export const enchainerDemandes = l => (l.length < 2 ? l[0] : { geometry: { coordinates: l.flatMap((f, i) => f.geometry.coordinates.slice(i ? 1 : 0)) }, properties: { 'filtered ascend': l.reduce((t, f) => t + (+f.properties['filtered ascend'] || 0), 0), messages: l.flatMap((f, i) => f.properties.messages.slice(i ? 1 : 0)) } });
 const RANG = { col: 0, sommet: 1, lac: 2, refuge: 3, village: 4 }, PRES = { col: 200, sommet: 150, lac: 250, refuge: 120, village: 250 }, cle = p => p.map(v => v.toFixed(5)).join();
 // `deja` : les boucles gardées. Null si celle-ci n'en vaut pas la peine : trop d'aller-retour, trop de route, trop difficile, ou presque la même.
 export function lireBoucle(f, depart, noms = [], deja = []) {

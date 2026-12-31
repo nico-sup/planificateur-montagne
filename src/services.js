@@ -2,7 +2,7 @@ import { aPeuPres } from './apeupres.js'; import { lireRegles, requeteRegles } f
 import { etatOsm, etatRi, fusionToit, signalement } from './toit.js';
 import { confortOsm, confortRi } from './confort.js';
 import { lireElements, lireLignes } from './flux.js'; import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
-import { horsLigne } from './reserve.js'; import { lireTrace, SITE, simplifier } from './groupe.js'; import { natif } from './natif.js'; import { lireBoucle, demandesBoucles } from './boucles.js'; import { casesAutour, caseDe, choisirListe, deplier, lireCircuits, PLUS_PROCHES, requeteCircuits, requeteListe, requeteTraces } from './circuits.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
+import { horsLigne } from './reserve.js'; import { lireTrace, SITE, simplifier } from './groupe.js'; import { natif } from './natif.js'; import { demandesBoucles, lireBoucle, enchainerDemandes } from './boucles.js'; import { casesAutour, caseDe, choisirListe, deplier, lireCircuits, PLUS_PROCHES, requeteCircuits, requeteListe, requeteTraces } from './circuits.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
 
 export class ErreurService extends Error {
   constructor(service, detail) { super(`${service} : ${detail}`); this.service = service; }
@@ -399,11 +399,14 @@ export async function circuitsPres(coord, km, page = 0) {
 export async function bouclesPres(coord, recu, encore) {
   const p = coord.map(v => +v.toFixed(3)), cle = `boucles|${p}`, deja = await memoZone(cle); if (deja) { recu(deja); return; }
   const noms = await nomsPres(p), l = []; let erreur = null, rates = 0;
-  for (const d of demandesBoucles(p)) {
-    if (l.length >= 5) break; if (!encore()) return; const tour = file.then(() => appeler('BRouter', d, {}, 20000, 0, 0)).then(r => r.json()); file = tour.then(() => pause(250), () => pause(600));
-    try { const x = lireBoucle((await tour).features[0], p, noms, l); if (x) { l.push(x); if (encore()) recu([...l]); } } catch (e) { erreur = e; if (++rates > 2) break; }
+  for (const d of demandesBoucles(p, noms)) {
+    if (l.length >= 6) break;
+    try {
+      const f = []; for (const u of d) { if (!encore()) return; const tour = file.then(() => appeler('BRouter', u, {}, 20000, 0, 0)).then(r => r.json()); file = tour.then(() => pause(250), () => pause(600)); f.push((await tour).features[0]); }
+      const x = lireBoucle(enchainerDemandes(f), p, noms, l); if (x) { l.push(x); if (encore()) recu([...l]); }
+    } catch (e) { erreur = e; if (++rates > 2) break; }
   }
-  if (!l.length && erreur) throw erreur; if (!erreur) memoZone(cle, l);
+  if (!l.length && erreur) throw erreur; if (!erreur || l.length > 2) memoZone(cle, l);
 }
 async function circuitsPublics(coord, km, page = 0) {
   const cle = `liste|${coord.map(v => v.toFixed(3))}|${km}`; let ids = await memoZone(cle); if (!ids) { ids = choisirListe(await insister3(() => overpassLeger(requeteListe(coord, km))), coord, km); memoZone(cle, ids); }
