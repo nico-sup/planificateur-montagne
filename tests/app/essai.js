@@ -22,7 +22,7 @@ const garder = () => new Promise((ok, non) => { const r = indexedDB.open('sejour
 // App rouverte : terminer l'activité, puis comparer ce qui est rangé à ce que le moteur avait compté.
 function suivreFin() {
   const finir = async () => { if (document.hidden) return; document.removeEventListener('visibilitychange', finir); try {
-    await attendre(4000); const m = await Moteur.etat(), l = (await Moteur.lire({ apres: 0, depuis: 0 })).lignes.trim().split('\n').map(x => x.split(';').map(Number)); vu.moteur = { km: m.km, n: m.n, lignes: l.length, trou: Math.max(...l.slice(1).map((x, i) => x[1] - l[i][1])) / 1000, activite: m.activite };
+    await attendre(4000); const m = await Moteur.etat(), l = (await Moteur.lire({ apres: 0, depuis: 0 })).lignes.trim().split('\n').map(x => x.split(';').map(Number)); vu.moteur = { km: m.km, n: m.n, lignes: l.length, trous: l.slice(1).map((x, i) => [new Date(l[i][1]).toISOString().slice(11, 19), (x[1] - l[i][1]) / 1000, l[i][1] >= vu.cacheeA ? 'cachée' : 'affichée']).sort((a, b) => b[1] - a[1]).slice(0, 5), mesuresCachee: l.filter(x => x[1] >= vu.cacheeA).length, activite: m.activite };
     document.querySelector('#fin-activite').click(); await attendre(300); document.querySelector('#oui-terminer').click(); await attendre(4000);
     vu.fin = { km: await new Promise((ok, non) => { const r = indexedDB.open('sejours'); r.onerror = () => non(r.error); r.onsuccess = () => { const b = r.result, q = b.transaction('sejours').objectStore('sejours').getAll(); q.onsuccess = () => ok(q.result.flatMap(s => Object.values(s.activites || {}).flat()).at(-1)?.km ?? null); }; }), encore: (await Moteur.etat()).activite, reste: localStorage.getItem('pm-activite') };
   } catch (e) { vu.erreurs.push(`fin : ${e.message}`); } await ecrire(); };
@@ -34,7 +34,7 @@ async function aller() {
   const deux = localStorage.getItem('essai') === '2'; if (deux) { vu.rechargee = { h: new Date().toISOString().slice(11, 19), cache: document.hidden }; const m = await Moteur.etat(); vu.rechargee.km = Math.round(m.km * 1000) / 1000; vu.rechargee.n = m.n; await ecrire(); suivreFin(); }
   const cle = 'AAECAwQFBgcICQoLDA0ODw', { corps } = await Moteur.essai({ cle, contexte: 'g|position|u', texte: '{"ici":"é"}' }); vu.chiffre = (await ouvrirJson(cle, 'g|position|u', Uint8Array.from(atob(corps), c => c.charCodeAt(0)))).ici === 'é';
   // En pleine marche, app cachée, la page est rechargée : c'est ce que fait l'iPhone quand il manque de mémoire. Le moteur ne doit rien perdre.
-  let caches = 0; if (!deux) { const recharger = setInterval(() => { if (!document.hidden) return; if (++caches === 12) { clearInterval(recharger); localStorage.setItem('essai', '2'); localStorage.setItem('essai-vu', JSON.stringify(vu)); location.reload(); } }, 1000); }
+  let caches = 0; if (!deux) { document.addEventListener('visibilitychange', () => { if (document.hidden) vu.cacheeA ||= Date.now(); }); const recharger = setInterval(() => { if (!document.hidden) return; if (++caches === 12) { clearInterval(recharger); localStorage.setItem('essai', '2'); localStorage.setItem('essai-vu', JSON.stringify(vu)); location.reload(); } }, 1000); }
   await attendre(5000); document.querySelector('#ma-position').click(); let avant = '';
   if (!deux) document.querySelector('#demarrer-activite').click();
   // Chaque changement affiché est noté, avec l'état de l'écran à ce moment-là : c'est la preuve que le suivi continue en arrière-plan.
