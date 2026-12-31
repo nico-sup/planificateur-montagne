@@ -109,7 +109,7 @@ Upfar utilise ta position pour te situer sur le tracé, te prévenir si tu t’e
 
 Ta position quitte ton téléphone dans trois cas seulement :
 
-1. **Tu la partages avec ton groupe.** Elle part chiffrée, avec ta vitesse et tes derniers points : le plus souvent moins d’une fois par minute, et jusqu’à toutes les 5 secondes quand quelqu’un du groupe regarde la carte. Le groupe sait aussi, le temps de régler ces envois, que ton app est ouverte sur la carte ; elle ne l’affiche pas. C’est aussi le cas quand tu pars avec un ami : vous vous voyez jusqu’à « J’ai fini ». Tes proches la voient seulement si tu l’acceptes et qu’ils ont le lien de suivi. Ils n’ont pas besoin de compte.
+1. **Tu la partages avec ton groupe.** Elle part chiffrée, avec ta vitesse et tes derniers points : le plus souvent moins d’une fois par minute, et jusqu’à toutes les 5 secondes quand quelqu’un du groupe regarde la carte. Le groupe sait aussi, le temps de régler ces envois, que ton app est ouverte sur la carte ; elle ne l’affiche pas. C’est aussi le cas quand tu pars avec un ami : vous vous voyez jusqu’à « Terminer ». Tes proches la voient seulement si tu l’acceptes et qu’ils ont le lien de suivi. Ils n’ont pas besoin de compte.
 2. **Tu demandes des itinéraires près de toi ou depuis ta position.** Ces coordonnées partent vers les services de cartes, qui cherchent les sentiers autour.
 3. **Tu envoies toi-même un message** qui la contient, par exemple depuis l’écran SOS.
 

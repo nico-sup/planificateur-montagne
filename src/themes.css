@@ -12,7 +12,7 @@
 }
 /* Dégradés du crépuscule, et collection sur fond sombre */
 .panneau{color:var(--encre);background-image:var(--deg-fond)}body[data-vue=collection] .panneau{background-color:var(--fond)}
-:is(.segments,.volets) :is([aria-pressed=true],[aria-selected=true]),.segments input:checked+span,.saisons input:checked+span,.niveaux input:checked+span{background:var(--p) var(--deg-p)!important;color:var(--sur-p)!important;box-shadow:none}
+:is(.segments,.volets) :is([aria-pressed=true],[aria-selected=true]),.segments input:checked+span,.saisons input:checked+span,.niveaux input:checked+span,.rubriques [aria-selected=true]{background:var(--p) var(--deg-p)!important;color:var(--sur-p)!important;box-shadow:none}
 /* Fond de carte assorti : seules les tuiles changent de ton, jamais la pente, la trace ni les repères */
 .fond-carte{filter:var(--filtre)}html[data-carte=vraie] .fond-carte{filter:none}
 .raccourcis{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}.raccourcis button{display:flex;align-items:center;gap:.45rem;min-height:44px;padding:.3rem .95rem .3rem .75rem;border-radius:var(--rp);background:var(--papier);color:var(--encre);font-size:.95rem}.raccourcis button:hover{background:var(--teinte)}.raccourcis .picto{color:var(--p)}

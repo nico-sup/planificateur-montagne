@@ -4,7 +4,7 @@ import { uidGarde } from './mien.js';
 import { ecrire, lireStock } from './stockage.js';
 const memoire = new Map();
 const faire = ouvrirBase('activites', 'activites', { cle: 'id' }), SECOURS = 'pm-journal-secours';
-// Si la base refuse, l'activité attend dans le petit stockage, et rejoint la base dès qu'elle remarche : « J’ai fini » ne perd jamais une sortie.
+// Si la base refuse, l'activité attend dans le petit stockage, et rejoint la base dès qu'elle remarche : « Terminer » ne perd jamais une sortie.
 const enAttente = () => { try { const l = JSON.parse(lireStock(globalThis.localStorage, SECOURS)); return Array.isArray(l) ? l : []; } catch { return []; } }, noterAttente = l => ecrire(globalThis.localStorage, SECOURS, l.length ? JSON.stringify(l) : null);
 const ecrireBase = a => faire('readwrite', o => o.put(a)), sansAttente = id => { const l = enAttente(); if (l.some(a => a.id === id)) noterAttente(l.filter(a => a.id !== id)); };
 const toutes = async () => {

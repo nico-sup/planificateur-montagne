@@ -12,8 +12,8 @@ const prenom = () => profilGarde()?.prenom || '', nomDuProfil = () => prenom() |
 // Chaque écran : un titre, une phrase, l'image, puis quelques repères à lire si on veut.
 const ecrans = () => [
   ['Choisis où partir', 'L’app trace ton itinéraire, jour par jour.',
-    [el('span', { class: 'tuto-choix' }, el('b', {}, 'Partir plusieurs jours'), el('span', {}, 'Trouver une idée'), el('span', {}, 'Sortir quelques heures'))],
-    ['« Partir plusieurs jours » : écris un lieu, ou touche la carte.', '« Trouver une idée » : l’app compare les massifs pour toi.', 'Choisis les jours et les personnes. Le reste est facultatif.']],
+    [el('span', { class: 'tuto-choix' }, el('b', {}, 'Je sais où'), el('span', {}, 'Propose-moi')), el('span', { class: 'tuto-champ' }, 'Chamonix, un refuge, un col')],
+    ['« Je sais où » : écris un lieu, ou touche la carte.', '« Propose-moi » : l’app compare les massifs pour toi.', 'Règle les jours, la distance et la difficulté. Le reste est facultatif.']],
   ['Garde ceux qui te plaisent', 'Compare les propositions, puis enregistre la bonne.',
     [trace(), bouton('garder', 'Enregistrer')],
     ['Touche « Enregistrer » : le séjour va dans « Séjours ».', 'Le reste s’efface tout seul.', 'Chaque séjour a ses rubriques : étapes, météo, accès, budget, sac.']],
@@ -28,7 +28,7 @@ const ecrans = () => [
     ['Deux chemins : pas le même niveau, mais le même refuge le soir.', 'Refuge complet ? L’app cherche un autre toit et refait les étapes.', 'Avant de partir, touche « Garder hors ligne » : la carte marche sans réseau.']],
   ['Le jour J, touche « Démarrer »', 'L’app te situe sur le chemin et compte tes kilomètres.',
     [el('span', { class: 'tuto-rond plein' }, picto('depart', 44)), trace()],
-    ['Elle te prévient si tu t’éloignes de la trace.', '« J’ai fini » range ta trace dans « Mes activités ».', 'Tu la retrouves en haut, dans « Profil », avec le temps et le dénivelé.']],
+    ['Elle te prévient si tu t’éloignes de la trace.', '« Terminer » range ta trace dans « Mes activités ».', 'Tu la retrouves en haut, dans « Profil », avec le temps et le dénivelé.']],
   ...(dispo ? [['Partez à plusieurs', 'Crée un groupe depuis un séjour et envoie le lien.',
     [el('span', { class: 'tuto-gens' }, ...['L', 'T', 'C'].map(x => el('b', {}, x))), bouton('groupe', 'Partir en groupe', 'du-groupe')],
     ['Vous hésitez ? Le groupe vote entre deux ou trois séjours.', 'Démarrez ensemble : chacun voit les autres sur la carte, seulement s’ils le veulent.', 'Tes proches peuvent te suivre avec un simple lien.']],
