@@ -1,12 +1,12 @@
 /* « Créer » : un haut de page qui ne bouge pas, deux choix bien bordés, et le contenu qui glisse dessous. */
 #tete-creer{margin-bottom:1.1rem}.bascules{position:relative;z-index:1;margin-top:-3.6rem;display:grid;gap:.8rem}
 /* Premier choix : une seule pièce, cernée. La pastille pleine glisse d'un côté à l'autre. */
-#panneau .genres{position:relative;isolation:isolate;gap:0;padding:4px;background:var(--papier);border:2px solid var(--p);border-radius:var(--rc);box-shadow:0 3px 10px #14201a24}
-#panneau .genres::before{content:"";position:absolute;z-index:-1;inset:4px 50% 4px 4px;border-radius:calc(var(--rc) - 6px);background:var(--p) var(--deg-p);transition:transform .28s cubic-bezier(.3,.8,.3,1)}
-body[data-vue=entrainement] #panneau .genres::before{transform:translateX(100%)}
+#panneau .genres{position:relative;isolation:isolate;gap:var(--pas);margin-inline:-6px;padding:4px;background:var(--papier);border:2px solid var(--p);border-radius:var(--rc);box-shadow:0 3px 10px #14201a24}
+#panneau .genres::before{content:"";position:absolute;z-index:-1;inset:4px calc(50% + var(--pas)/2) 4px 4px;border-radius:calc(var(--rc) - 6px);background:var(--p) var(--deg-p);transition:transform .28s cubic-bezier(.3,.8,.3,1)}
+body[data-vue=entrainement] #panneau .genres::before{transform:translateX(calc(100% + var(--pas)))}
 #panneau .genres button{min-height:48px;border-radius:calc(var(--rc) - 6px);background:none!important;color:var(--encre);font-weight:700;transition:color .2s}#panneau .genres [aria-pressed=true]{color:var(--sur-p)!important}
 /* Second choix : deux cases séparées, chacune avec son bord. Celle qui est choisie est plus marquée. */
-#panneau .modes{background:none;padding:0;gap:.6rem}
+#panneau .modes{background:none;padding:0;gap:var(--pas)}
 #panneau .modes button{min-height:48px;border-radius:var(--r);background:var(--papier);color:var(--doux);border:1.5px solid var(--bord);transition:background-color .2s,border-color .2s}
 #panneau .modes [aria-pressed=true]{background:var(--teinte)!important;color:var(--encre)!important;border-color:var(--p);box-shadow:inset 0 0 0 1px var(--p)!important;font-weight:750}
 #vue-surprise>.titre h2,#vue-entrainement>.titre h2{font-size:1.75rem}

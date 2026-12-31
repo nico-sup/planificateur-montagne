@@ -3062,7 +3062,6 @@
   "Il reste 3 objets à prendre": "3 items left to take",
   "Chacun coche ce qu’il a chez lui.": "Everyone ticks what they have at home.",
   "L’app propose qui porte quoi, à poids égal. Vous ajustez.": "The app suggests who carries what, with equal weight. You adjust.",
-  "Fais-en ton app": "Make it your app",
   "Des cartes à gagner et six thèmes au choix.": "Cards to win and six themes to choose from.",
   "En marchant, tu gagnes des cartes : cols, dénivelé, nuits en refuge.": "As you walk, you win cards: passes, ascent, nights in huts.",
   "Change le thème dans « Réglages ».": "Change the theme in “Settings”.",
@@ -3888,8 +3887,6 @@
   "Marche moyenne par jour": "Average walking per day",
   "Part du temps au soleil": "Share of time in the sun",
   "Tu la retrouves en haut, dans « Profil », avec le temps et le dénivelé.": "You will find it at the top, in “Profile”, with the time and ascent.",
-  "Des timbres à gagner et six thèmes au choix.": "Stamps to earn and six themes to choose from.",
-  "En marchant, tu gagnes des timbres : cols, dénivelé, nuits en refuge. Ils sont dans « Profil », à côté de tes activités.": "By walking, you earn stamps: passes, ascent, nights in huts. They are in “Profile”, next to your activities.",
   "Timbre": "Stamp",
   "Pas encore d’idée ?": "No idea yet?",
   "Calculé avec le relief, à l’heure où tu passes, en partant à {0} h le {1}. Les arbres et les nuages ne sont pas comptés.": "Calculated from the terrain, at the time you pass, leaving at {0}:00 on {1}. Trees and clouds are not counted.",
@@ -4467,5 +4464,14 @@
   "Enregistré dans « Séjours », onglet « Sorties »": "Saved in “Trips”, “Outings” tab",
   "Enregistré dans « Séjours »": "Saved in “Trips”",
   "Touche « Enregistrer » : le séjour va dans « Séjours ».": "Tap “Save”: the trip goes into “Trips”.",
-  "Note ton matériel dans « Profil », « Mes affaires » : le groupe voit ce que tu peux apporter.": "Note your gear in “Profile”, “My gear”: the group sees what you can bring."
+  "Note ton matériel dans « Profil », « Mes affaires » : le groupe voit ce que tu peux apporter.": "Note your gear in “Profile”, “My gear”: the group sees what you can bring.",
+  "Rends ton app unique": "Make the app your own",
+  "Chaque sortie raconte ton histoire, et ton profil l’écrit pour toi.": "Every outing tells your story, and your profile writes it for you.",
+  "Ton profil n’appartient qu’à toi": "Your profile is yours alone",
+  "Un col, une nuit en refuge, un beau dénivelé : tu gagnes un timbre, sans rien faire de plus.": "A pass, a night in a hut, a big climb: you earn a stamp, with nothing more to do.",
+  "Tes sorties et tes affaires se rangent dans « Profil ». Personne n’aura le même que toi.": "Your outings and your gear are kept in “Profile”. No one will have one like yours.",
+  "Choisis tes couleurs dans « Réglages ». Tu peux aussi y revoir ce tuto.": "Choose your colours in “Settings”. You can also see this tour again there.",
+  "Salut {0} !": "Hi {0}!",
+  "Bienvenue !": "Welcome!",
+  "Je te fais découvrir l’app. Ça prend une minute.": "Let me show you around the app. It takes a minute."
 }
