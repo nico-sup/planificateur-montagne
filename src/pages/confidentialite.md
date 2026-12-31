@@ -131,7 +131,7 @@ Tu peux retirer l’autorisation à tout moment dans les réglages de ton iPhone
 | --- | --- |
 | IGN Géoplateforme, OpenTopoMap, swisstopo (geo.admin.ch) | Cartes, lieux, altitudes |
 | Nominatim, Overpass (overpass-api.de et private.coffee), Photon (Komoot) | Recherche de lieux et de sentiers |
-| BRouter | Calcul d’itinéraire |
+| BRouter | Calcul d’itinéraire. Les petites boucles de l’onglet « Carte » partent de ta position, arrondie à cent mètres environ |
 | refuges.info | Refuges |
 | Terrain Tiles (Amazon Web Services) | Relief |
 | Open-Meteo | Météo |

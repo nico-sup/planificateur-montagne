@@ -1,0 +1,62 @@
+# Une fois par mois, relit les circuits balisés d'OpenStreetMap pour toute la France et les massifs de l'app, et met à jour les fichiers du site.
+# Un résultat douteux (vide, coupé) ne remplace rien : la tâche échoue, GitHub envoie un e-mail, les anciens circuits restent.
+name: Circuits de la carte
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 4 * *'
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: circuits
+jobs:
+  extrait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      max-parallel: 5
+      fail-fast: false
+      matrix:
+        lieu: [europe/france, europe/alps, europe/spain, europe/andorra, europe/italy/centro, europe/italy/sud, europe/norway, europe/slovakia, europe/poland/malopolskie, europe/romania, europe/bulgaria, europe/greece, europe/montenegro, europe/albania, europe/united-kingdom/scotland, africa/morocco, asia/nepal, asia/japan/chubu, europe/france/guadeloupe, europe/france/martinique, europe/france/guyane, europe/france/mayotte, europe/france/reunion]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Extrait d'OpenStreetMap (Geofabrik), réduit aux itinéraires et aux lieux nommés
+        env: { LIEU: '${{ matrix.lieu }}' }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          n=${LIEU//\//-}; mkdir sortie; echo "NOM=$n" >> "$GITHUB_ENV"
+          curl -fsSL --retry 8 --retry-delay 30 --retry-all-errors --connect-timeout 30 -A "Upfar-circuits" -o "$RUNNER_TEMP/x.pbf" "https://download.geofabrik.de/$LIEU-latest.osm.pbf"; ls -lh "$RUNNER_TEMP/x.pbf"
+          osmium tags-filter "$RUNNER_TEMP/x.pbf" r/route=hiking,foot,running,walking n/natural=peak,volcano,saddle n/mountain_pass=yes w/natural=water nw/tourism=alpine_hut,wilderness_hut n/place=village,hamlet -o "sortie/$n.pbf"
+          if [[ $LIEU == europe/france* ]]; then osmium tags-filter "sortie/$n.pbf" n/place=village,hamlet -R -f opl,add_metadata=false -o "$RUNNER_TEMP/v.opl"; node scripts/circuits.mjs cases "$RUNNER_TEMP/v.opl" "sortie/cases-$n.json"; fi
+          ls -lh sortie
+      - uses: actions/upload-artifact@v5
+        with: { name: 'extrait-${{ env.NOM }}', path: sortie, retention-days: 3, compression-level: 0 }
+  circuits:
+    needs: extrait
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v5
+        with: { path: extraits, merge-multiple: true }
+      - name: Petits fichiers, seulement si le résultat est crédible
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          mv extraits "$RUNNER_TEMP/e"; cd "$RUNNER_TEMP/e"; osmium merge *.pbf -o ../tout.osm.pbf; ls -lh ../tout.osm.pbf; rm *.pbf; cd "$GITHUB_WORKSPACE"
+          node --max-old-space-size=6000 scripts/circuits.mjs ranger "$RUNNER_TEMP/tout.osm.pbf" "$RUNNER_TEMP/e"; du -sh circuits; tar cz circuits | wc -c
+      - name: Mettre en ligne
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          rm -rf docs/circuits; cp -r circuits docs/circuits
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add circuits docs/circuits; git diff --cached --quiet && exit 0
+          git commit -qm "Circuits de la carte : mise à jour d'OpenStreetMap"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          git fetch -q && git diff --quiet HEAD @{u}
+          # Un envoi fait par une tâche ne relance pas le site tout seul : on le demande.
+          if [ "$GITHUB_REF_NAME" = master ]; then gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"; fi

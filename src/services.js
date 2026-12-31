@@ -2,7 +2,7 @@ import { aPeuPres } from './apeupres.js'; import { lireRegles, requeteRegles } f
 import { etatOsm, etatRi, fusionToit, signalement } from './toit.js';
 import { confortOsm, confortRi } from './confort.js';
 import { lireElements, lireLignes } from './flux.js'; import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
-import { horsLigne } from './reserve.js'; import { simplifier } from './groupe.js'; import { choisirListe, lireCircuits, PLUS_PROCHES, requeteCircuits, requeteListe, requeteTraces } from './circuits.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
+import { horsLigne } from './reserve.js'; import { lireTrace, SITE, simplifier } from './groupe.js'; import { natif } from './natif.js'; import { demandesBoucles, lireBoucle, enchainerDemandes } from './boucles.js'; import { casesAutour, caseDe, choisirListe, deplier, lireCircuits, PLUS_PROCHES, requeteCircuits, requeteListe, requeteTraces } from './circuits.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
 
 export class ErreurService extends Error {
   constructor(service, detail) { super(`${service} : ${detail}`); this.service = service; }
@@ -373,7 +373,42 @@ export async function circuitsAutour(coord) {
 }
 // Pour l'onglet « Carte » : les circuits dans un rayon, du plus proche au plus loin, par pages. La liste et chaque tracé sont gardés 30 jours : rien n'est demandé deux fois.
 const insister3 = async f => { let erreur; for (const attente of [0, 3000, 8000]) try { await pause(attente); return await f(); } catch (e) { erreur = e; } throw erreur; }, tracesVues = new Map();
+// D'abord les fichiers préparés sur le site ; le serveur public ne sert qu'ailleurs. Un fichier déjà lu et inchangé n'est pas redemandé.
+let sommaire = null; const casesLues = new Map();
+// L'application lit le site, toujours à jour : ces fichiers ne sont pas livrés avec elle, ils pèseraient trop.
+async function preparer(f, court) {
+  const r = await fetch(`${natif ? SITE : ''}circuits/${f}`, { signal: AbortSignal.timeout(court) }); if (!r.ok) throw new Error(`erreur ${r.status}`); return r.json();
+}
+const lireSommaire = () => (sommaire ||= preparer('index.json', 8000).then(x => { memoZone('circuits-prets', x); return x; }, async e => { const x = await memoZone('circuits-prets'); if (x) return x; throw e; }).catch(e => { sommaire = null; throw e; }));
+async function lireCase(k) {
+  const h = (await lireSommaire()).tuiles[k]; if (!h) return { c: [], l: [] }; const cle = `case|${k}|${h}`; if (!casesLues.has(cle)) { const p = memoZone(cle).then(x => x || preparer(`${k}.json?h=${h}`, 20000).then(x => { memoZone(cle, x); return x; })); casesLues.set(cle, p); p.catch(() => casesLues.delete(cle)); } return casesLues.get(cle);
+}
+async function circuitsPrets(coord, km, page) {
+  const l = (await Promise.all(casesAutour(coord, km).map(lireCase))).flatMap(x => x.c).map(c => [distance(coord, [c[8], c[9]]) / 1000, c]).filter(([d]) => d <= km).sort((a, b) => a[0] - b[0]);
+  return { circuits: l.slice(page * PLUS_PROCHES, (page + 1) * PLUS_PROCHES).map(([, c]) => deplier(c, lireTrace)), reste: Math.max(0, l.length - (page + 1) * PLUS_PROCHES), le: (await lireSommaire()).le };
+}
+// Les noms (cols, sommets, lacs, refuges) autour d'un point, pour nommer une boucle.
+export async function nomsPres(coord, km = 8) { try { return (await Promise.all(casesAutour(coord, km).map(lireCase))).flatMap(x => x.l); } catch { return []; } }
 export async function circuitsPres(coord, km, page = 0) {
+  const k = caseDe(...coord), s = await lireSommaire().catch(() => null), pret = s && k in s.tuiles && !s.bords?.includes(k);
+  if (pret) try { return await circuitsPrets(coord, km, page); } catch { /* site injoignable : on tente le serveur public */ }
+  // Au bord de ce qui est préparé, une partie vaut mieux que rien quand le serveur public ne répond pas.
+  try { return await circuitsPublics(coord, km, page); } catch (e) { const r = s && !pret && await circuitsPrets(coord, km, page).catch(() => null); if (r?.circuits.length) return r; throw e; }
+}
+// De petites boucles tracées par l'app depuis un point, une demande à la fois. `recu` les donne dès qu'elles arrivent ; `encore()` dit si elles sont toujours attendues.
+export async function bouclesPres(coord, recu, encore) {
+  const p = coord.map(v => +v.toFixed(3)), cle = `boucles|${p}`, deja = await memoZone(cle); if (deja) { recu(deja); return; }
+  const noms = await nomsPres(p), l = []; let erreur = null, rates = 0;
+  for (const d of demandesBoucles(p, noms)) {
+    if (l.length >= 6) break;
+    try {
+      const f = []; for (const u of d) { if (!encore()) return; const tour = file.then(() => appeler('BRouter', u, {}, 20000, 0, 0)).then(r => r.json()); file = tour.then(() => pause(250), () => pause(600)); f.push((await tour).features[0]); }
+      const x = lireBoucle(enchainerDemandes(f), p, noms, l); if (x) { l.push(x); if (encore()) recu([...l]); }
+    } catch (e) { erreur = e; if (++rates > 2) break; }
+  }
+  if (!l.length && erreur) throw erreur; if (!erreur || l.length > 2) memoZone(cle, l);
+}
+async function circuitsPublics(coord, km, page = 0) {
   const cle = `liste|${coord.map(v => v.toFixed(3))}|${km}`; let ids = await memoZone(cle); if (!ids) { ids = choisirListe(await insister3(() => overpassLeger(requeteListe(coord, km))), coord, km); memoZone(cle, ids); }
   const voulus = ids.slice(page * PLUS_PROCHES, (page + 1) * PLUS_PROCHES); await Promise.all(voulus.filter(id => !tracesVues.has(id)).map(async id => { const x = await memoZone(`trace|${id}`); if (x) tracesVues.set(id, x); }));
   const manque = voulus.filter(id => !tracesVues.has(id)); if (manque.length) { const lus = lireCircuits(await insister3(() => overpassLeger(requeteTraces(manque))), true).circuits; for (const id of manque) tracesVues.set(id, null); for (const c of lus) { const x = { ...c, lignes: c.lignes.map(l => simplifier(l, 6).map(p => p.map(v => +v.toFixed(5)))) }; tracesVues.set(c.id, x); memoZone(`trace|${c.id}`, x); } }

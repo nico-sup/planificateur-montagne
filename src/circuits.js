@@ -31,3 +31,13 @@ export function lireCircuits(json, etapes = false) {
   }
   return { circuits, parkings, sommets, balises: [...balises] };
 }
+// ---- Circuits préparés à l'avance, en petits fichiers sur le site (scripts/circuits.mjs) ----
+export const PAS = .25; // des cases d'un quart de degré : 28 km sur 20 environ
+export const caseDe = (x, y) => `${Math.floor(x / PAS)}_${Math.floor(y / PAS)}`;
+const CHAMPS = ['id', 'nom', 'ref', 'km', 'gestion', 'course', 'de', 'vers'];
+export const plier = c => [...CHAMPS.map(k => (k === 'course' ? +c[k] : c[k])), +c.depart[0].toFixed(5), +c.depart[1].toFixed(5), c.trace];
+export const deplier = (l, lireTrace) => { const lignes = lireTrace(l[10]); return { ...Object.fromEntries(CHAMPS.map((k, i) => [k, l[i]])), course: !!l[5], voies: [], lignes, depart: [l[8], l[9]] }; };
+// Les cases touchées par un cercle.
+export function casesAutour([x, y], km) {
+  const dy = km / 111.32, dx = dy / Math.cos(y * Math.PI / 180), l = []; for (let a = Math.floor((x - dx) / PAS); a <= Math.floor((x + dx) / PAS); a++) for (let b = Math.floor((y - dy) / PAS); b <= Math.floor((y + dy) / PAS); b++) l.push(`${a}_${b}`); return l;
+}
