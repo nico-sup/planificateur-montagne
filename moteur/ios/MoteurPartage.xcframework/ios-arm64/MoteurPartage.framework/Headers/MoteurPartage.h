@@ -162,6 +162,7 @@ __attribute__((swift_name("Compteur")))
 - (BOOL)avancerM:(MoteurPartageMesure *)m __attribute__((swift_name("avancer(m:)")));
 - (void)changerTraceTrace:(NSString *)trace __attribute__((swift_name("changerTrace(trace:)")));
 - (void)pauseOui:(BOOL)oui quand:(int64_t)quand __attribute__((swift_name("pause(oui:quand:)")));
+@property (readonly) BOOL auBout __attribute__((swift_name("auBout")));
 @property (readonly) int64_t debut __attribute__((swift_name("debut")));
 @property (readonly) int64_t dernier __attribute__((swift_name("dernier")));
 @property (readonly) double dmoins __attribute__((swift_name("dmoins")));
@@ -184,6 +185,13 @@ __attribute__((swift_name("Envoi")))
 @property (readonly) int64_t regarde __attribute__((swift_name("regarde")));
 @property (readonly) int64_t t __attribute__((swift_name("t")));
 @property (readonly) MoteurPartageKotlinDoubleArray * _Nullable v __attribute__((swift_name("v")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("Guide")))
+@interface MoteurPartageGuide : MoteurPartageBase
+- (instancetype)initWithTrace:(NSString *)trace jour:(int32_t)jour textes:(NSString *)textes __attribute__((swift_name("init(trace:jour:textes:)"))) __attribute__((objc_designated_initializer));
+- (MoteurPartageKotlinPair<NSString *, NSString *> * _Nullable)mesureM:(MoteurPartageMesure *)m __attribute__((swift_name("mesure(m:)")));
 @end
 
 __attribute__((objc_subclassing_restricted))
@@ -215,11 +223,12 @@ __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("Moteur")))
 @interface MoteurPartageMoteur : MoteurPartageBase
 - (instancetype)initWithTel:(id<MoteurPartageTelephone>)tel __attribute__((swift_name("init(tel:)"))) __attribute__((objc_designated_initializer));
-- (void)activiteDebut:(int64_t)debut type:(NSString *)type libre:(BOOL)libre j:(int32_t)j pauses:(NSString *)pauses trace:(NSString *)trace __attribute__((swift_name("activite(debut:type:libre:j:pauses:trace:)")));
+- (void)activiteDebut:(int64_t)debut type:(NSString *)type libre:(BOOL)libre j:(int32_t)j pauses:(NSString *)pauses trace:(NSString *)trace arrivee:(NSString *)arrivee __attribute__((swift_name("activite(debut:type:libre:j:pauses:trace:arrivee:)")));
 - (void)arreterJ:(int32_t)j __attribute__((swift_name("arreter(j:)")));
 - (void)couper __attribute__((swift_name("couper()")));
 - (NSString *)etatPartage __attribute__((swift_name("etatPartage()")));
 - (void)finActivite __attribute__((swift_name("finActivite()")));
+- (void)guiderTrace:(NSString *)trace jour:(int32_t)jour textes:(NSString *)textes __attribute__((swift_name("guider(trace:jour:textes:)")));
 - (void)hauteurM:(double)m neuf:(BOOL)neuf __attribute__((swift_name("hauteur(m:neuf:)")));
 - (void)immobileOui:(BOOL)oui __attribute__((swift_name("immobile(oui:)")));
 - (NSString *)lireApres:(int32_t)apres depuis:(int64_t)depuis max:(int32_t)max __attribute__((swift_name("lire(apres:depuis:max:)")));
@@ -287,6 +296,7 @@ __attribute__((swift_name("Telephone")))
 @protocol MoteurPartageTelephone
 @required
 - (void)ajouterLigneLigne:(NSString *)ligne __attribute__((swift_name("ajouterLigne(ligne:)")));
+- (void)alerterTitre:(NSString *)titre texte:(NSString *)texte __attribute__((swift_name("alerter(titre:texte:)")));
 - (NSString *)chiffrerCle:(NSString *)cle contexte:(NSString *)contexte texte:(NSString *)texte __attribute__((swift_name("chiffrer(cle:contexte:texte:)")));
 - (NSString *)dechiffrerCle:(NSString *)cle contexte:(NSString *)contexte corps:(NSString *)corps __attribute__((swift_name("dechiffrer(cle:contexte:corps:)")));
 - (void)garderNom:(NSString *)nom valeur:(NSString *)valeur secret:(BOOL)secret __attribute__((swift_name("garder(nom:valeur:secret:)")));
