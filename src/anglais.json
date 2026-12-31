@@ -4599,5 +4599,6 @@
   "Les autres voient seulement ton pseudo. Tu acceptes chaque demande : la personne peut alors voir ton profil.": "Others only see your username. You approve each request: the person can then see your profile.",
   "Quand tu demandes à une personne d’être ami, ou que tu t’abonnes à elle, elle voit aussi ton profil. Tes abonnés actuels le gardent si tu passes en privé : tu peux les retirer dans « Amis ». Jamais ton e-mail, ta position, tes séjours ni tes tracés sur ce profil. Un itinéraire que tu partages sur la carte reste visible par tous, avec ton pseudo.": "When you ask someone to be friends, or follow them, they also see your profile. Your current followers keep seeing it if you go private: you can remove them in “Friends”. Never your email, location, trips or tracks on this profile. A route you share on the map stays visible to everyone, with your username.",
   ". Ton profil est privé : elle devra te faire une demande pour voir ta photo et tes activités. Ton adresse et ta commune restent cachées.": ". Your profile is private: they will have to send you a request to see your photo and activities. Your address and town stay hidden.",
-  "Qui voit quoi ?": "Who sees what?"
+  "Qui voit quoi ?": "Who sees what?",
+  "Avec un compte, tu vois aussi les itinéraires partagés par les autres.": "With an account, you also see the routes shared by others."
 }

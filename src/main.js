@@ -82,7 +82,7 @@ import { cacher, oublierPartage, partage } from './partage.js';
 import { groupeDe, partagerAvec } from './ensemble.js';
 import { blocGens, brancherEnsemble, ditPartis, jourLance, partis, veiller } from './ensemble-vue.js';
 import { ecranTrace } from './traceur-vue.js';
-import { abonner, amiDe, brancherAmis, choisirAmis, listerAmis, releverAmis, retirerAppels, veillerAppels } from './amis-vue.js';
+import { abonner, amiDe, brancherAmis, choisirAmis, listerAmis, retirerAppels, veillerAppels, veillerDemandes } from './amis-vue.js';
 import { boutonAvis, brancherAvis, ouvrirAvis, proposerAvis } from './avis-vue.js';
 import { ecranParcours } from './parcours-vue.js';
 import { ecranEntrainement } from './entrainement-vue.js';
@@ -762,7 +762,7 @@ $('reglages-accueil').addEventListener('click', () => { $('reglages').close(); i
 
 // ---- Compte et groupe ----
 const lireLienRecu = l => { if (l.type === 'suivre') { if (lienSuivi()?.id !== l.id || lienSuivi().cle !== l.cle) { location.hash = `suivre=${l.id}.${l.cle}`; return; } etat.course++; montrer('suivi', false); dessiner(null); suivreProches(l); } else { history.replaceState(history.state, '', location.pathname + location.search); ecrire(sessionStorage, 'pm-invitation', `#rejoindre=${l.id}.${l.code}.${l.cle}`); if (entre) rejoindre(l); } };
-brancherCompte({ releve: () => { relever(true); releverAmis(); veillerAppels(); }, ouvrir: lireLienRecu, regler: n => { if (etat.vue !== 'form') montrer('form'); ouvrirReglage('distance'); form.elements.activite.value = saison() === 'hiver' ? form.elements.activite.value : 'rando'; appliquerNiveau(Math.min(n, niveaux().length - 1)); form.dispatchEvent(new Event('input', { bubbles: true })); majNiveau(); dire(`Allure réglée sur ${niveaux()[Math.min(n, niveaux().length - 1)][0]}`); }, efface: () => { oublierPartage(); arreterTerrain(); quitterDirect(); },
+brancherCompte({ releve: () => { relever(true); veillerDemandes(); veillerAppels(); }, ouvrir: lireLienRecu, regler: n => { if (etat.vue !== 'form') montrer('form'); ouvrirReglage('distance'); form.elements.activite.value = saison() === 'hiver' ? form.elements.activite.value : 'rando'; appliquerNiveau(Math.min(n, niveaux().length - 1)); form.dispatchEvent(new Event('input', { bubbles: true })); majNiveau(); dire(`Allure réglée sur ${niveaux()[Math.min(n, niveaux().length - 1)][0]}`); }, efface: () => { oublierPartage(); arreterTerrain(); quitterDirect(); },
   // Par-dessus un séjour déjà ouvert : on entre pour faire quelque chose, puis on revient exactement là.
   porte: ({ pourquoi, ensuite, ecran }) => ouvrirPorte({ pourquoi, ecran, ensuite, retour: () => {}, allure: allureDe, entrer: r => { if (r) reglerSur(r); entre = true; ensuite?.(); } }) });
 brancherGroupe({ amis: id => choisirAmis({ id }), course: partirCourse, sauver: async s => { let x = s; if (etat.s?.id === s.id && etat.s !== s) { x = etat.s; for (const k of ['groupe', 'equipe']) if (s[k]) x[k] = s[k]; else delete x[k]; } await garder(x); compter(); if (etat.vue === 'fiche' && etat.s?.id === s.id) $('en-groupe')?.replaceChildren(picto('groupe', 20), s.groupe?.vote ? 'Voir le vote' : s.groupe ? 'Voir le groupe' : 'Partir en groupe'); },

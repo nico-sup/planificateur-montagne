@@ -22,3 +22,4 @@ body:not([data-vue=carte]) #carte-moi,body[data-vue=carte] :is(.calques,.carte-h
 .genre{display:flex;align-items:center;gap:.45rem;font-size:.92rem;font-weight:650;color:var(--doux)}.genre::before{content:"";width:12px;height:12px;flex:none;border-radius:50%;background:#ffd95e;box-shadow:0 0 0 2px #16211b}.genre.connus::before{background:#6b3fa0;box-shadow:0 0 0 2px #fff,0 0 0 3px #6b3fa0}
 .segments.sortes{grid-auto-columns:auto}.sortes span{white-space:nowrap}@media(max-width:359px){.sortes span{font-size:.88rem}.sortes label:nth-child(n+2) span{padding-inline:.25rem}}
 #rayon-carte{border:0;margin:0;padding:0;min-width:0}#rayon-carte[hidden],#suite-carte[hidden],#panne-carte[hidden]{display:none}#rayon-carte legend{padding:0 0 .4rem;font-weight:650}#panne-carte{display:grid;gap:.6rem}#panne-carte p{margin:0}#panne-carte button{justify-self:start}
+#carte-compte[hidden]{display:none}#carte-compte{display:grid;gap:.6rem;justify-items:start}#carte-compte p{margin:0}
