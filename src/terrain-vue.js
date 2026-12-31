@@ -2,6 +2,7 @@
 import { carte, montrerMoi, plein, souligner, toutMontrer } from './carte.js';
 import { ouvrir } from './bis.js';
 import { etapeDuJour } from './calendrier.js';
+import { dit } from './langue.js';
 import { distance, heures as enHeures } from './geo.js';
 import { altitudeDe } from './relief.js';
 import { guider } from './sejour.js';
