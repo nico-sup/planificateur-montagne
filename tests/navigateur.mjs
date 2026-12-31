@@ -482,6 +482,12 @@ const parcours = {
     await compte(a); await a.click('#oter-photo'); await a.waitForSelector('#oter-photo', { state: 'detached' }); assert.equal(await a.evaluate(() => localStorage['pm-portrait'] ?? null), null);
   },
   // Noter, partager sur la carte, retrouver, noter chez un autre, signaler, retirer. Contre le serveur local (voir « groupe »).
+  // Carte : le serveur public des circuits ne répond pas. L'app le dit, puis « Réessayer » les affiche.
+  async 'carte-panne'() {
+    const p = await ouvrir({ ...devices['iPhone 14'], geolocation: { longitude: 7.1, latitude: 45.7 }, permissions: ['geolocation'] }); let coupe = true; await p.route(/overpass/, r => (coupe ? r.abort() : r.fallback()));
+    await p.click('#ouvrir-carte'); await p.click('#carte-moi'); await p.waitForSelector('#panne-carte:not([hidden])', { timeout: 60000 }); assert.match(await p.textContent('#panne-carte'), /circuits connus ne répondent pas/); assert.ok(await p.isVisible('#rayon-carte')); await photo(p, '1-panne'); await large(p, 'panne'); assert.deepEqual(await p.evaluate(contraste), []); assert.deepEqual(await p.evaluate(maniable), []);
+    coupe = false; await p.locator('#panne-carte button').click(); await p.waitForSelector('ul.parcours li.connus', { timeout: 30000 }); assert.ok(await p.isHidden('#panne-carte')); await photo(p, '2-revenu');
+  },
   async partage() {
     const iph = devices['iPhone 14'], serie = Date.now().toString(36), sain = async (p, ou) => { await large(p, ou); assert.deepEqual(await p.evaluate(contraste), [], ou); assert.equal((await p.evaluate(maniable)).join(' ; '), '', ou); }, dit = (p, r) => p.waitForFunction(r => new RegExp(r).test(document.querySelector('#toast').innerText), r);
     const a = await ouvrir({ ...iph, sans: true }); a.setDefaultTimeout(12000); await creerCompte(a, { nom: 'Lea', sport: 'Rarement', email: `lea-${serie}@exemple.fr`, pseudo: `lea.${serie}` }); await a.fill('[name=zone]', 'Le Hameau'); await jours(a, 3); await chercher(a); await a.locator('.proposition .principal').first().click(); await a.waitForSelector('#noter-partager'); await a.click('#noter-partager'); await a.waitForSelector('#avis[open]'); await sain(a, 'noter'); await photo(a, '1-noter');
