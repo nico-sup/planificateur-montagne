@@ -1,4 +1,4 @@
-# Geofabrik refuse parfois l'adresse d'une machine de GitHub : on relance ce qui a échoué sur une autre, trois fois au plus.
+# Geofabrik refuse parfois l'adresse d'une machine de GitHub : on relance ce qui a échoué sur une autre, huit fois au plus.
 name: Circuits de la carte, nouvel essai
 on:
   workflow_run:
@@ -8,7 +8,7 @@ permissions:
   actions: write
 jobs:
   relance:
-    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 9
     runs-on: ubuntu-latest
     steps:
       - env: { GH_TOKEN: '${{ github.token }}' }
