@@ -37,7 +37,7 @@ export function finPrevue(date, jours, maintenant = Date.now()) { const d = date
 export const initiales = nom => (nom.trim().match(/\p{L}/gu) || ['?']).slice(0, 2).join('').replace(/^./u, c => c.toUpperCase());
 export function age(ms) { const m = Math.floor(ms / 6e4); return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m / 60)} h${m % 60 && m < 600 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `il y a ${Math.floor(m / 1440)} jour${m >= 2880 ? 's' : ''}`; }
 // Une position vieille n'est jamais montrée comme si elle était en direct.
-export function fraicheur(quand, maintenant = Date.now()) { const d = Math.max(0, maintenant - quand); return { etat: d < 6e5 ? 'direct' : d < 36e5 ? 'recent' : 'ancien', texte: age(d) }; }
+export function fraicheur(quand, maintenant = Date.now(), direct = 6e5) { const d = Math.max(0, maintenant - quand); return { etat: d < direct ? 'direct' : d < 36e5 ? 'recent' : 'ancien', texte: age(d) }; }
 // On envoie quand on a bougé de 150 m, sinon toutes les 8 minutes pour dire que le téléphone répond, jamais plus d'une fois par minute : la batterie et le service gratuit tiennent la journée.
 export const doitEnvoyer = (dernier, p, maintenant = Date.now()) => !dernier || (maintenant - dernier.t >= 6e4 && (maintenant - dernier.t >= 48e4 || distance(dernier.p, p) >= 150));
 // Fil des derniers points : pour les secours, le sens de marche compte autant que le dernier point.
@@ -51,15 +51,26 @@ export const enListe = l => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(
 export function couleursDe(uids, n) { const pris = new Set(), r = new Map(); for (const uid of [...new Set(uids)].sort()) { let k = [...uid].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % n; if (pris.size < n) while (pris.has(k)) k = (k + 1) % n; pris.add(k); r.set(uid, k); } return r; }
 // Des points qui se touchent à l'écran se rangent côte à côte au lieu de se cacher. `xy` : leur place en pixels. Plus large que haut : le prénom est au-dessus.
 export function grappes(l, [large, haut] = [64, 46]) { const r = []; for (const x of l) { const pres = r.filter(g => g.some(y => Math.hypot((x.xy.x - y.xy.x) / large, (x.xy.y - y.xy.y) / haut) < 1)), g = [...pres.flat(), x]; for (const p of pres) r.splice(r.indexOf(p), 1); r.push(g); } return r; }
+// En courant, une position de plus de deux minutes n'est plus du direct.
+export const fraisDe = x => fraicheur(x.quand, Date.now(), x.lance && x.jour == null && x.jourLance == null ? 12e4 : 6e5);
+// Où j'étais, et vers où j'allais, à l'heure `quand`. `trace` : { pts, debut } de mon activité.
+function moiA({ pts, debut }, quand) {
+  const s = (quand - debut) / 1000; let i = pts.length - 1; if (i < 1 || s < pts[0][3] || s - pts[i][3] > 60) return null; while (i > 0 && pts[i - 1][3] >= s) i--;
+  const b = pts[i], a = pts[i - 1] || b, u = b[3] > a[3] ? Math.min(1, Math.max(0, (s - a[3]) / (b[3] - a[3]))) : 1, p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  let k = i - 1; while (k > 0 && distance(pts[k], b) < 25) k--; return { p, de: pts[Math.max(0, k)], a: b };
+}
 // Où est l'autre par rapport à moi. « Devant » ou « derrière » seulement si les deux positions sont fraîches et sur la trace du même jour.
 export function ecartAvec(x, moi, maintenant = Date.now()) {
   if (!moi) return null; const frais = maintenant - x.quand < 6e5 && maintenant - moi.quand < 6e5; if (frais && !x.hors && !moi.hors && x.km != null && moi.km != null && x.jour === moi.jour && Math.abs(x.km - moi.km) >= .1) return { m: Math.abs(x.km - moi.km) * 1000, sens: x.km > moi.km ? 'devant' : 'derrière' };
-  return { m: distance(x.p, moi.p), sens: '' };
+  // Sans itinéraire : sa position a quelques secondes, la mienne est de maintenant. On compare les deux au même instant, sinon celui qui court à côté paraît toujours derrière.
+  const la = frais && moi.trace && moiA(moi.trace, x.quand); if (!la) return { m: distance(x.p, moi.p), sens: '' };
+  const m = distance(x.p, la.p), kx = Math.cos(la.p[1] * Math.PI / 180), vx = (la.a[0] - la.de[0]) * kx, vy = la.a[1] - la.de[1], dx = (x.p[0] - la.p[0]) * kx, dy = x.p[1] - la.p[1], c = (vx * dx + vy * dy) / (Math.hypot(vx, vy) * Math.hypot(dx, dy) || 1);
+  return { m, sens: m >= 30 && m < 1000 && maintenant - x.quand < 12e4 && Math.abs(c) > .6 ? (c > 0 ? 'devant' : 'derrière') : '' };
 }
 // Le groupe marche à l'allure du plus lent.
 export const allureGroupe = membres => { const l = membres.map(m => m.rythme).filter(Number.isFinite); return l.length ? Math.min(...l) : null; };
 // Une position se vérifie à l'envoi, et encore à la réception : le serveur, qui ne la lit pas, ne peut pas le faire.
 const borne = (x, a, b) => Number.isFinite(x) && x >= a && x <= b, peut = (x, a, b) => x == null || borne(x, a, b);
-export const positionSaine = x => !!x && typeof x.prenom === 'string' && x.prenom.trim().length > 0 && x.prenom.length <= 30 && borne(x.lat, -90, 90) && borne(x.lon, -180, 180) && peut(x.alt, -500, 9000) && borne(x.precision, 0, 1e6) && borne(x.quand, 1.5e12, Date.now() + 864e5) && peut(x.jour, 0, 60) && peut(x.km, 0, 1000) && typeof x.fil === 'string' && x.fil.length <= 3000 && ['marche', 'arrive'].includes(x.etat) && peut(x.lance, 1.5e12, Date.now() + 864e5) && peut(x.jourLance, 0, 60);
+export const positionSaine = x => !!x && typeof x.prenom === 'string' && x.prenom.trim().length > 0 && x.prenom.length <= 30 && borne(x.lat, -90, 90) && borne(x.lon, -180, 180) && peut(x.alt, -500, 9000) && borne(x.precision, 0, 1e6) && borne(x.quand, 1.5e12, Date.now() + 864e5) && peut(x.jour, 0, 60) && peut(x.km, 0, 1000) && typeof x.fil === 'string' && x.fil.length <= 3000 && ['marche', 'arrive'].includes(x.etat) && peut(x.lance, 1.5e12, Date.now() + 864e5) && peut(x.jourLance, 0, 60) && peut(x.regarde, 0, Date.now() + 864e5) && (x.v == null || (Array.isArray(x.v) && x.v.length === 2 && x.v.every(n => borne(n, -10, 10))));
 // Un séjour reçu d'une autre personne : on vérifie sa forme avant de l'enregistrer.
 const fini = Number.isFinite; export const sejourSain = s => { const t = s?.props?.[0]; return t && typeof t.nom === 'string' && Array.isArray(t.etapes) && t.etapes.length > 0 && t.etapes.length <= 21 && t.etapes.every(e => Array.isArray(e.coords) && e.coords.length > 1 && e.coords.every(c => Array.isArray(c) && fini(c[0]) && fini(c[1])) && Array.isArray(e.points) && e.points.length > 1 && fini(e.km)) && t.bilan && s.criteres; };

@@ -17,13 +17,22 @@ export const partagerFichier = async (nom, contenu, type) => (await outils()).pa
 
 // Suivi de la position. Dans l'application, il continue écran éteint ; dans un navigateur, il s'arrête avec l'écran. Rend de quoi l'arrêter.
 // Une seule écoute du téléphone pour tous ceux qui en ont besoin (guidage, activité du jour, urgence) : ils voient les mêmes points, et la batterie ne paie qu'une fois.
-const ecoutes = new Set(); let source = null, derniere = null, refus = null;
+const ecoutes = new Set(); let source = null, derniere = null, refus = null, entendu = 0, veille = null;
 export function suivreGps(recu, rate, muet = () => {}) {
   const x = { recu, rate, muet }; ecoutes.add(x); if (refus) { source?.(); source = refus = null; } // permission redonnée entre-temps : on redemande
-  if (!source) { derniere = null; source = ouvrirGps(p => { derniere = p; for (const y of [...ecoutes]) y.recu(p); }, e => { if (e.code === 1) refus = e; for (const y of [...ecoutes]) y.rate(e); }, () => { for (const y of [...ecoutes]) y.muet(); }); }
+  if (!source) { derniere = null; entendu = Date.now(); source = brancherGps(); veille ??= setInterval(() => relancerGps(SILENCE), 6e4); }
   else if (derniere && Date.now() - derniere.timestamp < 6e4) { const p = derniere; queueMicrotask(() => { if (ecoutes.has(x)) x.recu(p); }); }
-  return () => { if (!ecoutes.delete(x) || ecoutes.size) return; source?.(); source = derniere = refus = null; };
+  return () => { if (!ecoutes.delete(x) || ecoutes.size) return; source?.(); source = derniere = refus = null; clearInterval(veille); veille = null; };
 }
+// Un écran qui échoue ne prive pas les autres de la mesure : l'enregistrement passe avant le dessin.
+const atous = f => { for (const y of [...ecoutes]) try { f(y); } catch (e) { console.error(e); } };
+const brancherGps = () => ouvrirGps(p => { derniere = p; entendu = Date.now(); atous(y => y.recu(p)); }, e => { if (e.code === 1) refus = e; atous(y => y.rate(e)); }, () => atous(y => y.muet()));
+// Le téléphone se tait à l'arrêt, mais aussi quand il a coupé la mesure sans le dire. Après un silence, on la redemande : au pire, une mesure de plus.
+// La nouvelle écoute démarre avant que l'ancienne s'arrête, sinon l'iPhone endort l'app entre les deux.
+const SILENCE = 18e4;
+export const silenceGps = () => (source ? Date.now() - entendu : 0);
+export function relancerGps(apres = 3e4) { if (!source || refus || Date.now() - Math.max(entendu, relance) < apres) return false; relance = Date.now(); const avant = source; source = brancherGps(); setTimeout(avant, 2000); return true; }
+let relance = 0; globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) relancerGps(); });
 function ouvrirGps(recu, rate, muet) {
   if (!natif) { const id = navigator.geolocation.watchPosition(recu, rate, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }); return () => navigator.geolocation.clearWatch(id); }
   let arret = null, fini = false;

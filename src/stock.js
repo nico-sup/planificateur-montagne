@@ -1,13 +1,12 @@
 // Séjours gardés sur l'appareil (IndexedDB), avec repli en mémoire si le navigateur l'interdit.
+import { ouvrirBase } from './base.js';
 import { oublierCarte } from './horsreseau.js';
 import { enCours } from './sejour.js';
 import { uidGarde } from './mien.js';
 import { plier } from './collection.js';
 import { adopterJournal, detacher, rendreJournal, viderJournal } from './journal.js';
 import { confirmer } from './enregistrer.js';
-let base = null; const memoire = new Map();
-const ouvrir = () => base ??= new Promise((ok, non) => { const r = indexedDB.open('sejours', 1); r.onupgradeneeded = () => r.result.createObjectStore('sejours', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => non(r.error); });
-const faire = async (mode, f) => { const d = await ouvrir(); return new Promise((ok, non) => { const t = d.transaction('sejours', mode), r = f(t.objectStore('sejours')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => non(t.error); }); };
+const memoire = new Map(), faire = ouvrirBase('sejours', 'sejours', { cle: 'id' });
 const arrondi = v => Math.round(v * 1e5) / 1e5;
 // Allégé : ni étiquettes de tronçon, ni décimales inutiles.
 const allegerTrace = l => l.map(c => [arrondi(c[0]), arrondi(c[1]), Math.round(c[2])]);

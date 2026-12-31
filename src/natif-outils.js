@@ -6,7 +6,8 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { Share } from '@capacitor/share';
-const Gps = registerPlugin('BackgroundGeolocation'), android = Capacitor.getPlatform() === 'android', CANAL = 'ecart';
+import { ecrire, lireStock } from './stockage.js';
+const Gps = registerPlugin('BackgroundGeolocation'), android = Capacitor.getPlatform() === 'android', CANAL = 'ecart', ECOUTE = 'pm-gps';
 
 export async function partager(quoi) { try { await Share.share(quoi); return 'partage'; } catch (e) { if (/cancel/i.test(e?.message || '')) return null; throw e; } }
 const base64 = blob => new Promise((ok, non) => { const l = new FileReader(); l.onload = () => ok(l.result.slice(l.result.indexOf(',') + 1)); l.onerror = () => non(l.error); l.readAsDataURL(blob); });
@@ -29,7 +30,9 @@ export async function suivreGps(recu, rate, muet) {
     if (e) return rate({ code: e.code === 'NOT_AUTHORIZED' ? 1 : 2 }); if (!p || p.accuracy < 0) return; // précision négative : mesure à jeter
     recu({ coords: { longitude: p.longitude, latitude: p.latitude, accuracy: p.accuracy, altitude: p.altitude == null || p.altitudeAccuracy < 0 ? null : p.altitude }, timestamp: p.time });
   });
-  return () => Gps.removeWatcher({ id }).catch(() => {});
+  // L'iPhone peut recharger la page en pleine marche. L'écoute d'avant tourne encore, sans personne au bout : on la ferme une fois la nouvelle en place.
+  const avant = lireStock(localStorage, ECOUTE); ecrire(localStorage, ECOUTE, id); const couper = x => Gps.removeWatcher({ id: x }).catch(() => {}); if (avant && avant !== id) couper(avant);
+  return () => { if (lireStock(localStorage, ECOUTE) === id) ecrire(localStorage, ECOUTE, null); return couper(id); };
 }
 export const ouvrirReglages = () => Gps.openSettings();
 export async function poster(url, corps, entetes) { const { status, data } = await CapacitorHttp.post({ url, data: corps, headers: { 'content-type': 'application/json', ...entetes }, connectTimeout: 15000, readTimeout: 15000 }); return { status, data }; }

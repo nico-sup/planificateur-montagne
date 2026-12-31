@@ -68,7 +68,7 @@ If you turn on notifications, your iPhone alerts you even when the app is closed
 
 ## Routes shared on the map
 
-Your trips and activities stay private. You can rate one and, if you tick “Share on the map”, show it to all users. They then see your username, the name you give it, your rating, your tags, your description, the distance, the ascent and the track. The track is cut a few hundred metres from the start and the finish. The date, your first name and your town are not included. These routes are not encrypted.
+Your trips and activities stay private. You can rate one and, if you tick “Share on the map”, show it to all users. They then see your username, the name you give it, your rating, your tags, your description, the distance and the ascent of the whole outing, and the track. The track is cut a few hundred metres from the start and the finish. The date, your first name and your town are not included. These routes are not encrypted.
 
 You can remove your route at any time. Someone who has already copied it may still have kept it.
 
@@ -109,7 +109,7 @@ Upfar uses your location to place you on the route, warn you if you move away fr
 
 Your location leaves your phone in three cases only:
 
-1. **You share it with your group.** It is sent encrypted, at most once a minute, with your latest points. Family and friends see it only if you agree and they have the follow link. They do not need an account.
+1. **You share it with your group.** It is sent encrypted, with your speed and your latest points: usually less than once a minute, and up to every 5 seconds while someone in the group is looking at the map. To adjust this, your phone also tells the group’s phones that your app is open on the map; the app does not display it. The same applies when you set off with a friend: you see each other until you tap “Finish”. Family and friends see it only if you agree and they have the follow link. They do not need an account.
 2. **You ask for routes near you or starting from your location.** Those coordinates go to the map services, which look for paths around them.
 3. **You send a message yourself** that contains it, for example from the SOS screen.
 

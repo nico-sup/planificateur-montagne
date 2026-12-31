@@ -36,13 +36,13 @@ const carre = (n, x, y) => `c${n}:${Math.floor(y / n)}_${Math.floor(x / n)}`;
 export const casesDe = ([x, y]) => [carre(1, x, y), carre(5, x, y)];
 // Null : la carte montre trop grand.
 export function casesVues([a, b, c, d]) { for (const n of [1, 5]) { const l = new Set(); for (let x = Math.floor(a / n); x <= Math.floor(c / n); x++) for (let y = Math.floor(b / n); y <= Math.floor(d / n); y++) { l.add(carre(n, x * n, y * n)); if (l.size > 30) break; } if (l.size <= (n === 1 ? 9 : 30)) return [...l]; } return null; }
-// Ce qui part. `x` : { nom, activite, jours, dplus, lignes } ; `avis` : { note, tags, texte }.
+// Ce qui part. Distance et montée sont celles de la sortie entière, les mêmes que dans l'activité : seul le tracé est coupé. `x` : { nom, activite, jours, dplus, lignes } ; `avis` : { note, tags, texte }.
 export function enParcours(x, avis, ronds, hasard) {
   const nom = String(x.nom || '').trim().slice(0, NOM_MAX), texte = String(avis.texte || '').trim().slice(0, TEXTE_MAX), non = souci => ({ souci }), s = souciTexte(`${nom}\n${texte}`);
   if (!nom) return non('Donne un nom à l’itinéraire.'); if (!noteValable(avis.note)) return non('Choisis de 1 à 5 étoiles.'); if (s) return non(s);
-  const vues = cacherBouts(x.lignes, ronds, hasard), km = longueur(vues); if (km < 1) return non('Une fois le départ et l’arrivée cachés, il reste trop peu de tracé pour le partager.');
+  const vues = cacherBouts(x.lignes, ronds, hasard), km = longueur(x.lignes); if (longueur(vues) < 1) return non('Une fois le départ et l’arrivée cachés, il reste trop peu de tracé pour le partager.');
   let trace = ''; for (const t of [8, 15, 30, 60, 120, 250]) { trace = vues.map(l => coder(simplifier(l, t))).join(' '); if (trace.length <= TRACE_MAX) break; } if (trace.length > TRACE_MAX) return non('Ce tracé est trop long pour la carte.');
-  const p = vues.flat(); return { parcours: { nom, texte, tags: tagsPropres(avis.tags), activite: ACTIVITES[x.activite] ? x.activite : 'rando', jours: Math.max(1, Math.min(60, Math.round(x.jours || 1))), km: Math.max(1, Math.round(km)), dplus: Math.max(0, Math.round((x.dplus || 0) / 50) * 50), cases: casesDe(p[Math.floor(p.length / 2)]), trace } };
+  const p = vues.flat(); return { parcours: { nom, texte, tags: tagsPropres(avis.tags), activite: ACTIVITES[x.activite] ? x.activite : 'rando', jours: Math.max(1, Math.min(60, Math.round(x.jours || 1))), km: Math.max(1, Math.round(km)), dplus: Math.max(0, Math.round((x.dplus || 0) / 10) * 10), cases: casesDe(p[Math.floor(p.length / 2)]), trace } };
 }
 // Écrit par quelqu'un d'autre : une fiche bancale est ignorée.
 const borne = (x, a, b) => Number.isFinite(x) && x >= a && x <= b;

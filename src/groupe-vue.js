@@ -8,7 +8,7 @@ import { age, allureGroupe, fraicheur, initiales, lienMembre, lienProches, lireT
 import { aPartager, carnetVote, depouiller, enOption, MAX_CHOIX, optionsSaines, resumeOption } from './vote.js';
 import { natif, partagerTexte } from './natif.js';
 import { dispo, enClair, serveur } from './nuage.js';
-import { clore, commencer, oublierPartage, partage, SANS_RESEAU } from './partage.js';
+import { clore, commencer, jeRegarde, noterYeux, oublierPartage, partage, SANS_RESEAU } from './partage.js';
 import { memoire, noterGens, partagerAvec } from './ensemble.js';
 import { ouvrirProfil } from './public-vue.js';
 import { estInvite, pseudoGarde } from './mien.js';
@@ -39,9 +39,9 @@ const seulPrenom = m => (m.pseudo ? m.prenom.replace(` @${m.pseudo}`, '') : m.pr
 const deQui = () => (!estInvite() && pseudoGarde() ? `@${pseudoGarde()} t’invite. ` : '');
 const personne = (nom, uid, x, jours, plus, p) => el('li', { class: 'membre' }, el('span', { class: `rond-nom${x && fraicheur(x.quand).etat !== 'ancien' ? '' : ' ancien'}`, style: x && fraicheur(x.quand).etat !== 'ancien' ? `background:${couleurDe(uid)}` : null, 'aria-hidden': 'true' }, initiales(nom)), el('div', {}, el('strong', {}, nom), p, ...(x ? lignes(x, jours) : ['Ne montre pas sa position']).map(t => el('small', {}, t)), el('div', { class: 'rang' }, x ? el('button', { type: 'button', class: 'lien', onclick: () => { $('groupe').close(); allerA(x); } }, 'Voir sur la carte') : null, x ? plan(x) : null, plus)));
 // Un seul abonnement à la fois, coupé quand la page n'est plus regardée : ni batterie ni quota gaspillés.
-function ecouter(id, vu, o) { quitterDirect(); const v = vie = { id, vu, o, e: null, arret: null }; const lancer = () => { if (vie !== v || v.arret || document.hidden) return; v.arret = () => {}; serveur().then(s => { if (vie !== v || document.hidden) { v.arret = null; return; } v.arret = s.groupe.suivre(id, e => { if (vie === v) { v.e = e; vu(e); } }, o); }, e => vu({ erreur: enClair(e), positions: [], membres: [], recues: false })); }; v.voir = () => { if (document.hidden) { v.arret?.(); v.arret = null; } else lancer(); }; document.addEventListener('visibilitychange', v.voir); v.tic = setInterval(() => !document.hidden && vu(v.e || RIEN), 3e4); lancer(); }
+function ecouter(id, vu, o) { quitterDirect(); const v = vie = { id, vu, o, e: null, arret: null }; const lancer = () => { if (vie !== v || v.arret || document.hidden) return; if (!o) jeRegarde(id); v.arret = () => {}; serveur().then(s => { if (vie !== v || document.hidden) { v.arret = null; return; } v.arret = s.groupe.suivre(id, e => { if (vie === v) { v.e = e; vu(e); } }, o); }, e => vu({ erreur: enClair(e), positions: [], membres: [], recues: false })); }; v.voir = () => { if (document.hidden) { jeRegarde(null); v.arret?.(); v.arret = null; } else lancer(); }; document.addEventListener('visibilitychange', v.voir); v.tic = setInterval(() => !document.hidden && vu(v.e || RIEN), 3e4); lancer(); }
 const RIEN = { groupe: null, membres: [], positions: [], recues: false, enLigne: false };
-export function quitterDirect() { aRevoir = null; if (!vie) return; const v = vie; vie = null; v.arret?.(); clearInterval(v.tic); document.removeEventListener('visibilitychange', v.voir); effacerGroupe(); }
+export function quitterDirect() { aRevoir = null; if (!vie) return; const v = vie; vie = null; jeRegarde(null); v.arret?.(); clearInterval(v.tic); document.removeEventListener('visibilitychange', v.voir); effacerGroupe(); }
 
 async function envoyerLien(texte) { try { const r = await partagerTexte(texte); if (r === 'copie') dire('Lien copié'); } catch { prompt('Copie ce lien :', texte); } }
 const action = (b, faire) => async () => { b.disabled = true; try { await faire(); } catch (e) { dire(enClair(e)); } finally { b.disabled = false; } };
@@ -61,7 +61,7 @@ const sortie = (s, chef, deplie) => el('details', { class: 'plus fin-groupe', op
 export function suivreGroupe(s) { const id = s.groupe?.id; if (!id || !quiSuisJe()) return; const vu = e => { direGens(s, e); if (s.groupe?.vote && e.groupe) { if (e.groupe.vote) { if ($('groupe').open) dessinerVote(s, e); } else conclure(s, e.groupe); return; } noterEquipe(s, e); if ($('groupe').open) dessinerGroupe(s, e); versSac?.(id, e); versChemins?.(id, e); }; if (vie?.id === id && vie.e && !vie.o) { vie.vu = vu; vu(vie.e); } else { ecouter(id, vu); direGens(s, RIEN); } }
 // Les points du groupe sur la carte. Tant que le serveur n'a rien dit, ce sont les derniers que ce téléphone a vus, avec leur âge.
 function direGens(s, e) {
-  const id = s.groupe.id, moi = uidGarde(); if (e.recues && e.erreur && !e.groupe) { noterGens(id, null); effacerGroupe(); return versGens?.(s, { gens: [], membres: [] }); } if (e.recues && e.groupe) noterGens(id, e);
+  const id = s.groupe.id, moi = uidGarde(); if (e.recues && e.erreur && !e.groupe) { noterGens(id, null); effacerGroupe(); return versGens?.(s, { gens: [], membres: [] }); } if (e.recues && partage()?.id === id) noterYeux(e.positions, moi); if (e.recues && e.groupe) noterGens(id, e);
   const m = e.recues ? null : memoire(id), l = (m || e).positions.filter(x => x.uid !== moi), membres = e.membres.length ? e.membres : memoire(id)?.membres || []; repartir([...membres, ...l].map(x => x.uid)); if (m || e.groupe) montrerGens(l, x => lignes(x, e.groupe?.jours || m?.jours)); versGens?.(s, { gens: l, membres: membres.filter(x => x.uid !== moi), enLigne: e.enLigne });
 }
 // Qui était là, pour les cartes de groupe. Quelqu'un qui part après la marche reste compté.

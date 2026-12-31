@@ -301,6 +301,8 @@ const itineraires = ecranParcours({ chercher: chercheur(() => null), refaire: re
 $('ouvrir-carte').addEventListener('click', () => { etat.course++; montrer('carte'); dessiner(null); itineraires.entrer(); });
 function noterItineraire(s, i) { const t = s.props[i]; ouvrirAvis({ nom: t.nom, activite: activiteDe(s.criteres), jours: t.etapes.length, dplus: t.bilan.dplus, lignes: t.etapes.map(e => e.coords) }, t.monAvis, async avis => { t.monAvis = avis; enregistrer(s, i); await garder(s); itineraires.oublier(avis.parcours && t.etapes[0].coords); compter(); if (etat.vue === 'fiche' && etat.s === s) { afficherFiche.garde = true; montrerFiche(false, true); } }); }
 async function noterActivite(a, note = 0) {
+  // La montée partagée est la même que celle de l'activité : affinée avec le relief d'abord.
+  if (aRecaler(a.x)) { const x = await avecRelief(a.x); if (x) { a = { ...a, x }; await garderApart(a); } }
   const s = a.present ? await sejourDe(a) : null, l = morceaux(a.x); ouvrirAvis({ nom: a.nom, activite: a.x.type || (s ? activiteDe(s.criteres) : 'rando'), jours: 1, dplus: a.x.dplus, lignes: l }, a.x.monAvis || { note }, async avis => {
     const x = s && (s.activites?.[a.nom] || []).find(y => y.id === a.id); if (x) { x.monAvis = avis; await garder(s); } await garderApart({ ...a, x: { ...(x || a.x), monAvis: avis } }); itineraires.oublier(avis.parcours && l.flat()); if (etat.vue === 'activite' && etat.activite === a.id) voirActivite(a.id, false);
   });

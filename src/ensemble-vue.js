@@ -2,7 +2,7 @@
 import { dureeSejour } from './calendrier.js';
 import { ordonner } from './depart.js';
 import { allerA, cadrerTout, couleurDe } from './groupe-carte.js';
-import { ecartAvec, enListe, fraicheur, initiales, lancements } from './groupe.js';
+import { ecartAvec, enListe, fraisDe, initiales, lancements } from './groupe.js';
 import { surGens } from './groupe-vue.js';
 import { session, uidGarde } from './compte-vue.js';
 import { memoire } from './ensemble.js';
@@ -15,10 +15,10 @@ import { $, dire, ecrire, el, km, lireStock, picto } from './ui.js';
 // ---- Pendant la marche : où en est chacun ----
 let bloc = null; const loin = m => (m < 30 ? 'à côté de toi' : m < 950 ? `à ${Math.round(m / 10) * 10} m` : `à ${km(m / 1000)} km`);
 function ditPersonne(x, moi) {
-  const f = fraicheur(x.quand), e = ecartAvec(x, moi), fait = x.jour == null && x.km > 0 ? `, ${km(x.km)} km parcourus` : '', ou = e ? (e.sens ? `${loin(e.m)} ${e.sens} toi` : loin(e.m)) : ''; if (x.etat === 'arrive') return `Arrivée signalée ${f.texte}`;
+  const f = fraisDe(x), e = ecartAvec(x, moi), fait = x.jour == null && x.km > 0 ? `, ${km(x.km)} km parcourus` : '', ou = e ? (e.sens ? `${loin(e.m)} ${e.sens} toi` : loin(e.m)) : ''; if (x.etat === 'arrive') return `Arrivée signalée ${f.texte}`;
   return (f.etat === 'direct' ? `${ou ? `${ou[0].toUpperCase()}${ou.slice(1)}, position ${f.texte}` : `Position ${f.texte}`}` : `Vu ${f.texte}${ou ? `, ${ou}` : ''}`) + fait;
 }
-const rond = x => el('span', { class: `rond-nom${x.quand && fraicheur(x.quand).etat !== 'ancien' ? '' : ' ancien'}`, style: x.quand && fraicheur(x.quand).etat !== 'ancien' ? `background:${couleurDe(x.uid)}` : null, 'aria-hidden': 'true' }, initiales(x.prenom));
+const rond = x => el('span', { class: `rond-nom${x.quand && fraisDe(x).etat !== 'ancien' ? '' : ' ancien'}`, style: x.quand && fraisDe(x).etat !== 'ancien' ? `background:${couleurDe(x.uid)}` : null, 'aria-hidden': 'true' }, initiales(x.prenom));
 // Le bloc posé dans le guidage. Il reste caché tant qu'on est seul dans le groupe.
 export function blocGens(s) {
   const boite = el('section', { class: 'gens-liste', 'aria-label': 'Le groupe', hidden: true }), g = bloc = { s, boite, gens: [], membres: [], moi: null, enLigne: true, signe: '' };
