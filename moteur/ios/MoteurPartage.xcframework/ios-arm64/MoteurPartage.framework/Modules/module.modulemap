@@ -1,0 +1,8 @@
+framework module "MoteurPartage" {
+    umbrella header "MoteurPartage.h"
+
+    export *
+    module * { export * }
+
+    use Foundation
+}
