@@ -33,7 +33,7 @@ import { allerVoir, quitterLieu, carte, cadrer, fermerPortion, choisirFond, cleI
 import { afficherFiche, alertes, caractere, enBref, envoyerGpx, hautProp, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
-import { gpsPossible, natif, suivreGps } from './natif.js';
+import { gpsPossible, natif, suivreGps } from './natif.js'; import { ecouterNotifs, notifsPossibles, tenirNotifs } from './notifs-vue.js';
 import { surveiller } from './version.js';
 import { aCommencer, aujourdhui, commencer, enCours as sejourEnCours, guidait, guider } from './sejour.js';
 import { ouvrirUrgence, urgenceEnCours } from './urgence-vue.js';
@@ -757,7 +757,7 @@ $('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = tr
 $('form-reglages').addEventListener('submit', () => { const cle = $('cle').value.trim() || null, g = $('garder').checked; ecrire(sessionStorage, 'pm-cle', cle); ecrire(localStorage, 'pm-cle', g ? cle : null); ecrire(localStorage, 'pm-modele', $('modele').value); ecrire(localStorage, 'pm-ign', $('cle-ign').value.trim() || null); appliquer(); if (etat.vue === 'choix') montrerChoix(false); });
 $('effacer').addEventListener('click', () => { for (const s of [sessionStorage, localStorage]) for (const k of ['pm-cle', 'pm-ign']) ecrire(s, k, null); appliquer(); $('reglages').close(); });
 
-brancherLisible(); brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('reglages-confidentialite').addEventListener('click', ouvrirConfidentialite); $('reglages-conditions').addEventListener('click', ouvrirConditions); $('reglages-langue').addEventListener('click', () => { $('reglages').close(); ouvrirLangue(); }); $('reglages-themes').addEventListener('click', () => { $('reglages').close(); ouvrirThemes(); }); vetir(); majInstaller();
+brancherLisible(); brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('reglages-confidentialite').addEventListener('click', ouvrirConfidentialite); $('reglages-conditions').addEventListener('click', ouvrirConditions); $('ligne-notifs').hidden = !notifsPossibles(); $('reglages-notifs').addEventListener('click', () => { $('reglages').close(); allerRange('amis'); $('mes-notifs')?.scrollIntoView({ block: 'center' }); }); $('reglages-langue').addEventListener('click', () => { $('reglages').close(); ouvrirLangue(); }); $('reglages-themes').addEventListener('click', () => { $('reglages').close(); ouvrirThemes(); }); vetir(); majInstaller();
 $('reglages-accueil').addEventListener('click', () => { $('reglages').close(); installer(); });
 
 // ---- Compte et groupe ----
@@ -801,7 +801,9 @@ function reglerSur(r) {
   ecrire(localStorage, 'pm-criteres', JSON.stringify({ ...c, ...(r.sport ? { kmMin: a, kmMax: b, rythme: +v, denivele: false, dplusMin: Math.round(d * .3 / 50) * 50, dplusMax: Math.round(d * 1.3 / 50) * 50 } : {}), mode: r.mode, personnes: r.personnes }));
 }
 brancherPorte(() => sos());
-const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); setTimeout(verifierSession, 4000); setTimeout(verifierPret, 4500); setTimeout(verifierModeration, 6000); setTimeout(veiller, 1500); });
+const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); setTimeout(verifierSession, 4000); setTimeout(verifierPret, 4500); setTimeout(verifierModeration, 6000); setTimeout(veiller, 1500); setTimeout(notifier, 2000); });
+// Une invitation s'affiche d'elle-même ; une demande ouvre « Mes amis », sauf en pleine activité, où l'on propose seulement.
+const notifier = () => { const page = () => allerRange('amis'); tenirNotifs(); ecouterNotifs(() => {}, quoi => { if (quoi === 'invite') return veillerAppels(); if (enMarche() || urgenceEnCours() || etat.vue === 'attente') dire('Du nouveau dans tes amis', 'Voir', page); else page(); }); };
 await demanderLangue(); // la toute première question, avant le compte et le tuto
 {
   // Le formulaire est prêt avant tout : un lien de proche peut arriver alors que la porte est encore fermée.

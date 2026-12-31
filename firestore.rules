@@ -152,6 +152,16 @@ service cloud.firestore {
         allow create, update: if moi() != '' && maBoite() == b && request.resource.data.keys().hasOnly(['de', 'le']) && request.resource.data.de is string && request.resource.data.de.size() <= 30 && request.resource.data.le == request.time;
       }
     }
+    // ---- Notifications ----
+    // Un téléphone à prévenir. Son nom est le jeton donné par Apple : un seul compte à la fois, celui qui s'en est servi en dernier.
+    match /telephones/{jeton} {
+      allow get, list, delete: if moi() != '' && resource.data.boite == maBoite();
+      allow create, update: if moi() != '' && jeton.matches('[0-9a-f]{64,200}') && request.resource.data.keys().hasOnly(['boite', 'langue', 'choix', 'le'])
+        && request.resource.data.boite == maBoite() && request.resource.data.langue in ['fr', 'en'] && request.resource.data.le == request.time
+        && request.resource.data.choix is list && request.resource.data.choix.size() > 0 && request.resource.data.choix.size() <= 3 && request.resource.data.choix.hasOnly(['demande', 'accepte', 'invite']);
+    }
+    // Ce qui a déjà sonné depuis un jour. Écrit par le programme d'envoi seulement ; il part avec le compte.
+    match /avertis/{b} { allow delete: if moi() != '' && maBoite() == b; }
     match /envois/{uid} {
       allow create: if moi() == uid && request.resource.data.keys().hasOnly(['dernier']) && request.resource.data.dernier == request.time;
       allow update: if moi() == uid && request.resource.data.keys().hasOnly(['dernier']) && request.resource.data.dernier == request.time && request.time > resource.data.dernier + duration.value(30, 's');

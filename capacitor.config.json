@@ -10,6 +10,9 @@
     "useLegacyBridge": true
   },
   "plugins": {
+    "PushNotifications": {
+      "presentationOptions": []
+    },
     "LocalNotifications": {
       "smallIcon": "ic_suivi",
       "iconColor": "#33564A",

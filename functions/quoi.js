@@ -1,0 +1,27 @@
+// Qui prévenir, et de quoi. Calculs purs, essayés par tests/notifs.test.mjs.
+// Le texte ne dit jamais qui, ni où : il passe par Apple et s'affiche sur un écran verrouillé.
+export const TEXTES = {
+  demande: { fr: 'Tu as une nouvelle demande.', en: 'You have a new request.' },
+  accepte: { fr: 'Ta demande est acceptée.', en: 'Your request was accepted.' },
+  invite: { fr: 'Un ami t’invite à partir ensemble.', en: 'A friend invites you to head out together.' },
+};
+const JOUR = 864e5, ms = t => t?.toMillis?.() ?? 0;
+// Un lien écrit dans la boîte `b` par `par`. `inverse` : ce que `b` a déjà inscrit chez `par`. Rend null quand personne n'attend rien.
+export function lienVers(b, par, avant, apres, inverse) {
+  if (!apres || avant?.type === apres.type) return null;
+  if (apres.type === 'veut') return { a: b, de: par, quoi: 'demande' };
+  if (apres.type === 'suit') return avant?.type === 'veut' && apres.chez ? { a: par, de: b, quoi: 'accepte' } : null;
+  if (apres.type !== 'ami') return null;
+  if (inverse?.type !== 'ami') return { a: b, de: par, quoi: 'demande' };
+  // Déjà amis des deux côtés : seul le second lien est un accord. Le premier, vu en retard, n'a plus rien à dire.
+  return ms(inverse.le) <= ms(apres.le) ? { a: b, de: par, quoi: 'accepte' } : null;
+}
+export const appelVers = (b, par, avant, apres, maintenant) => (apres && ms(apres.le) !== ms(avant?.le) && ms(apres.fin) > maintenant ? { a: b, de: par, quoi: 'invite', fin: ms(apres.fin) } : null);
+// Demander, annuler, redemander ne fait pas sonner deux fois. Trente par jour au plus, toutes personnes confondues.
+const PAUSE = { demande: JOUR, accepte: JOUR, invite: 2 * 6e4 }, MAX = 30;
+export function noterEnvoi(vus, { de, quoi }, maintenant) {
+  const garde = Object.fromEntries(Object.entries(vus || {}).filter(([, t]) => maintenant - t < JOUR)), k = `${de}|${quoi}`;
+  if (maintenant - (garde[k] || 0) < PAUSE[quoi] || Object.keys(garde).length >= MAX) return null;
+  return { ...garde, [k]: maintenant };
+}
+export const message = (quoi, langue) => ({ aps: { alert: { title: 'Upfar', body: TEXTES[quoi][langue === 'en' ? 'en' : 'fr'] }, sound: 'default' }, quoi });

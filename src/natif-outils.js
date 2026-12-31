@@ -4,6 +4,7 @@ import { dit } from './langue.js';
 import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { PushNotifications } from '@capacitor/push-notifications';
 import { Share } from '@capacitor/share';
 const Gps = registerPlugin('BackgroundGeolocation'), android = Capacitor.getPlatform() === 'android', CANAL = 'ecart';
 
@@ -32,3 +33,11 @@ export async function suivreGps(recu, rate, muet) {
 }
 export const ouvrirReglages = () => Gps.openSettings();
 export async function poster(url, corps, entetes) { const { status, data } = await CapacitorHttp.post({ url, data: corps, headers: { 'content-type': 'application/json', ...entetes }, connectTimeout: 15000, readTimeout: 15000 }); return { status, data }; }
+// Les notifications envoyées par le serveur, sur iPhone. Le jeton désigne ce téléphone chez Apple ; il peut changer, on le redemande à chaque ouverture.
+let attente = null;
+export const permisPush = async () => (await PushNotifications.checkPermissions()).receive, demanderPush = async () => (await PushNotifications.requestPermissions()).receive, couperPush = () => PushNotifications.unregister();
+export const inscrirePush = () => (attente ??= (async () => {
+  let l = []; try { return await new Promise((ok, non) => { const rate = () => non(Object.assign(new Error('Les notifications ne répondent pas. Réessaie plus tard.'), { clair: true })); setTimeout(rate, 15000); Promise.all([PushNotifications.addListener('registration', x => ok(x.value)), PushNotifications.addListener('registrationError', rate)]).then(x => { l = x; return PushNotifications.register(); }).catch(rate); }); }
+  finally { l.forEach(x => x.remove()); attente = null; }
+})());
+export const ecouterPush = (recu, touche) => { PushNotifications.addListener('pushNotificationReceived', n => recu(n.data?.quoi)); PushNotifications.addListener('pushNotificationActionPerformed', x => touche(x.notification.data?.quoi)); };

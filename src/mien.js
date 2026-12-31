@@ -2,7 +2,7 @@
 import { ecrire, lireStock } from './stockage.js';
 const MOI = 'pm-moi', INVITE = 'pm-invite', PROFIL = 'pm-profil', CORPS = 'pm-corps', RANGE = 'pm-range', PSEUDO = 'pm-pseudo', PORTRAIT = 'pm-portrait';
 // Réglages de l'appareil, communs à tous : ils habillent aussi l'écran d'entrée.
-const APPAREIL = [RANGE, 'pm-theme', 'pm-univers', 'pm-mode', 'pm-carte-vraie', 'pm-aide', 'pm-tuto', 'pm-langue'];
+const APPAREIL = [RANGE, 'pm-theme', 'pm-univers', 'pm-mode', 'pm-carte-vraie', 'pm-aide', 'pm-tuto', 'pm-langue', 'pm-notifs-tel'];
 // Jamais rangé : la connexion elle-même, la clé payante de l'assistant, la dernière position et ce qui était en train de se faire.
 const JETES = [MOI, INVITE, PROFIL, 'pm-cle', 'pm-fix', 'pm-partage', 'pm-partage-fin', 'pm-gens', PSEUDO, PORTRAIT, 'pm-masques', 'pm-ou', 'pm-reprise', 'pm-guide'];
 const cles = s => { try { return Object.keys(s).filter(k => k.startsWith('pm-')); } catch { return []; } }, json = k => { try { return JSON.parse(lireStock(localStorage, k)); } catch { return null; } };

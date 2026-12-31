@@ -1,0 +1,23 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import http2 from 'node:http2'; import { generateKeyPairSync, verify } from 'node:crypto';
+import { appelVers, lienVers, message, noterEnvoi, TEXTES } from '../functions/quoi.js'; import { envoyer } from '../functions/apple.js'; import { aRedire, SORTES } from '../src/notifs.js';
+const t = n => ({ toMillis: () => n }), l = (type, le = 0, plus = {}) => ({ type, le: t(le), ...plus });
+test('qui prévenir : une demande, un accord, et rien d’autre', () => {
+  assert.deepEqual(lienVers('b', 'a', null, l('ami', 5), null), { a: 'b', de: 'a', quoi: 'demande' }); assert.deepEqual(lienVers('b', 'a', null, l('ami', 5), l('ami', 2)), { a: 'b', de: 'a', quoi: 'accepte' });
+  assert.equal(lienVers('b', 'a', null, l('ami', 2), l('ami', 5)), null, 'demande vue en retard, déjà acceptée'); assert.deepEqual(lienVers('b', 'a', l('suit'), l('ami', 5), l('suit')), { a: 'b', de: 'a', quoi: 'demande' });
+  assert.deepEqual(lienVers('b', 'a', null, l('veut'), null), { a: 'b', de: 'a', quoi: 'demande' }); assert.deepEqual(lienVers('b', 'a', l('veut'), l('suit', 0, { chez: 'u' }), null), { a: 'a', de: 'b', quoi: 'accepte' });
+  for (const [x, y] of [[null, l('suit')], [l('ami'), null], [l('ami', 1), l('ami', 2)], [l('veut'), l('suit')]]) assert.equal(lienVers('b', 'a', x, y, null), null);
+});
+test('une invitation neuve ou refaite sonne, une invitation passée ou effacée non', () => { const x = { le: t(1), fin: t(100) }; assert.equal(appelVers('b', 'a', null, x, 50).fin, 100); assert.ok(appelVers('b', 'a', x, { ...x, le: t(2) }, 50)); assert.equal(appelVers('b', 'a', x, x, 50), null); assert.equal(appelVers('b', 'a', null, x, 200), null); assert.equal(appelVers('b', 'a', x, null, 50), null); });
+test('demander et annuler en boucle ne fait pas sonner en boucle', () => {
+  const x = { de: 'a', quoi: 'demande' }, un = noterEnvoi({}, x, 1e9); assert.equal(noterEnvoi(un, x, 1e9 + 36e5), null); assert.ok(noterEnvoi(un, { ...x, quoi: 'invite' }, 1e9)); assert.deepEqual(noterEnvoi(un, x, 1e9 + 9e7), { 'a|demande': 1e9 + 9e7 });
+  assert.equal(noterEnvoi(Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`p${i}|demande`, 1e9])), x, 1e9 + 1), null);
+});
+test('le texte ne dit ni qui, ni où, et chaque choix a le sien', () => { assert.deepEqual(Object.keys(TEXTES).sort(), SORTES.map(([k]) => k).sort()); for (const k of Object.keys(TEXTES)) for (const g of ['fr', 'en']) { const m = message(k, g); assert.deepEqual(Object.keys(m), ['aps', 'quoi']); assert.doesNotMatch(m.aps.alert.body, /@|\d/); } assert.notEqual(message('invite', 'fr').aps.alert.body, message('invite', 'en').aps.alert.body); });
+test('le téléphone ne redit au serveur que ce qui a changé', () => { const x = { jeton: 'a', uid: 'u', langue: 'fr', choix: ['invite'] }, dit = { ...x, le: 1000 }; assert.ok(aRedire(null, x)); assert.ok(!aRedire(dit, x, 2000)); for (const y of [{ jeton: 'b' }, { uid: 'v' }, { langue: 'en' }, { choix: ['demande'] }]) assert.ok(aRedire(dit, { ...x, ...y }, 2000)); assert.ok(aRedire(dit, x, 8 * 864e5)); });
+test('Apple : laissez-passer signé, en-têtes, jeton mort, seconde tentative', async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' }), vus = []; let pannes = 1;
+  const s = http2.createServer(); s.on('stream', (q, h) => { let c = ''; q.on('data', d => { c += d; }); q.on('end', () => { vus.push({ h, c }); const j = h[':path'].slice(10), non = (n, reason) => { q.respond({ ':status': n }); q.end(JSON.stringify({ reason })); }; if (j === 'mort') return non(410, 'Unregistered'); if (j === 'refus') return non(400, 'DeviceTokenNotForTopic'); if (j === 'lent' && pannes--) return non(503, 'Shutdown'); q.respond({ ':status': 200 }); q.end(); }); });
+  await new Promise(ok => s.listen(0, '127.0.0.1', ok)); const r = await envoyer(['bon', 'mort', 'refus', 'lent'].map(jeton => ({ jeton, corps: message('invite', 'fr') })), { hote: `http://127.0.0.1:${s.address().port}`, cle: privateKey.export({ type: 'pkcs8', format: 'pem' }), cleId: 'CLE', equipe: 'EQ', quoi: 'invite', fin: 5000 }); s.close();
+  assert.deepEqual(r.map(x => [x.statut, x.mort]), [[200, false], [410, true], [400, false], [200, false]]); assert.equal(vus.length, 5);
+  const h = vus[0].h, [a, b, c] = h.authorization.replace('bearer ', '').split('.'); assert.ok(verify('sha256', Buffer.from(`${a}.${b}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(c, 'base64url'))); assert.equal(JSON.parse(Buffer.from(b, 'base64url')).iss, 'EQ'); assert.equal(h['apns-topic'], 'io.github.nicosup.altisente'); assert.equal(h['apns-expiration'], '5');
+});
