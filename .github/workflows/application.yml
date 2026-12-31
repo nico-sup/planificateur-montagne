@@ -42,6 +42,7 @@ jobs:
         with: { name: essai-android, path: captures }
   iphone:
     runs-on: macos-latest
+    permissions: { contents: write } # PROVISOIRE
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -56,6 +57,11 @@ jobs:
           cd moteur/ios && zip -qry ../../moteur-ios.zip MoteurPartage.xcframework && ls -la ../../moteur-ios.zip
       - uses: actions/upload-artifact@v5
         with: { name: moteur-ios, path: moteur-ios.zip }
+      - name: PROVISOIRE, ranger le moteur sur la branche
+        if: github.ref == 'refs/heads/claude/version-2'
+        run: |
+          git add moteur/ios/MoteurPartage.xcframework; git diff --cached --quiet && exit 0
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Moteur Kotlin fabriqué pour iPhone" && git push origin HEAD:claude/version-2
       - run: npm run app
       - name: Projet prêt à ouvrir dans Xcode
         run: scripts/projet-xcode.sh altisente-mac.zip && mkdir -p build/verif && unzip -q altisente-mac.zip -d build/verif

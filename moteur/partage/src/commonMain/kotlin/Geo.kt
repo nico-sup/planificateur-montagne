@@ -11,7 +11,7 @@ internal fun distance(lon1: Double, lat1: Double, lon2: Double, lat2: Double): D
     return 2 * TERRE * asin(min(1.0, sqrt(a * a + cos(lat1 * RAD) * cos(lat2 * RAD) * b * b)))
 }
 
-internal class Pied(val ecart: Double, val m: Double, val z: Double)
+internal class Pied(val ecart: Double, val m: Double, val z: Double, val lon: Double, val lat: Double)
 
 // Une étape de l'itinéraire : longitude, latitude, altitude (NaN si inconnue), et la distance depuis le début.
 internal class Etape(val lon: DoubleArray, val lat: DoubleArray, val alt: DoubleArray) {
@@ -23,13 +23,13 @@ internal class Etape(val lon: DoubleArray, val lat: DoubleArray, val alt: Double
             val ax = (lon[i - 1] - x) * kx; val ay = (lat[i - 1] - y) * ky; val dx = (lon[i] - lon[i - 1]) * kx; val dy = (lat[i] - lat[i - 1]) * ky
             val l = dx * dx + dy * dy; val t = if (l > 0) max(0.0, min(1.0, -(ax * dx + ay * dy) / l)) else 0.0
             val zb = if (alt[i].isNaN()) alt[i - 1] else alt[i]
-            voir(hypot(ax, ay), Pied(hypot(ax + t * dx, ay + t * dy), cumul[i - 1] + t * (cumul[i] - cumul[i - 1]), alt[i - 1] + t * (zb - alt[i - 1])))
+            voir(hypot(ax, ay), Pied(hypot(ax + t * dx, ay + t * dy), cumul[i - 1] + t * (cumul[i] - cumul[i - 1]), alt[i - 1] + t * (zb - alt[i - 1]), lon[i - 1] + t * (lon[i] - lon[i - 1]), lat[i - 1] + t * (lat[i] - lat[i - 1])))
         }
     }
 
     // Un aller-retour passe deux fois au même endroit : le bon passage est celui qui suit la dernière position (`suite`, en mètres, NaN si inconnue).
     fun projeter(x: Double, y: Double, suite: Double): Pied {
-        var seul = Pied(Double.POSITIVE_INFINITY, 0.0, if (alt.isEmpty()) Double.NaN else alt[0])
+        var seul = Pied(Double.POSITIVE_INFINITY, 0.0, if (alt.isEmpty()) Double.NaN else alt[0], if (lon.isEmpty()) x else lon[0], if (lat.isEmpty()) y else lat[0])
         segments(x, y) { _, p -> if (p.ecart < seul.ecart) seul = p }
         if (suite.isNaN()) return seul
         val rang = { m: Double -> if (m >= suite) m - suite else 4 * (suite - m) }

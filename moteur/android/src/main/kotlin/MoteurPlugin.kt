@@ -41,7 +41,8 @@ class MoteurPlugin : Plugin() {
     @PluginMethod fun fond(call: PluginCall) = faire(call) { fond = call.getBoolean("oui", true)!! }
     @PluginMethod fun relancer(call: PluginCall) = faire(call) { tel.relancer() }
     @PluginMethod fun lire(call: PluginCall) = faire(call) { it.put("lignes", m.lire(call.getInt("apres", 0)!!, long(call, "depuis"), 1000)) }
-    @PluginMethod fun activite(call: PluginCall) = faire(call) { m.activite(long(call, "debut"), call.getString("type", "rando")!!, call.getBoolean("libre", true)!!, call.getInt("j", 0)!!, call.getString("pauses", "")!!, call.getString("trace", "")!!) }
+    @PluginMethod fun activite(call: PluginCall) = faire(call) { m.activite(long(call, "debut"), call.getString("type", "rando")!!, call.getBoolean("libre", true)!!, call.getInt("j", 0)!!, call.getString("pauses", "")!!, call.getString("trace", "")!!, call.getString("arrivee", "")!!) }
+    @PluginMethod fun guider(call: PluginCall) = faire(call) { m.guider(call.getString("trace", "")!!, call.getInt("jour", -1)!!, call.getString("textes", "")!!) }
     @PluginMethod fun pause(call: PluginCall) = faire(call) { m.pause(call.getBoolean("oui", false)!!, long(call, "quand")) }
     @PluginMethod fun finActivite(call: PluginCall) = faire(call) { m.finActivite() }
     @PluginMethod fun partager(call: PluginCall) = faire(call) {

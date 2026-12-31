@@ -5,6 +5,7 @@ import Foundation
 import MoteurPartage
 import Security
 import UIKit
+import UserNotifications
 
 // L'iPhone du moteur : GPS, baromètre, fichier, trousseau et réseau. Tout passe par le fil principal.
 public final class MoteurTelephone: NSObject, Telephone, CLLocationManagerDelegate {
@@ -116,5 +117,9 @@ public final class MoteurTelephone: NSObject, Telephone, CLLocationManagerDelega
         reseau.dataTask(with: q) { [weak self] d, r, _ in let s = (r as? HTTPURLResponse)?.statusCode ?? 0, t = d.flatMap { String(data: $0, encoding: .utf8) } ?? ""; DispatchQueue.main.async { self?.moteur.recue(tour: tour, statut: Int32(s), texte: t) } }.resume()
     }
     func annuler(_ fini: @escaping () -> Void) { reseau.getAllTasks { l in l.forEach { $0.cancel() }; DispatchQueue.main.async(execute: fini) } }
+    public func alerter(titre: String, texte: String) {
+        let c = UNMutableNotificationContent(); c.title = titre; c.body = texte; c.sound = .default; c.interruptionLevel = .timeSensitive
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "1", content: c, trigger: nil)) // « 1 » : la même que celle de la page, jamais deux à la fois
+    }
     public func partageChange() { surPartage?(moteur.etatPartage()) }
 }

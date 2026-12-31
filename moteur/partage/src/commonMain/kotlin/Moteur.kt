@@ -12,13 +12,14 @@ interface Telephone {
     fun dechiffrer(cle: String, contexte: String, corps: String): String
     fun poster(url: String, corps: String, jeton: String, tour: Int) // la réponse revient par `recue`
     fun partageChange()
+    fun alerter(titre: String, texte: String) // sur l'écran verrouillé, avec le son
     fun regler() // le besoin de position a changé : lire `gpsVoulu` et `activite`
 }
 
 // Le moteur de position. Il mesure, écrit, compte et envoie sans la page web : l'iPhone peut l'endormir, la trace continue.
 class Moteur(private val tel: Telephone) {
     private val journal = mutableListOf<Mesure>(); private var n = 0; private var jeton = 0; private var ecoute = false
-    private val alti = Altimetre(); private var compteur: Compteur? = null; private var partage: Partage? = null; private var devant = true; private var yeux = false; private var recuA = 0L
+    private val alti = Altimetre(); private var compteur: Compteur? = null; private var partage: Partage? = null; private var devant = true; private var yeux = false; private var recuA = 0L; private var guide: Guide? = null; private var arrive = false
     private var entete = ""
 
     val gpsVoulu get() = ecoute || compteur != null
@@ -35,6 +36,7 @@ class Moteur(private val tel: Telephone) {
         journal.clear(); for (l in tel.lireJournal().split('\n')) Mesure.lire(l)?.let { if (it.n > n) { journal.add(it); n = it.n; c.avancer(it) } }
         if (tel.maintenant() - c.dernier > OUBLI) return false // oubliée : le journal reste lisible, l'écran la rangera
         compteur = c; recuA = tel.maintenant(); Passeport.lire(tel.lire("partage", true))?.let { if (it.fin > tel.maintenant()) partage = Partage(it, tel) }
+        arrive = c.auBout; tel.lire("guide", false).split('\u0001').let { if (it.size == 3) guide = Guide(it[0], it[1].toIntOrNull() ?: -1, it[2]) }
         tel.regler(); return true
     }
 
@@ -52,14 +54,17 @@ class Moteur(private val tel: Telephone) {
     private fun poserPauses(c: Compteur, t: String) { for (p in t.split(' ')) { val (x, y) = p.split(',').map { it.toLongOrNull() ?: 0 }.takeIf { it.size == 2 } ?: continue; c.pauses.add(longArrayOf(x, y)) } }
     private fun garderActivite() { val c = compteur ?: return; tel.garder("activite", "$entete\n${c.pauses.joinToString(" ") { "${it[0]},${it[1]}" }}\n$trace", false) }
     // `pauses` : « début,fin début,fin », fin à 0 si elle dure encore. Rappelée avec le même départ, elle ne remet rien à zéro.
-    fun activite(debut: Long, type: String, libre: Boolean, j: Int, pauses: String, trace: String) {
+    fun activite(debut: Long, type: String, libre: Boolean, j: Int, pauses: String, trace: String, arrivee: String) {
+        tel.garder("arrivee", arrivee, false)
         val c = compteur; this.trace = trace
         if (c != null && c.debut == debut) c.changerTrace(trace)
-        else { journal.clear(); tel.viderJournal(); compteur = Compteur(debut, type, libre, j, trace).also { poserPauses(it, pauses) }; entete = listOf(debut, type, libre, j).joinToString("\n"); recuA = tel.maintenant() }
+        else { journal.clear(); tel.viderJournal(); compteur = Compteur(debut, type, libre, j, trace).also { poserPauses(it, pauses) }; arrive = false; entete = listOf(debut, type, libre, j).joinToString("\n"); recuA = tel.maintenant() }
         garderActivite(); tel.regler()
     }
     fun pause(oui: Boolean, quand: Long) { compteur?.pause(oui, quand); garderActivite(); tel.regler() }
-    fun finActivite() { compteur = null; tel.garder("activite", "", false); couper(); journal.clear(); tel.viderJournal(); if (!ecoute) recuA = 0; tel.regler() }
+    // Le guidage ouvert : les alertes partent d'ici quand la page est cachée. Trace vide : il est fermé.
+    fun guider(trace: String, jour: Int, textes: String) { guide = if (trace.isEmpty()) null else Guide(trace, jour, textes); tel.garder("guide", if (trace.isEmpty()) "" else "$trace\u0001$jour\u0001$textes", false) }
+    fun finActivite() { compteur = null; guider("", -1, ""); tel.garder("activite", "", false); couper(); journal.clear(); tel.viderJournal(); if (!ecoute) recuA = 0; tel.regler() }
 
     // ---- Le partage avec le groupe ----
     fun partager(p: Passeport) { val x = partage; if (x != null && x.id == p.id) x.reprendre(p) else partage = Partage(p, tel); regards(); tel.garder("partage", p.texte(), true); partage?.tenter() }
@@ -81,7 +86,10 @@ class Moteur(private val tel: Telephone) {
         recuA = tel.maintenant(); if (journal.isNotEmpty() && quand <= journal.last().quand) return null
         val (z, baro) = alti.fondre(if (precisionV < 0) Double.NaN else alt, if (precisionV.isNaN()) 10.0 else precisionV, quand)
         val m = Mesure(++n, quand, lon, lat, precision, z, baro); journal.add(m); if (compteur != null) tel.ajouterLigne(m.ligne()) else if (journal.size > 2000) journal.removeAt(0)
-        compteur?.avancer(m); partage?.mesure(m, compteur); return m
+        compteur?.avancer(m); partage?.mesure(m, compteur)
+        guide?.mesure(m)?.let { (titre, texte) -> if (!devant) tel.alerter(titre, texte) } // app affichée, la page le dit déjà
+        val c = compteur; if (c != null && !arrive && c.auBout) { arrive = true; val l = tel.lire("arrivee", false).split('\n'); if (!devant && l.size == 2) tel.alerter(l[0], l[1]) }
+        return m
     }
     // Toutes les 30 secondes environ. Rend vrai s'il faut relancer le GPS : muet depuis trois minutes, l'iPhone a pu le couper sans le dire.
     fun tic(): Boolean {

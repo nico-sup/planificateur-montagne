@@ -8,7 +8,7 @@ import UIKit
 public class MoteurPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "MoteurPlugin"
     public let jsName = "Moteur"
-    public let pluginMethods: [CAPPluginMethod] = ["suivre", "arreter", "fond", "lire", "relancer", "activite", "pause", "finActivite", "partager", "couper", "regarder", "vus", "etat", "essai"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    public let pluginMethods: [CAPPluginMethod] = ["suivre", "arreter", "fond", "lire", "relancer", "activite", "pause", "finActivite", "guider", "partager", "couper", "regarder", "vus", "etat", "essai"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
     private let tel = MoteurTelephone.seul
     private var fond = true, devant = true
     private var m: Moteur { tel.moteur }
@@ -29,7 +29,8 @@ public class MoteurPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func fond(_ call: CAPPluginCall) { faire(call) { self.fond = call.getBool("oui") ?? true; return [:] } }
     @objc func relancer(_ call: CAPPluginCall) { faire(call) { self.tel.relancer(); return [:] } }
     @objc func lire(_ call: CAPPluginCall) { faire(call) { ["lignes": self.m.lire(apres: Int32(call.getInt("apres") ?? 0), depuis: Int64(call.getDouble("depuis") ?? 0), max: 1000)] } }
-    @objc func activite(_ call: CAPPluginCall) { faire(call) { self.m.activite(debut: Int64(call.getDouble("debut") ?? 0), type: call.getString("type") ?? "rando", libre: call.getBool("libre") ?? true, j: Int32(call.getInt("j") ?? 0), pauses: call.getString("pauses") ?? "", trace: call.getString("trace") ?? ""); return [:] } }
+    @objc func activite(_ call: CAPPluginCall) { faire(call) { self.m.activite(debut: Int64(call.getDouble("debut") ?? 0), type: call.getString("type") ?? "rando", libre: call.getBool("libre") ?? true, j: Int32(call.getInt("j") ?? 0), pauses: call.getString("pauses") ?? "", trace: call.getString("trace") ?? "", arrivee: call.getString("arrivee") ?? ""); return [:] } }
+    @objc func guider(_ call: CAPPluginCall) { faire(call) { self.m.guider(trace: call.getString("trace") ?? "", jour: Int32(call.getInt("jour") ?? -1), textes: call.getString("textes") ?? ""); return [:] } }
     @objc func pause(_ call: CAPPluginCall) { faire(call) { self.m.pause(oui: call.getBool("oui") ?? false, quand: Int64(call.getDouble("quand") ?? 0)); return [:] } }
     @objc func finActivite(_ call: CAPPluginCall) { faire(call) { self.m.finActivite(); return [:] } }
     @objc func partager(_ call: CAPPluginCall) {

@@ -38,6 +38,12 @@ export const mesuresDepuis = async quand => (moteur ? (await outils()).mesures(0
 export const rattraperGps = () => (moteur && source?.rattraper ? Promise.race([source.rattraper(), new Promise(ok => setTimeout(ok, 4000))]).catch(() => {}) : Promise.resolve());
 // L'activité, dite au moteur : il l'enregistre et la compte de son côté. `null` : elle est rangée, il efface tout.
 export const activiteMoteur = (a, t) => { if (moteur) outils().then(o => o.activiteMoteur(a, t)).catch(e => console.error(e)); };
+// Le guidage, dit au moteur : page cachée, c'est lui qui alerte. `textes` : ses phrases (terrain-vue.js). `null` : guidage fermé.
+export const guiderMoteur = (t, jour, textes) => { if (moteur) outils().then(o => o.guiderMoteur(t, jour, textes)).catch(e => console.error(e)); };
+// La page n'alerte que si elle est affichée, ou s'il n'y a pas de moteur.
+export const notifierIci = (titre, texte) => { if (!moteur || !document.hidden) notifier(titre, texte); };
+// Au démarrage, sans activité en cours : une page rechargée a pu laisser le GPS allumé pour personne.
+export const rienEnCours = () => { if (moteur && !source) outils().then(async o => { if (source) return; await o.activiteMoteur(null); await o.arreterMoteur(); }).catch(() => {}); };
 export const pauseMoteur = (oui, quand) => { if (moteur) outils().then(o => o.pauseMoteur(oui, quand)).catch(e => console.error(e)); };
 // Le partage avec le groupe, tenu par le moteur. `couper` rend la main quand plus aucun envoi n'est en route.
 export const partageMoteur = { tenir: async x => (await outils()).partagerMoteur(x), couper: async () => (await outils()).couperMoteur(), regarder: oui => outils().then(o => o.regarderMoteur(oui)).catch(() => {}), vus: q => outils().then(o => o.vusMoteur(q)).catch(() => {}), ecouter: f => outils().then(o => o.ecouterPartage(f)).catch(() => {}) };

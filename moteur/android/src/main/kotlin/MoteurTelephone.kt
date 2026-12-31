@@ -2,6 +2,9 @@ package upfar.moteur.android
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -99,6 +102,13 @@ class MoteurTelephone private constructor(private val app: Context) : Telephone 
     }
     // Appelé quand l'envoi en route est fini : la file n'a qu'une place à la fois.
     fun apresEnvoi(fini: () -> Unit) { reseau.execute { main.post(fini) } }
+    // Dans le canal « ecart » que la page a créé en demandant la permission : son et vibration.
+    override fun alerter(titre: String, texte: String) {
+        val n = app.getSystemService(NotificationManager::class.java); if (n.getNotificationChannel("ecart") == null) return
+        val ouvrir = app.packageManager.getLaunchIntentForPackage(app.packageName)?.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)?.let { PendingIntent.getActivity(app, 1, it, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
+        val picto = app.resources.getIdentifier("ic_suivi", "drawable", app.packageName).takeIf { it != 0 } ?: app.applicationInfo.icon
+        n.notify(1, Notification.Builder(app, "ecart").setContentTitle(titre).setContentText(texte).setStyle(Notification.BigTextStyle().bigText(texte)).setSmallIcon(picto).setAutoCancel(true).setContentIntent(ouvrir).build())
+    }
     override fun partageChange() { surPartage?.invoke(moteur.etatPartage()) }
 
     companion object { @SuppressLint("StaticFieldLeak") private var seul: MoteurTelephone? = null; fun de(c: Context) = seul ?: MoteurTelephone(c.applicationContext).also { seul = it } }

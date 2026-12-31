@@ -32,7 +32,7 @@ export function situerSurTrace(t, p, { jour = null, avant = null } = {}) {
 // Loin de la trace : au-delà de l'imprécision du téléphone, et jamais pour quelques mètres.
 export const horsTrace = (ecart, precision = 0) => ecart > Math.max(60, precision * 1.5 + 25);
 export const confirme = (l, v) => { l.push(v); if (l.length > 3) l.shift(); return l.length === 3 && l.every(Boolean); };
-const POINTS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+export const POINTS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
 export function direction(a, b) { const y = Math.sin((b[0] - a[0]) * RAD) * Math.cos(b[1] * RAD), x = Math.cos(a[1] * RAD) * Math.sin(b[1] * RAD) - Math.sin(a[1] * RAD) * Math.cos(b[1] * RAD) * Math.cos((b[0] - a[0]) * RAD); return POINTS[Math.round(((Math.atan2(y, x) / RAD + 360) % 360) / 45) % 8]; }
 // Les abris connus du séjour : refuges et villages de la trace et des plans B. Un parking ou une gare n'abrite de rien : ils comptent à part, comme route la plus proche (type « route »).
 // Distance à vol d'oiseau, et le long de la trace quand le lieu est dessus.

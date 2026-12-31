@@ -7,10 +7,10 @@ import { altitudeDe } from './relief.js';
 import { guider } from './sejour.js';
 import { noterPosition } from './derniere.js';
 import { badge } from './sections-vue.js';
-import { abris, bisIci, confirme, deuxAbris, dicter, direction, douteIci, horsTrace, messageSecours, position, situerSurTrace, routeProche } from './terrain.js';
+import { abris, bisIci, confirme, deuxAbris, dicter, direction, douteIci, horsTrace, messageSecours, POINTS, position, situerSurTrace, routeProche } from './terrain.js';
 import { destination, titreSection } from './sections.js';
 import { precision } from './toit.js';
-import { gpsPossible, natif, notifier, ouvrirReglages, partagerTexte, partageTexte, suivreGps } from './natif.js';
+import { gpsPossible, guiderMoteur, moteur, natif, notifierIci, ouvrirReglages, partagerTexte, partageTexte, suivreGps } from './natif.js';
 import { arriver, brancher, clore, fini, mesure, partage, SANS_RESEAU } from './partage.js';
 import { consignes } from './doutes.js';
 import { boutDe, longueur, tropLong } from './doutes-vue.js';
@@ -23,7 +23,13 @@ const metres = m => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `$
 const ERREURS = { 1: 'La position est bloquée. Autorise-la pour ' + (natif ? 'l’app' : 'ce site') + ' dans les réglages de ton téléphone.', 2: 'Position introuvable pour l’instant. Mets-toi à découvert et attends un peu.', 3: 'Toujours pas de position. Mets-toi à découvert et attends un peu.' };
 const age = ms => { const s = Math.round(ms / 1000); return s < 90 ? `${s} secondes` : `${Math.round(s / 60)} minutes`; };
 export const surBoutonUrgence = f => { surUrgence = f; }, surBoutonSommets = f => { surSommets = f; };
-export function arreterTerrain() { if (!vie) return; vie.arret?.(); clearInterval(vie.tic); vie.fin?.(); removeEventListener('partage', vie.poser); vie.groupe?.gens.fermer(); if (vie.partage) fini(); const j = vie.journee; vie = null; j?.fermer(); $('terrain').hidden = true; document.body.classList.remove('sur-terrain'); montrerMoi(null); }
+// Les mêmes alertes, écrites d'avance pour le moteur du téléphone : il les affiche quand la page dort. {m} : la distance, qu'il remplit.
+function textesMoteur(t) {
+  const m = metres(420), trou = x => dit(x).replace(m, '{m}'), l = [dit('1,5 km').includes('.') ? '.' : ',', dit('Tu t’éloignes de la trace'), ...POINTS.map(d => trou(`Elle est à ${m}, au ${d}. Si tu l’as perdue, reviens sur tes pas.`))];
+  t.etapes.forEach((e, j) => { for (const x of e.doutes || []) { if (x.court || x.m < 150) continue; const d = x.detour && !tropLong(x.detour) ? x.detour : null, vers = d ? consignes(d).find(p => p.nom)?.nom : null, quoi = x.dur > x.flou ? 'Portion délicate' : 'Chemin peu décrit'; l.push([j, x.km0 - (x.detour?.retour || 0), x.km0, x.km1, dit(quoi), trou(`${quoi} dans ${m}, sur ${longueur(x)}.`), dit(`${quoi} ici, sur ${longueur(x)}.`), d ? trou(`Le détour${vers ? ` par ${vers}` : ''} part dans ${m}.`) : ''].map(y => String(y).replace(/[\t\n]/g, ' ')).join('\t')); } });
+  return l.join('\n');
+}
+export function arreterTerrain() { if (!vie) return; guiderMoteur(null); vie.arret?.(); clearInterval(vie.tic); vie.fin?.(); removeEventListener('partage', vie.poser); vie.groupe?.gens.fermer(); if (vie.partage) fini(); const j = vie.journee; vie = null; j?.fermer(); $('terrain').hidden = true; document.body.classList.remove('sur-terrain'); montrerMoi(null); }
 export function suivre(t, { date, groupe, pas, fin, journee } = {}) {
   if (vie) { if (vie.fix) centrer(vie.fix.p); return; }
   toutMontrer();
@@ -60,13 +66,13 @@ export function suivre(t, { date, groupe, pas, fin, journee } = {}) {
     const ici = v.ici = situerSurTrace(t, p, { jour, avant: v.ici?.ecart < 300 ? v.ici : null }), e = t.etapes[ici.j], hors = horsTrace(ici.ecart, c.accuracy), loin = ici.ecart > 5000;
     if (hors) { ecrireEtat(loin ? `Tu es à ${metres(ici.ecart)} du parcours` : `Tu es à ${metres(ici.ecart)} de la trace`, 'hors'); detail.textContent = loin ? 'Le suivi commencera quand tu seras près du sentier.' : `La trace est au ${direction(p, ici.coord)}. Si tu l’as perdue, reviens sur tes pas plutôt que de couper.`; }
     else { ecrireEtat(`Sur la trace, J${ici.j + 1}, km ${km(ici.km)}`, 'sur'); detail.textContent = ici.reste < .15 ? `Tu arrives : ${e.points.at(-1).nom}.` : `Reste ${km(ici.reste)} km et ${nb(ici.monte)} m de montée, environ ${heures(ici.heures)} avec les pauses, jusqu’à ${e.points.at(-1).nom}.`; }
-    if (confirme(v.hors, hors && !loin)) { if (!v.alerte) { v.alerte = true; navigator.vibrate?.([300, 150, 300]); notifier('Tu t’éloignes de la trace', `Elle est à ${metres(ici.ecart)}, au ${direction(p, ici.coord)}. Si tu l’as perdue, reviens sur tes pas.`); dire(`Tu t’éloignes de la trace : ${metres(ici.ecart)}`); } } else if (!hors) v.alerte = false;
+    if (confirme(v.hors, hors && !loin)) { if (!v.alerte) { v.alerte = true; navigator.vibrate?.([300, 150, 300]); notifierIci('Tu t’éloignes de la trace', `Elle est à ${metres(ici.ecart)}, au ${direction(p, ici.coord)}. Si tu l’as perdue, reviens sur tes pas.`); dire(`Tu t’éloignes de la trace : ${metres(ici.ecart)}`); } } else if (!hors) v.alerte = false;
     const s = !hors && (ici.section || null), dur = !hors && ici.dur; suite.hidden = !s; if (s) { const cle = `${ici.j}.${s.km0}.${dur ? Math.round(dur.dans * 5) : ''}`; if (cle !== v.cle) { v.cle = cle; const b = badge(s.niveau == null ? null : { n: s.niveau, estime: s.estime }); suite.replaceChildren(...[`${titreSection(s)} vers ${destination(s)} `, b, dur ? el('small', {}, dur.dans > .05 ? `Passage délicat dans ${metres(dur.dans * 1000)} : prends ton temps.` : 'Passage délicat ici : prends ton temps.') : null].filter(Boolean)); } }
     // Une portion délicate s'annonce avant le carrefour où l'on peut encore choisir, une seule fois.
     const y = hors ? null : douteIci(t, ici), cleY = y ? `${ici.j}.${y.x.km0}.${y.dedans ? 'ici' : Math.round(y.dans * 5)}.${y.avant > .03}` : ''; portion.hidden = !y; if (cleY !== v.cleY) { v.cleY = cleY; if (y) {
       const d = y.x.detour && !tropLong(y.x.detour) ? y.x.detour : null, vers = d ? consignes(d).find(p => p.nom)?.nom : null, dur = y.x.dur > y.x.flou, quoi = dur ? 'Portion délicate' : 'Chemin peu décrit', l = `${quoi} ${y.dedans ? 'ici' : `dans ${metres(y.dans * 1000)}`}, sur ${longueur(y.x)}.`;
       portion.replaceChildren(el('strong', {}, l), el('span', {}, !d ? 'Pas de détour raisonnable sur la carte. Si le sentier disparaît, fais demi-tour.' : y.dedans ? `Si ça ne passe pas, reviens sur tes pas : le détour${vers ? ` par ${vers}` : ''} part ${metres(Math.max(10, (ici.km - y.choix) * 1000))} en arrière.` : y.avant > .03 ? `Le détour${vers ? ` par ${vers}` : ''} part dans ${metres(y.avant * 1000)} : décide-toi là.` : `Le détour${vers ? ` par ${vers}` : ''} ${y.avant > -.03 ? 'part ici' : `part ${metres(-y.avant * 1000)} en arrière`}.`));
-      const id = `${ici.j}.${y.x.km0}`; if (y.x.m >= 150 && y.avant < .4 && !v.dits.has(id)) { v.dits.add(id); if (!premier) { navigator.vibrate?.([200, 100, 200]); notifier(quoi, d && y.avant > .03 ? `${l} Le détour${vers ? ` par ${vers}` : ''} part dans ${metres(y.avant * 1000)}.` : l); } } } }
+      const id = `${ici.j}.${y.x.km0}`; if (y.x.m >= 150 && y.avant < .4 && !v.dits.has(id)) { v.dits.add(id); if (!premier) { navigator.vibrate?.([200, 100, 200]); notifierIci(quoi, d && y.avant > .03 ? `${l} Le détour${vers ? ` par ${vers}` : ''} part dans ${metres(y.avant * 1000)}.` : l); } } } }
     const prend = y?.x.detour && !tropLong(y.x.detour); bis.textContent = prend ? 'Voir le détour' : 'Chemin bis'; bis.hidden = hors || (!prend && !bisIci(ici)); const connus = abris(t, p, hors ? null : ici, new Date().toISOString().slice(0, 10)), l = deuxAbris(connus), r = routeProche(connus), ou = a => `${a.nom}${precision(a)}, ${a.marche != null ? `${metres(a.marche * 1000)} ${a.sens === 'devant' ? 'devant toi' : 'en arrière'}${a.heures > .1 ? `, ${heures(Math.max(.25, a.heures))}` : ''}` : `à ${metres(a.vol)} à vol d’oiseau, ${a.vers}`}`;
     montrer(abri, l.length ? `Abri${l.length > 1 ? 's' : ''} : ${l.map(ou).join(' ; ')}.` : ''); montrer(route, r && !l.includes(r) ? `Route la plus proche : ${ou(r)}.` : '');
     coord.textContent = position(p); dicte.textContent = `En degrés et minutes : ${dicter(p)}.`; if (!hors && ici.coord[2] != null) v.fix.alt = ici.coord[2]; direAlt(); envoyer.disabled = false;
@@ -75,5 +81,6 @@ export function suivre(t, { date, groupe, pas, fin, journee } = {}) {
     noterPosition(v.fix); montrerMoi(p, c.accuracy, hors && !loin ? ici.coord : null, hors); vieillir(); if (premier && !loin) centrer(p);
   }
   if (!gpsPossible()) { ecrireEtat('Ce navigateur ne donne pas la position.', 'hors'); return; }
+  if (moteur) guiderMoteur(t, jour, textesMoteur(t));
   v.arret = suivreGps(recu, e => { if (vie !== v) return; if (e.code === 1 || !v.fix) ecrireEtat(ERREURS[e.code] || ERREURS[2], 'hors'); if (e.code === 1 && natif) reglages.hidden = false; vieillir(); }, () => { if (vie === v) { v.muet = true; muet.hidden = reglages.hidden = false; } }); v.tic = setInterval(vieillir, 5000);
 }

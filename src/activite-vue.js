@@ -6,7 +6,7 @@ import { cumul } from './geo.js';
 import { retirer } from './journal.js';
 import { allure, TYPES } from './libre.js';
 import { NOM } from './nom.js';
-import { activiteMoteur, gpsPossible, mesuresDepuis, moteur, natif, notifier, pauseMoteur, rattraperGps, silenceGps, suivreGps } from './natif.js';
+import { activiteMoteur, gpsPossible, mesuresDepuis, moteur, natif, notifierIci, pauseMoteur, rattraperGps, rienEnCours, silenceGps, suivreGps } from './natif.js';
 import { courirAvec } from './ensemble.js';
 import { blocGens } from './ensemble-vue.js';
 import { dispo } from './nuage.js';
@@ -40,7 +40,7 @@ function lancer(a, t) {
   vif.arret = suivreGps(pos => {
     if (!vif) return; const c = pos.coords, { a: x, t: tr } = vif; if (!vif.refus) vif.souci = null; const bouge = avancer(x, tr, { p: [c.longitude, c.latitude], precision: c.accuracy, alt: c.altitude ?? null, quand: heureDe(pos), baro: pos.baro }); nourrir(pos, x); if (x.arriveeA && Date.now() - x.arriveeA > APRES) cesser(x, true); if (pos.retard) { if (bouge) vif.neufs++; return; } if (!bouge) return maj();
     if (++vif.neufs >= 10 || Date.now() - vif.garde > 3e4) sauver();
-    if (tr && !x.arrivee && auBout(x, tr)) { x.arrivee = true; x.arriveeA = Date.now(); sauver(); notifier('Tu es arrivé', `Fin du jour ${x.j + 1}. Pense à terminer ton activité.`); dire('Tu es arrivé : pense à terminer ton activité'); }
+    if (tr && !x.arrivee && auBout(x, tr)) { x.arrivee = true; x.arriveeA = Date.now(); sauver(); notifierIci('Tu es arrivé', `Fin du jour ${x.j + 1}. Pense à terminer ton activité.`); dire('Tu es arrivé : pense à terminer ton activité'); }
     maj();
   }, e => { if (vif && (e.code === 1 || !vif.a.la)) { vif.souci = e.code === 1 ? 'Position bloquée : le temps tourne, mais les kilomètres ne comptent pas. Autorise-la dans les réglages.' : 'Je cherche encore ta position.'; maj(); } }, undefined, { tout: true, depuis: vuJusqua(a), fond: !a.libre });
   vif.tic = setInterval(() => { if (document.visibilityState === 'visible') tic(); }, 1000); pastille(); maj();
@@ -65,7 +65,7 @@ async function finir(arrive) {
 }
 // Au démarrage : le téléphone avait fermé l'app, l'activité reprend. Oubliée depuis plus de douze heures, elle est rangée telle quelle.
 export async function reprendre() {
-  if (vif) return vif.a; let a = null; try { a = JSON.parse(lireStock(localStorage, CLE)); } catch { /* illisible */ } if (!a?.debut || !Array.isArray(a.pts)) return null;
+  if (vif) return vif.a; let a = null; try { a = JSON.parse(lireStock(localStorage, CLE)); } catch { /* illisible */ } if (!a?.debut || !Array.isArray(a.pts)) { rienEnCours(); return null; }
   const r = await liens.lire(a); if (!r) return null;
   if (moteur) for (const m of await mesuresDepuis(vuJusqua(a)).catch(() => [])) avancer(a, r.t, { p: [m.coords.longitude, m.coords.latitude], precision: m.coords.accuracy, alt: m.coords.altitude, quand: m.timestamp, baro: m.baro });
   if (oubliee(a)) { if (await liens.deposer(a, terminer(a))) { cesser(a, false); ecrire(localStorage, CLE, null); activiteMoteur(null); setTimeout(() => dire(a.libre ? 'Ton activité n’était pas terminée : je l’ai enregistrée jusqu’à ton dernier mouvement' : `Ton jour ${a.j + 1} n’était pas terminé : je l’ai enregistré jusqu’à ton dernier mouvement`), 600); } return null; }

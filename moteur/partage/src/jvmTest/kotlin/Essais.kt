@@ -10,7 +10,8 @@ import kotlin.math.sin
 import kotlin.test.*
 
 class Faux : Telephone {
-    var t = 1_700_000_000_000L; val journal = StringBuilder(); val stock = mutableMapOf<String, String>(); val posts = mutableListOf<List<String>>(); var changes = 0
+    var t = 1_700_000_000_000L; val journal = StringBuilder(); val stock = mutableMapOf<String, String>(); val posts = mutableListOf<List<String>>(); var changes = 0; val alertes = mutableListOf<String>()
+    override fun alerter(titre: String, texte: String) { alertes.add("$titre|$texte") }
     override fun maintenant() = t
     override fun ajouterLigne(ligne: String) { journal.append(ligne).append('\n') }
     override fun viderJournal() { journal.clear() }
@@ -41,7 +42,7 @@ class Essais {
     }
 
     @Test fun laTraceSurvitALArret() {
-        val f = Faux(); var m = Moteur(f); m.suivre(); m.activite(f.t, "trail", true, 0, "", "")
+        val f = Faux(); var m = Moteur(f); m.suivre(); m.activite(f.t, "trail", true, 0, "", "", "")
         fun courir(n: Int) { repeat(n) { f.t += 4000; m.position(6.0 + (f.t - 1_700_000_000_000) * 4e-8, 45.0, 6.0, 1000.0, 8.0, f.t) } }
         courir(100); val avant = m.compte!!.km; f.journal.append("101;17") // arrêt en pleine écriture
         m = Moteur(f); assertTrue(m.reprendre()); assertEquals(avant, m.compte!!.km); assertEquals(100, m.numero)
@@ -49,7 +50,7 @@ class Essais {
         m = Moteur(f); m.reprendre(); assertEquals(155, m.numero); assertEquals(1, m.compte!!.pauses.size)
         f.t += 200000; assertTrue(m.tic()); assertFalse(m.tic()); m.finActivite(); assertFalse(m.gpsVoulu && !m.activite && false); assertEquals("", f.journal.toString()); assertFalse(Moteur(f).reprendre())
         // Oubliée : le GPS s'arrête, le journal reste à lire.
-        m.activite(f.t, "rando", true, 0, "", ""); courir(10); f.t += 13 * 3600000L; m.tic(); m.arreter(0); assertFalse(m.gpsVoulu); assertEquals(10, m.lire(0, 0, 99).trim().lines().size)
+        m.activite(f.t, "rando", true, 0, "", "", ""); courir(10); f.t += 13 * 3600000L; m.tic(); m.arreter(0); assertFalse(m.gpsVoulu); assertEquals(10, m.lire(0, 0, 99).trim().lines().size)
         val n = Moteur(f); assertFalse(n.reprendre()); assertEquals(10, n.lire(0, 0, 99).trim().lines().size)
     }
 
@@ -59,8 +60,19 @@ class Essais {
         val oui = montee(true); val non = montee(false); println("montée vraie 300 m : baromètre ${oui.toInt()} m, GPS seul ${non.toInt()} m"); assertTrue(oui in 280.0..325.0)
     }
 
+    @Test fun alertesPageEndormie() {
+        val f = Faux(); val m = Moteur(f); val trace = (0..300).joinToString(" ") { "${6 + it * .0002},45,1000" }; val vents = (0..7).joinToString("\n") { "à {m}, vent $it" }
+        m.suivre(); m.activite(f.t, "rando", false, 0, "", trace, "Arrivé|".dropLast(1) + "\nFin"); m.guider(trace, 0, ",\nQuitte\n$vents\n0\t2.0\t2.2\t2.5\tDur\tdans {m}\tici\tdétour dans {m}")
+        fun ici(lon: Double, lat: Double = 45.0) { f.t += 10000; m.position(lon, lat, 5.0, Double.NaN, Double.NaN, f.t) }
+        ici(6.0); repeat(4) { ici(6.001, 45.004) }; assertEquals(0, f.alertes.size) // app affichée : la page s'en charge
+        m.premierPlan(false); ici(6.001); repeat(2) { ici(6.001, 45.004) }; assertEquals(0, f.alertes.size); repeat(3) { ici(6.001, 45.004) }; assertEquals(listOf("Quitte|à 450 m, vent 4"), f.alertes)
+        for (i in 10..300) ici(6 + i * .0002); assertEquals(3, f.alertes.size, "${f.alertes}"); assertEquals("Dur|dans 600 m détour dans 400 m", f.alertes[1]); assertEquals("Arrivé|Fin", f.alertes[2])
+        val n = Moteur(f); n.reprendre(); n.premierPlan(false); repeat(3) { ici(6.05, 45.004) }; f.t += 10000; n.position(6.05, 44.996, 5.0, Double.NaN, Double.NaN, f.t); f.t += 10000; n.position(6.05, 44.996, 5.0, Double.NaN, Double.NaN, f.t); f.t += 10000; n.position(6.05, 44.996, 5.0, Double.NaN, Double.NaN, f.t); assertEquals("Quitte|à 450 m, vent 0", f.alertes.last()) // relancé par le téléphone : le guidage aussi
+        n.finActivite(); assertEquals("", f.stock["guide"])
+    }
+
     @Test fun envoiChiffre() {
-        val f = Faux(); val m = Moteur(f); m.suivre(); m.activite(f.t, "trail", true, 0, "", ""); val cle = "AAECAwQFBgcICQoLDA0ODw"
+        val f = Faux(); val m = Moteur(f); m.suivre(); m.activite(f.t, "trail", true, 0, "", "", ""); val cle = "AAECAwQFBgcICQoLDA0ODw"
         m.partager(Passeport("g1", "moi", "Lé\"o", f.t + 3600000, true, true, f.t, -1, "", cle, "r1", "k", "demo", "http://j", "http://b"))
         fun ici(i: Int) { f.t += 4000; m.position(6.0 + i * .00015, 45.0, 6.0, 1000.4, 8.0, f.t) }
         ici(0); assertEquals("http://j/v1/token?key=k", f.posts.last()[0]); m.recue(1, 200, "{\"id_token\": \"T\",\"expires_in\":\"3600\",\"refresh_token\":\"r2\"}"); assertContains(f.stock["partage"]!!, "r2")

@@ -38,6 +38,9 @@ class Compteur(val debut: Long, private val type: String, private val libre: Boo
         val d = z - ref; if (abs(d) >= 10) { if (d > 0) dplus += d else dmoins -= d; ref = z }
     }
 
+    // Au bout de l'étape, après en avoir marché au moins la moitié.
+    val auBout get() = la.let { d -> d != null && d.sur && d.j == j && j in etapes.indices && etapes[j].cumul.last() / 1000 - d.km < .1 && km > etapes[j].cumul.last() / 2000 }
+
     fun avancer(m: Mesure): Boolean {
         if (m.precision > FLOU || m.quand < debut || dansPause(m.quand)) return false
         val s = (m.quand - debut) / 1000.0; val d = la; val q = placer(m); val sur = q.ecart <= max(60.0, m.precision * 1.5 + 25)
