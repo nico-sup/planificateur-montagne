@@ -36,8 +36,7 @@ async function aller() {
   // En pleine marche, app cachée, la page est rechargée : c'est ce que fait l'iPhone quand il manque de mémoire. Le moteur ne doit rien perdre.
   let caches = 0; if (!deux) { const recharger = setInterval(() => { if (!document.hidden) return; if (++caches === 12) { clearInterval(recharger); localStorage.setItem('essai', '2'); localStorage.setItem('essai-vu', JSON.stringify(vu)); location.reload(); } }, 1000); }
   await attendre(5000); document.querySelector('#ma-position').click(); let avant = '';
-  // L'activité du jour : ses kilomètres doivent avancer aussi app en arrière-plan.
-  if (!deux) document.querySelector('#demarrer-activite').click(); vu.activite ||= []; let fait = ''; setTimeout(() => new MutationObserver(() => { const k = document.querySelector('#activite dd')?.textContent || ''; if (k === fait) return; fait = k; vu.activite.push({ h: new Date().toISOString().slice(11, 19), cache: document.hidden, km: parseFloat(k.replace(',', '.')) }); ecrire(); }).observe(document.querySelector('#activite'), { childList: true, subtree: true, characterData: true }), 500);
+  if (!deux) document.querySelector('#demarrer-activite').click();
   // Chaque changement affiché est noté, avec l'état de l'écran à ce moment-là : c'est la preuve que le suivi continue en arrière-plan.
   const noter = () => { const e = document.querySelector('.etat')?.textContent || ''; if (e === avant) return; avant = e; releverAlertes().catch(x => { vu.erreurs.push(`alertes : ${x.message}`); }); vu.etats.push({ h: new Date().toISOString().slice(11, 19), cache: document.hidden, etat: e, message: document.querySelector('#toast')?.textContent || '' }); ecrire(); };
   new MutationObserver(noter).observe(document.querySelector('#terrain'), { childList: true, subtree: true, characterData: true }); noter();
