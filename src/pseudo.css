@@ -15,3 +15,5 @@
 .bloques li{margin:0;display:flex;justify-content:space-between;align-items:center;gap:1rem}
 .recu details p{margin:.4rem 0 .8rem}
 #qui-voit .note{margin:.7rem 0 0}
+.voir-portrait{padding:0;border-radius:50%;flex:none;display:block}
+#photo-grande{width:auto;max-width:none;padding:0;background:none;box-shadow:none;overflow:visible}#photo-grande[open]{display:grid;justify-items:center;gap:1.2rem}#photo-grande::backdrop{background:#0b120ecc}#photo-grande img{width:min(82vw,60vh,22rem);height:auto;aspect-ratio:1;object-fit:cover;border-radius:50%;display:block}
