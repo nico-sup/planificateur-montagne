@@ -105,7 +105,7 @@ Your first name, username, photo and favourite activities are not encrypted this
 
 ## Your location
 
-Upfar uses your location to place you on the route, warn you if you move away from it and record your activity, even with the screen off while you walk. This is worked out on your phone.
+Upfar uses your location to place you on the route, warn you if you move away from it and record your activity, even with the screen off while you walk. The barometer and motion sensors, if your phone has them, measure your climb and notice when you stop. This is worked out on your phone.
 
 Your location leaves your phone in three cases only:
 

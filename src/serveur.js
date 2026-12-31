@@ -166,6 +166,8 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     montrerAuxProches: (id, oui) => updateDoc(G(id, 'positions', moi()), { proches: oui, recu: serverTimestamp() }),
     // D'un coup, sans file d'attente : un effacement resté en route ne doit pas partir plus tard, par-dessus une nouvelle marche.
     // Qui regarde la carte en ce moment, lu d'un coup.
+    // Ce qu'il faut au moteur du téléphone pour envoyer ma position sans la page. Reste sur ce téléphone, dans son coffre.
+    passeport: async id => { await auth.authStateReady(); return { uid: moi(), cle: cleDe(id), jeton: auth.currentUser.refreshToken, api: config.apiKey, projet: config.projectId, origineJeton: ORIGINE.jeton, origineBase: ORIGINE.base }; },
     regards: async id => { const r = await insister(`${ORIGINE.base}/v1/${RACINE}/groupes/${id}:runQuery`, { structuredQuery: { from: [{ collectionId: 'positions' }], limit: 12 } }), l = []; for (const { document: d } of r) if (d) { const uid = d.name.split('/').pop(); try { l.push({ uid, regarde: (await lireBoite(id, lieuDe.position(id, uid), lu(d.fields.corps))).regarde || 0 }); } catch { /* illisible */ } } return l; },
     effacer: async id => { await auth.authStateReady(); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [{ delete: `${RACINE}/groupes/${id}/positions/${moi()}` }] }); },
   };

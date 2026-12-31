@@ -1,8 +1,10 @@
 import UIKit
 import Capacitor
+import UpfarMoteurPlugin
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        MoteurTelephone.seul.reprendre() // une activité en cours reprend avant même la page
         return true
     }
 

@@ -7,7 +7,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { Share } from '@capacitor/share';
 import { ecrire, lireStock } from './stockage.js';
-const Gps = registerPlugin('BackgroundGeolocation'), android = Capacitor.getPlatform() === 'android', CANAL = 'ecart', ECOUTE = 'pm-gps';
+const Gps = registerPlugin('BackgroundGeolocation'), Moteur = registerPlugin('Moteur'), android = Capacitor.getPlatform() === 'android', CANAL = 'ecart', ECOUTE = 'pm-gps';
 
 export async function partager(quoi) { try { await Share.share(quoi); return 'partage'; } catch (e) { if (/cancel/i.test(e?.message || '')) return null; throw e; } }
 const base64 = blob => new Promise((ok, non) => { const l = new FileReader(); l.onload = () => ok(l.result.slice(l.result.indexOf(',') + 1)); l.onerror = () => non(l.error); l.readAsDataURL(blob); });
@@ -34,6 +34,27 @@ export async function suivreGps(recu, rate, muet) {
   const avant = lireStock(localStorage, ECOUTE); ecrire(localStorage, ECOUTE, id); const couper = x => Gps.removeWatcher({ id: x }).catch(() => {}); if (avant && avant !== id) couper(avant);
   return () => { if (lireStock(localStorage, ECOUTE) === id) ecrire(localStorage, ECOUTE, null); return couper(id); };
 }
+
+// ---- Le moteur Kotlin (moteur/) ----
+// Le téléphone numérote et garde chaque mesure. La page en rate quand elle dort : au numéro qui manque, ou au réveil, elle demande la suite.
+const lireLigne = t => { const [n, quand, lon, lat, precision, alt, baro] = t.split(';'); return { n: +n, coords: { longitude: +lon, latitude: +lat, accuracy: +precision, altitude: alt === '' ? null : +alt }, baro: baro === '1', timestamp: +quand }; };
+export async function mesures(apres, depuis = 0) { const o = []; for (;;) { const l = (await Moteur.lire({ apres, depuis })).lignes.split('\n').filter(Boolean).map(lireLigne); o.push(...l); if (l.length < 1000) return o; apres = l.at(-1).n; } }
+export async function suivreMoteur(lot, rate, muet) {
+  let vu = null, demande = android, suite = Promise.resolve(), occupe = 0; const attente = [];
+  const notifications = () => demander().then(ok => { if (!ok) muet(); }); if (android) await notifications();
+  const rattraper = () => { if (occupe > 1) return suite; occupe++; return suite = suite.then(async () => { if (vu == null) return; const l = (await mesures(vu)).filter(m => m.n > vu); if (l.length) { vu = l.at(-1).n; lot(l); } }).catch(e => console.error(e)).finally(() => { occupe--; }); };
+  const recue = m => { if (!demande) { demande = true; notifications(); } if (m.n <= vu) return; if (m.n === vu + 1 && !occupe) { vu = m.n; lot([m]); } else rattraper(); };
+  const l = await Promise.all([Moteur.addListener('mesure', x => { const m = lireLigne(x.ligne); if (vu == null) attente.push(m); else recue(m); }), Moteur.addListener('refus', x => rate({ code: x.code }))]);
+  const { jeton, n } = await Moteur.suivre({ titre: dit('Suivi de ta trace'), texte: dit(`${NOM} te prévient si tu t’en éloignes. Arrête le suivi en arrivant.`), canal: dit('Suivi de la trace') });
+  vu = n; attente.forEach(recue); // `n` : la dernière déjà prise quand l'écoute commence
+  return Object.assign(() => { l.forEach(x => x.remove()); return Moteur.arreter({ jeton }).catch(() => {}); }, { rattraper });
+}
+export const fondMoteur = oui => Moteur.fond({ oui });
+// L'itinéraire voyage en texte, une étape par barre : le moteur y place chaque mesure comme le fait activite.js.
+const enTexte = t => (t ? t.etapes.map(e => e.coords.map(([x, y, z]) => `${x},${y},${z ?? ''}`).join(' ')).join('|') : '');
+export const activiteMoteur = (a, t) => (a ? Moteur.activite({ debut: a.debut, type: a.type, libre: !!a.libre, j: a.j, pauses: a.pauses.map(([x, y]) => `${x},${y ?? 0}`).join(' '), trace: enTexte(t) }) : Moteur.finActivite());
+export const pauseMoteur = (oui, quand) => Moteur.pause({ oui, quand }), partagerMoteur = x => Moteur.partager(x), couperMoteur = () => Moteur.couper(), regarderMoteur = oui => Moteur.regarder({ oui }), vusMoteur = jusqua => Moteur.vus({ jusqua });
+export const ecouterPartage = f => Moteur.addListener('partage', x => { const e = JSON.parse(x.etat); if (e) f(e); });
 export const ouvrirReglages = () => Gps.openSettings();
 export async function poster(url, corps, entetes) { const { status, data } = await CapacitorHttp.post({ url, data: corps, headers: { 'content-type': 'application/json', ...entetes }, connectTimeout: 15000, readTimeout: 15000 }); return { status, data }; }
 // Les notifications envoyées par le serveur, sur iPhone. Le jeton désigne ce téléphone chez Apple ; il peut changer, on le redemande à chaque ouverture.
