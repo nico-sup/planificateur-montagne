@@ -12,6 +12,7 @@ import { allegerDuo, lireChoix } from './duo-garde.js';
 import { ecrirePrises, lirePrises } from './sac.js';
 import { ecrirePlus, lireAi, lirePlus } from './sac-groupe.js';
 import { ouvrirEnvois } from './envoi-serveur.js';
+import { ouvrirAmis } from './amis-serveur.js';
 import { ouvrirParcours } from './parcours-serveur.js';
 import { jpegNu, MOTIFS, pratiquesPropres } from './public.js';
 import { nommer, souciPseudo } from './pseudo.js';
@@ -33,7 +34,7 @@ const LIMITE = 950000;
 // Hors réseau, Firebase garde l'écriture et n'en dit rien : au bout de 15 s on le dit.
 const presser = (p, delai = 15000) => { let m; return Promise.race([p, new Promise((_, non) => { m = setTimeout(() => non(Object.assign(new Error('hors réseau'), { code: 'unavailable' })), delai); })]).finally(() => clearTimeout(m)); };
 // Envoyer ou recevoir un séjour entier prend du temps en montagne : ces trois-là ont leur propre patience.
-const LONGS = { creer: 9e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4, equiper: 6e4, voter: 6e4, proposer: 9e4, envoyer: 9e4, ouvrir: 9e4, recus: 4e4, retenir: 9e4, effacer: 6e4, menage: 6e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
+const LONGS = { creer: 9e4, courir: 6e4, liste: 3e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4, equiper: 6e4, voter: 6e4, proposer: 9e4, envoyer: 9e4, ouvrir: 9e4, recus: 4e4, retenir: 9e4, effacer: 6e4, menage: 6e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
 // Safari garde parfois pour lui ce que Firebase envoie au fil de l'eau : là, on lui demande des réponses entières.
 const safari = () => { const n = globalThis.navigator?.userAgent || ''; return /AppleWebKit/.test(n) && !/Chrome|Chromium|Android/.test(n); };
 const poster1 = async (url, corps, entetes) => { const q = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) }); return { status: q.status, data: await q.json().catch(() => null) }; };
@@ -73,7 +74,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   // Une fois par personne. Signaler deux fois ne change rien : la première suffit, et on ne le dit pas comme une erreur.
   const signalerProfil = async (vise, motif) => { if (!MOTIFS.some(([k]) => k === motif)) throw clair('Choisis un motif.'); const chemin = `profilsSignales/${moi()}_${vise}`; try { await ecrireSimple(chemin, { par: moi(), vise, motif }, 'le'); } catch (e) { if (e.code !== 'permission-denied' || !(await lireSimple(chemin)).exists()) throw e; } };
   // Rendu avec le compte : quelqu'un d'autre pourra le prendre. Un serveur sans ces règles n'a rien à rendre.
-  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
+  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await amities.vider(boite).catch(refuse); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
   const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified, invite: u.isAnonymous } : null);
   const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
   const compte = {
@@ -109,7 +110,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   // Illisible ou bancale : la position est ignorée, elle ne casse pas la carte des autres.
   const lirePosition = async (id, d) => { try { const b = d.data({ serverTimestamps: 'estimate' }), x = await lireBoite(id, lieuDe.position(id, d.id), b.corps), recu = date(b.recu); if (!positionSaine(x)) return null; return { uid: d.id, prenom: x.prenom, p: [x.lon, x.lat], alt: x.alt, precision: x.precision, quand: Math.min(x.quand, recu), recu, jour: x.jour, km: x.km, hors: !!x.hors, proches: b.proches, fil: x.fil, etat: x.etat, lance: x.lance ?? null, jourLance: x.jourLance ?? null }; } catch { return null; } };
   const lireMembre = async (id, d) => { try { const x = await lireBoite(id, lieuDe.membre(id, d.id), d.data().corps); return { uid: d.id, prenom: String(x.prenom || '?').slice(0, 30), rythme: x.rythme >= 2 && x.rythme <= 12 ? x.rythme : 4, sac: ecrirePrises(lirePrises(x.sac)), ai: lireAi(x.ai), plus: ecrirePlus(lirePlus(x.plus)), vote: lireVoix(x.vote), chemins: lireChoix(x.chemins) }; } catch { return { uid: d.id, prenom: 'Inconnu', rythme: NaN, vote: null }; } };
-  const lireGroupe = async d => { const b = d.data(), x = await lireBoite(d.id, lieuDe.groupe(d.id), b.corps); return { id: d.id, nom: String(x.nom), chef: b.chef, proches: b.proches, debut: x.debut, fin: date(b.fin), jours: x.jours, trace: x.trace, vote: lireVote(x.vote) }; };
+  const lireGroupe = async d => { const b = d.data(), x = await lireBoite(d.id, lieuDe.groupe(d.id), b.corps); return { id: d.id, nom: String(x.nom), chef: b.chef, proches: b.proches, debut: x.debut, fin: date(b.fin), jours: x.jours, trace: x.trace, vote: lireVote(x.vote), libre: ['rando', 'trail', 'ferrata', 'alpi'].includes(x.libre) ? x.libre : null }; };
   const fiche = async (id, uid, p, code) => ({ corps: await boite(id, lieuDe.membre(id, uid), { prenom: p.prenom, rythme: rythmeConseille(sport() ?? p.sport) || 4 }), code, depuis: serverTimestamp() });
   // Un séjour trop lourd part sans ses à-côtés, que chaque téléphone sait retrouver.
   const alleger = s => { const { refuges, ...x } = s, { planB, autour, photos, risques, ...t } = s.props[0]; if (t.duo) t.duo = allegerDuo(t.duo); return { ...x, props: [t] }; }, TROP = 'Ce séjour est trop long pour être partagé.';
@@ -127,6 +128,8 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const groupe = {
     // `sejour` : l'enregistrement complet, avec la seule proposition partagée.
     creer: async (sejour, { proches = false } = {}) => { const r = resume(sejour); if (r.corps.trace.length > 2e5) throw clair(TROP); return fonder(r, await empaqueter(sejour, () => alleger(sejour)), proches); },
+    // Une activité sans itinéraire, à plusieurs : rien d'autre que son type. Elle s'efface d'elle-même après seize heures.
+    courir: async (type, nom) => { const fin = new Date(Date.now() + 16 * 36e5); return { ...await fonder({ corps: { nom, debut: '', jours: [], trace: '', libre: type }, fin }, await emballer({ libre: 1, type }), false), fin: +fin }; },
     // Un vote : deux ou trois séjours complets, et leur résumé dans le groupe. Rien n'est ouvert aux proches tant que rien n'est choisi.
     proposer: async (nom, options) => fonder({ corps: { nom, debut: '', jours: [], trace: '', vote: { options: options.map(resumeOption) } }, fin: new Date(Math.max(...options.map(o => +resume(o).fin))) }, await empaqueter({ vote: 1, options }, () => ({ vote: 1, options: options.map(alleger) })), false),
     // Une voix par personne, dans sa propre fiche : personne ne vote pour un autre.
@@ -188,8 +191,9 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     const uid = moi(), point = { prenom: x.prenom, lat: x.p[1], lon: x.p[0], alt: x.alt == null ? null : Math.round(x.alt), precision: Math.round(x.precision || 0), quand: x.quand, jour: x.jour ?? null, km: x.km ?? null, hors: !!x.hors, fil: x.fil || '', etat: x.etat || 'marche', ...(x.lance ? { lance: x.lance, jourLance: x.jourLance ?? null } : {}) }; if (!positionSaine(point)) throw clair('Position illisible : elle n’est pas partie.'); const champs = { proches: !!x.proches, corps: await fermerJson(cleDe(id), lieuDe.position(id, uid), point) }, racine = `projects/${config.projectId}/databases/(default)/documents`;
     await presser(appeler(`${ORIGINE.base}/v1/${racine}:commit`, { writes: [{ update: { name: `${racine}/groupes/${id}/positions/${uid}`, fields: Object.fromEntries(Object.entries(champs).map(([k, y]) => [k, v(y)])) }, updateTransforms: [{ fieldPath: 'recu', setToServerValue: 'REQUEST_TIME' }] }] }, { authorization: `Bearer ${await presser(lireJeton(uid), 20000)}` }), 20000); // sans réponse, l'envoi est compté comme raté : le suivant peut partir
   }
-  const { envois, naitre, vider } = ouvrirEnvois({ db, moi, lireSimple, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), nom: c => `${RACINE}/${c}`, v, empaqueter, deballer, alleger, cles: clesEnvois });
+  const { envois, naitre, vider, outils } = ouvrirEnvois({ db, moi, lireSimple, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), nom: c => `${RACINE}/${c}`, v, empaqueter, deballer, alleger, cles: clesEnvois });
   const carte = ouvrirParcours({ attendre: () => auth.authStateReady(), db, moi, monPseudo });
+  const amities = ouvrirAmis({ db, moi, lireSimple, pseudoDe, outils });
   const { annonce, fil, ...reste } = pret;
-  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout(amities.amis), suivre: amities.suivre }, parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

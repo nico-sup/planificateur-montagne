@@ -99,6 +99,36 @@ service cloud.firestore {
           allow delete: if moi() != '' && maBoite() in [b, par];
         }
       }
+      // ---- Amis et abonnements ----
+      // Un lien est écrit par la personne elle-même dans la boîte de l'autre : pseudo et compte vérifiés, jamais déclarés. Amis : un lien « ami » dans chaque sens, donc l'accord des deux.
+      // Le propriétaire de la boîte voit qui s'y est inscrit, et peut retirer n'importe qui. Personne d'autre ne lit cette liste.
+      match /liens/{par} {
+        allow get: if moi() != '' && maBoite() in [b, par];
+        allow list: if moi() != '' && maBoite() == b && request.query.limit <= 200;
+        allow create, update: if moi() != '' && maBoite() == par && par != b && exists(boite(b)) && !exists(/databases/$(base)/documents/boites/$(b)/bloques/$(par))
+          && request.resource.data.keys().hasOnly(['de', 'uid', 'type', 'le']) && request.resource.data.de == get(identite()).data.pseudo && request.resource.data.uid == moi()
+          && request.resource.data.type in ['ami', 'suit'] && request.resource.data.le == request.time;
+        allow delete: if moi() != '' && maBoite() in [b, par];
+      }
+      // Ma propre liste : à qui j'ai demandé, qui je suis. Pour moi seul.
+      match /miens/{autre} {
+        allow get, list, delete: if moi() != '' && maBoite() == b;
+        allow create, update: if moi() != '' && maBoite() == b && request.resource.data.keys().hasOnly(['de', 'type']) && request.resource.data.type in ['ami', 'suit']
+          && request.resource.data.de is string && request.resource.data.de.size() <= 30;
+      }
+      // Une invitation à partir ensemble, entre amis seulement. La clé du groupe est fermée pour les téléphones du destinataire.
+      match /appels/{par} {
+        function sceau(l, i) { return l.size() <= i || (l[i] is bytes && l[i].size() <= 700); }
+        function ami(x, y) { return get(/databases/$(base)/documents/boites/$(x)/liens/$(y)).data.type == 'ami'; }
+        allow get: if moi() != '' && maBoite() in [b, par];
+        allow list: if moi() != '' && maBoite() == b && request.query.limit <= 20;
+        allow create, update: if moi() != '' && maBoite() == par && ami(b, par) && ami(par, b)
+          && request.resource.data.keys().hasOnly(['de', 'cles', 'le', 'fin']) && request.resource.data.de == get(identite()).data.pseudo && request.resource.data.le == request.time
+          && request.resource.data.fin is timestamp && request.resource.data.fin > request.time && request.resource.data.fin < request.time + duration.value(8, 'd')
+          && request.resource.data.cles is list && request.resource.data.cles.size() > 0 && request.resource.data.cles.size() <= 5
+          && sceau(request.resource.data.cles, 0) && sceau(request.resource.data.cles, 1) && sceau(request.resource.data.cles, 2) && sceau(request.resource.data.cles, 3) && sceau(request.resource.data.cles, 4);
+        allow delete: if moi() != '' && maBoite() in [b, par];
+      }
       match /bloques/{par} {
         allow get, list, delete: if moi() != '' && maBoite() == b;
         allow create, update: if moi() != '' && maBoite() == b && request.resource.data.keys().hasOnly(['de', 'le']) && request.resource.data.de is string && request.resource.data.de.size() <= 30 && request.resource.data.le == request.time;

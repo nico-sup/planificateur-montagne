@@ -19,7 +19,7 @@ const clair = t => Object.assign(new Error(t), { clair: true });
 export function lignes(x, jours) {
   const f = fraicheur(x.quand), j = jours?.[x.jour], l = [x.etat === 'arrive' ? `Arrivée confirmée ${f.texte}` : f.etat === 'direct' ? `Position ${f.texte}` : `Dernière position connue ${f.texte}`];
   if (x.etat !== 'arrive' && f.etat !== 'direct' && x.recu - x.quand > 5 * 6e4 && Date.now() - x.recu < 15 * 6e4) l.push(`Son téléphone répond encore (${age(Date.now() - x.recu)}) : pause, ou GPS caché.`);
-  if (j && !x.hors) l.push(`Jour ${x.jour + 1}, km ${km(x.km)}${x.km > j.km + .3 ? '' : ` sur ${km(j.km)}`}, vers ${j.a}`); if (x.hors) l.push('À l’écart de la trace'); if (x.alt != null) l.push(`${nb(x.alt)} m d’altitude`); return l;
+  if (!j && x.jour == null && x.km > 0) l.push(`${km(x.km)} km parcourus`); if (j && !x.hors) l.push(`Jour ${x.jour + 1}, km ${km(x.km)}${x.km > j.km + .3 ? '' : ` sur ${km(j.km)}`}, vers ${j.a}`); if (x.hors) l.push('À l’écart de la trace'); if (x.alt != null) l.push(`${nb(x.alt)} m d’altitude`); return l;
 }
 // Le sac du séjour affiché suit le groupe : qui porte le matériel commun.
 export function surSac(f, resume = null) { versSac = f; direSac = resume; if (vie?.e && !vie.o) f(vie.id, vie.e); }
@@ -66,6 +66,8 @@ function direGens(s, e) {
 }
 // Qui était là, pour les cartes de groupe. Quelqu'un qui part après la marche reste compté.
 function noterEquipe(s, e) { const l = e.membres.map(m => m.uid).sort(); if (l.length < 2 || l.join() === s.equipe?.join() || (l.length <= (s.equipe?.length || 0) && (s.marche || s.fait))) return; s.equipe = l; liens.sauver(s); }
+// Une activité sans itinéraire, à plusieurs : chacun sur la carte, sans séjour à ouvrir.
+export async function suivreCourse(g, gens) { try { await session(); } catch { /* sans réseau : les derniers points reçus */ } if (liens.enMarche()?.groupe?.id !== g.id || document.body.dataset.vue !== 'libre') return; const s = { groupe: g, libre: true }; ecouter(g.id, e => { direGens(s, e); gens([uidGarde(), ...e.positions.map(x => x.uid)]); }); direGens(s, RIEN); }
 let ouverts = new Set();
 function dessinerGroupe(s, e) {
   const d = $('groupe'), id = s.groupe.id, moi = quiSuisJe()?.uid, g = e.groupe; if (e.erreur && !g) { cadre(d, s.groupe.nom, el('p', { class: 'alerte' }, e.erreur), bouton('Retirer ce groupe de mon téléphone', 'second', async () => { if (partage()?.id === id) oublierPartage(); delete s.groupe; liens.sauver(s); quitterDirect(); versSac?.(null, {}); versChemins?.(null, {}); d.close(); })); return; } if (!g) return;
@@ -77,7 +79,7 @@ function dessinerGroupe(s, e) {
   const lesGens = el('div', { class: 'bloc' }, el('h3', {}, `Le groupe, ${e.membres.length} personne${e.membres.length > 1 ? 's' : ''}`), el('ul', { class: 'membres' }, e.membres.map(m => personne(m.uid === moi ? `${seulPrenom(m)} (toi)` : seulPrenom(m), m.uid, P.get(m.uid), g.jours, chef && m.uid !== moi ? bouton('Retirer', 'lien', async () => { await (await S()).retirer(id, m.uid); dire(g.proches ? `${m.prenom} n’est plus dans le groupe, mais connaît encore le lien des proches : coupe-le si besoin` : `${m.prenom} n’est plus dans le groupe`); }) : null, voirPseudo(m)))),
       a && r && a < r ? el('p', { class: 'note' }, `Allure du groupe : ${km(a)} km/h, celle de la personne la plus lente d’après les profils. Ce séjour est calculé à ${km(r)} km/h : compte environ ${Math.round((r / a - 1) * 100)} % de temps en plus.`, liens.chemins ? el('button', { type: 'button', class: 'lien', id: 'vers-chemins', onclick: () => { d.close(); liens.chemins(); } }, ' Prévoir deux chemins par jour') : null) : null,
       quiSuisJe()?.invite || pseudoGarde() ? null : el('p', { class: 'note' }, 'Tu n’as pas encore de pseudo. ', el('button', { type: 'button', class: 'lien', id: 'vers-pseudo', onclick: () => { d.close(); ouvrirCompte(); } }, 'Choisir mon pseudo')),
-      bouton('Inviter quelqu’un', seul ? 'principal' : 'second', async () => envoyerLien(`${deQui()}On part ensemble : ${g.nom}. Ouvre ce lien pour rejoindre le groupe : ${lienMembre(id, ...await S().then(G => Promise.all([G.code(id), G.cle(id)])), site())}`), 'inviter'), el('p', { class: 'note' }, 'Ce lien fait entrer dans le groupe : ne l’envoie qu’à ceux qui marchent.'));
+      bouton('Inviter quelqu’un', seul ? 'principal' : 'second', async () => envoyerLien(`${deQui()}On part ensemble : ${g.nom}. Ouvre ce lien pour rejoindre le groupe : ${lienMembre(id, ...await S().then(G => Promise.all([G.code(id), G.cle(id)])), site())}`), 'inviter'), pseudoGarde() && !estInvite() ? bouton('Inviter un ami', 'second', async () => { d.close(); liens.amis(id); }, 'inviter-ami') : null, el('p', { class: 'note' }, 'Ce lien fait entrer dans le groupe : ne l’envoie qu’à ceux qui marchent.'));
   const leSac = el('div', { class: 'bloc' }, el('h3', {}, 'Le sac du groupe'), ...(!seul && direSac?.(e.membres) || [el('p', {}, 'Chacun dit ce qu’il a, l’app propose qui porte quoi, et vous ajustez.')]), el('div', { class: 'rang' }, el('button', { type: 'button', class: 'second', id: 'voir-sac', onclick: () => { d.close(); liens.sac(); } }, 'Voir le sac')));
   cadre(d, g.nom, e.enLigne === false ? el('p', { class: 'alerte' }, 'Pas de réseau : voici ce que ton téléphone savait.') : null,
     ...(seul ? [lesGens, leSac, maPosition] : [leSac, maPosition, lesGens]),
@@ -121,7 +123,7 @@ async function conclure(s, g) {
 export async function rejoindre(l) {
   if (!quiSuisJe() || !monProfil()) return ouvrirCompte(() => rejoindre(l), 'On t’invite à rejoindre un groupe. Entre en invité ou avec ton compte, et le séjour s’ouvre.');
   const d = $('groupe'); cadre(d, 'Rejoindre le groupe', el('p', { role: 'status', id: 'attente-groupe' }, 'Un instant…')); const lent = setTimeout(() => { const a = $('attente-groupe'); if (a) a.textContent = 'Le séjour arrive. Ton réseau est lent, garde cette page ouverte…'; }, 7000); if (!d.open) d.showModal();
-  try { const S = (await serveur()).groupe, deja = await liens.trouver(l.id); if (deja) return ouvert(deja); const g = await S.rejoindre(l.id, l.code, l.cle), s = await S.sejour(l.id); if (optionsSaines(s)) { relireProfil().catch(() => {}); const vote = carnetVote(s.options, Date.now(), { id: l.id, nom: g.nom, chef: false }); await liens.sauver(vote); await ouvert(vote); return; } if (!sejourSain(s)) throw clair('Ce séjour est illisible. Demande un nouveau lien.'); relireProfil().catch(() => {}); const neuf = { ...aPartager(s, 0), id: Date.now(), groupe: { id: l.id, i: 0, nom: g.nom, chef: false } }; await liens.sauver(neuf); await ouvert(neuf); }
+  try { const S = (await serveur()).groupe, deja = await liens.trouver(l.id); if (deja) return ouvert(deja); const g = await S.rejoindre(l.id, l.code, l.cle); if (g.libre) { ecrire(sessionStorage, 'pm-invitation', null); relireProfil().catch(() => {}); return proposerCourse(d, g); } const s = await S.sejour(l.id); if (optionsSaines(s)) { relireProfil().catch(() => {}); const vote = carnetVote(s.options, Date.now(), { id: l.id, nom: g.nom, chef: false }); await liens.sauver(vote); await ouvert(vote); return; } if (!sejourSain(s)) throw clair('Ce séjour est illisible. Demande un nouveau lien.'); relireProfil().catch(() => {}); const neuf = { ...aPartager(s, 0), id: Date.now(), groupe: { id: l.id, i: 0, nom: g.nom, chef: false } }; await liens.sauver(neuf); await ouvert(neuf); }
   catch (e) {
     if (e.code === 'permission-denied') ecrire(sessionStorage, 'pm-invitation', null);
     // Réseau : le lien est bon, on recommence d'ici. Sinon, c'est le lien qu'il faut changer.
@@ -129,6 +131,9 @@ export async function rejoindre(l) {
     else cadre(d, 'Rejoindre le groupe', el('p', { class: 'alerte' }, enClair(e)), el('p', {}, 'Le lien a peut-être changé. Demande-en un nouveau à la personne qui a créé le groupe.'));
   } finally { clearTimeout(lent); }
 }
+// Arrivé par un lien : rien ne part avant ce second appui.
+function proposerCourse(d, g) { cadre(d, 'Partir ensemble', el('p', {}, el('strong', {}, g.nom)), el('p', {}, 'Ton activité démarre, et vous vous voyez sur la carte jusqu’à « Terminer ».'), bouton('Rejoindre et démarrer', 'principal', async () => { d.close(); liens.course(g.libre, { id: g.id, fin: g.fin }); }, 'rejoindre-course')); }
+export const lienCourse = async id => { const G = (await serveur()).groupe, [code, cle] = await Promise.all([G.code(id), G.cle(id)]); return `${deQui()}On part ensemble, maintenant. Ouvre ce lien pour me voir sur la carte : ${lienMembre(id, code, cle, site())}`; };
 // ---- La page « Groupes » et sa pastille ----
 export function reperer(l, ec = null) {
   if (!dispo) return; const g = l.filter(s => s.groupe), n = g.length, b = $('nombre-groupes'); b.textContent = n; b.hidden = !n; $('ouvrir-groupes').hidden = false; $('ouvrir-groupes').setAttribute('aria-label', n ? `Mes groupes : ${n} en cours` : 'Mes groupes'); if (!$('vue-groupes').hidden) listerGroupes();

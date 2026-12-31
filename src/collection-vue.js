@@ -1,5 +1,6 @@
 // La page « Collection », la carte en grand, et l'annonce d'une carte gagnée. Les calculs sont dans collection.js.
 import { collection, exploits, gagnees, lireCarnet, NIVEAUX, SERIES } from './collection.js';
+import { lireCercle } from './amis.js';
 import { dessin } from './collection-dessin.js';
 import { nomPays } from './surprise.js';
 import { $, dire, ecrire, el, jourFr, km, lireStock, nb, picto } from './ui.js';
@@ -19,21 +20,24 @@ function carte(x, grande = false) {
 }
 function montrer(x) {
   const d = $('carte-collection'), cache = secrete(x), g = x.par; d.replaceChildren(...[el('div', { class: 'tete-feuille' }, el('h2', {}, cache ? 'Timbre secret' : nomDe(x)), el('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: () => d.close() }, picto('fermer'))), carte(x, true),
-    el('p', {}, cache ? 'Il se dévoilera le jour où tu le gagneras.' : ditDe(x)), g ? el('p', { class: 'note' }, `${NIVEAUX[x.niveau]}. Gagné le ${jourFr(g.date)}, avec «\u00a0${g.nom}\u00a0»${g.source === 'dit' ? ', d’après les jours que tu as cochés' : ''}.`) : cache ? el('p', { class: 'note' }, 'Un indice : la montagne récompense aussi ceux qui ne se pressent pas.') : el('p', { class: 'note' }, x.but > 1 ? `Tu en es à ${avance(x)}.` : `${NIVEAUX[x.niveau]}, pas encore gagné.`),
+    el('p', {}, cache ? 'Il se dévoilera le jour où tu le gagneras.' : ditDe(x)), g ? el('p', { class: 'note' }, g.cercle ? `${NIVEAUX[x.niveau]}. Gagné le ${jourFr(g.date)}.` : `${NIVEAUX[x.niveau]}. Gagné le ${jourFr(g.date)}, avec «\u00a0${g.nom}\u00a0»${g.source === 'dit' ? ', d’après les jours que tu as cochés' : ''}.`) : cache ? el('p', { class: 'note' }, 'Un indice : la montagne récompense aussi ceux qui ne se pressent pas.') : el('p', { class: 'note' }, x.but > 1 ? `Tu en es à ${avance(x)}.` : `${NIVEAUX[x.niveau]}, pas encore gagné.`),
     g && liens.existe(g.sejour) ? el('button', { type: 'button', class: 'second', onclick: () => { d.close(); liens.ouvrir(g.sejour, g.nom); } }, 'Voir ce séjour') : null].filter(Boolean)); if (!d.open) d.showModal();
 }
 // Le nombre de timbres pas encore vus : sur l'onglet du bas, et sur le volet « Timbres ».
 let neuvesVues = 0; const NOM_ONGLET = 'Profil : mes activités, mon matériel et mes timbres';
 export const pastilleCartes = () => el('b', { class: 'nombre-neuf', 'aria-label': `${neuvesVues} à découvrir`, hidden: !neuvesVues }, String(neuvesVues));
 // La pastille de « Profil » : activités enregistrées et timbres gagnés depuis la dernière ouverture de l'onglet. Gardée sur le téléphone, même app fermée. `t` : timbres déjà annoncés.
+// Les demandes d'ami sans réponse : sur « Profil », et sur le volet « Amis ».
+let demandes = 0; export const pastilleAmis = () => el('b', { class: 'nombre-neuf nombre-amis', 'aria-label': `${demandes} en attente`, hidden: !demandes }, String(demandes));
+export function direDemandes(n) { demandes = n; for (const b of document.querySelectorAll('.nombre-amis')) b.replaceWith(pastilleAmis()); majPastille(lirePastille()); }
 const PASTILLE = 'pm-profil-neuf', lirePastille = () => { try { const { a = 0, t = 0 } = JSON.parse(lireStock(localStorage, PASTILLE)) || {}; return { a, t }; } catch { return { a: 0, t: 0 }; } };
-function majPastille(x) { ecrire(localStorage, PASTILLE, JSON.stringify(x)); const n = x.a + Math.max(0, neuvesVues - x.t); $('nombre-cartes').hidden = !n; $('nombre-cartes').textContent = n; $('ouvrir-profil').setAttribute('aria-label', n ? `${NOM_ONGLET}, ${n} à découvrir` : NOM_ONGLET); }
+function majPastille(x) { ecrire(localStorage, PASTILLE, JSON.stringify(x)); const n = x.a + Math.max(0, neuvesVues - x.t) + demandes; $('nombre-cartes').hidden = !n; $('nombre-cartes').textContent = n; $('ouvrir-profil').setAttribute('aria-label', n ? `${NOM_ONGLET}, ${n} à découvrir` : NOM_ONGLET); }
 export const activiteNeuve = () => { const x = lirePastille(); majPastille({ ...x, a: x.a + 1 }); };
 export const profilOuvert = () => majPastille({ a: 0, t: neuvesVues });
-function direNeuves(n) { neuvesVues = n; const x = lirePastille(); majPastille({ ...x, t: ['activites', 'materiel', 'collection'].includes(document.body.dataset.vue) ? n : Math.min(x.t, n) }); for (const b of document.querySelectorAll('.nombre-neuf')) b.replaceWith(pastilleCartes()); }
+function direNeuves(n) { neuvesVues = n; const x = lirePastille(); majPastille({ ...x, t: ['activites', 'materiel', 'amis', 'collection'].includes(document.body.dataset.vue) ? n : Math.min(x.t, n) }); for (const b of document.querySelectorAll('.nombre-neuf:not(.nombre-amis)')) b.replaceWith(pastilleCartes()); }
 // Appelé après chaque enregistrement : la pastille suit, et une carte gagnée s'annonce, jamais par-dessus le guidage ni un bouton « Annuler ».
 export function majCollection(sejours, libres = []) {
-  r = collection(exploits(sejours, lireCarnet(), libres)); const l = gagnees(r), vues = lireVues(), neuves = l.filter(x => !vues.has(x.id)); direNeuves(neuves.length);
+  r = collection(exploits(sejours, lireCarnet(), libres), lireCercle()); const l = gagnees(r), vues = lireVues(), neuves = l.filter(x => !vues.has(x.id)); direNeuves(neuves.length);
   if (!connues) { connues = new Set(l.map(x => x.id)); } else { const a = l.filter(x => !connues.has(x.id)); if (a.length && !document.body.classList.contains('sur-terrain') && ($('toast').hidden || !$('toast').querySelector('button'))) { connues = new Set(l.map(x => x.id)); dire(a.length > 1 ? `${a.length} nouveaux timbres gagnés` : `Timbre gagné : ${nomDe(a[0])}`, 'Voir', () => { liens.cartes(); if (a.length === 1) montrer(a[0]); }); } }
   if (!$('vue-collection').hidden) dessiner();
 }
@@ -41,7 +45,7 @@ function dessiner() {
   const t = r.total, l = gagnees(r), vues = lireVues(); for (const x of l) if (!vues.has(x.id)) fraiches.add(x.id); ecrire(localStorage, VUES, JSON.stringify(l.map(x => x.id))); direNeuves(0);
   const n = r.cartes.filter(x => x.par).length, grille = x => el('div', { class: 'grille-cartes' }, x.map(y => carte(y))), tous = [...r.cartes, ...r.voyages].filter(x => x.par), reste = r.cartes.filter(x => !x.par), proches = reste.filter(x => x.serie !== 'secret').sort((a, b) => b.fait / b.but - a.fait / a.but).slice(0, 4), autres = reste.filter(x => !proches.includes(x));
   const date = x => x.par.date || ''; tous.sort((a, b) => fraiches.has(b.id) - fraiches.has(a.id) || (date(a) < date(b) ? 1 : -1));
-  $('vue-collection').replaceChildren(...[...liens.haut(), el('header', { class: 'titre' }, el('h1', {}, 'Mes timbres'), el('p', { class: 'note' }, tous.length ? `${tous.length} timbre${tous.length > 1 ? 's' : ''} gagné${tous.length > 1 ? 's' : ''} en marchant` : 'Des timbres gagnés en marchant, pas en planifiant.')),
+  $('vue-collection').replaceChildren(...[...liens.haut(), el('header', { class: 'titre' }, el('h1', {}, 'Mes timbres'), el('p', { class: 'note' }, tous.length ? `${tous.length} timbre${tous.length > 1 ? 's' : ''} gagné${tous.length > 1 ? 's' : ''}` : 'Des timbres gagnés en marchant, pas en planifiant.')),
     tous.length ? grille(tous) : null,
     t.sorties || n ? null : el('div', { class: 'vide' }, el('h2', {}, 'Ton premier timbre t’attend'), el('p', {}, 'Touche « Démarrer » au départ d’un séjour. Déjà rentré ? Ouvre-le, puis coche tes jours dans « Stats ».'), el('button', { type: 'button', class: 'principal', onclick: () => liens.sejours() }, 'Choisir un séjour')),
     proches.length ? el('section', { class: 'serie' }, el('h2', {}, 'Les prochains'), grille(proches)) : null,

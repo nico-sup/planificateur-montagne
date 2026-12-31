@@ -1,6 +1,6 @@
 # Politique de confidentialité d’Upfar
 
-Version du 30 décembre 2026
+Version du 31 décembre 2026
 
 Upfar garde le moins de données possible. Tes recherches, tes séjours et tes activités restent sur ton téléphone. Ce qui part vers notre serveur sert à ton compte et à tes groupes, et le contenu de tes groupes y est chiffré. Il n’y a ni publicité, ni mesure d’audience, ni vente de données.
 
@@ -35,7 +35,7 @@ Un groupe prend fin le lendemain du dernier jour du séjour. Sans date, il dure 
 
 ## Ton pseudo et ton profil visible
 
-Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes activités préférées. Les personnes de tes groupes les voient, ainsi que celles à qui tu montres ton profil dans une conversation de prêt. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés ne figurent jamais sur ce profil.
+Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes activités préférées. Les personnes de tes groupes et tes amis les voient, ainsi que celles à qui tu demandes d’être ami, celles à qui tu t’abonnes et celles à qui tu montres ton profil dans une conversation de prêt. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés ne figurent jamais sur ce profil.
 
 Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, pas le lien, et rien n’est demandé à Instagram. La photo est réduite sur ton téléphone, et le lieu et la date cachés dedans sont retirés avant l’envoi.
 
@@ -46,6 +46,17 @@ Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, 
 | Pseudos que tu bloques | Ne plus recevoir leurs envois | Contrat | Jusqu’à ce que tu les débloques ou effaces ton compte |
 | Photo, activités (facultatives) | Te faire reconnaître | Ton accord | Jusqu’à ce que tu les retires |
 | Signalement d’un profil : qui signale, qui est signalé, motif, date | Protéger les utilisateurs | Intérêt légitime : la sécurité | Le temps de le traiter et de protéger les utilisateurs |
+
+## Tes amis et tes abonnés
+
+Être amis demande l’accord des deux personnes. S’abonner n’engage que la personne qui s’abonne : elle retrouve les itinéraires partagés sur la carte par l’autre, et rien de plus. Un abonné ne voit jamais ta position. Tu peux retirer un ami ou un abonné, et bloquer une personne. Le nombre de tes abonnés s’affiche seulement chez toi.
+
+Un ami peut t’inviter à partir ensemble. Rien ne part de ton téléphone tant que tu n’as pas touché « Rejoindre et démarrer ».
+
+| Donnée | Pourquoi | Base légale | Jusqu’à quand |
+| --- | --- | --- | --- |
+| Amis, demandes et abonnements : qui, à qui, date (nous les voyons) | Vous relier | Contrat | Jusqu’à ce que tu les retires ou effaces ton compte |
+| Invitation à partir ensemble (contenu chiffré ; nous voyons qui invite qui, et quand) | La remettre à ton ami | Contrat | Elle ne marche plus après 3 heures pour une activité, 7 jours pour un groupe. Elle est effacée à la réponse, ou plus tard à l’ouverture de l’appli par ton ami |
 
 ## Les itinéraires partagés sur la carte
 
@@ -90,7 +101,7 @@ Upfar utilise ta position pour te situer sur le tracé, te prévenir si tu t’e
 
 Ta position quitte ton téléphone dans trois cas seulement :
 
-1. **Tu la partages avec ton groupe.** Elle part chiffrée, au plus une fois par minute, avec tes derniers points. Tes proches la voient seulement si tu l’acceptes et qu’ils ont le lien de suivi. Ils n’ont pas besoin de compte.
+1. **Tu la partages avec ton groupe.** Elle part chiffrée, au plus une fois par minute, avec tes derniers points. C’est aussi le cas quand tu pars avec un ami : vous vous voyez jusqu’à « Terminer ». Tes proches la voient seulement si tu l’acceptes et qu’ils ont le lien de suivi. Ils n’ont pas besoin de compte.
 2. **Tu demandes des itinéraires près de toi ou depuis ta position.** Ces coordonnées partent vers les services de cartes, qui cherchent les sentiers autour.
 3. **Tu envoies toi-même un message** qui la contient, par exemple depuis l’écran SOS.
 

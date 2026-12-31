@@ -27,6 +27,6 @@ export async function avecRelief(x, lire = tuile) {
 // `guide` : un séjour était suivi en même temps, ses kilomètres y sont déjà comptés.
 export function bilanLibre({ id, nom, x }) {
   if (!x.libre || !(x.km > .5) || !x.pts.length) return null; const p = x.pts[x.pts.length >> 1], date = new Date(x.debut).toLocaleDateString('sv-SE');
-  return { cle: `libre|${id}`, sejour: id, nom, date, dates: [date], km: x.guide ? 0 : x.km, dplus: x.guide ? 0 : x.dplus, max: x.max || 0, cols: [], colsJour: 0, nuits: [], activite: x.type, pays: null, massif: x.guide ? null : massifDe({ etapes: [{ coords: [p] }] }), saisons: Math.abs(p[1]) >= 23 ? [saison(date, p[1])] : [], equipe: [], aube: null, tard: false, demitour: false, debut: x.debut, source: 'gps' };
+  return { cle: `libre|${id}`, sejour: id, nom, date, dates: [date], km: x.guide ? 0 : x.km, dplus: x.guide ? 0 : x.dplus, max: x.max || 0, cols: [], colsJour: 0, nuits: [], activite: x.type, pays: null, massif: x.guide ? null : massifDe({ etapes: [{ coords: [p] }] }), saisons: Math.abs(p[1]) >= 23 ? [saison(date, p[1])] : [], equipe: x.equipe?.length > 1 ? [...x.equipe].sort() : [], aube: null, tard: false, demitour: false, debut: x.debut, source: 'gps' };
 }
 export const bilansLibres = l => l.map(bilanLibre).filter(Boolean);

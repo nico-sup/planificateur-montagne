@@ -18,6 +18,8 @@ export function ouvrirParcours({ db, moi, monPseudo, attendre }) {
     etat: async id => { const [p, a] = await Promise.all([getDoc(P(id)), getDoc(A(id)).catch(e => { if (e.code === 'permission-denied') return null; throw e; })]); return p.exists() ? 'la' : a?.exists() && a.data().retire ? a.data().retire : 'parti'; },
     autour: async cases => { await attendre(); moi(); // app rouverte à l'instant : la session se relit d'abord ; sans compte, le message le dit
       return (await getDocs(query(collection(db, 'parcours'), where('cases', 'array-contains-any', cases), limit(LIMITE)))).docs.map(d => lireParcours(d.id, d.data())).filter(Boolean); },
+    // Ce qu'une personne à qui je suis abonné a choisi de partager.
+    de: async pseudo => { await attendre(); moi(); return (await getDocs(query(collection(db, 'parcours'), where('pseudo', '==', pseudo), limit(LIMITE)))).docs.map(d => lireParcours(d.id, d.data())).filter(Boolean); },
     maNote: async id => { const d = await getDoc(N(id)); return d.exists() ? d.data().n : null; },
     // Une note par personne. La moyenne et la note changent ensemble, ou pas du tout. `null` : je retire la mienne.
     noter: async (id, n) => {

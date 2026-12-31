@@ -7,7 +7,10 @@ import { retirer } from './journal.js';
 import { allure, TYPES } from './libre.js';
 import { NOM } from './nom.js';
 import { gpsPossible, natif, notifier, suivreGps } from './natif.js';
-import { branche, clore, mesure, partage, SANS_RESEAU, tenir } from './partage.js';
+import { courirAvec } from './ensemble.js';
+import { blocGens } from './ensemble-vue.js';
+import { dispo } from './nuage.js';
+import { branche, clore, etat, mesure, partage, SANS_RESEAU, tenir } from './partage.js';
 import { $, dire, ecrire, el, km, lireStock, nb, picto, svg, ecrit } from './ui.js';
 const CLE = 'pm-activite', CLE_ECRAN = 'pm-ecran'; let vif = null, liens = null, vue = null, verrou = null;
 // `lire(a)` rend { s, t }, `deposer(a, x)` range la journée finie dans son séjour, `ouvrir(a)` ramène à la carte, `finie(a)` montre le bilan.
@@ -24,8 +27,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // L'heure de la mesure, sauf si le téléphone en donne une absurde.
 const heureDe = pos => (Math.abs(pos.timestamp - Date.now()) < 6e5 ? pos.timestamp : Date.now());
 // Le partage avec le groupe suit l'activité, carte ouverte ou fermée. Guidage ouvert, c'est lui qui envoie : sa mesure est plus complète.
-const partagee = a => !!a && partage()?.sejour === a.sejour;
-function nourrir(pos, x) { const oui = partagee(x); tenir(oui); if (!oui || branche()) return; const c = pos.coords, la = x.la; mesure({ p: [c.longitude, c.latitude], alt: c.altitude ?? null, precision: c.accuracy, quand: heureDe(pos), jour: la?.j ?? null, km: la ? Math.round(la.km * 100) / 100 : null, hors: !!la && !la.sur }); }
+const partagee = a => !!a && (a.libre ? !!a.groupe && partage()?.id === a.groupe.id : partage()?.sejour === a.sejour);
+function nourrir(pos, x) { const oui = partagee(x); tenir(oui); if (!oui || branche()) return; const c = pos.coords, la = x.la; if (x.libre) return mesure({ p: [c.longitude, c.latitude], alt: c.altitude ?? null, precision: c.accuracy, quand: heureDe(pos), jour: null, km: Math.round(x.km * 100) / 100, hors: false }); mesure({ p: [c.longitude, c.latitude], alt: c.altitude ?? null, precision: c.accuracy, quand: heureDe(pos), jour: la?.j ?? null, km: la ? Math.round(la.km * 100) / 100 : null, hors: !!la && !la.sur }); }
 // Fin de la marche : le groupe voit « arrivé », ou le point s'efface. Sans réseau, cela part plus tard.
 const cesser = (a, arrive) => { if (partagee(a)) clore(arrive).then(su => su || setTimeout(() => dire(SANS_RESEAU), 2500)); };
 const APRES = 30 * 6e4; // arrivé depuis une demi-heure sans avoir terminé : le partage s'arrête tout seul
@@ -42,7 +45,12 @@ function lancer(a, t) {
 // `ensemble` : montrer ma position au groupe, jusqu'à la fin de cette activité.
 export function demarrer(s, i, j, ensemble = false) { if (vif || !gpsPossible()) return; const t = s.props[i], a = creer({ sejour: s.id, i, nom: t.nom, j, type: liens.type(s) }); liens.partir?.(s, i); if (ensemble) liens.partager(s, a); lancer(a, t); liens.change?.(); dire(ensemble ? `Jour ${j + 1} lancé avec le groupe` : `Jour ${j + 1} lancé. Bonne marche`); }
 // Partir sans itinéraire : seul le type d'activité est connu.
-export function demarrerLibre(type) { if (vif || !gpsPossible()) return; const nom = TYPES[type][0]; lancer(creer({ sejour: null, i: -1, nom, j: 0, type, libre: true }), null); liens.change?.(); dire(`${nom} : c’est parti`); }
+// `g` : le groupe { id, fin } quand on part à plusieurs. Ma position lui est montrée jusqu'à « Terminer ».
+export function demarrerLibre(type, g = null) { if (vif || !gpsPossible()) return; const nom = TYPES[type][0], a = creer({ sejour: null, i: -1, nom, j: 0, type, libre: true }); if (g) { a.groupe = g; courirAvec(g, a); } lancer(a, null); liens.change?.(); dire(`${nom} : c’est parti`); }
+// L'activité tourne déjà : quelqu'un la rejoint, ou je rejoins la sienne.
+export function ajouterGroupe(g) { if (!vif?.a.libre || vif.a.groupe) return; vif.a.groupe = g; courirAvec(g, vif.a); tenir(true); sauver(); }
+// Qui a couru avec moi, pour les timbres de groupe.
+export function noterGensLibre(uids) { const g = vif?.a.groupe; if (!g) return; const l = [...new Set([...(g.gens || []), ...uids])]; if (l.length !== (g.gens || []).length) { g.gens = l; sauver(); } }
 // Un séjour est suivi pendant l'activité libre : ses kilomètres vont dans ce séjour, pas deux fois dans la collection.
 export const guidee = () => { if (vif?.a.libre) vif.a.guide = true; };
 function lacher() { if (!vif) return; vif.arret?.(); clearInterval(vif.tic); vif = null; tenir(false); liens.change?.(); ecran(); montrerParcouru(null); pastille(); maj(); }
@@ -106,14 +114,18 @@ export function blocActivite(s, i, prevu) {
 // L'écran d'une activité libre : pas d'étape ni de profil, seulement ce qui est mesuré. `ici(p)` suit la position sur la carte.
 export function blocLibre(ici) {
   const { a } = vif, moi = vif, dd = () => el('dd', {}), h = { temps: el('dd', { class: 'chrono', id: 'chrono' }), etat: el('span', { class: 'note' }), km: el('strong', { class: 'reste', 'data-k': 'km' }), dplus: dd(), mouv: dd(), allure: dd(), souci: el('p', { class: 'alerte', hidden: true }), ou: el('p', { class: 'note', role: 'status' }), ...commandes('Terminer et enregistrer ?') };
-  const boite = el('section', { class: 'activite en-cours', id: 'activite', 'aria-label': 'Activité en cours' }, el('div', { class: 'tete-activite' }, el('h1', {}, a.nom), h.etat), h.km, h.souci, el('dl', { class: 'chiffres trois' }, tuile('Temps', h.temps), tuile('Montée', h.dplus), tuile('Allure', h.allure)), h.ou, h.rang, el('details', { class: 'plus' }, el('summary', {}, 'Plus de détails'), el('dl', { class: 'chiffres' }, tuile('En mouvement', h.mouv)), el('p', { class: 'note' }, natif ? `L’activité continue écran verrouillé et dans une autre app. Ne ferme pas ${NOM} en la balayant : l’enregistrement s’arrêterait.` : 'Sur le site, l’enregistrement s’arrête quand l’écran s’éteint ou que tu changes d’app. Le trou est alors compté en ligne droite.'), allume() || ''));
-  const battre = () => { if (vif !== moi) return; h.temps.textContent = chrono(secondes(a)); h.etat.textContent = enPause(a) ? 'En pause' : 'En cours'; };
+  // À plusieurs : où en est chacun, et le droit de se cacher à tout moment.
+  const gens = a.groupe ? blocGens({ groupe: a.groupe, libre: true }) : null, envoi = el('p', { class: 'note envoi' }), cacher = el('button', { type: 'button', class: 'lien', id: 'cacher-course', onclick: () => { if (partagee(a)) clore().then(su => dire(su ? 'Ta position n’est plus visible' : SANS_RESEAU)); else { courirAvec(a.groupe, a); tenir(true); } direEnvoi(); } });
+  const direEnvoi = () => { if (!gens) return; const x = partagee(a) ? etat() : null; ecrit(envoi, x?.texte || 'Le groupe ne voit pas ta position.'); ecrit(cacher, x ? 'Cacher ma position' : 'Montrer ma position'); };
+  const ensemble = gens ? el('div', { class: 'course-ensemble' }, gens.boite, envoi, cacher) : '', inviter = dispo ? el('button', { type: 'button', class: 'second', id: 'inviter-course', onclick: () => liens.inviter(a) }, picto('groupe', 20), 'Inviter un ami') : '';
+  const boite = el('section', { class: 'activite en-cours', id: 'activite', 'aria-label': 'Activité en cours' }, el('div', { class: 'tete-activite' }, el('h1', {}, a.nom), h.etat), h.km, h.souci, el('dl', { class: 'chiffres trois' }, tuile('Temps', h.temps), tuile('Montée', h.dplus), tuile('Allure', h.allure)), h.ou, h.rang, ensemble, inviter, el('details', { class: 'plus' }, el('summary', {}, 'Plus de détails'), el('dl', { class: 'chiffres' }, tuile('En mouvement', h.mouv)), el('p', { class: 'note' }, natif ? `L’activité continue écran verrouillé et dans une autre app. Ne ferme pas ${NOM} en la balayant : l’enregistrement s’arrêterait.` : 'Sur le site, l’enregistrement s’arrête quand l’écran s’éteint ou que tu changes d’app. Le trou est alors compté en ligne droite.'), allume() || ''));
+  const battre = () => { if (vif !== moi) return; h.temps.textContent = chrono(secondes(a)); h.etat.textContent = enPause(a) ? 'En pause' : 'En cours'; direEnvoi(); };
   const dessiner = () => {
     if (vif !== moi) return; battre(); h.km.textContent = `${km(a.km)} km`; h.dplus.textContent = a.max == null ? '–' : `${nb(a.dplus)} m`; h.mouv.textContent = temps(a.mouvement); h.allure.textContent = allure(a.km, a.mouvement, a.type) || '–';
-    h.souci.hidden = !vif.souci; h.souci.textContent = vif.souci || ''; const dit = !a.la ? 'J’attends ta position.' : 'Ta trace se dessine sur la carte.'; ecrit(h.ou, dit); montrerParcouru(morceaux(a)); if (a.la) ici(a.la.p);
+    h.souci.hidden = !vif.souci; h.souci.textContent = vif.souci || ''; const dit = !a.la ? 'J’attends ta position.' : 'Ta trace se dessine sur la carte.'; ecrit(h.ou, dit); montrerParcouru(morceaux(a)); if (a.la) { ici(a.la.p); gens?.situer({ p: a.la.p, quand: a.debut + a.la.s * 1000, km: null }); }
   };
   h.boutons(); vue = { boite, dessiner, battre }; dessiner();
-  return { boite, fermer() { if (vue?.boite === boite) vue = null; } };
+  return { boite, fermer() { if (vue?.boite === boite) vue = null; gens?.fermer(); } };
 }
 // Carte fermée, l'activité reste visible en bas de l'écran, et un appui y ramène.
 let bouton = null;

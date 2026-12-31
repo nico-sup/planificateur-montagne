@@ -72,7 +72,7 @@ export function exploits(sejours, carnet = [], libres = []) { const ici = new Se
 
 // ---- Les cartes ----
 export const NIVEAUX = { bronze: 'Bronze', argent: 'Argent', or: 'Or', legende: 'Légendaire' };
-export const SERIES = { cols: 'Cols et sommets', denivele: 'Dénivelé cumulé', distance: 'Distance cumulée', nuits: 'Nuits là-haut', activites: 'Activités', moments: 'Saisons et moments', groupe: 'En groupe', secret: 'Timbres secrets' };
+export const SERIES = { cols: 'Cols et sommets', denivele: 'Dénivelé cumulé', distance: 'Distance cumulée', nuits: 'Nuits là-haut', activites: 'Activités', moments: 'Saisons et moments', groupe: 'En groupe', amis: 'Amis et abonnés', secret: 'Timbres secrets' };
 const c = (id, serie, niveau, nom, dit, but, val, unite, motif = id) => ({ id, serie, niveau, nom, dit, but, val, unite, motif }), QUATRE = ['rando', 'trail', 'ferrata', 'alpi'];
 export const CARTES = [
   c('col1', 'cols', 'bronze', 'Premier col', 'Passer un col, un vrai.', 1, b => b.cols.size, 'col'), c('col10', 'cols', 'argent', 'Dix cols', 'Dix cols différents.', 10, b => b.cols.size, 'cols'), c('col50', 'cols', 'or', 'Cinquante cols', 'Cinquante cols différents.', 50, b => b.cols.size, 'cols'), c('col100', 'cols', 'legende', 'Cent cols', 'Cent cols différents. Une vie de montagne.', 100, b => b.cols.size, 'cols'),
@@ -83,6 +83,8 @@ export const CARTES = [
   c('trail', 'activites', 'argent', 'Premier trail', 'Une sortie en rando course.', 1, b => +b.activites.has('trail'), 'sortie'), c('ferrata', 'activites', 'argent', 'Première via ferrata', 'Une sortie avec via ferrata.', 1, b => +b.activites.has('ferrata'), 'sortie'), c('alpi', 'activites', 'or', 'Premier alpinisme', 'Une sortie d’alpinisme.', 1, b => +b.activites.has('alpi'), 'sortie'), c('touche', 'activites', 'legende', 'Touche-à-tout', 'Rando, trail, via ferrata et alpinisme.', 4, b => QUATRE.filter(a => b.activites.has(a)).length, 'activités'),
   c('saisons', 'moments', 'or', 'Les quatre saisons', 'Marcher au printemps, en été, en automne et en hiver.', 4, b => b.saisons.size, 'saisons'), c('aube', 'moments', 'or', 'Lever de soleil au col', 'Être sur un col quand le jour se lève.', 1, b => b.aubes, 'lever'),
   c('groupe2', 'groupe', 'bronze', 'Pas tout seul', 'Une sortie avec ton groupe.', 1, b => +(b.gens >= 2), 'sortie'), c('groupe5', 'groupe', 'argent', 'Cordée de cinq', 'Une sortie avec un groupe de cinq.', 5, b => b.gens, 'personnes'), c('equipe', 'groupe', 'or', 'Toujours les mêmes', 'Trois sorties avec la même équipe.', 3, b => Math.max(0, ...b.equipes.values()), 'sorties'),
+  c('ami1', 'amis', 'bronze', 'Premier ami', 'Avoir un ami dans l’app.', 1, b => b.amis, 'ami'), c('ami5', 'amis', 'argent', 'La bande', 'Cinq amis dans l’app.', 5, b => b.amis, 'amis'),
+  c('abonne1', 'amis', 'bronze', 'Premier abonné', 'Quelqu’un s’est abonné à toi.', 1, b => b.abonnes, 'abonné'), c('abonne10', 'amis', 'argent', 'Dix abonnés', 'Dix personnes te suivent.', 10, b => b.abonnes, 'abonnés'), c('abonne50', 'amis', 'or', 'Cinquante abonnés', 'Cinquante personnes te suivent.', 50, b => b.abonnes, 'abonnés'), c('abonne100', 'amis', 'legende', 'Cent abonnés', 'Cent personnes te suivent.', 100, b => b.abonnes, 'abonnés'),
   c('demitour', 'secret', 'or', 'Demi-tour malin', 'Renoncer à cause de la météo. La montagne sera encore là demain.', 1, b => b.demitours, ''), c('marmotte', 'secret', 'bronze', 'La marmotte', 'Partir après 10 h. Attention, les orages préfèrent l’après-midi.', 1, b => b.tards, ''),
 ];
 const vide = () => ({ cols: new Set(), colsJour: 0, max: 0, dplus: 0, km: 0, refuges: new Set(), tentes: 0, activites: new Set(), saisons: new Set(), aubes: 0, gens: 0, equipes: new Map(), demitours: 0, tards: 0, sorties: 0 });
@@ -90,8 +92,10 @@ function ajouter(b, x) {
   for (const y of x.cols) b.cols.add(y.cle); b.colsJour = Math.max(b.colsJour, x.colsJour); b.max = Math.max(b.max, x.max); b.dplus += x.dplus; b.km += x.km; for (const n of x.nuits) if (n.type === 'tente') b.tentes++; else b.refuges.add(n.lieu); if (x.activite) { b.activites.add(x.activite); b.sorties++; } x.saisons.forEach(y => b.saisons.add(y)); if (x.aube) b.aubes++; b.gens = Math.max(b.gens, x.equipe.length); if (x.equipe.length) { const k = x.equipe.join(); b.equipes.set(k, (b.equipes.get(k) || 0) + 1); } if (x.demitour) b.demitours++; if (x.tard) b.tards++;
 }
 // Chaque carte, avec où on en est et la sortie qui l'a donnée. `voyages` : une carte par pays et par massif déjà marchés.
-export function collection(l) {
-  const b = vide(), gagne = new Map(), voyages = new Map(); for (const x of l) { ajouter(b, x); for (const q of CARTES) if (!gagne.has(q.id) && q.val(b) >= q.but) gagne.set(q.id, x); for (const [type, k] of [['pays', x.pays], ['massif', x.massif]]) if (k && !voyages.has(`${type}:${k}`)) voyages.set(`${type}:${k}`, { id: `${type}:${k}`, type, cle: k, niveau: type === 'pays' ? 'or' : 'argent', par: x }); }
+// `cercle` : le plus d'amis et d'abonnés jamais eus, et le jour où chaque nombre a été atteint. Un abonné qui part ne reprend pas un timbre.
+export function collection(l, cercle = null) {
+  const b = { ...vide(), amis: cercle?.amisMax || 0, abonnes: cercle?.abonnesMax || 0 }, gagne = new Map(), voyages = new Map(); for (const x of l) { ajouter(b, x); for (const q of CARTES) if (!gagne.has(q.id) && q.val(b) >= q.but) gagne.set(q.id, x); for (const [type, k] of [['pays', x.pays], ['massif', x.massif]]) if (k && !voyages.has(`${type}:${k}`)) voyages.set(`${type}:${k}`, { id: `${type}:${k}`, type, cle: k, niveau: type === 'pays' ? 'or' : 'argent', par: x }); }
+  for (const q of CARTES) if (q.serie === 'amis' && q.val(b) >= q.but) gagne.set(q.id, { date: cercle.dates?.[q.id] || iso(Date.now()), cercle: true });
   return { total: b, cartes: CARTES.map(q => ({ ...q, fait: Math.min(q.but, q.val(b)), par: gagne.get(q.id) || null })), voyages: [...voyages.values()] };
 }
 export const gagnees = r => [...r.cartes.filter(x => x.par), ...r.voyages];

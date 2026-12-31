@@ -1,0 +1,103 @@
+// Les amis : la page du profil, le choix de qui inviter, et l'invitation reçue. Personne n'est visible sans avoir rejoint lui-même.
+import { lireCercle, noterCercle } from './amis.js';
+import { direDemandes } from './collection-vue.js';
+import { cadre, monProfil, ouvrirCompte, quiSuisJe, session } from './compte-vue.js';
+import { TYPES } from './libre.js';
+import { estInvite, pseudoGarde } from './mien.js';
+import { gpsPossible, partagerTexte } from './natif.js';
+import { dispo, enClair, serveur } from './nuage.js';
+import { ACTIVITES } from './sac.js';
+import { jalons } from './parcours.js';
+import { majHautProfil } from './profil-vue.js';
+import { lirePseudo } from './pseudo.js';
+import { $, dire, el, km, nb, picto } from './ui.js';
+const clair = t => Object.assign(new Error(t), { clair: true }), arobase = p => el('strong', { class: 'arobase', translate: 'no' }, `@${p}`), A = async () => (await serveur()).amis;
+let liens = {}, r = null, quand = 0, qui = null, vues = new Set();
+const pret = () => dispo && !estInvite() && !!pseudoGarde();
+// Un bouton qui attend la réponse, et dit ce qui ne va pas.
+const bouton = (texte, classe, faire, plus = {}) => { const b = el('button', { type: 'button', class: classe, ...plus }, texte); b.addEventListener('click', async () => { b.disabled = true; try { await faire(); } catch (e) { dire(enClair(e)); } b.disabled = false; }); return b; };
+async function relire(force = false) {
+  if (!pret()) return null; if (qui !== pseudoGarde()) { r = null; qui = pseudoGarde(); } if (!force && r && Date.now() - quand < 6e4) return r; await session(); const l = await (await A()).liste(); if (!l) return null;
+  r = l; quand = Date.now(); const avant = JSON.stringify(lireCercle()); noterCercle(r); direDemandes(r.demandes.length); if (JSON.stringify(lireCercle()) !== avant) { majHautProfil(); liens.compter?.(); } return r;
+}
+// À l'ouverture de l'app : une demande nouvelle se dit une fois.
+export const releverAmis = () => relire(true).then(x => { const neufs = (x?.demandes || []).filter(d => !vues.has(d.b)); for (const d of neufs) vues.add(d.b); if (neufs.length && document.body.dataset.vue !== 'amis') dire(neufs.length > 1 ? `${neufs.length} personnes te demandent en ami` : `@${neufs[0].de} te demande en ami`, 'Voir', () => liens.page()); }).catch(() => {});
+// ---- La page ----
+const apres = async mot => { dire(mot); await relire(true).catch(() => {}); dessiner(); };
+const personne = (x, ...actions) => el('li', { class: 'ami' }, x.uid ? el('button', { type: 'button', class: 'lien voir-profil', 'aria-label': `Profil de @${x.de}`, onclick: () => liens.profil(x.uid) }, arobase(x.de)) : arobase(x.de), el('div', { class: 'rang' }, actions));
+const groupe = (titre, l, ligne, id) => (l.length ? el('section', { class: 'cercle', id }, el('h2', {}, titre), el('ul', {}, l.map(ligne))) : null);
+function ajouterQuelquun() {
+  const i = el('input', { id: 'ami-pseudo', type: 'text', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'send', placeholder: '@pseudo' }), souci = el('p', { class: 'alerte', role: 'alert', hidden: true });
+  const envoyer = type => async () => { souci.hidden = true; try { const x = lirePseudo(i.value); if (!i.value.trim()) throw clair('Écris le pseudo de la personne.'); if (x.souci) throw clair(x.souci); await lier(x.pseudo, type); i.value = ''; } catch (e) { souci.textContent = enClair(e); souci.hidden = false; } };
+  return el('div', { class: 'bloc', id: 'ajouter-ami' }, el('div', { class: 'champ' }, el('label', { for: 'ami-pseudo' }, 'Ajouter quelqu’un'), i, el('small', {}, 'Le pseudo exact, demandé à la personne.')), souci, el('div', { class: 'rang' }, bouton('Demander en ami', 'principal', envoyer('ami'), { id: 'demander-ami' }), bouton('S’abonner', 'second', envoyer('suit'), { id: 's-abonner' })),
+    el('p', { class: 'note' }, 'Ami : vous êtes d’accord tous les deux, et vous pouvez partir ensemble. Abonné : tu retrouves les itinéraires que la personne partage. Elle voit ton pseudo et ton profil visible, jamais ta position.'));
+}
+async function lier(pseudo, type) { const x = await (await A()).demander(pseudo, type); await apres(x === 'ami' ? `@${pseudo} et toi êtes amis` : x === 'demande' ? `Demande envoyée à @${pseudo}` : `Tu es abonné à @${pseudo}`); }
+function dessiner(souci = '') {
+  if (document.body.dataset.vue !== 'amis') return; const v = $('vue-amis'), foyer = document.activeElement?.id === 'ami-pseudo', ecrit = $('ami-pseudo')?.value || '', tete = [...liens.haut(), el('header', { class: 'titre' }, el('h1', {}, 'Mes amis'))];
+  if (!pret()) return v.replaceChildren(...tete, el('div', { class: 'vide' }, el('h2', {}, 'Il te faut un pseudo'), el('p', {}, 'C’est lui que tes amis cherchent, et le seul nom qu’ils voient.'), dispo ? el('button', { type: 'button', class: 'principal', id: 'amis-compte', onclick: () => ouvrirCompte() }, 'Ouvrir mon compte') : null));
+  const S = (texte, faire, mot, classe = 'lien') => bouton(texte, classe, async () => { await faire(await A()); await apres(mot); });
+  const bloquer = x => el('details', { class: 'plus' }, el('summary', {}, 'Bloquer cette personne'), el('p', {}, 'Elle ne pourra plus te demander en ami, s’abonner ni rien t’envoyer. Elle n’en sera pas prévenue.'), S('Bloquer', a => a.bloquer(x.b, x.de), `@${x.de} est bloqué`, 'danger'));
+  v.replaceChildren(...[...tete, souci ? el('p', { class: 'alerte', role: 'alert' }, souci) : !r ? el('p', { role: 'status' }, 'Un instant…') : null,
+    r && groupe('Demandes reçues', r.demandes, x => { const l = personne(x, S('Accepter', a => a.accepter(x.b, x.de), `@${x.de} et toi êtes amis`, 'principal'), S('Refuser', a => a.retirer(x.b), 'Demande refusée', 'second')); l.append(bloquer(x)); return l; }, 'demandes-amis'),
+    ajouterQuelquun(),
+    r && groupe(`Amis : ${r.amis.length}`, r.amis, x => personne(x, S('Retirer', a => a.retirer(x.b), `@${x.de} n’est plus dans tes amis`)), 'liste-amis'),
+    r && groupe('Demandes envoyées', r.attente, x => personne(x, S('Annuler', a => a.quitter(x.b), 'Demande annulée')), 'attente-amis'),
+    r && groupe(`Abonnements : ${r.suivis.length}`, r.suivis, x => personne(x, el('button', { type: 'button', class: 'second', onclick: () => sesItineraires(x) }, 'Ses itinéraires'), S('Se désabonner', a => a.quitter(x.b), `Tu n’es plus abonné à @${x.de}`)), 'liste-suivis'),
+    r && el('section', { class: 'cercle', id: 'liste-abonnes' }, el('h2', {}, `Abonnés : ${r.abonnes.length}`), r.abonnes.length ? el('ul', {}, r.abonnes.map(x => { const l = personne(x, x.retour ? null : S('S’abonner aussi', a => a.suivreAussi(x.b, x.de), `Tu es abonné à @${x.de}`, 'second'), S('Retirer', a => a.oterAbonne(x.b), `@${x.de} n’est plus abonné`)); l.append(bloquer(x)); return l; })) : el('p', { class: 'note' }, 'Personne pour l’instant. Donne ton pseudo, ou partage un itinéraire sur la carte.'))].filter(Boolean));
+  if (ecrit) $('ami-pseudo').value = ecrit; if (foyer) $('ami-pseudo').focus({ preventScroll: true });
+}
+export function listerAmis() { dessiner(); if (pret()) relire(true).then(() => dessiner(), e => dessiner(enClair(e))); }
+async function sesItineraires(x) {
+  const d = $('amis'); cadre(d, `@${x.de}`, el('p', { role: 'status' }, 'Un instant…')); if (!d.open) d.showModal(); let ferme = false; d.addEventListener('close', () => { ferme = true; }, { once: true });
+  try {
+    const s = await serveur(), sur = await s.amis.toujours(x.b, x.de), l = sur ? await s.parcours.de(x.de) : []; if (ferme) return;
+    cadre(d, `@${x.de}`, !sur ? el('p', {}, 'Cette personne a changé de pseudo. Demande-lui le nouveau, puis abonne-toi à nouveau.') : l.length ? el('ul', { class: 'cercle' }, l.map(p => el('li', { class: 'ami' }, el('div', {}, el('strong', { translate: 'no' }, p.nom), el('small', {}, `${ACTIVITES[p.activite].nom}, ${km(p.km)} km, ${nb(p.dplus)} m de montée`)), el('button', { type: 'button', class: 'second', onclick: () => { d.close(); liens.refaire(jalons(p.lignes), p.nom); } }, 'Préparer cette sortie')))) : el('p', {}, 'Aucun itinéraire partagé pour l’instant.'));
+  } catch (e) { if (!ferme) cadre(d, `@${x.de}`, el('p', { class: 'alerte' }, enClair(e))); }
+}
+// ---- Depuis un profil ou un itinéraire de la carte ----
+const connu = p => r && [...r.amis, ...r.attente, ...r.suivis].find(x => x.de === p);
+export const amiDe = p => (pret() && p !== pseudoGarde() && !(connu(p) && !r.suivis.some(x => x.de === p)) ? bouton('Demander en ami', 'second', async () => { await lier(p, 'ami'); $('personne').close(); }, { id: 'ami-du-profil' }) : null);
+export const abonner = p => { if (connu(p)) return null; const b = bouton('S’abonner', 'second', async () => { if (!pret()) return ouvrirCompte(); await lier(p, 'suit'); b.remove(); }, { id: 'abonner-auteur' }); return b; };
+// ---- Inviter ----
+// `type` : l'activité à lancer. `a` : celle qui tourne déjà. `id` : le groupe d'un séjour, où l'on fait seulement entrer un ami.
+export async function choisirAmis({ type = null, a = null, id = null }) {
+  const suite = () => choisirAmis({ type, a, id }); if (!quiSuisJe() || !monProfil()) return ouvrirCompte(suite, 'Pour partir ensemble, chacun entre avec son compte ou en invité.');
+  const d = $('amis'), titre = 'Inviter un ami', part = !a && !id; cadre(d, titre, el('p', { role: 'status' }, 'Un instant…')); if (!d.open) d.showModal(); let ferme = false, souci = ''; d.addEventListener('close', () => { ferme = true; }, { once: true });
+  try { await relire(); } catch (e) { souci = enClair(e); } if (ferme) return; const l = r && pret() ? r.amis : [], pris = new Set(l.length === 1 ? [l[0].b] : []);
+  // Le groupe d'abord : sans réseau rien ne démarre, et la personne peut toujours partir seule.
+  const lancer = async lien => {
+    const G = (await serveur()).groupe, voulus = l.filter(x => pris.has(x.b)); let g = id ? { id } : a?.groupe, acces;
+    if (!g) { const neuf = await G.courir(type, TYPES[type][0]); g = { id: neuf.id, fin: neuf.fin }; acces = neuf; } else { const [code, cle] = await Promise.all([G.code(g.id), G.cle(g.id)]); acces = { code, cle }; }
+    const partis = lien ? [] : (await Promise.all(voulus.map(async x => { try { await (await A()).appeler(x.b, { id: g.id, code: acces.code, cle: acces.cle, type: id ? 'sejour' : type }); return x; } catch { return null; } }))).filter(Boolean);
+    if (!id) g.appels = [...new Set([...(g.appels || []), ...partis.map(x => x.b)])]; if (!lien && !partis.length) throw clair('L’invitation n’est pas partie. Réessaie, ou envoie un lien.');
+    d.close(); if (!id && !a?.groupe) liens.course(type, g); if (!lien) return dire(partis.length === voulus.length ? 'Invitation envoyée' : `Invitations envoyées : ${partis.length} sur ${voulus.length}`);
+    const texte = await liens.texteLien(g.id); try { if (await partagerTexte(texte) === 'copie') dire('Lien copié : colle-le dans votre conversation'); } catch { dire('Touche « Envoyer le lien »', 'Envoyer le lien', () => partagerTexte(texte).catch(() => {})); }
+  };
+  const go = bouton(part ? 'Inviter et démarrer' : 'Inviter', 'principal', () => lancer(false), { id: 'envoyer-invitation' }); go.disabled = !pris.size;
+  cadre(d, titre, el('p', {}, id ? 'Ton ami recevra le séjour du groupe dans l’app.' : part ? 'Ton activité démarre tout de suite. Vous vous voyez sur la carte dès que ton ami rejoint, jusqu’à « Terminer ».' : 'Vous vous voyez sur la carte dès que ton ami rejoint, jusqu’à « Terminer ».'), souci ? el('p', { class: 'alerte' }, souci) : null,
+    l.length ? el('fieldset', { class: 'choix-amis' }, el('legend', {}, 'Avec qui ?'), l.map(x => el('label', { class: 'case' }, el('input', { type: 'checkbox', value: x.b, checked: pris.has(x.b), onchange: ev => { if (ev.target.checked) pris.add(x.b); else pris.delete(x.b); go.disabled = !pris.size; } }), arobase(x.de)))) : souci ? null : el('p', {}, 'Tu n’as pas encore d’ami dans l’app. Envoie un lien, ou ajoute quelqu’un par son pseudo.'),
+    l.length ? go : null, l.length ? el('p', { class: 'note' }, 'L’app ne sonne pas quand elle est fermée : ton ami voit l’invitation en l’ouvrant. Préviens-le, ou envoie-lui le lien.') : null,
+    id ? null : bouton(part ? 'Envoyer un lien et démarrer' : 'Envoyer un lien', l.length ? 'second' : 'principal', () => lancer(true), { id: 'envoyer-lien-course' }), el('button', { type: 'button', class: 'lien', id: 'vers-amis', onclick: () => { d.close(); liens.page(); } }, 'Ajouter un ami'));
+}
+// L'activité est finie : une invitation restée sans réponse n'a plus de sens.
+export const retirerAppels = l => { for (const b of l || []) A().then(a => a.annuler(b)).catch(() => {}); };
+// ---- L'invitation reçue ----
+let arret = null, tour = 0, appels = [], montre = '';
+const libre = () => { const a = liens.enMarche?.(); return !a || (a.libre && !a.groupe); };
+export async function veillerAppels() {
+  const n = ++tour; arret?.(); arret = null; if (!pret() || document.hidden || !libre()) { appels = []; return montrer(); }
+  try { if (!await session() || n !== tour) return; const f = await (await A()).suivre(l => { if (n !== tour) return; appels = l; montrer(); }); if (n !== tour) f(); else arret = f; } catch { /* sans réseau : au retour */ }
+}
+function montrer() {
+  const b = $('appel-ami'), x = libre() ? appels.find(y => y.fin > Date.now()) : null, cle = x ? x.id + x.b : ''; document.body.classList.toggle('on-invite', !!x); if (cle === montre) return; montre = cle; b.hidden = !x; if (!x) return b.replaceChildren();
+  const course = x.type !== 'sejour', fini = async () => { appels = appels.filter(y => y !== x); montrer(); await (await A()).repondre(x.b).catch(() => {}); };
+  const rejoindre = bouton('Rejoindre', 'principal', async () => {
+    const l = { type: 'rejoindre', id: x.id, code: x.code, cle: x.cle }; if (!course) { await fini(); return liens.lien(l); } if (!gpsPossible()) throw clair('Cet appareil ne donne pas sa position : l’activité ne peut pas démarrer ici.');
+    let g; try { g = await (await serveur()).groupe.rejoindre(x.id, x.code, x.cle); } catch (e) { if (e.code === 'permission-denied') { await fini(); throw clair('Cette activité est déjà terminée.'); } throw e; } await fini(); liens.course(x.type, { id: g.id, fin: g.fin });
+  }, { id: 'rejoindre-ami' }); rejoindre.prepend(picto('depart', 20));
+  b.replaceChildren(el('div', { class: 'appel-qui' }, el('span', { class: 'rond-groupe', 'aria-hidden': 'true' }, picto('groupe', 24)), el('p', {}, el('span', {}, arobase(x.de), course ? ' t’invite : ' : ' t’invite dans son groupe', course ? TYPES[x.type][0] : null), el('small', {}, !course ? 'Tu recevras le séjour. Ta position ne part pas.' : liens.enMarche() ? 'Vous vous verrez sur la carte jusqu’à « Terminer ».' : 'Si tu rejoins, ton activité démarre et vous vous voyez sur la carte jusqu’à « Terminer ».'))), el('div', { class: 'rang' }, rejoindre, bouton('Refuser', 'second', fini, { id: 'refuser-ami' }))); navigator.vibrate?.(200);
+}
+export function brancherAmis(x) {
+  liens = x; if (!dispo) return; $('amis').addEventListener('click', ev => { if (ev.target === $('amis')) $('amis').close(); }); document.addEventListener('visibilitychange', () => { veillerAppels(); if (!document.hidden && Date.now() - quand > 3e5) releverAmis(); }); addEventListener('online', veillerAppels); setInterval(() => { if (!document.hidden) montrer(); }, 6e4);
+}

@@ -15,8 +15,8 @@ import { $, dire, ecrire, el, km, lireStock, picto } from './ui.js';
 // ---- Pendant la marche : où en est chacun ----
 let bloc = null; const loin = m => (m < 30 ? 'à côté de toi' : m < 950 ? `à ${Math.round(m / 10) * 10} m` : `à ${km(m / 1000)} km`);
 function ditPersonne(x, moi) {
-  const f = fraicheur(x.quand), e = ecartAvec(x, moi), ou = e ? (e.sens ? `${loin(e.m)} ${e.sens} toi` : loin(e.m)) : ''; if (x.etat === 'arrive') return `Arrivée signalée ${f.texte}`;
-  return f.etat === 'direct' ? `${ou ? `${ou[0].toUpperCase()}${ou.slice(1)}, position ${f.texte}` : `Position ${f.texte}`}` : `Vu ${f.texte}${ou ? `, ${ou}` : ''}`;
+  const f = fraicheur(x.quand), e = ecartAvec(x, moi), fait = x.jour == null && x.km > 0 ? `, ${km(x.km)} km parcourus` : '', ou = e ? (e.sens ? `${loin(e.m)} ${e.sens} toi` : loin(e.m)) : ''; if (x.etat === 'arrive') return `Arrivée signalée ${f.texte}`;
+  return (f.etat === 'direct' ? `${ou ? `${ou[0].toUpperCase()}${ou.slice(1)}, position ${f.texte}` : `Position ${f.texte}`}` : `Vu ${f.texte}${ou ? `, ${ou}` : ''}`) + fait;
 }
 const rond = x => el('span', { class: `rond-nom${x.quand && fraicheur(x.quand).etat !== 'ancien' ? '' : ' ancien'}`, style: x.quand && fraicheur(x.quand).etat !== 'ancien' ? `background:${couleurDe(x.uid)}` : null, 'aria-hidden': 'true' }, initiales(x.prenom));
 // Le bloc posé dans le guidage. Il reste caché tant qu'on est seul dans le groupe.
@@ -28,8 +28,8 @@ export function blocGens(s) {
     boite.replaceChildren(...[el('div', { class: 'gens-tete' }, el('strong', {}, 'Le groupe'), l.length ? el('button', { type: 'button', class: 'lien', id: 'voir-tous', onclick: () => cadrerTout([], [...g.gens, ...(g.moi ? [g.moi] : [])]) }, 'Tout le monde sur la carte') : null),
       g.enLigne === false && l.length ? el('p', { class: 'note' }, 'Pas de réseau : ce sont les dernières positions reçues.') : null,
       l.length ? el('ul', {}, l.map((x, i) => el('li', {}, el('button', { type: 'button', 'data-uid': x.uid, onclick: () => allerA(x) }, rond(x), el('span', {}, el('strong', {}, x.prenom), el('small', {}, textes[i])))))) : null,
-      absents.length ? el('p', { class: 'note' }, `Pas encore de position : ${enListe(absents.map(m => m.prenom))}. ${NOM} ne sonne pas chez eux : la proposition s’affiche quand ils ouvrent l’app.`) : null,
-      absents.length ? el('button', { type: 'button', class: 'second', id: 'prevenir-groupe', onclick: async () => { try { if (await partagerTexte(`C’est parti ! Ouvre ${NOM} et touche « Rejoindre » pour qu’on se voie sur la carte.`) === 'copie') dire('Message copié : colle-le dans votre conversation'); } catch { dire('Le message n’a pas pu partir'); } } }, 'Leur envoyer un message') : null].filter(Boolean)); if (foyer) boite.querySelector(`[data-uid="${foyer}"]`)?.focus({ preventScroll: true });
+      absents.length ? el('p', { class: 'note' }, s.libre ? `Pas encore de position : ${enListe(absents.map(m => m.prenom))}.` : `Pas encore de position : ${enListe(absents.map(m => m.prenom))}. ${NOM} ne sonne pas chez eux : la proposition s’affiche quand ils ouvrent l’app.`) : null,
+      absents.length && !s.libre ? el('button', { type: 'button', class: 'second', id: 'prevenir-groupe', onclick: async () => { try { if (await partagerTexte(`C’est parti ! Ouvre ${NOM} et touche « Rejoindre » pour qu’on se voie sur la carte.`) === 'copie') dire('Message copié : colle-le dans votre conversation'); } catch { dire('Le message n’a pas pu partir'); } } }, 'Leur envoyer un message') : null].filter(Boolean)); if (foyer) boite.querySelector(`[data-uid="${foyer}"]`)?.focus({ preventScroll: true });
   };
   const m = memoire(s.groupe.id); if (m) { const moi = uidGarde(); g.gens = m.positions.filter(x => x.uid !== moi); g.membres = m.membres.filter(x => x.uid !== moi); } g.dessiner();
   return { boite, situer(x) { g.moi = x; g.dessiner(); }, fermer() { if (bloc === g) bloc = null; } };

@@ -13,6 +13,8 @@ export function partagerAvec(s, { a = null, proches, fin } = {}) {
   const id = s.groupe.id, bout = fin || memoire(id)?.fin || +finPrevue(s.criteres?.date, dureeSejour(s.props[s.groupe.i])), deja = partage()?.id === id ? partage() : null;
   commencer({ id, uid: uidGarde(), prenom: profilGarde().prenom, sejour: s.id, proches: proches ?? !!deja?.proches, fin: a ? Math.min(bout, a.debut + JOURNEE) : bout, lance: a?.debut, jourLance: a?.j });
 }
+// Une activité sans itinéraire, à plusieurs : `g` est le groupe { id, fin }, `a` l'activité en cours.
+export function courirAvec(g, a) { commencer({ id: g.id, uid: uidGarde(), prenom: profilGarde().prenom, sejour: `libre|${g.id}`, proches: false, fin: Math.min(g.fin, a.debut + JOURNEE), lance: a.debut }); }
 // Un seul groupe gardé, le dernier vu. Il reste sur ce téléphone, sert quand l'app se rouvre sans réseau, et part avec le compte.
 export function memoire(id) { try { const x = JSON.parse(lireStock(localStorage, CLE)); return x?.id === id && Array.isArray(x.positions) && Array.isArray(x.membres) ? x : null; } catch { return null; } }
 export function noterGens(id, e) {

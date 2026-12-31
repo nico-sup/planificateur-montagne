@@ -42,5 +42,5 @@ export function ouvrirEnvois({ db, moi, lireSimple, commit, nom, v, empaqueter, 
   };
   // Avant d'effacer un compte : ce que la boîte contient.
   const vider = async b => { for (const d of (await getDocs(query(collection(db, 'boites', b, 'colis'), limit(MAX_RECUS)))).docs) await jeter(b, d.id); for (const d of (await getDocs(collection(db, 'boites', b, 'bloques'))).docs) await deleteDoc(d.ref); await cles.oublier(moi()).catch(() => {}); };
-  return { envois, naitre, vider };
+  return { envois, naitre, vider, outils: { B, maBoite, assurer, clesDe, maPaire } };
 }
