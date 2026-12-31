@@ -85,7 +85,7 @@ body:is(.sur-terrain,[data-vue=libre]) .outils-carte :is(#ma-position,#ouvrir-fo
 /* ---- La page d'un séjour, version 16 : l'essentiel, puis une ligne par rubrique ---- */
 @media screen{#vue-fiche:not(.ouvert)>:is(.rubrique,.pan),#vue-fiche.ouvert>:not(.rubrique,.pan){display:none!important}}
 #vue-fiche .mesures{font-size:1.08rem;color:var(--doux)}#vue-fiche h1{font-size:1.95rem}#vue-fiche .actions-fiche>button{min-height:58px;font-size:1.1rem;font-weight:750}
-.haut-fiche{min-height:0!important;height:15rem;align-content:end}.haut-fiche .trace-prop{top:1rem!important;height:calc(100% - 4.4rem)!important}
+.haut-fiche{min-height:0!important;height:15rem;align-content:end}.haut-fiche .trace-prop{top:1rem!important;height:calc(100% - 4.4rem)!important}.haut-fiche.decor-2{--taille:cover}
 #vue-fiche .rubrique{min-height:56px}#vue-fiche .rubrique strong{font:800 1.5rem/1.1 var(--affiche);outline:0}
 @media(max-width:959px){body[data-vue=fiche]:has(#vue-fiche.ouvert) .haut{background:var(--papier);color:var(--encre)}#voir-carte{margin-bottom:0}}
 /* Les messages passent sous la barre du haut : ils ne cachent plus les boutons du bas. */
