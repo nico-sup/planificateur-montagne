@@ -26,7 +26,8 @@
     "geomagnetism": "^0.2.0",
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
-    "maplibre-gl": "^6.23.1"
+    "maplibre-gl": "^6.23.1",
+    "upfar-moteur": "file:moteur"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1",

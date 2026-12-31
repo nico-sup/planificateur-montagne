@@ -105,7 +105,7 @@ Ton prénom, ton pseudo, ta photo et tes activités préférées ne sont pas chi
 
 ## Ta position
 
-Upfar utilise ta position pour te situer sur le tracé, te prévenir si tu t’en éloignes et enregistrer ton activité, même écran éteint pendant la marche. Ces calculs se font sur ton téléphone.
+Upfar utilise ta position pour te situer sur le tracé, te prévenir si tu t’en éloignes et enregistrer ton activité, même écran éteint pendant la marche. Le baromètre et les capteurs de mouvement, si ton téléphone en a, mesurent ta montée et repèrent tes arrêts. Ces calculs se font sur ton téléphone.
 
 Ta position quitte ton téléphone dans trois cas seulement :
 

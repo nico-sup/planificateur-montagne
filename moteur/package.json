@@ -1,0 +1,7 @@
+{
+  "name": "upfar-moteur",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Le moteur de position d'Upfar : calculs en Kotlin communs à iPhone et Android",
+  "capacitor": { "ios": { "src": "ios" }, "android": { "src": "android" } }
+}

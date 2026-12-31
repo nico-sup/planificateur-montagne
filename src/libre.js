@@ -8,9 +8,9 @@ const CLE = 'pm-type-libre'; export const dernierType = () => { const k = lireSt
 // En courant, on parle en minutes par kilomètre ; à pied, en kilomètres par heure.
 export function allure(km, s, type) { if (!(s > 120) || !(km > .05)) return null; if (type !== 'trail') return `${(km / s * 3600).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km/h`; const m = Math.round(s / km); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} /km`; }
 
-// Sans trace prévue, l'altitude vient du téléphone. Sur un sentier, celle du relief est plus régulière ; sur une paroi, quelques mètres d'écart la fausseraient : on garde celle du téléphone.
+// Sans trace prévue, l'altitude vient du téléphone. Tenue par son baromètre, elle est gardée telle quelle. Sur un sentier, celle du relief est plus régulière ; sur une paroi, quelques mètres d'écart la fausseraient : on garde celle du téléphone.
 const PAROI = ['ferrata', 'alpi'];
-export const aRecaler = x => !!x.libre && !x.relief && x.pts.length > 1 && (!PAROI.includes(x.type) || x.pts.filter(p => p[2] != null).length < x.pts.length / 2);
+export const aRecaler = x => !!x.libre && !x.relief && !x.baro && x.pts.length > 1 && (!PAROI.includes(x.type) || x.pts.filter(p => p[2] != null).length < x.pts.length / 2);
 // La même activité, avec les altitudes de `alt(lon, lat)`. null si une seule manque : un dénivelé à moitié corrigé serait faux.
 export function recaler(x, alt) {
   let ref = null, plus = 0, moins = 0, max = -Infinity; const pts = [];

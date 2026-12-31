@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [master, appli]
-    paths: ['ios/**', 'android/**', 'scripts/**', 'capacitor.config.json', 'package-lock.json', 'src/natif*.js', 'src/terrain*.js', 'tests/app/**', '.github/workflows/application.yml']
+    paths: ['ios/**', 'android/**', 'scripts/**', 'capacitor.config.json', 'package-lock.json', 'src/natif*.js', 'src/terrain*.js', 'moteur/**', 'tests/app/**', '.github/workflows/application.yml']
 permissions:
   contents: read
 concurrency:
@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci && npm run app
+      - name: Le moteur Kotlin compte comme le site
+        run: moteur/essais/essayer.sh
       - name: Fabriquer l'application
         run: cd android && ./gradlew assembleDebug --no-daemon --console=plain && cp app/build/outputs/apk/debug/app-debug.apk ../altisente-android.apk
       - uses: actions/upload-artifact@v5
@@ -45,7 +47,16 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
-      - run: xcodebuild -version && npm ci && npm run app
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: xcodebuild -version && npm ci
+      - name: Moteur Kotlin pour iPhone, s'il a changé
+        run: |
+          test "$(cat moteur/ios/MoteurPartage.xcframework/sources.sha256 2>/dev/null)" = "$(cd moteur/partage/src/commonMain/kotlin && cat *.kt | shasum -a 256 | cut -d' ' -f1)" || moteur/fabriquer-ios.sh
+          cd moteur/ios && zip -qry ../../moteur-ios.zip MoteurPartage.xcframework && ls -la ../../moteur-ios.zip
+      - uses: actions/upload-artifact@v5
+        with: { name: moteur-ios, path: moteur-ios.zip }
+      - run: npm run app
       - name: Projet prêt à ouvrir dans Xcode
         run: scripts/projet-xcode.sh altisente-mac.zip && mkdir -p build/verif && unzip -q altisente-mac.zip -d build/verif
       - uses: actions/upload-artifact@v5
@@ -60,7 +71,7 @@ jobs:
           # Personne ne peut toucher « Autoriser » dans le simulateur : la version d'essai demande des notifications sans question.
           F=node_modules/@capacitor/local-notifications/ios/Sources/LocalNotificationsPlugin/LocalNotificationsHandler.swift
           sed -i '' 's/\[.badge, .alert, .sound\]/[.badge, .alert, .sound, .provisional]/' "$F" && grep -q provisional "$F"
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulateur CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | sort -u
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulateur ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | sort -u
           test ${PIPESTATUS[0]} -eq 0
       - name: Essai dans un iPhone simulé
         timeout-minutes: 14

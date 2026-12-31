@@ -6,7 +6,7 @@ import { cumul } from './geo.js';
 import { retirer } from './journal.js';
 import { allure, TYPES } from './libre.js';
 import { NOM } from './nom.js';
-import { gpsPossible, natif, notifier, silenceGps, suivreGps } from './natif.js';
+import { activiteMoteur, gpsPossible, mesuresDepuis, moteur, natif, notifier, pauseMoteur, rattraperGps, silenceGps, suivreGps } from './natif.js';
 import { courirAvec } from './ensemble.js';
 import { blocGens } from './ensemble-vue.js';
 import { dispo } from './nuage.js';
@@ -32,14 +32,17 @@ function nourrir(pos, x) { const oui = partagee(x); tenir(oui); if (!oui || bran
 // Fin de la marche : le groupe voit « arrivé », ou le point s'efface. Sans réseau, cela part plus tard.
 const cesser = (a, arrive) => { if (partagee(a)) clore(arrive).then(su => su || setTimeout(() => dire(SANS_RESEAU), 2500)); };
 const APRES = 30 * 6e4; // arrivé depuis une demi-heure sans avoir terminé : le partage s'arrête tout seul
+// L'heure de la dernière mesure comptée : le téléphone rend tout ce qui vient après, même mesuré page fermée.
+const vuJusqua = a => (a.la ? a.debut + a.la.s * 1000 : a.debut);
 function lancer(a, t) {
   vif = { a, t, neufs: 0, garde: 0 }; sauver(); ecran();
+  activiteMoteur(a, t);
   vif.arret = suivreGps(pos => {
-    if (!vif) return; const c = pos.coords, { a: x, t: tr } = vif; if (!vif.refus) vif.souci = null; const bouge = avancer(x, tr, { p: [c.longitude, c.latitude], precision: c.accuracy, alt: c.altitude ?? null, quand: heureDe(pos) }); nourrir(pos, x); if (x.arriveeA && Date.now() - x.arriveeA > APRES) cesser(x, true); if (!bouge) return maj();
+    if (!vif) return; const c = pos.coords, { a: x, t: tr } = vif; if (!vif.refus) vif.souci = null; const bouge = avancer(x, tr, { p: [c.longitude, c.latitude], precision: c.accuracy, alt: c.altitude ?? null, quand: heureDe(pos), baro: pos.baro }); nourrir(pos, x); if (x.arriveeA && Date.now() - x.arriveeA > APRES) cesser(x, true); if (pos.retard) { if (bouge) vif.neufs++; return; } if (!bouge) return maj();
     if (++vif.neufs >= 10 || Date.now() - vif.garde > 3e4) sauver();
     if (tr && !x.arrivee && auBout(x, tr)) { x.arrivee = true; x.arriveeA = Date.now(); sauver(); notifier('Tu es arrivé', `Fin du jour ${x.j + 1}. Pense à terminer ton activité.`); dire('Tu es arrivé : pense à terminer ton activité'); }
     maj();
-  }, e => { if (vif && (e.code === 1 || !vif.a.la)) { vif.souci = e.code === 1 ? 'Position bloquée : le temps tourne, mais les kilomètres ne comptent pas. Autorise-la dans les réglages.' : 'Je cherche encore ta position.'; maj(); } });
+  }, e => { if (vif && (e.code === 1 || !vif.a.la)) { vif.souci = e.code === 1 ? 'Position bloquée : le temps tourne, mais les kilomètres ne comptent pas. Autorise-la dans les réglages.' : 'Je cherche encore ta position.'; maj(); } }, undefined, { tout: true, depuis: vuJusqua(a), fond: !a.libre });
   vif.tic = setInterval(() => { if (document.visibilityState === 'visible') tic(); }, 1000); pastille(); maj();
 }
 // `ensemble` : montrer ma position au groupe, jusqu'à la fin de cette activité.
@@ -53,29 +56,30 @@ export function ajouterGroupe(g) { if (!vif?.a.libre || vif.a.groupe) return; vi
 export function noterGensLibre(uids) { const g = vif?.a.groupe; if (!g) return; const l = [...new Set([...(g.gens || []), ...uids])]; if (l.length !== (g.gens || []).length) { g.gens = l; sauver(); } }
 // Un séjour est suivi pendant l'activité libre : ses kilomètres vont dans ce séjour, pas deux fois dans la collection.
 export const guidee = () => { if (vif?.a.libre) vif.a.guide = true; };
-function lacher() { if (!vif) return; vif.arret?.(); clearInterval(vif.tic); vif = null; tenir(false); liens.change?.(); ecran(); montrerParcouru(null); pastille(); maj(); }
+function lacher() { if (!vif) return; vif.arret?.(); clearInterval(vif.tic); vif = null; activiteMoteur(null); tenir(false); liens.change?.(); ecran(); montrerParcouru(null); pastille(); maj(); }
 // Tout est effacé du téléphone : l'activité aussi.
 export function abandonner() { lacher(); ecrire(localStorage, CLE, null); }
 async function finir(arrive) {
-  const { a } = vif, x = terminer(a); sauver(); let ok = false; try { ok = await liens.deposer(a, x); } catch (e) { console.error(e); } if (!ok) { if (vif) { vif.refus = true; vif.souci = 'Pas encore enregistrée. Rien n’est perdu : réessaie, ou ferme l’app et rouvre-la, puis termine.'; maj(); } return; }
+  await rattraperGps(); if (!vif) return; const { a } = vif, x = terminer(a); sauver(); let ok = false; try { ok = await liens.deposer(a, x); } catch (e) { console.error(e); } if (!ok) { if (vif) { vif.refus = true; vif.souci = 'Pas encore enregistrée. Rien n’est perdu : réessaie, ou ferme l’app et rouvre-la, puis termine.'; maj(); } return; }
   cesser(a, arrive); abandonner(); liens.finie(a, x); dire(`${a.libre ? 'Activité enregistrée' : `J${a.j + 1} enregistré`} : ${km(x.km)} km en ${temps(x.duree)}${x.recale ? '. Fin comptée à ton dernier mouvement' : ''}`);
 }
 // Au démarrage : le téléphone avait fermé l'app, l'activité reprend. Oubliée depuis plus de douze heures, elle est rangée telle quelle.
 export async function reprendre() {
   if (vif) return vif.a; let a = null; try { a = JSON.parse(lireStock(localStorage, CLE)); } catch { /* illisible */ } if (!a?.debut || !Array.isArray(a.pts)) return null;
   const r = await liens.lire(a); if (!r) return null;
-  if (oubliee(a)) { if (await liens.deposer(a, terminer(a))) { cesser(a, false); ecrire(localStorage, CLE, null); setTimeout(() => dire(a.libre ? 'Ton activité n’était pas terminée : je l’ai enregistrée jusqu’à ton dernier mouvement' : `Ton jour ${a.j + 1} n’était pas terminé : je l’ai enregistré jusqu’à ton dernier mouvement`), 600); } return null; }
+  if (moteur) for (const m of await mesuresDepuis(vuJusqua(a)).catch(() => [])) avancer(a, r.t, { p: [m.coords.longitude, m.coords.latitude], precision: m.coords.accuracy, alt: m.coords.altitude, quand: m.timestamp, baro: m.baro });
+  if (oubliee(a)) { if (await liens.deposer(a, terminer(a))) { cesser(a, false); ecrire(localStorage, CLE, null); activiteMoteur(null); setTimeout(() => dire(a.libre ? 'Ton activité n’était pas terminée : je l’ai enregistrée jusqu’à ton dernier mouvement' : `Ton jour ${a.j + 1} n’était pas terminé : je l’ai enregistré jusqu’à ton dernier mouvement`), 600); } return null; }
   lancer(a, r.t); return a;
 }
 // Une journée change de ligne en route : la suite se place sur la nouvelle trace.
-export function changerTrace(sejour, avant, t) { if (vif?.a.sejour === sejour && vif.a.nom === avant) { vif.t = t; vif.a.nom = t.nom; vif.a.la = vif.a.la && { ...vif.a.la, sur: false }; sauver(); maj(); } }
+export function changerTrace(sejour, avant, t) { if (vif?.a.sejour === sejour && vif.a.nom === avant) { vif.t = t; vif.a.nom = t.nom; vif.a.la = vif.a.la && { ...vif.a.la, sur: false }; activiteMoteur(vif.a, t); sauver(); maj(); } }
 
 // ---- Pendant la marche ----
 const tuile = (nom, d) => el('div', {}, el('dt', {}, nom), d), heureDans = h => new Date(Date.now() + h * 36e5).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
 // Pause et Terminer, avec sa confirmation.
 function commandes(question) {
   let demande = false; const rang = el('div', { class: 'rang' });
-  const boutons = () => { const x = enPause(vif.a); rang.replaceChildren(...(demande ? [el('span', { class: 'question' }, question), partagee(vif.a) ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'dire-arrivee', checked: !!vif.a.arrivee }), el('span', {}, 'Dire au groupe que je suis à l’arrivée', el('small', {}, 'Sinon, ton point s’efface de leur carte'))) : null, el('button', { type: 'button', class: 'principal', id: 'oui-terminer', onclick: async ev => { ev.currentTarget.disabled = true; await finir($('dire-arrivee')?.checked); if (vif) { demande = false; boutons(); } } }, 'Oui, terminer'), el('button', { type: 'button', class: 'second', onclick: () => { demande = false; boutons(); } }, 'Continuer')] : [el('button', { type: 'button', class: 'principal', id: 'pause-activite', onclick: () => { (x ? continuer : pauser)(vif.a); sauver(); ecran(); boutons(); maj(); } }, x ? 'Reprendre' : 'Pause'), el('button', { type: 'button', class: 'second', id: 'fin-activite', onclick: () => { demande = true; boutons(); $('oui-terminer').focus(); } }, 'Terminer')]).filter(Boolean)); };
+  const boutons = () => { const x = enPause(vif.a); rang.replaceChildren(...(demande ? [el('span', { class: 'question' }, question), partagee(vif.a) ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'dire-arrivee', checked: !!vif.a.arrivee }), el('span', {}, 'Dire au groupe que je suis à l’arrivée', el('small', {}, 'Sinon, ton point s’efface de leur carte'))) : null, el('button', { type: 'button', class: 'principal', id: 'oui-terminer', onclick: async ev => { ev.currentTarget.disabled = true; await finir($('dire-arrivee')?.checked); if (vif) { demande = false; boutons(); } } }, 'Oui, terminer'), el('button', { type: 'button', class: 'second', onclick: () => { demande = false; boutons(); } }, 'Continuer')] : [el('button', { type: 'button', class: 'principal', id: 'pause-activite', onclick: () => { (x ? continuer : pauser)(vif.a); pauseMoteur(!x, vif.a.pauses.at(-1)[x ? 1 : 0]); sauver(); ecran(); boutons(); maj(); } }, x ? 'Reprendre' : 'Pause'), el('button', { type: 'button', class: 'second', id: 'fin-activite', onclick: () => { demande = true; boutons(); $('oui-terminer').focus(); } }, 'Terminer')]).filter(Boolean)); };
   return { rang, boutons };
 }
 const allume = () => (ecranPossible() ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'ecran-allume', checked: ecranVoulu(), onchange: ev => { ecrire(localStorage, CLE_ECRAN, ev.target.checked ? '1' : null); ecran(); } }), el('span', {}, 'Garder l’écran allumé', el('small', {}, 'Use plus de batterie'))) : null);

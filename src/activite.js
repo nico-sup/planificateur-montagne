@@ -31,10 +31,11 @@ function poser(a, p, z, s, sorte) {
   a.max = Math.max(a.max ?? -Infinity, Math.round(z)); if (sorte === REPRISE || a.ref == null) { a.ref = z; return; } const d = z - a.ref; if (Math.abs(d) >= 10) { if (d > 0) a.dplus += d; else a.dmoins -= d; a.ref = z; }
 }
 // Une mesure du téléphone. Rend vrai si elle fait avancer l'activité.
-export function avancer(a, t, { p, precision = 0, alt = null, quand }) {
-  if (enPause(a) || precision > FLOU || quand < a.debut) return false; const s = (quand - a.debut) / 1000, d = a.la, q = t ? placer(t, p, a.j, d?.j, d?.km) : { j: a.j, km: 0, ecart: Infinity, coord: [] }, sur = !horsTrace(q.ecart, precision);
+// `quand` peut dater : l'app endormie rattrape ses mesures au réveil. Celles prises pendant une pause ne comptent pas, même lues après. `baro` : altitude tenue par le baromètre, déjà régulière.
+export function avancer(a, t, { p, precision = 0, alt = null, quand, baro = false }) {
+  if (precision > FLOU || quand < a.debut || a.pauses.some(([x, y]) => quand >= x && (y == null || quand < y))) return false; const s = (quand - a.debut) / 1000, d = a.la, q = t ? placer(t, p, a.j, d?.j, d?.km) : { j: a.j, km: 0, ecart: Infinity, coord: [] }, sur = !horsTrace(q.ecart, precision);
   // L'altitude du téléphone peut se tromper de 30 m : sur la trace on lit celle du relief, et en dehors on garde l'écart constaté.
-  if (sur && alt != null && q.coord[2] != null) a.cale = q.coord[2] - alt; let z = sur && q.coord[2] != null ? q.coord[2] : alt != null ? alt + (a.cale || 0) : null; if (a.libre && z != null) z = a.lisse = a.lisse == null || !d || a.coupe ? z : a.lisse + (z - a.lisse) * .4; // sans relief pour la tenir, l'altitude du téléphone tremble : on l'adoucit
+  if (sur && alt != null && q.coord[2] != null) a.cale = q.coord[2] - alt; let z = sur && q.coord[2] != null ? q.coord[2] : alt != null ? alt + (a.cale || 0) : null; if (a.libre && z != null && !baro) z = a.lisse = a.lisse == null || !d || a.coupe ? z : a.lisse + (z - a.lisse) * .4; // sans relief pour la tenir, l'altitude du téléphone tremble : on l'adoucit
   const la = { p, s, j: q.j, km: q.km, sur };
   if (!d || a.coupe) { a.coupe = false; poser(a, p, z, s, REPRISE); a.la = la; return true; }
   const m = distance(d.p, p), dt = s - d.s; if (dt <= 0 || m < Math.max(8, Math.min(25, precision * .6))) return false; // à l'arrêt, la position tremble
@@ -45,7 +46,7 @@ export function avancer(a, t, { p, precision = 0, alt = null, quand }) {
     for (const [v, k] of l) poser(a, v, v[2], d.s + dt * Math.abs(k - d.km * 1000) / long, ESTIME); poser(a, p, z, s, ESTIME); a.km += long / 1000; a.estime += long / 1000; if (long / dt > .25) a.mouvement += dt;
   } else if (m / dt > vitesseMax(a.type)) poser(a, p, z, s, REPRISE);
   else { poser(a, p, z, s, MESURE); a.km += m / 1000; if (dt > TROU && m > 100) a.estime += m / 1000; if (m / dt > (a.libre && LENT[a.type] || .25)) a.mouvement += dt; }
-  a.la = la; return true;
+  if (baro) a.baro = (a.baro || 0) + 1; a.la = la; return true;
 }
 // Arrivé au bout de l'étape, après en avoir marché au moins la moitié.
 export const auBout = (a, t) => !!a.la?.sur && a.la.j === a.j && t.etapes[a.j].km - a.la.km < .1 && a.km > t.etapes[a.j].km / 2;
@@ -55,7 +56,7 @@ export function finDe(a, quand = Date.now()) { const fin = enPause(a) ? a.pauses
 export const oubliee = (a, quand = Date.now()) => quand - Math.max(a.debut + (a.la?.s || 0) * 1000, ...a.pauses.map(([x, y]) => y || x)) > 12 * 36e5;
 export function terminer(a, quand = Date.now()) {
   const fin = finDe(a, quand), pauses = a.pauses.filter(([x]) => x < fin).map(([x, y]) => [x, Math.min(y ?? fin, fin)]);
-  return { id: a.debut, j: a.j, debut: a.debut, fin, duree: Math.round(secondes({ ...a, pauses }, fin)), mouvement: Math.round(Math.min(a.mouvement, secondes({ ...a, pauses }, fin))), km: rond(a.km, 100), dplus: Math.round(a.dplus), dmoins: Math.round(a.dmoins), max: a.max, estime: rond(a.estime, 100), ...(quand - fin > OUBLI * 1000 ? { recale: true } : {}), ...(a.libre ? { libre: true, type: a.type, ...(a.guide ? { guide: true } : {}), ...(a.groupe?.gens?.length > 1 ? { equipe: a.groupe.gens } : {}) } : {}), pts: a.pts };
+  return { id: a.debut, j: a.j, debut: a.debut, fin, duree: Math.round(secondes({ ...a, pauses }, fin)), mouvement: Math.round(Math.min(a.mouvement, secondes({ ...a, pauses }, fin))), km: rond(a.km, 100), dplus: Math.round(a.dplus), dmoins: Math.round(a.dmoins), max: a.max, estime: rond(a.estime, 100), ...(quand - fin > OUBLI * 1000 ? { recale: true } : {}), ...(a.baro >= a.pts.length * .9 && a.pts.length > 1 ? { baro: true } : {}), ...(a.libre ? { libre: true, type: a.type, ...(a.guide ? { guide: true } : {}), ...(a.groupe?.gens?.length > 1 ? { equipe: a.groupe.gens } : {}) } : {}), pts: a.pts };
 }
 // Plusieurs activités le même jour (une coupure, un nouveau départ) font une seule journée.
 export function journee(l, j = null) { const x = (l || []).filter(y => j == null || y.j === j); if (!x.length) return null; const s = k => x.reduce((n, y) => n + (y[k] || 0), 0), hauts = x.map(y => y.max).filter(Number.isFinite); return { km: s('km'), dplus: s('dplus'), dmoins: s('dmoins'), duree: s('duree'), mouvement: s('mouvement'), estime: s('estime'), max: hauts.length ? Math.max(...hauts) : null, debut: Math.min(...x.map(y => y.debut)) }; }

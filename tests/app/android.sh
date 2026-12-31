@@ -17,5 +17,6 @@ for p in $(node tests/app/points.mjs marche); do ici "$p"; sleep 3; done
 for p in $(node tests/app/points.mjs ecart) $(node tests/app/points.mjs ecart); do ici "$p"; sleep 3; done
 adb shell dumpsys notification --noredact | grep -E "android.title=|android.text=" | sort -u | tee $OUT/android-notifications.txt
 adb shell input keyevent 224; sleep 2; adb exec-out screencap -p > $OUT/android-4-ecran-verrouille.png
+adb shell input keyevent 82; adb shell wm dismiss-keyguard; adb shell am start -n $ID/.MainActivity; sleep 14; adb exec-out screencap -p > $OUT/android-5-fin.png
 adb shell run-as $ID cat files/essai.json > $OUT/android-essai.json
 adb logcat -d | grep -iE "Capacitor|chromium" | tail -60 > $OUT/android-journal.txt
