@@ -13,4 +13,4 @@ export const anglais = () => !!globalThis.__anglais;
 // Pour ce qui ne passe pas par la page : PDF, notifications, messages à partager.
 export const dit = s => (globalThis.__anglais ? globalThis.__anglais.t(s) : s);
 // Le texte français d'origine d'un élément, même affiché en anglais.
-export const enFrancais = e => (globalThis.__anglais ? globalThis.__anglais.fr(e) : e.textContent);
+export const enFrancais = e => (globalThis.__anglais ? globalThis.__anglais.fr(e) : e.textContent.replaceAll('\u00a0', ' '));

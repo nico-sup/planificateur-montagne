@@ -462,7 +462,7 @@ async function garderAncien(s) {
   for (const p of s.props) if (n.props.find(x => x.nom === p.nom)?.garde) p.garde = true; else delete p.garde; return garder(s);
 }
 function retenir(s, i) { const annuler = enregistrer(s, i); sauver(); return annuler; }
-const majGarder = s => { for (const b of document.querySelectorAll('[data-garder]')) b.replaceWith(boutonGarder(s, +b.dataset.garder)); if (etat.vue === 'choix' && s.volet !== 'refuges') { const n = $('s-choix'); n.textContent = enFrancais(n).replace(ditGarder({ provisoire: !s.provisoire }), ditGarder(s)); } };
+const majGarder = s => { for (const b of document.querySelectorAll('[data-garder]')) b.replaceWith(boutonGarder(s, +b.dataset.garder)); if (etat.vue === 'choix' && s.volet !== 'refuges') { const n = $('s-choix'); const net = x => x.replaceAll('\u00a0', ' '); n.textContent = net(enFrancais(n)).replace(net(ditGarder({ provisoire: !s.provisoire })), ditGarder(s)); } };
 // Un appui enregistre, avec retour possible. Une fois enregistré, le bouton mène à la liste.
 function boutonGarder(s, i) {
   if (s.groupe?.vote) return null; const t = s.props[i], fait = estEnregistre(s, t);
