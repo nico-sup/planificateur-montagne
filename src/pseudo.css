@@ -13,3 +13,4 @@
 .recu{margin:0;padding:1rem;border:2px solid var(--bord);border-radius:var(--rc);background:var(--papier);display:grid;gap:.7rem}.recu p{margin:0;overflow-wrap:anywhere}.recu-nom{display:grid;gap:.15rem}.recu-nom strong{font-size:1.15rem}.recu-nom small{color:var(--doux)}
 .bloques li{margin:0;display:flex;justify-content:space-between;align-items:center;gap:1rem}
 .recu details p{margin:.4rem 0 .8rem}
+#qui-voit .note{margin:.7rem 0 0}

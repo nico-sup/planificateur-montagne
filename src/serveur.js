@@ -67,7 +67,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   }
   // ---- Profil visible ----
   // Pseudo, photo et activités, rien d'autre. La photo est dans le document lui-même : le stockage de fichiers de Firebase demande la formule payante.
-  const publicDe = async uid => { const d = await lireSimple(`publics/${uid}`).catch(refuse); if (!d?.exists()) return null; const x = d.data(), photo = x.photo?.toUint8Array(); return { activites: pratiquesPropres(x.activites), photo: photo && jpegNu(photo) ? photo : null }; };
+  const publicDe = async uid => { const d = await lireSimple(`publics/${uid}`).catch(refuse); if (!d) return { activites: [], photo: null, prive: true }; if (!d.exists()) return null; const x = d.data(), photo = x.photo?.toUint8Array(); return { activites: pratiquesPropres(x.activites), photo: photo && jpegNu(photo) ? photo : null }; };
   // `photo` absente : elle ne change pas. `null` : elle est supprimée.
   const montrer = async ({ activites, photo }) => { if (photo && !jpegNu(photo)) throw clair('Cette photo n’est pas utilisable.'); if (!await monPseudo()) throw clair('Choisis d’abord ton pseudo.'); const uid = moi(), garde = photo === undefined ? (await publicDe(uid))?.photo ?? null : photo, a = pratiquesPropres(activites);
     await setDoc(doc(db, 'publics', uid), { activites: a, photo: garde ? Bytes.fromUint8Array(garde) : null, maj: serverTimestamp() }); return { activites: a, photo: garde }; };

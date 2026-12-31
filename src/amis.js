@@ -8,11 +8,14 @@ export function ranger(miens, liens) {
   return {
     amis: miens.filter(x => x.type === 'ami' && L.get(x.b)?.type === 'ami').map(x => ({ ...x, ...L.get(x.b) })).sort(nom),
     demandes: liens.filter(x => x.type === 'ami' && M.get(x.b)?.type !== 'ami').sort((a, z) => z.le - a.le),
-    attente: miens.filter(x => x.type === 'ami' && L.get(x.b)?.type !== 'ami').sort(nom),
+    attente: miens.filter(x => x.type === 'veut' || (x.type === 'ami' && L.get(x.b)?.type !== 'ami')).sort(nom),
+    veulent: liens.filter(x => x.type === 'veut').sort((a, z) => z.le - a.le),
     suivis: miens.filter(x => x.type === 'suit').sort(nom),
     abonnes: liens.filter(x => x.type === 'suit').map(x => ({ ...x, retour: M.has(x.b) })).sort((a, z) => z.le - a.le),
   };
 }
+// Profil public ou privé, tel que ce téléphone l'a vu en dernier. Privé tant que la personne n'a rien choisi.
+export const profilPublic = () => lireStock(localStorage, 'pm-public') === '1', noterPublic = oui => ecrire(localStorage, 'pm-public', oui ? '1' : '0');
 // Les nombres du profil, lisibles sans réseau, et le jour où chaque timbre a été atteint.
 const CLE = 'pm-cercle', RIEN = { amis: 0, abonnes: 0, suivis: 0, amisMax: 0, abonnesMax: 0, dates: {} }, PALIERS = { ami: ['amisMax', [1, 5]], abonne: ['abonnesMax', [1, 10, 50, 100]] };
 export function lireCercle() { try { const x = JSON.parse(lireStock(localStorage, CLE)); return x && typeof x === 'object' ? { ...RIEN, ...x } : RIEN; } catch { return RIEN; } }

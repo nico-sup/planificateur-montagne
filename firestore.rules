@@ -69,6 +69,7 @@ service cloud.firestore {
     }
     // ---- Itinéraires envoyés à un pseudo ----
     // La boîte ne montre que les clés publiques de ses téléphones. Seul son propriétaire en lit le contenu, chiffré pour lui.
+    function vitrine(b) { return /databases/$(base)/documents/boites/$(b)/vitrine/profil; }
     match /boites/{b} {
       function cle(l, i) { return l.size() <= i || (l[i] is bytes && l[i].size() == 65); }
       function cles(d) { return d.keys().hasOnly(['cles']) && d.cles is list && d.cles.size() <= 5 && cle(d.cles, 0) && cle(d.cles, 1) && cle(d.cles, 2) && cle(d.cles, 3) && cle(d.cles, 4); }
@@ -99,21 +100,38 @@ service cloud.firestore {
           allow delete: if moi() != '' && maBoite() in [b, par];
         }
       }
+      // ---- Profil public ----
+      // Ce document existe : le profil est public. Il n'existe pas : le profil est privé, ce qui est le cas de départ.
+      match /vitrine/profil {
+        allow get: if moi() != '';
+        allow create, update: if moi() != '' && maBoite() == b && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == moi();
+        allow delete: if moi() != '' && maBoite() == b;
+      }
       // ---- Amis et abonnements ----
       // Un lien est écrit par la personne elle-même dans la boîte de l'autre : pseudo et compte vérifiés, jamais déclarés. Amis : un lien « ami » dans chaque sens, donc l'accord des deux.
       // Le propriétaire de la boîte voit qui s'y est inscrit, et peut retirer n'importe qui. Personne d'autre ne lit cette liste.
       match /liens/{par} {
         allow get: if moi() != '' && maBoite() in [b, par];
         allow list: if moi() != '' && maBoite() == b && request.query.limit <= 200;
-        allow create, update: if moi() != '' && maBoite() == par && par != b && exists(boite(b)) && !exists(/databases/$(base)/documents/boites/$(b)/bloques/$(par))
-          && request.resource.data.keys().hasOnly(['de', 'uid', 'type', 'le']) && request.resource.data.de == get(identite()).data.pseudo && request.resource.data.uid == moi()
-          && request.resource.data.type in ['ami', 'suit'] && request.resource.data.le == request.time;
+        // « suit » : abonné, d'un seul geste si le profil est public. « veut » : profil privé, la demande attend l'accord.
+        function ecrit() {
+          return maBoite() == par && par != b && exists(boite(b)) && !exists(/databases/$(base)/documents/boites/$(b)/bloques/$(par))
+            && request.resource.data.keys().hasOnly(['de', 'uid', 'type', 'le']) && request.resource.data.de == get(identite()).data.pseudo && request.resource.data.uid == moi()
+            && (request.resource.data.type in ['ami', 'veut'] || (request.resource.data.type == 'suit' && exists(vitrine(b)))) && request.resource.data.le == request.time;
+        }
+        // Accepter un abonné : le propriétaire de la boîte ne change que cela, et laisse son compte pour que son profil se trouve.
+        function accepte() {
+          return maBoite() == b && resource.data.type == 'veut' && request.resource.data.type == 'suit' && request.resource.data.chez == moi()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['type', 'chez']);
+        }
+        allow create: if moi() != '' && ecrit();
+        allow update: if moi() != '' && (ecrit() || accepte());
         allow delete: if moi() != '' && maBoite() in [b, par];
       }
       // Ma propre liste : à qui j'ai demandé, qui je suis. Pour moi seul.
       match /miens/{autre} {
         allow get, list, delete: if moi() != '' && maBoite() == b;
-        allow create, update: if moi() != '' && maBoite() == b && request.resource.data.keys().hasOnly(['de', 'type']) && request.resource.data.type in ['ami', 'suit']
+        allow create, update: if moi() != '' && maBoite() == b && request.resource.data.keys().hasOnly(['de', 'type']) && request.resource.data.type in ['ami', 'suit', 'veut']
           && request.resource.data.de is string && request.resource.data.de.size() <= 30;
       }
       // Une invitation à partir ensemble, entre amis seulement. La clé du groupe est fermée pour les téléphones du destinataire.
@@ -141,8 +159,13 @@ service cloud.firestore {
     }
     // Ce que les autres voient en plus du pseudo : une petite photo et des activités choisies dans une liste. Aucun texte libre.
     // Un profil se lit un par un, avec l'identifiant de compte ; personne ne peut en demander la liste.
+    // Public : tout compte, sauf une personne bloquée. Privé : les abonnés acceptés, et ceux à qui la personne s'est elle-même adressée (ami, demande, abonnement).
     match /publics/{uid} {
-      allow get: if moi() != '';
+      function sienne() { return get(/databases/$(base)/documents/identites/$(uid)).data.boite; }
+      function lien(x, y) { return /databases/$(base)/documents/boites/$(x)/liens/$(y); }
+      function ouvert() { return exists(vitrine(sienne())) && (!exists(identite()) || !exists(/databases/$(base)/documents/boites/$(sienne())/bloques/$(maBoite()))); }
+      function admis() { return exists(identite()) && (exists(lien(maBoite(), sienne())) || (exists(lien(sienne(), maBoite())) && get(lien(sienne(), maBoite())).data.type == 'suit')); }
+      allow get: if moi() != '' && (moi() == uid || modo() || ouvert() || admis());
       allow create, update: if moi() == uid && exists(identite()) && !exists(/databases/$(base)/documents/exclus/$(uid))
         && request.resource.data.keys().hasOnly(['activites', 'photo', 'maj']) && request.resource.data.maj == request.time
         && request.resource.data.activites is list && request.resource.data.activites.size() <= 6

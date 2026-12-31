@@ -35,7 +35,7 @@ Un groupe prend fin le lendemain du dernier jour du séjour. Sans date, il dure 
 
 ## Ton pseudo et ton profil visible
 
-Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes activités préférées. Les personnes de tes groupes et tes amis les voient, ainsi que celles à qui tu demandes d’être ami, celles à qui tu t’abonnes et celles à qui tu montres ton profil dans une conversation de prêt. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés ne figurent jamais sur ce profil.
+Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes activités préférées. Ton profil est privé au départ : les autres voient seulement ton pseudo. Voient aussi la photo et les activités : tes amis, les abonnés que tu as acceptés, et les personnes à qui tu demandes d’être ami ou à qui tu demandes à t’abonner. Tu peux rendre ton profil public : toute personne qui a un compte le voit alors, et peut s’abonner sans ton accord. Si tu reviens en privé, tes abonnés gardent leur accès jusqu’à ce que tu les retires. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés ne figurent jamais sur ce profil.
 
 Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, pas le lien, et rien n’est demandé à Instagram. La photo est réduite sur ton téléphone, et le lieu et la date cachés dedans sont retirés avant l’envoi.
 
@@ -44,12 +44,13 @@ Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, 
 | Pseudo | Te distinguer des autres | Contrat | Jusqu’à l’effacement du compte |
 | Itinéraire envoyé à un pseudo (chiffré ; nous voyons qui envoie à qui, et quand) | Le remettre à la bonne personne | Contrat | Jusqu’à la réponse de la personne. Sans réponse, il expire après 30 jours et s’efface à l’ouverture suivante de son appli |
 | Pseudos que tu bloques | Ne plus recevoir leurs envois | Contrat | Jusqu’à ce que tu les débloques ou effaces ton compte |
+| Choix d’un profil public | Montrer ton profil à tous les comptes | Ton accord | Jusqu’à ce que tu repasses en privé |
 | Photo, activités (facultatives) | Te faire reconnaître | Ton accord | Jusqu’à ce que tu les retires |
 | Signalement d’un profil : qui signale, qui est signalé, motif, date | Protéger les utilisateurs | Intérêt légitime : la sécurité | Le temps de le traiter et de protéger les utilisateurs |
 
 ## Tes amis et tes abonnés
 
-Être amis demande l’accord des deux personnes. S’abonner n’engage que la personne qui s’abonne : elle retrouve les itinéraires partagés sur la carte par l’autre, et rien de plus. Un abonné ne voit jamais ta position. Tu peux retirer un ami ou un abonné, et bloquer une personne. Le nombre de tes abonnés s’affiche seulement chez toi.
+Être amis demande l’accord des deux personnes. S’abonner à un profil privé demande l’accord de son propriétaire ; à un profil public, non. La personne abonnée retrouve les itinéraires partagés sur la carte par l’autre, et voit son profil. Un abonné ne voit jamais ta position. Tu peux retirer un ami ou un abonné, et bloquer une personne. Le nombre de tes abonnés s’affiche seulement chez toi.
 
 Un ami peut t’inviter à partir ensemble. Rien ne part de ton téléphone tant que tu n’as pas touché « Rejoindre et démarrer ».
 

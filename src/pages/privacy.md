@@ -35,7 +35,7 @@ A group ends the day after the last day of the trip. Without a date, it lasts fo
 
 ## Your username and visible profile
 
-If you have an account, you choose a username. You can add a photo and your favourite activities. People in your groups and your friends see them, and so do people you ask to be friends with, people you follow and those you show your profile to in a loan conversation. Someone who knows your username can send you a route, which you accept or refuse. Your email, height, gender, trips and routes never appear there.
+If you have an account, you choose a username. You can add a photo and your favourite activities. Your profile is private at first: others only see your username. Those who also see the photo and activities: your friends, the followers you have accepted, and people you ask to be friends with or ask to follow. You can make your profile public: anyone with an account then sees it, and can follow you without your approval. If you go back to private, your followers keep their access until you remove them. Someone who knows your username can send you a route, which you accept or refuse. Your email, height, gender, trips and routes never appear there.
 
 You can paste the link to your Instagram profile: we keep only the name, not the link, and nothing is requested from Instagram. The photo is resized on your phone, and the place and date hidden in it are removed before it is sent.
 
@@ -44,12 +44,13 @@ You can paste the link to your Instagram profile: we keep only the name, not the
 | Username | Tell you apart from others | Contract | Until you delete the account |
 | Route sent to a username (encrypted; we see who sends to whom, and when) | Deliver it to the right person | Contract | Until the person answers. Without an answer, it expires after 30 days and is erased the next time they open the app |
 | Usernames you block | Stop receiving what they send | Contract | Until you unblock them or delete your account |
+| Choice of a public profile | Show your profile to all accounts | Your consent | Until you go back to private |
 | Photo, activities (optional) | Help people recognise you | Your consent | Until you remove them |
 | Profile report: who reports, who is reported, reason, date | Protect users | Legitimate interest: safety | For as long as needed to handle it and protect users |
 
 ## Your friends and followers
 
-Being friends takes both people’s agreement. Following only involves the person who follows: they find the routes the other person shares on the map, and nothing more. A follower never sees your location. You can remove a friend or a follower, and block someone. Your number of followers is shown only to you.
+Being friends takes both people’s agreement. Following a private profile takes its owner’s approval; a public one does not. The follower finds the routes the other person shares on the map, and sees their profile. A follower never sees your location. You can remove a friend or a follower, and block someone. Your number of followers is shown only to you.
 
 A friend can invite you to head out together. Nothing leaves your phone until you tap “Join and start”.
 
