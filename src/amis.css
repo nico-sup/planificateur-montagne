@@ -3,5 +3,5 @@
 .cercle ul,ul.cercle{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}.cercle h2{margin:0 0 .6rem}.ami{margin:0;padding:.8rem 1rem;border:2px solid var(--bord);border-radius:var(--rc);background:var(--papier);display:grid;gap:.4rem;overflow-wrap:anywhere}.ami>.voir-profil{justify-self:start;min-height:44px;text-align:left}.ami small{display:block;color:var(--doux)}.ami .rang{margin:0}.ami .rang .lien{min-height:44px}
 .choix-amis{display:grid;gap:.4rem}.course-ensemble{display:grid;gap:.6rem}.course-ensemble .lien{justify-self:start;min-height:44px}.course-ensemble .note{margin:0}
 body[data-vue=demarrer]:not(.invite) #appel-ami:not([hidden]){display:grid}.on-invite #appel-groupe{display:none}#inviter-course,#inviter-libre,#inviter-sortie{display:flex;align-items:center;justify-content:center;gap:.5rem}
-.onglets-sejours:has(>:nth-child(4)) button{padding-inline:.2rem;font-size:min(1rem,3.7vw)}
 .choix-amis,.choix-notifs{border:0;padding:0;margin:0 0 1rem}.choix-amis legend,.choix-notifs legend{padding:0;font-weight:700}
+.onglets-sejours:has(>:nth-child(4)){grid-auto-columns:auto}.onglets-sejours:has(>:nth-child(4)) button{padding-inline:.2rem;font-size:min(1rem,3.5vw);white-space:nowrap}.onglets-sejours:has(>:nth-child(4)) .nombre-neuf{margin-left:.2rem;min-width:1.5em;height:1.5em;padding:0 .3em;font-size:.85em}

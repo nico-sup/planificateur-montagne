@@ -197,5 +197,5 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const amities = ouvrirAmis({ db, moi, lireSimple, pseudoDe, outils });
   const notifs = ouvrirNotifs({ db, maBoite: outils.maBoite });
   const { annonce, fil, ...reste } = pret;
-  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout(amities.amis), suivre: amities.suivre }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout(amities.amis), suivre: amities.suivre, suivreDemandes: amities.suivreDemandes }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

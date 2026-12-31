@@ -1,5 +1,5 @@
 // Amis, abonnements et invitations à partir ensemble. Tout passe par la « boîte » de chacun, comme les itinéraires envoyés. Les droits sont dans firestore.rules.
-import { Bytes, collection, deleteDoc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
+import { Bytes, collection, deleteDoc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { appelSain, MAX_LIENS, ranger } from './amis.js';
 import { desceller, sceller } from './pret-coffre.js';
 import { souciPseudo } from './pseudo.js';
@@ -57,11 +57,13 @@ export function ouvrirAmis({ db, moi, lireSimple, pseudoDe, outils: { B, maBoite
       const n = ++tour, l = []; for (const d of s.docs) { const y = d.data(); if (y.fin.toMillis() < Date.now()) { deleteDoc(d.ref).catch(() => {}); continue; } for (const c of y.cles) { try { const o = await desceller(privee, publique, lieu(a, d.id), c.toUint8Array()); if (appelSain(o)) l.push({ b: d.id, de: y.de, fin: y.fin.toMillis(), ...o }); break; } catch { /* pour un autre de mes téléphones */ } } } if (n === tour) vu(l);
     }, () => vu([]));
   };
+  // Qui me demande, ou vient d'accepter, en direct tant que l'app est à l'écran. `vu` ne reçoit qu'une empreinte : la liste complète n'est relue que si elle change.
+  const suivreDemandes = async vu => { const x = await assurer(); if (!x) return () => {}; return onSnapshot(query(L(x.boite, 'liens'), where('type', 'in', ['ami', 'veut']), limit(MAX_LIENS)), s => vu(s.docs.map(d => d.id + d.data().type).sort().join()), () => vu(null)); };
   // Avant d'effacer un compte : ma boîte, et ma trace chez les autres.
   const vider = async a => {
     await deleteDoc(B(a, 'vitrine', 'profil')).catch(e => { if (e.code !== 'permission-denied') throw e; });
     const m = (await getDocs(L(a, 'miens'))).docs, faire = async l => { for (let i = 0; i < l.length; i += 400) { const w = writeBatch(db); l.slice(i, i + 400).forEach(r => w.delete(r)); await w.commit(); } }; await faire(m.flatMap(d => [B(d.id, 'liens', a), B(d.id, 'appels', a), d.ref]));
     for (const [k, n] of [['liens', MAX_LIENS], ['appels', 20]]) for (;;) { const l = (await getDocs(query(L(a, k), limit(n)))).docs; await faire(l.map(d => d.ref)); if (l.length < n) break; }
   };
-  return { amis, suivre, vider };
+  return { amis, suivre, suivreDemandes, vider };
 }

@@ -21,8 +21,15 @@ async function relire(force = false) {
   if (!pret()) return null; if (qui !== pseudoGarde()) { r = null; qui = pseudoGarde(); } if (!force && r && Date.now() - quand < 6e4) return r; await session(); const l = await (await A()).liste(); if (!l) return null;
   r = l; quand = Date.now(); const avant = JSON.stringify(lireCercle()); noterCercle(r); direDemandes(r.demandes.length + r.veulent.length); if (JSON.stringify(lireCercle()) !== avant) { majHautProfil(); liens.compter?.(); } return r;
 }
-// À l'ouverture de l'app : une demande nouvelle se dit une fois.
-export const releverAmis = () => relire(true).then(x => { const neufs = [...(x?.demandes || []), ...(x?.veulent || [])].filter(d => !vues.has(d.b)); for (const d of neufs) vues.add(d.b); if (x) dessiner(); if (neufs.length && document.body.dataset.vue !== 'amis') dire(neufs.length > 1 ? `${neufs.length} nouvelles demandes` : neufs[0].type === 'ami' ? `@${neufs[0].de} te demande en ami` : `@${neufs[0].de} veut s’abonner à toi`, 'Voir', () => liens.page()); }).catch(() => {});
+// Une demande nouvelle se dit une fois.
+const releverAmis = () => relire(true).then(x => { const neufs = [...(x?.demandes || []), ...(x?.veulent || [])].filter(d => !vues.has(d.b)); for (const d of neufs) vues.add(d.b); if (x) dessiner(); if (neufs.length && document.body.dataset.vue !== 'amis') dire(neufs.length > 1 ? `${neufs.length} nouvelles demandes` : neufs[0].type === 'ami' ? `@${neufs[0].de} te demande en ami` : `@${neufs[0].de} veut s’abonner à toi`, 'Voir', () => liens.page()); });
+// La pastille vit toute seule : au lancement, au retour dans l'app, et pendant qu'elle est ouverte.
+let veille = null, ronde = 0, empreinte = null;
+export async function veillerDemandes() {
+  const n = ++ronde; veille?.(); veille = null; if (!pret() || document.hidden) return;
+  const lire = async e => { if (n !== ronde || (e !== null && e === empreinte && qui === pseudoGarde() && r)) return; try { await releverAmis(); empreinte = e; } catch { /* sans réseau : au retour */ } };
+  try { if (!await session() || n !== ronde) return; const f = await (await A()).suivreDemandes(lire); if (n !== ronde) f(); else veille = f; } catch { /* sans réseau : au retour */ }
+}
 // ---- La page ----
 const apres = async mot => { dire(mot); await relire(true).catch(() => {}); dessiner(); };
 const personne = (x, ...actions) => el('li', { class: 'ami' }, el('button', { type: 'button', class: 'lien voir-profil', 'aria-label': `Profil de @${x.de}`, onclick: () => (x.uid ? liens.profil(x.uid) : liens.profilDe(x.de)) }, arobase(x.de)), el('div', { class: 'rang' }, actions));
@@ -103,5 +110,5 @@ function montrer() {
   b.replaceChildren(el('div', { class: 'appel-qui' }, el('span', { class: 'rond-groupe', 'aria-hidden': 'true' }, picto('groupe', 24)), el('p', {}, el('span', {}, arobase(x.de), course ? ' t’invite : ' : ' t’invite dans son groupe', course ? TYPES[x.type][0] : null), el('small', {}, !course ? 'Tu recevras le séjour. Ta position ne part pas.' : liens.enMarche() ? 'Vous vous verrez sur la carte jusqu’à « Terminer ».' : 'Si tu rejoins, ton activité démarre et vous vous voyez sur la carte jusqu’à « Terminer ».'))), el('div', { class: 'rang' }, rejoindre, bouton('Refuser', 'second', fini, { id: 'refuser-ami' }))); navigator.vibrate?.(200);
 }
 export function brancherAmis(x) {
-  liens = x; if (!dispo) return; $('amis').addEventListener('click', ev => { if (ev.target === $('amis')) $('amis').close(); }); document.addEventListener('visibilitychange', () => { veillerAppels(); if (!document.hidden && Date.now() - quand > 3e5) releverAmis(); }); addEventListener('online', veillerAppels); setInterval(() => { if (!document.hidden) montrer(); }, 6e4);
+  liens = x; if (!dispo) return; $('amis').addEventListener('click', ev => { if (ev.target === $('amis')) $('amis').close(); }); document.addEventListener('visibilitychange', () => { veillerAppels(); veillerDemandes(); }); addEventListener('online', () => { veillerAppels(); veillerDemandes(); }); setInterval(() => { if (!document.hidden) montrer(); }, 6e4); veillerDemandes();
 }
