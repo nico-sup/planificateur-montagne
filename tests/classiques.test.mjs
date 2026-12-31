@@ -13,3 +13,9 @@ test('choisir : ni doublon, ni route, ni aller-retour déguisé', () => {
   const r = { aretes: Array.from({ length: 9 }, () => ({ m: 1000 })) }, x = (chemin, plus = {}) => ({ chemin, km: 5, effort: 7, repete: 0, route: 0, balise: 0, loin: 0, buts: [{ nom: 'A' }], depart: { rang: 0, coord: [6 + chemin[0] / 10, 45] }, ...plus });
   const a = x([1, 2, 3, 4, 5]), l = choisir([a, x([1, 2, 3, 4, 6]), x([7], { route: .8 }), x([8], { repete: .6 }), x([9], { km: 40 })], r, 8); assert.deepEqual(l, [a]); assert.ok(choisir([a, x([7], { retour: true, repete: 1, effort: 3 })], r, 8).length === 2);
 });
+
+test('carte : la liste du rayon va du plus proche au plus loin, sans réseau entier ni bout de liaison', async () => {
+  const { choisirListe, requeteListe, requeteTraces } = await import('../src/circuits.js'), r = (id, lat, t) => ({ type: 'relation', id, bounds: { minlat: lat, maxlat: lat + t / 111, minlon: 6, maxlon: 6.01 } });
+  assert.deepEqual(choisirListe({ elements: [r(1, 45.2, 5), r(2, 45.1, 5), r(3, 45.05, 60), r(5, 46, 5)] }, [6, 45], 30), [2, 1]); assert.deepEqual(choisirListe({}, [6, 45], 30), []);
+  assert.match(requeteListe([6, 45], 30), /out tags bb/); assert.match(requeteTraces([1, 2]), /id:1,2/);
+});

@@ -2,7 +2,7 @@ import { aPeuPres } from './apeupres.js'; import { lireRegles, requeteRegles } f
 import { etatOsm, etatRi, fusionToit, signalement } from './toit.js';
 import { confortOsm, confortRi } from './confort.js';
 import { lireElements, lireLignes } from './flux.js'; import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
-import { horsLigne } from './reserve.js'; import { lireCircuits, requeteCircuits } from './circuits.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
+import { horsLigne } from './reserve.js'; import { simplifier } from './groupe.js'; import { choisirListe, lireCircuits, PLUS_PROCHES, requeteCircuits, requeteListe, requeteTraces } from './circuits.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
 
 export class ErreurService extends Error {
   constructor(service, detail) { super(`${service} : ${detail}`); this.service = service; }
@@ -370,6 +370,14 @@ export async function overpassLeger(requete) {
 export async function circuitsAutour(coord) {
   const cle = `circuits|${coord.map(v => v.toFixed(3))}`, garde = await memoZone(cle); if (garde) return garde; let erreur;
   for (const attente of [0, 3000, 8000]) try { await pause(attente); const l = lireCircuits(await overpassLeger(requeteCircuits(coord))); memoZone(cle, l); return l; } catch (e) { erreur = e; } throw erreur;
+}
+// Pour l'onglet « Carte » : les circuits dans un rayon, du plus proche au plus loin, par pages. La liste et chaque tracé sont gardés 30 jours : rien n'est demandé deux fois.
+const insister3 = async f => { let erreur; for (const attente of [0, 3000, 8000]) try { await pause(attente); return await f(); } catch (e) { erreur = e; } throw erreur; }, tracesVues = new Map();
+export async function circuitsPres(coord, km, page = 0) {
+  const cle = `liste|${coord.map(v => v.toFixed(3))}|${km}`; let ids = await memoZone(cle); if (!ids) { ids = choisirListe(await insister3(() => overpassLeger(requeteListe(coord, km))), coord, km); memoZone(cle, ids); }
+  const voulus = ids.slice(page * PLUS_PROCHES, (page + 1) * PLUS_PROCHES); await Promise.all(voulus.filter(id => !tracesVues.has(id)).map(async id => { const x = await memoZone(`trace|${id}`); if (x) tracesVues.set(id, x); }));
+  const manque = voulus.filter(id => !tracesVues.has(id)); if (manque.length) { const lus = lireCircuits(await insister3(() => overpassLeger(requeteTraces(manque))), true).circuits; for (const id of manque) tracesVues.set(id, null); for (const c of lus) { const x = { ...c, lignes: c.lignes.map(l => simplifier(l, 6).map(p => p.map(v => +v.toFixed(5)))) }; tracesVues.set(c.id, x); memoZone(`trace|${c.id}`, x); } }
+  return { circuits: voulus.map(id => tracesVues.get(id)).filter(Boolean), reste: Math.max(0, ids.length - (page + 1) * PLUS_PROCHES) };
 }
 // Trajet en voiture entre deux points proches (navette), sur les routes d'OpenStreetMap.
 const trajetsVus = new Map();

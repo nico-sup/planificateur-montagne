@@ -72,6 +72,9 @@ export function repondre(u, corps = '') {
   if (/navigation\/itineraire/.test(u)) return j({ distance: 337, duration: 263 });
   if (/geocodage\/search.*autocomplete=1/.test(u)) return j({ features: /perd/i.test(decodeURIComponent(u)) ? [{ geometry: { coordinates: geo(...P.C3) }, properties: { name: ['Col Perdu'], category: ['col', 'détail orographique'] } }] : [] });
   if (/geocodage\/search/.test(u)) return j({ features: [] });
+  // L'onglet « Carte » : la liste (étendues seulement), puis les tracés demandés par leur numéro.
+  if (/overpass/.test(u) && /out tags bb/.test(q)) { const n = q.match(/\((-?[\d.]+,-?[\d.]+,-?[\d.]+,-?[\d.]+)\)/)[1].split(',').map(Number); return j({ elements: CIRCUITS.elements.filter(e => e.type === 'relation').map(e => { const p = e.members.flatMap(m => m.geometry).filter(Boolean), X = p.map(q => q.lon), Y = p.map(q => q.lat), b = { minlat: Math.min(...Y), maxlat: Math.max(...Y), minlon: Math.min(...X), maxlon: Math.max(...X) }; return { type: 'relation', id: e.id, tags: e.tags, bounds: b }; }).filter(e => e.id === 77 && e.bounds.maxlat > n[0] && e.bounds.minlat < n[2] && e.bounds.maxlon > n[1] && e.bounds.minlon < n[3]) }); }
+  if (/overpass/.test(u) && /relation\(id:/.test(q)) return j({ elements: CIRCUITS.elements.filter(e => e.type === 'relation' && q.includes(String(e.id))) });
   if (/overpass/.test(u) && /hiking\|foot\|running/.test(q)) return j(CIRCUITS);
   if (/overpass/.test(u) && /share_taxi/.test(q)) return j(BUS);
   if (/api\.transitous\.org/.test(u)) return j(horairesFabriques(new URL(u).searchParams));
