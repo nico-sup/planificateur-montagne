@@ -8,3 +8,5 @@ if (!TOPOS_DANS_APP) for (const d of ['ios/App/App/public', 'android/app/src/mai
   const reste = readdirSync(d).filter(f => f.endsWith('.js') && readFileSync(join(d, f), 'utf8').includes(temoin)); if (reste.length) throw new Error(`Textes Camptocamp encore dans l'app : ${reste.join(', ')}`);
   console.log(`Textes Camptocamp retirés de ${d}`);
 }
+// Les circuits de la carte se lisent sur le site, toujours à jour : dans l'application, ils ne feraient que peser.
+(await import('node:fs')).rmSync(`${process.env.CAPACITOR_PLATFORM_NAME === 'ios' ? 'ios/App/App/public' : 'android/app/src/main/assets/public'}/circuits`, { recursive: true, force: true });

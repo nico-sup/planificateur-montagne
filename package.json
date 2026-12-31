@@ -6,7 +6,6 @@
     "test": "node --test tests/*.test.mjs",
     "build": "node build.mjs",
     "app": "node build.mjs && cap sync",
-    "capacitor:copy:after": "node -e \"for (const d of ['ios/App/App/public', 'android/app/src/main/assets/public']) require('fs').rmSync(d + '/circuits', { recursive: true, force: true })\"",
     "capacitor:copy:after": "node scripts/retirer-topos.mjs"
   },
   "keywords": [],

@@ -18,7 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
-      max-parallel: 6
+      max-parallel: 5
+      fail-fast: false
       matrix:
         lieu: [europe/france, europe/alps, europe/spain, europe/andorra, europe/italy/centro, europe/italy/sud, europe/norway, europe/slovakia, europe/poland/malopolskie, europe/romania, europe/bulgaria, europe/greece, europe/montenegro, europe/albania, europe/united-kingdom/scotland, africa/morocco, asia/nepal, asia/japan/chubu, europe/france/guadeloupe, europe/france/martinique, europe/france/guyane, europe/france/mayotte, europe/france/reunion]
     steps:
@@ -30,7 +31,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
           n=${LIEU//\//-}; mkdir sortie; echo "NOM=$n" >> "$GITHUB_ENV"
-          curl -fsSL --retry 5 --retry-delay 20 -A "Upfar-circuits" -o "$RUNNER_TEMP/x.pbf" "https://download.geofabrik.de/$LIEU-latest.osm.pbf"; ls -lh "$RUNNER_TEMP/x.pbf"
+          curl -fsSL --retry 8 --retry-delay 30 --retry-all-errors --connect-timeout 30 -A "Upfar-circuits" -o "$RUNNER_TEMP/x.pbf" "https://download.geofabrik.de/$LIEU-latest.osm.pbf"; ls -lh "$RUNNER_TEMP/x.pbf"
           osmium tags-filter "$RUNNER_TEMP/x.pbf" r/route=hiking,foot,running,walking n/natural=peak,volcano,saddle n/mountain_pass=yes w/natural=water nw/tourism=alpine_hut,wilderness_hut n/place=village,hamlet -o "sortie/$n.pbf"
           if [[ $LIEU == europe/france* ]]; then osmium tags-filter "sortie/$n.pbf" n/place=village,hamlet -R -f opl,add_metadata=false -o "$RUNNER_TEMP/v.opl"; node scripts/circuits.mjs cases "$RUNNER_TEMP/v.opl" "sortie/cases-$n.json"; fi
           ls -lh sortie
