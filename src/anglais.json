@@ -4480,5 +4480,14 @@
   "Sentier balisé n° {0}": "Waymarked trail no. {0}",
   "Modéré": "Moderate",
   "Soutenu": "Demanding",
-  "Très soutenu": "Very demanding"
+  "Très soutenu": "Very demanding",
+  "Afficher les suivants": "Show more",
+  "Rayon autour de toi": "Radius around you",
+  "À {0} km de toi": "{0} km from you",
+  "Je cherche les itinéraires à moins de {0} km de toi…": "Looking for routes within {0} km of you…",
+  "Itinéraires à moins de {0} km de toi : {1}": "Routes within {0} km of you: {1}",
+  "Aucun itinéraire trouvé à moins de {0} km de toi. Choisis un rayon plus large.": "No routes found within {0} km of you. Choose a wider radius.",
+  "Les circuits connus ne répondent pas pour l’instant.": "Known routes are not responding right now.",
+  "Les {0} plus proches, à moins de {1} km de toi": "The {0} nearest, within {1} km of you",
+  "Aucun itinéraire trouvé à moins de {0} km de toi.": "No routes found within {0} km of you."
 }

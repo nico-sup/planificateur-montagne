@@ -64,6 +64,6 @@ export function enchainer(lignes) {
   return out;
 }
 // Un numéro n'est pas un nom. `propre` : écrit sur la carte, donc jamais traduit.
-export const nomCircuit = c => (/\p{L}{3}/u.test(c.nom) ? { nom: c.nom, propre: true } : c.de && c.vers && c.de !== c.vers ? { nom: `${c.de} → ${c.vers}`, propre: true } : { nom: `Sentier balisé n° ${c.nom}`, propre: false });
+export const nomCircuit = c => (/\p{L}{3}/u.test(c.nom) ? { nom: c.nom, propre: true } : c.de && c.vers && c.de !== c.vers ? { nom: `${c.de} → ${c.vers}`, propre: true } : /\p{L}/u.test(c.nom) ? { nom: c.nom, propre: true } : { nom: `Sentier balisé n° ${c.nom}`, propre: false });
 // L'effort d'une journée : 100 m de montée comptent comme 1 km. Il ne dit rien des passages techniques.
 export const effort = (km, dplus, jours = 1) => { const e = (km + dplus / 100) / jours; return e < 12 ? 'Facile' : e < 20 ? 'Modéré' : e < 32 ? 'Soutenu' : 'Très soutenu'; };
