@@ -4467,5 +4467,12 @@
   "Enregistré dans « Séjours », onglet « Sorties »": "Saved in “Trips”, “Outings” tab",
   "Enregistré dans « Séjours »": "Saved in “Trips”",
   "Touche « Enregistrer » : le séjour va dans « Séjours ».": "Tap “Save”: the trip goes into “Trips”.",
-  "Note ton matériel dans « Profil », « Mes affaires » : le groupe voit ce que tu peux apporter.": "Note your gear in “Profile”, “My gear”: the group sees what you can bring."
+  "Note ton matériel dans « Profil », « Mes affaires » : le groupe voit ce que tu peux apporter.": "Note your gear in “Profile”, “My gear”: the group sees what you can bring.",
+  "Utilisateurs": "Users",
+  "Circuit connu": "Known route",
+  "Itinéraire d’un utilisateur": "Route from a user",
+  "Sentier balisé n° {0}": "Waymarked trail no. {0}",
+  "Modéré": "Moderate",
+  "Soutenu": "Demanding",
+  "Très soutenu": "Very demanding"
 }

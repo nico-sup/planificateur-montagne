@@ -189,7 +189,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
     await presser(appeler(`${ORIGINE.base}/v1/${racine}:commit`, { writes: [{ update: { name: `${racine}/groupes/${id}/positions/${uid}`, fields: Object.fromEntries(Object.entries(champs).map(([k, y]) => [k, v(y)])) }, updateTransforms: [{ fieldPath: 'recu', setToServerValue: 'REQUEST_TIME' }] }] }, { authorization: `Bearer ${await presser(lireJeton(uid), 20000)}` }), 20000); // sans réponse, l'envoi est compté comme raté : le suivant peut partir
   }
   const { envois, naitre, vider } = ouvrirEnvois({ db, moi, lireSimple, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), nom: c => `${RACINE}/${c}`, v, empaqueter, deballer, alleger, cles: clesEnvois });
-  const carte = ouvrirParcours({ db, moi, monPseudo });
+  const carte = ouvrirParcours({ attendre: () => auth.authStateReady(), db, moi, monPseudo });
   const { annonce, fil, ...reste } = pret;
   return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

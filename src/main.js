@@ -286,7 +286,7 @@ const chercheur = pres => (champ, sugg, choisi) => { const b = barre(champ, sugg
 const traceur = ecranTrace({ chercher: chercheur(() => vue()), ici: maPosition, voir: () => { montrer('tracer'); dessiner(null); traceur.entrer(false); }, finir: ouvrirTrace });
 const entrainement = ecranEntrainement({ chercher: chercheur(() => null), sorties: x => sortiesIci(x), tracer: allerTracer, enregistrees: () => allerRange('sorties'), pres: gpsPossible() ? () => maPosition(coord => sortiesIci({ nom: 'Ma position', coord })) : null });
 // ---- « Carte » : itinéraires partagés et circuits connus ----
-const itineraires = ecranParcours({ chercher: chercheur(() => null), sorties: x => sortiesIci(x), refaire: (points, nom) => { etat.course++; montrer('tracer'); dessiner(null); traceur.charger(points, nom); },
+const itineraires = ecranParcours({ chercher: chercheur(() => null), refaire: (points, nom) => { etat.course++; montrer('tracer'); dessiner(null); traceur.charger(points, nom); },
   depart: async () => { const s = (await lister())[0] || (await recentes())[0]; return s?.coord || s?.props?.[0]?.etapes[0].coords[0].slice(0, 2) || [6.87, 45.92]; } });
 $('ouvrir-carte').addEventListener('click', () => { etat.course++; montrer('carte'); dessiner(null); itineraires.entrer(); });
 function noterItineraire(s, i) { const t = s.props[i]; ouvrirAvis({ nom: t.nom, activite: activiteDe(s.criteres), jours: t.etapes.length, dplus: t.bilan.dplus, lignes: t.etapes.map(e => e.coords) }, t.monAvis, async avis => { t.monAvis = avis; enregistrer(s, i); await garder(s); itineraires.oublier(avis.parcours && t.etapes[0].coords); compter(); if (etat.vue === 'fiche' && etat.s === s) { afficherFiche.garde = true; montrerFiche(false, true); } }); }
