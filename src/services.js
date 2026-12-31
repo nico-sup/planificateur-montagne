@@ -400,7 +400,7 @@ export async function bouclesPres(coord, recu, encore) {
   const p = coord.map(v => +v.toFixed(3)), cle = `boucles|${p}`, deja = await memoZone(cle); if (deja) { recu(deja); return; }
   const noms = await nomsPres(p), l = []; let erreur = null, rates = 0;
   for (const d of demandesBoucles(p)) {
-    if (!encore()) return; const tour = file.then(() => appeler('BRouter', d, {}, 20000, 0, 0)).then(r => r.json()); file = tour.then(() => pause(250), () => pause(600));
+    if (l.length >= 5) break; if (!encore()) return; const tour = file.then(() => appeler('BRouter', d, {}, 20000, 0, 0)).then(r => r.json()); file = tour.then(() => pause(250), () => pause(600));
     try { const x = lireBoucle((await tour).features[0], p, noms, l); if (x) { l.push(x); if (encore()) recu([...l]); } } catch (e) { erreur = e; if (++rates > 2) break; }
   }
   if (!l.length && erreur) throw erreur; if (!erreur) memoZone(cle, l);

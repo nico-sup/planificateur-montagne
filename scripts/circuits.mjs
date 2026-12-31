@@ -58,8 +58,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // 2. Tout ranger. `source` : l'extrait filtré et réuni ; `travail` : le dossier des cases-*.json, où l'on découpe aussi.
   if (quoi === 'ranger') {
     const c = cases(readdirSync(travail).filter(f => /^cases-.*\.json$/.test(f)).flatMap(f => JSON.parse(readFileSync(`${travail}/${f}`, 'utf8')))), l = blocs(c.tout), tas = {}, osmium = (...a) => execFileSync('osmium', a, { stdio: ['ignore', 'ignore', 'inherit'] });
-    writeFileSync(`${travail}/blocs.json`, JSON.stringify({ directory: travail, extracts: l.map(b => ({ output: `bloc-${b.nom}.pbf`, bbox: b.bbox })) })); osmium('extract', '-c', `${travail}/blocs.json`, '-s', 'smart', '-S', 'types=any', '--overwrite', source);
-    for (const { nom } of l) { const f = `${travail}/bloc-${nom}`; osmium('add-locations-to-ways', `${f}.pbf`, '-f', 'opl,add_metadata=false', '-o', `${f}.opl`, '--overwrite'); verser(tas, await lire(lignesDe(`${f}.opl`)), c.tout, nom); for (const x of ['.pbf', '.opl']) rmSync(f + x); }
+    // Des numéros de points et de chemins serrés, et vingt blocs à la fois : sinon la mémoire de la machine ne suffit pas. Les relations gardent leur numéro.
+    const serre = `${travail}/serre.pbf`; osmium('renumber', '-t', 'node', '-t', 'way', source, '-o', serre, '--overwrite'); rmSync(source);
+    for (let i = 0; i < l.length; i += 20) {
+      writeFileSync(`${travail}/blocs.json`, JSON.stringify({ directory: travail, extracts: l.slice(i, i + 20).map(b => ({ output: `bloc-${b.nom}.pbf`, bbox: b.bbox })) })); osmium('extract', '-c', `${travail}/blocs.json`, '-s', 'smart', '-S', 'types=any', '--overwrite', serre);
+      for (const { nom } of l.slice(i, i + 20)) { const f = `${travail}/bloc-${nom}`; osmium('add-locations-to-ways', `${f}.pbf`, '-f', 'opl,add_metadata=false', '-o', `${f}.opl`, '--overwrite'); verser(tas, await lire(lignesDe(`${f}.opl`)), c.tout, nom); for (const x of ['.pbf', '.opl']) rmSync(f + x); }
+      console.log(`${Math.min(l.length, i + 20)} blocs sur ${l.length}`);
+    }
     const avant = existsSync('circuits/index.json') ? JSON.parse(readFileSync('circuits/index.json', 'utf8')) : null, r = ranger(tas, c, new Date().toISOString().slice(0, 10)), non = souci(r.index, avant); console.log(`${r.index.nb} circuits, ${Object.keys(r.fichiers).length} fichiers, ${Math.round(Object.values(r.fichiers).reduce((t, x) => t + x.length, 0) / 1000)} ko`);
     if (non) { console.error(`Résultat douteux, les anciens circuits restent : ${non}`); process.exit(1); }
     rmSync('circuits', { recursive: true, force: true }); mkdirSync('circuits'); for (const [k, t] of Object.entries(r.fichiers)) writeFileSync(`circuits/${k}.json`, t); writeFileSync('circuits/index.json', JSON.stringify(r.index));

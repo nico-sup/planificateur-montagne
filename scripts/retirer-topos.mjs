@@ -9,4 +9,4 @@ if (!TOPOS_DANS_APP) for (const d of ['ios/App/App/public', 'android/app/src/mai
   console.log(`Textes Camptocamp retirés de ${d}`);
 }
 // Les circuits de la carte se lisent sur le site, toujours à jour : dans l'application, ils ne feraient que peser.
-(await import('node:fs')).rmSync(`${process.env.CAPACITOR_PLATFORM_NAME === 'ios' ? 'ios/App/App/public' : 'android/app/src/main/assets/public'}/circuits`, { recursive: true, force: true });
+for (const d of ['ios/App/App/public', 'android/app/src/main/assets/public']) rmSync(join(racine, d, 'circuits'), { recursive: true, force: true });
