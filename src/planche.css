@@ -25,8 +25,8 @@ body[data-vue=fiche] .haut{background:var(--ciel1);color:var(--sur-ciel);border-
 .vider{justify-self:center;display:flex;align-items:center;gap:.5rem;color:var(--doux);text-decoration:underline;text-underline-offset:3px;font-weight:600}
 .titre-idees{font-weight:650}
 .affiche .montagne{background-position:50% 0}
-@media(max-width:959px){body:is([data-vue=form],[data-vue=surprise],[data-vue=entrainement]) .panneau{background-color:var(--papier)}#tete-creer{margin-bottom:.9rem}
-.bascules{margin:-1.7rem -1rem 0;padding:1rem 1rem 0;background:var(--papier) var(--deg-fond);border-radius:var(--rc) var(--rc) 0 0;gap:.6rem}
+@media(max-width:959px){body:is([data-vue=form],[data-vue=surprise],[data-vue=entrainement]) .panneau{background:var(--papier)}#tete-creer{margin-bottom:1.7rem}
+.bascules{margin:-1.7rem -1rem 0;padding:1.2rem 1rem 0;background:var(--papier);border-radius:var(--rc) var(--rc) 0 0;gap:.7rem}
 #panneau .genres{box-shadow:none}#panneau .genres button,#panneau .modes button{min-height:44px;padding-block:.3rem}
 #criteres>.champ.ou{padding:0;box-shadow:none;background:none}
 body:is([data-vue=form],[data-vue=surprise],[data-vue=entrainement]) .action{background:linear-gradient(transparent,var(--papier) 26%)}}
@@ -69,3 +69,8 @@ body:is([data-vue=form],[data-vue=surprise],[data-vue=entrainement]) .action{bac
 body[data-vue=libre] .panneau{background:var(--papier)}#vue-libre .activite.en-cours{padding:0}#vue-libre .activite.en-cours>.rang{bottom:0;margin-bottom:0;padding-bottom:.6rem}
 .types-libre button{box-shadow:inset 0 0 0 1.5px var(--trait)}
 #vue-libre .activite:has(#oui-terminer)>p.note{display:none}
+/* Sur téléphone, le bouton du bas de « Créer » est posé avec le menu, d'un seul bloc : il ne se colle ni ne se décolle, donc rien ne tremble au défilement, et aucune bande ne se voit dans la page. */
+@media(max-width:959px){body:is([data-vue=form],[data-vue=surprise]) .action{position:fixed;left:0;right:0;bottom:0;margin:0;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom));background:var(--papier);border-top:1px solid var(--trait)}body:is([data-vue=form],[data-vue=surprise]):not(.invite) .action{bottom:var(--bas);padding:.7rem 1rem 1.35rem}body:is([data-vue=form],[data-vue=surprise]) .pages{border-top-color:transparent}body:is([data-vue=form],[data-vue=surprise]) .action .principal{box-shadow:none;display:block;max-width:44rem;margin-inline:auto}
+body:is([data-vue=form],[data-vue=surprise]) .panneau{padding-bottom:calc(6.6rem + env(safe-area-inset-bottom))}body:is([data-vue=form],[data-vue=surprise]):not(.invite) .panneau{padding-bottom:calc(var(--bas) + 7.4rem)}html:has(body:is([data-vue=form],[data-vue=surprise])){scroll-padding-bottom:calc(var(--bas) + 7rem)}}
+/* Le bas de « Créer » : deux boutons alignés sur le reste de la page. */
+#raccourcis{display:flex;gap:.6rem;margin-inline:0}#raccourcis button{min-height:52px;border-radius:var(--r);justify-content:center}#raccourcis #sommets-accueil{flex:1 1 auto}#raccourcis #activites-accueil:not([hidden]){flex:1 1 40%}

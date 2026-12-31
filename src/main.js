@@ -64,7 +64,7 @@ import { garderAcquis, noterPas, plierLibre } from './collection.js';
 import { verser } from './activite.js';
 import { doubler, fiche as ficheActivite, garderApart, lireApart, rassembler, retirer as retirerActivite } from './journal.js';
 import { montrerActivite, montrerJournal, onglets } from './journal-vue.js';
-import { brancherMateriel, listerMateriel } from './materiel-vue.js';
+import { allerMateriel, brancherMateriel, listerMateriel } from './materiel-vue.js';
 import { blocRecus, brancherEnvoi, proposerEnvoi, relever } from './envoi-vue.js';
 import { brancherModeration, verifierModeration } from './moderation-vue.js';
 import { brancherPret, verifierPret } from './pret-vue.js';
@@ -82,7 +82,7 @@ import { cacher, oublierPartage, partage } from './partage.js';
 import { groupeDe, partagerAvec } from './ensemble.js';
 import { blocGens, brancherEnsemble, ditPartis, jourLance, partis, veiller } from './ensemble-vue.js';
 import { ecranTrace } from './traceur-vue.js';
-import { abonner, amiDe, brancherAmis, choisirAmis, listerAmis, retirerAppels, veillerAppels, veillerDemandes } from './amis-vue.js';
+import { abonner, amiDe, etatAmi, brancherAmis, choisirAmis, listerAmis, retirerAppels, veillerAppels, veillerDemandes } from './amis-vue.js';
 import { boutonAvis, brancherAvis, ouvrirAvis, proposerAvis } from './avis-vue.js';
 import { ecranParcours } from './parcours-vue.js';
 import { ecranEntrainement } from './entrainement-vue.js';
@@ -106,7 +106,7 @@ function majTete(vue, avant) {
   if (!TETE.includes(avant) || avant === vue) return;
   for (const x of [$(`vue-${vue}`), ...(avant === 'entrainement' ? [$('modes')] : [])]) { x.classList.remove('glisse'); x.style.setProperty('--de', TETE.indexOf(vue) > TETE.indexOf(avant) ? '1' : '-1'); void x.offsetWidth; x.classList.add('glisse'); }
 }
-$('panneau').addEventListener('animationend', ev => { if (ev.animationName === 'glisse') ev.target.classList.remove('glisse'); });
+$('panneau').addEventListener('animationend', ev => { if (ev.animationName === 'glisse') ev.target.closest('.glisse')?.classList.remove('glisse'); });
 // Le groupe en cours, tout en haut de l'accueil.
 const majAccueil = () => { $('groupe-accueil').hidden = !TETE.includes(etat.vue) || !$('groupe-accueil').firstChild; };
 const defilement = () => [scrollY, $('panneau').scrollTop];
@@ -769,7 +769,7 @@ brancherGroupe({ amis: id => choisirAmis({ id }), course: partirCourse, sauver: 
   // Le vote est clos : le séjour retenu prend la place des options, sans couper un guidage en cours.
   remplacer: async s => { await garder(s); compter(); if (etat.s?.id !== s.id || document.body.classList.contains('sur-terrain')) return; etat.s = s; etat.i = 0; if (['choix', 'fiche'].includes(etat.vue)) await ouvrir(s.id, 0, false); }, marcher: () => { arreterTerrain(); suivreIci(); }, arreter: arreterTerrain, enMarche, demarrer: s => allerDemarrer({ id: s.id, i: s.groupe.i }), sac: allerAuSac, chemins: () => $('o1')?.click(), lister, sejours: () => $('ouvrir-sejours').click(), trouver: async id => (await lister()).find(s => s.groupe?.id === id) || null, ouvrir: (id, i) => ouvrir(id, i) });
 brancherEnsemble({ lister, enMarche, change: () => { if (etat.vue === 'demarrer') redireDepart?.(); }, rejoindre: (s, j) => partirJour(s, s.groupe.i, s.props[s.groupe.i].etapes[j] ? j : jourPrevu(s, s.props[s.groupe.i]) ?? 0, true) });
-brancherMateriel({ page: () => allerRange('materiel'), haut: haut('materiel') }); $('moi').addEventListener('close', majHautProfil); brancherPublic(p => [amiDe(p), abonner(p)]); brancherAmis({ haut: haut('amis'), page: () => allerRange('amis'), profil: ouvrirProfil, profilDe: ouvrirProfilDe, course: partirCourse, enMarche, lien: rejoindre, texteLien: lienCourse, compter, refaire: refaireParcours }); brancherAvis(); brancherModeration(); brancherPret({ profil: ouvrirProfil, refaire: () => { if (etat.vue === 'materiel') listerMateriel(); } }); { let vu = 0; document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - vu > 3e5) { vu = Date.now(); verifierPret(); } }); }
+brancherMateriel({ page: () => allerRange('materiel'), haut: haut('materiel') }); $('moi').addEventListener('close', majHautProfil); brancherPublic(p => [etatAmi(p), amiDe(p), abonner(p)]); brancherAmis({ haut: haut('amis'), page: () => allerRange('amis'), profil: ouvrirProfil, profilDe: ouvrirProfilDe, course: partirCourse, enMarche, lien: rejoindre, texteLien: lienCourse, compter, refaire: refaireParcours }); brancherAvis(); brancherModeration(); brancherPret({ profil: ouvrirProfil, affaires: () => allerMateriel(null, true), refaire: () => { if (etat.vue === 'materiel') listerMateriel(); } }); { let vu = 0; document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - vu > 3e5) { vu = Date.now(); verifierPret(); } }); }
 brancherEnvoi({ page: () => $('ouvrir-sejours').click(), ouvrir: (id, i) => ouvrir(id, i), sauver: async s => { if (!await garder(s)) throw Object.assign(new Error('Ce téléphone n’a pas pu le garder. Libère de la place, puis réessaie.'), { clair: true }); compter(); } });
 brancherCollection({ fermer: () => ['activites', 'materiel', 'amis', 'collection'].includes(etat.vue) && (quitterProfil(), true), existe: id => !!compter.ids?.has(id), page: () => allerRange('activites'), cartes: () => allerRange('collection'), haut: haut('collection'), sejours: () => $('ouvrir-sejours').click(), ouvrir: async (id, nom) => { const s = await lireSejour(id), i = s?.props.findIndex(t => t.nom === nom); if (s) ouvrir(id, i >= 0 ? i : null); } });
 addEventListener('hashchange', () => { const l = dispo && lireLien(location.hash); if (l) lireLienRecu(l); });

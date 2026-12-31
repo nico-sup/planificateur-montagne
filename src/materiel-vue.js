@@ -37,9 +37,9 @@ export function listerMateriel() {
   const ligne = o => el('li', {}, el('button', { type: 'button', 'data-objet': o.id, 'aria-label': `Modifier : ${nomComplet(o)}`, onclick: () => modifier(o, listerMateriel) }, el('span', { class: 'vignette' }, dessin(o.type)), el('span', {}, el('strong', {}, modele(o) || sorte(o)), details(o) ? el('small', {}, details(o)) : null, o.type === 'autre' || modele(o) || direTaille(o) ? null : el('small', { class: 'a-preciser' }, 'Préciser le modèle')), picto('retour', 20)));
   const ajouter = texte => el('button', { type: 'button', class: 'principal', id: 'ajouter-affaires', onclick: () => ouvrirAjout() }, texte), ordre = Object.keys(TYPES), groupes = [...RUBRIQUES.map(r => [r, l.filter(o => TYPES[o.type]?.cat === r).sort((a, b) => ordre.indexOf(a.type) - ordre.indexOf(b.type))]), ['En plus', l.filter(o => o.type === 'autre')]].filter(([, x]) => x.length);
   $('vue-materiel').replaceChildren(...liens.haut(), el('header', { class: 'titre' }, el('h1', {}, 'Mes affaires'), l.length ? el('p', { class: 'note' }, `${l.length} objet${pluriel(l.length)} noté${pluriel(l.length)}. Touche un objet pour le modifier.`) : null),
+    ...[blocPret()].filter(Boolean),
     ...(l.length ? [ajouter('Ajouter des affaires'), ...groupes.map(([r, x]) => el('section', { class: 'mes-affaires' }, el('h2', {}, r), el('ul', { class: 'activites' }, x.map(ligne))))]
       : [el('div', { class: 'vide' }, el('h2', {}, 'Rien pour l’instant'), el('p', {}, 'Note ce que tu as une seule fois, avec tes modèles si tu veux. Le sac de tes séjours te les propose et te dit ce qu’il te manque.'), ajouter('Ajouter mes affaires'))]),
-    ...[blocPret()].filter(Boolean),
     el('p', { class: 'note' }, (pretVisible ? 'Cette liste reste sur ton téléphone, sauf le type des objets que tu choisis de prêter. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…' : 'Cette liste reste sur ton téléphone. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…')));
 }
 // La page « Ajouter » a sa place dans l'historique : le retour du téléphone ramène à « Mes affaires ».
@@ -58,5 +58,5 @@ function listerAjout() {
   if (foyer) $('vue-materiel').querySelector(`[data-activite=${foyer}]`)?.focus({ preventScroll: true });
 }
 // Depuis le sac d'un séjour. Avec une activité : directement la liste à cocher.
-export const allerMateriel = activite => { liens.page(); if (activite) { ecrire(localStorage, VU, activite); ouvrirAjout(); } };
+export const allerMateriel = (activite, ajout = false) => { liens.page(); if (activite) ecrire(localStorage, VU, activite); if (activite || ajout) ouvrirAjout(); };
 export const brancherMateriel = x => { liens = x; };

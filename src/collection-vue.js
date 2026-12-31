@@ -34,7 +34,7 @@ const PASTILLE = 'pm-profil-neuf', lirePastille = () => { try { const { a = 0, t
 function majPastille(x) { ecrire(localStorage, PASTILLE, JSON.stringify(x)); const n = x.a + Math.max(0, neuvesVues - x.t) + demandes; $('nombre-cartes').hidden = !n; $('nombre-cartes').textContent = n; $('ouvrir-profil').setAttribute('aria-label', n ? `${NOM_ONGLET}, ${n} à découvrir` : NOM_ONGLET); }
 export const activiteNeuve = () => { const x = lirePastille(); majPastille({ ...x, a: x.a + 1 }); };
 export const profilOuvert = () => majPastille({ a: 0, t: neuvesVues });
-function direNeuves(n) { neuvesVues = n; const x = lirePastille(); majPastille({ ...x, t: ['activites', 'materiel', 'amis', 'collection'].includes(document.body.dataset.vue) ? n : Math.min(x.t, n) }); for (const b of document.querySelectorAll('.nombre-neuf:not(.nombre-amis)')) b.replaceWith(pastilleCartes()); }
+function direNeuves(n) { neuvesVues = n; const x = lirePastille(); majPastille({ ...x, t: ['activites', 'materiel', 'amis', 'collection'].includes(document.body.dataset.vue) ? n : Math.min(x.t, n) }); for (const b of document.querySelectorAll('.nombre-neuf:not(.nombre-amis,.nombre-pret)')) b.replaceWith(pastilleCartes()); }
 // Appelé après chaque enregistrement : la pastille suit, et une carte gagnée s'annonce, jamais par-dessus le guidage ni un bouton « Annuler ».
 export function majCollection(sejours, libres = []) {
   r = collection(exploits(sejours, lireCarnet(), libres), lireCercle()); const l = gagnees(r), vues = lireVues(), neuves = l.filter(x => !vues.has(x.id)); direNeuves(neuves.length);

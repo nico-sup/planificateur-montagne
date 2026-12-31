@@ -12,5 +12,5 @@ body[data-vue=entrainement] #panneau .genres::before{transform:translateX(calc(1
 #vue-surprise>.titre h2,#vue-entrainement>.titre h2{font-size:1.75rem}
 @media(min-width:640px){.bascules,#vue-surprise,#vue-entrainement{max-width:44rem;width:100%;margin-inline:auto}}
 @media(max-width:959px){.panneau{overflow-x:clip}}@media(min-width:960px){.panneau{overflow-x:hidden!important}}
-@media(prefers-reduced-motion:no-preference){.glisse{animation:glisse .32s cubic-bezier(.2,.8,.3,1)}@keyframes glisse{from{opacity:0;transform:translateX(calc(var(--de,1)*45%))}}}
-@media(max-width:639px) and (max-height:700px){#tete-creer{margin-bottom:.7rem}.bascules{gap:.7rem;margin-top:-3.2rem}}
+@media(prefers-reduced-motion:no-preference){.glisse:not(:has(.action)),.glisse:has(.action)>:not(form),.glisse>form>:not(.action){animation:glisse .32s cubic-bezier(.2,.8,.3,1)}@keyframes glisse{from{opacity:0;transform:translateX(calc(var(--de,1)*45%))}}}
+@media(max-width:639px) and (max-height:700px){#tete-creer{margin-bottom:1.4rem}.bascules{gap:.7rem;margin-top:-3.2rem}}

@@ -3,7 +3,7 @@ import { cadre, formulaire, quiSuisJe } from './compte-vue.js';
 import { noterPublic, profilPublic } from './amis.js';
 import { portraitGarde, noterPortrait, pseudoGarde } from './mien.js';
 import { enClair, serveur } from './nuage.js';
-import { contactPret, pretOuvert } from './pret-reglage.js';
+import { contactPret } from './pret-reglage.js';
 import { carre, COTE, denuder, jpegNu, MOTIFS, nomPratique, POIDS, PRATIQUES } from './public.js';
 import { lireStock, ecrire } from './stockage.js';
 import { $, dire, el, picto } from './ui.js';
@@ -43,8 +43,8 @@ export function monPublic() {
 const CLE = 'pm-masques', masques = () => { try { return JSON.parse(lireStock(localStorage, CLE)) || []; } catch { return []; } };
 function montrerFiche(x, moi = false, dit = null) {
   const d = $('personne'), cachee = !moi && masques().includes(x.uid), basculer = () => { ecrire(localStorage, CLE, JSON.stringify(cachee ? masques().filter(u => u !== x.uid) : [...masques(), x.uid].slice(-200))); montrerFiche(x); };
-  cadre(d, 'Profil', dit ? el('p', { class: 'note', role: 'status' }, dit) : null, fiche(cachee ? { ...x, photo: null } : x), cachee ? el('p', { class: 'note' }, 'Tu as masqué la photo de cette personne.') : null, moi ? el('p', { class: 'note' }, pretOuvert ? 'Voilà tout ce que les autres voient sur ton profil.' : 'Voilà tout ce que les autres voient sur ton profil.') : null,
-    ...(moi || dit ? [] : boutonsAmi(x.pseudo)), !moi && x.photo ? el('button', { type: 'button', class: 'second', id: 'masquer-photo', onclick: basculer }, cachee ? 'Montrer la photo' : 'Masquer la photo') : null,
+  cadre(d, 'Profil', dit ? el('p', { class: 'note', role: 'status' }, dit) : null, fiche(cachee ? { ...x, photo: null } : x), cachee ? el('p', { class: 'note' }, 'Tu as masqué la photo de cette personne.') : null, moi ? el('p', { class: 'note' }, 'Voilà tout ce que les autres voient sur ton profil.') : null,
+    moi || dit ? null : actions(x.pseudo), !moi && x.photo ? el('button', { type: 'button', class: 'second', id: 'masquer-photo', onclick: basculer }, cachee ? 'Montrer la photo' : 'Masquer la photo') : null,
     moi ? null : el('details', { class: 'plus', id: 'signaler-profil' }, el('summary', {}, 'Signaler ce profil'), el('p', {}, 'La personne n’en saura rien. Sa photo sera masquée sur ton téléphone.'), formulaire([el('fieldset', {}, el('legend', {}, 'Que se passe-t-il ?'), el('div', { class: 'puces choix' }, MOTIFS.map(([k, t], i) => el('label', {}, el('input', { type: 'radio', name: 'motif', value: k, checked: !i }), el('span', {}, t)))))], 'Envoyer le signalement', async f => { await (await serveur()).compte.signalerProfil(x.uid, f.elements.motif.value); if (!masques().includes(x.uid)) ecrire(localStorage, CLE, JSON.stringify([...masques(), x.uid].slice(-200))); montrerFiche(x, false, 'Signalement envoyé'); }, 'danger')));
   if (!d.open) d.showModal();
 }
@@ -56,8 +56,8 @@ export async function ouvrirProfil(uid) {
 // Depuis un pseudo seul : un auteur de la carte, un abonnement. Sans accès, on ne montre que ce pseudo.
 export async function ouvrirProfilDe(pseudo) {
   const d = $('personne'); cadre(d, 'Profil', el('p', { role: 'status' }, 'Un instant…')); if (!d.open) d.showModal(); let ferme = false; d.addEventListener('close', () => { ferme = true; }, { once: true });
-  try { const uid = quiSuisJe() ? await (await serveur()).amis.compteDe(pseudo) : null; if (ferme) return; if (uid) return ouvrirProfil(uid); cadre(d, 'Profil', fiche({ pseudo, activites: [], photo: null, prive: true }), ...boutonsAmi(pseudo)); }
+  try { const uid = quiSuisJe() ? await (await serveur()).amis.compteDe(pseudo) : null; if (ferme) return; if (uid) return ouvrirProfil(uid); cadre(d, 'Profil', fiche({ pseudo, activites: [], photo: null, prive: true }), actions(pseudo)); }
   catch (e) { if (!ferme) cadre(d, 'Profil', el('p', { class: 'alerte' }, enClair(e))); }
 }
-let boutonsAmi = () => [];
+let boutonsAmi = () => []; const actions = p => { const l = boutonsAmi(p).filter(Boolean); return l.length ? el('div', { class: 'gestes-profil' }, l) : null; };
 export const brancherPublic = (f = boutonsAmi) => { boutonsAmi = f; $('personne').addEventListener('click', ev => { if (ev.target === $('personne')) $('personne').close(); }); };
