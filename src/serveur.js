@@ -13,6 +13,7 @@ import { ecrirePrises, lirePrises } from './sac.js';
 import { ecrirePlus, lireAi, lirePlus } from './sac-groupe.js';
 import { ouvrirEnvois } from './envoi-serveur.js';
 import { ouvrirAmis } from './amis-serveur.js';
+import { ouvrirNotifs } from './notifs-serveur.js';
 import { ouvrirParcours } from './parcours-serveur.js';
 import { jpegNu, MOTIFS, pratiquesPropres } from './public.js';
 import { nommer, souciPseudo } from './pseudo.js';
@@ -74,7 +75,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   // Une fois par personne. Signaler deux fois ne change rien : la première suffit, et on ne le dit pas comme une erreur.
   const signalerProfil = async (vise, motif) => { if (!MOTIFS.some(([k]) => k === motif)) throw clair('Choisis un motif.'); const chemin = `profilsSignales/${moi()}_${vise}`; try { await ecrireSimple(chemin, { par: moi(), vise, motif }, 'le'); } catch (e) { if (e.code !== 'permission-denied' || !(await lireSimple(chemin)).exists()) throw e; } };
   // Rendu avec le compte : quelqu'un d'autre pourra le prendre. Un serveur sans ces règles n'a rien à rendre.
-  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await amities.vider(boite).catch(refuse); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
+  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await notifs.vider(boite).catch(refuse); await amities.vider(boite).catch(refuse); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
   const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified, invite: u.isAnonymous } : null);
   const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
   const compte = {
@@ -194,6 +195,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const { envois, naitre, vider, outils } = ouvrirEnvois({ db, moi, lireSimple, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), nom: c => `${RACINE}/${c}`, v, empaqueter, deballer, alleger, cles: clesEnvois });
   const carte = ouvrirParcours({ attendre: () => auth.authStateReady(), db, moi, monPseudo });
   const amities = ouvrirAmis({ db, moi, lireSimple, pseudoDe, outils });
+  const notifs = ouvrirNotifs({ db, maBoite: outils.maBoite });
   const { annonce, fil, ...reste } = pret;
-  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout(amities.amis), suivre: amities.suivre }, parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout(amities.amis), suivre: amities.suivre }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

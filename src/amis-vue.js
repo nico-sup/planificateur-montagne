@@ -3,6 +3,7 @@ import { lireCercle, noterCercle } from './amis.js';
 import { direDemandes } from './collection-vue.js';
 import { cadre, monProfil, ouvrirCompte, quiSuisJe, session } from './compte-vue.js';
 import { TYPES } from './libre.js';
+import { blocNotifs } from './notifs-vue.js';
 import { estInvite, pseudoGarde } from './mien.js';
 import { gpsPossible, partagerTexte } from './natif.js';
 import { dispo, enClair, serveur } from './nuage.js';
@@ -27,7 +28,7 @@ const apres = async mot => { dire(mot); await relire(true).catch(() => {}); dess
 const personne = (x, ...actions) => el('li', { class: 'ami' }, el('button', { type: 'button', class: 'lien voir-profil', 'aria-label': `Profil de @${x.de}`, onclick: () => (x.uid ? liens.profil(x.uid) : liens.profilDe(x.de)) }, arobase(x.de)), el('div', { class: 'rang' }, actions));
 const groupe = (titre, l, ligne, id) => (l.length ? el('section', { class: 'cercle', id }, el('h2', {}, titre), el('ul', {}, l.map(ligne))) : null);
 // Un seul bloc, gardé d'un dessin à l'autre : ni le texte tapé ni le message d'erreur ne se perdent quand la liste arrive.
-let ajout = null;
+let ajout = null, avertir = null;
 function ajouterQuelquun() {
   const i = el('input', { id: 'ami-pseudo', type: 'text', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'send', placeholder: '@pseudo' }), souci = el('p', { class: 'alerte', role: 'alert', hidden: true });
   const envoyer = type => async () => { souci.hidden = true; try { const x = lirePseudo(i.value); if (!i.value.trim()) throw clair('Écris le pseudo de la personne.'); if (x.souci) throw clair(x.souci); await lier(x.pseudo, type); i.value = ''; } catch (e) { souci.textContent = enClair(e); souci.hidden = false; } };
@@ -43,14 +44,14 @@ function dessiner(souci = '') {
   v.replaceChildren(...[...tete, souci ? el('p', { class: 'alerte', role: 'alert' }, souci) : !r ? el('p', { role: 'status' }, 'Un instant…') : null,
     r && groupe('Demandes reçues', r.demandes, x => { const l = personne(x, S('Accepter', a => a.accepter(x.b, x.de), `@${x.de} et toi êtes amis`, 'principal'), S('Refuser', a => a.retirer(x.b), 'Demande refusée', 'second')); l.append(bloquer(x)); return l; }, 'demandes-amis'),
     r && groupe('Demandes d’abonnement', r.veulent, x => { const l = personne(x, S('Accepter', a => a.accepterAbonne(x.b), `@${x.de} est abonné à toi`, 'principal'), S('Refuser', a => a.oterAbonne(x.b), 'Demande refusée', 'second')); l.append(bloquer(x)); return l; }, 'demandes-abonnes'),
-    ajout ||= ajouterQuelquun(),
+    ajout ||= ajouterQuelquun(), avertir ||= blocNotifs(),
     r && groupe(`Amis : ${r.amis.length}`, r.amis, x => personne(x, S('Retirer', a => a.retirer(x.b), `@${x.de} n’est plus dans tes amis`)), 'liste-amis'),
     r && groupe('Demandes envoyées', r.attente, x => personne(x, S('Annuler', a => a.quitter(x.b), 'Demande annulée')), 'attente-amis'),
     r && groupe(`Abonnements : ${r.suivis.length}`, r.suivis, x => personne(x, el('button', { type: 'button', class: 'second', onclick: () => sesItineraires(x) }, 'Ses itinéraires'), S('Se désabonner', a => a.quitter(x.b), `Tu n’es plus abonné à @${x.de}`)), 'liste-suivis'),
     r && el('section', { class: 'cercle', id: 'liste-abonnes' }, el('h2', {}, `Abonnés : ${r.abonnes.length}`), r.abonnes.length ? el('ul', {}, r.abonnes.map(x => { const l = personne(x, x.retour ? null : bouton('S’abonner aussi', 'second', async () => { const t = await (await A()).suivreAussi(x.b, x.de); await apres(t === 'suit' ? `Tu es abonné à @${x.de}` : `Demande envoyée à @${x.de}`); }), S('Retirer', a => a.oterAbonne(x.b), `@${x.de} n’est plus abonné`)); l.append(bloquer(x)); return l; })) : el('p', { class: 'note' }, 'Personne pour l’instant. Donne ton pseudo, ou partage un itinéraire sur la carte.'))].filter(Boolean));
   if (foyer) $('ami-pseudo').focus({ preventScroll: true });
 }
-export function listerAmis() { ajout = null; dessiner(); if (pret()) relire(true).then(() => dessiner(), e => dessiner(enClair(e))); }
+export function listerAmis() { ajout = avertir = null; dessiner(); if (pret()) relire(true).then(() => dessiner(), e => dessiner(enClair(e))); }
 async function sesItineraires(x) {
   const d = $('amis'); cadre(d, `@${x.de}`, el('p', { role: 'status' }, 'Un instant…')); if (!d.open) d.showModal(); let ferme = false; d.addEventListener('close', () => { ferme = true; }, { once: true });
   try {
@@ -80,7 +81,7 @@ export async function choisirAmis({ type = null, a = null, id = null }) {
   const go = bouton(part ? 'Inviter et démarrer' : 'Inviter', 'principal', () => lancer(false), { id: 'envoyer-invitation' }); go.disabled = !pris.size;
   cadre(d, titre, el('p', {}, id ? 'Ton ami recevra le séjour du groupe dans l’app.' : part ? 'Ton activité démarre tout de suite. Vous vous voyez sur la carte dès que ton ami rejoint, jusqu’à « Terminer ».' : 'Vous vous voyez sur la carte dès que ton ami rejoint, jusqu’à « Terminer ».'), souci ? el('p', { class: 'alerte' }, souci) : null,
     l.length ? el('fieldset', { class: 'choix-amis' }, el('legend', {}, 'Avec qui ?'), l.map(x => el('label', { class: 'case' }, el('input', { type: 'checkbox', value: x.b, checked: pris.has(x.b), onchange: ev => { if (ev.target.checked) pris.add(x.b); else pris.delete(x.b); go.disabled = !pris.size; } }), arobase(x.de)))) : souci ? null : el('p', {}, 'Tu n’as pas encore d’ami dans l’app. Envoie un lien, ou ajoute quelqu’un par son pseudo.'),
-    l.length ? go : null, l.length ? el('p', { class: 'note' }, 'L’app ne sonne pas quand elle est fermée : ton ami voit l’invitation en l’ouvrant. Préviens-le, ou envoie-lui le lien.') : null,
+    l.length ? go : null, l.length ? el('p', { class: 'note' }, 'Ton ami est prévenu s’il a activé les notifications. Sinon, il voit l’invitation en ouvrant l’app : préviens-le, ou envoie-lui le lien.') : null,
     id ? null : bouton(part ? 'Envoyer un lien et démarrer' : 'Envoyer un lien', l.length ? 'second' : 'principal', () => lancer(true), { id: 'envoyer-lien-course' }), el('button', { type: 'button', class: 'lien', id: 'vers-amis', onclick: () => { d.close(); liens.page(); } }, 'Ajouter un ami'));
 }
 // L'activité est finie : une invitation restée sans réponse n'a plus de sens.

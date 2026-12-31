@@ -59,6 +59,13 @@ Un ami peut t’inviter à partir ensemble. Rien ne part de ton téléphone tant
 | Amis, demandes et abonnements : qui, à qui, date (nous les voyons) | Vous relier | Contrat | Jusqu’à ce que tu les retires ou effaces ton compte |
 | Invitation à partir ensemble (contenu chiffré ; nous voyons qui invite qui, et quand) | La remettre à ton ami | Contrat | Elle ne marche plus après 3 heures pour une activité, 7 jours pour un groupe. Elle est effacée à la réponse, ou plus tard à l’ouverture de l’appli par ton ami |
 
+Si tu actives les notifications, ton iPhone te prévient même quand l’appli est fermée. Le message dit seulement qu’une demande, un accord ou une invitation t’attend : ni pseudo, ni lieu. Tu choisis lesquelles recevoir, et tu peux tout couper dans « Mes amis ».
+
+| Donnée | Pourquoi | Base légale | Jusqu’à quand |
+| --- | --- | --- | --- |
+| Identifiant de notification de ton téléphone (donné par Apple), langue, notifications choisies | Te prévenir | Ton accord | Jusqu’à ce que tu coupes les notifications, te déconnectes ou effaces ton compte |
+| Dernières notifications envoyées : de quelle boîte, quel type, quand | Ne pas te faire sonner deux fois pour la même chose | Intérêt légitime : éviter les abus | Remplacées à chaque nouvelle notification, au plus tard à l’effacement du compte |
+
 ## Les itinéraires partagés sur la carte
 
 Tes séjours et tes activités restent privés. Tu peux en noter un et, si tu coches « Partager sur la carte », le montrer à tous les utilisateurs. Ils voient alors ton pseudo, le nom que tu donnes, ta note, tes tags, ta description, la distance, la montée et le tracé. Le tracé est coupé à quelques centaines de mètres du départ et de l’arrivée. La date, ton prénom et ta ville n’y figurent pas. Ces itinéraires ne sont pas chiffrés.
@@ -113,6 +120,8 @@ Tu peux retirer l’autorisation à tout moment dans les réglages de ton iPhone
 ## À qui les données sont transmises
 
 **Google (Firebase)** héberge les comptes et les groupes pour notre compte. L’authentification est traitée aux États-Unis. Google déclare adhérer au cadre de protection des données entre l’Union européenne et les États-Unis. La base de données (profils, pseudos, groupes) est hébergée dans l’Union européenne, dans la zone « eur3 » de Google.
+
+**Apple** remet les notifications à ton iPhone, si tu les as activées. Apple reçoit l’identifiant de notification de ton téléphone et le texte du message, qui ne contient aucune donnée sur toi ni sur tes amis. Le programme qui les envoie tourne chez Google, en Belgique.
 
 **GitHub** héberge notre site et enregistre l’adresse IP des visiteurs pour la sécurité.
 

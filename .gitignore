@@ -3,3 +3,6 @@ node_modules/
 firebase-debug.log
 firestore-debug.log
 altisente-mac.zip
+functions/.env*
+functions/.secret.local
+*.p8

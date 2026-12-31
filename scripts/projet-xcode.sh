@@ -3,7 +3,7 @@
 set -euo pipefail
 Z="$(pwd)/$1"; D=$(mktemp -d)/Altisente; mkdir -p "$D/node_modules/@capacitor" "$D/node_modules/@capacitor-community"
 tar -cf - --exclude build --exclude DerivedData --exclude xcuserdata ios | tar -xf - -C "$D"
-for p in ios filesystem local-notifications share; do cp -R "node_modules/@capacitor/$p" "$D/node_modules/@capacitor/"; done
+for p in ios filesystem local-notifications push-notifications share; do cp -R "node_modules/@capacitor/$p" "$D/node_modules/@capacitor/"; done
 cp -R node_modules/@capacitor-community/background-geolocation "$D/node_modules/@capacitor-community/"
 rm -rf "$D"/node_modules/@capacitor*/*/android "$D"/node_modules/@capacitor*/*/node_modules
 cat > "$D/LISEZ-MOI.txt" <<'T'

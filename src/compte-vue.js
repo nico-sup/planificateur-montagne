@@ -2,6 +2,7 @@
 import { effacerMiennes } from './journal.js';
 import { lireLien } from './groupe.js';
 import { corpsGarde, estInvite, jeter, noterCorps, noterInvite, noterProfil, noterPseudo, profilGarde, pseudoGarde, ranger, reprendre, uidGarde } from './mien.js';
+import { quitterNotifs } from './notifs-vue.js';
 import { dispo, enClair, serveur } from './nuage.js';
 import { lesBloques } from './envoi-vue.js';
 import { monPublic } from './public-vue.js';
@@ -70,7 +71,7 @@ function blocsInvite(marche) {
 }
 function montrerCompte() {
   const d = $('moi'), p = profil || VIDE, l = conseils(p), n = niveauConseille(p.sport), marche = !!enCours(), invite = !!moi?.invite;
-  const effacer = el('details', { class: 'plus' }, el('summary', {}, 'Effacer mon compte'), el('p', {}, 'Tout disparaît : ton profil, ton pseudo, ta photo, tes positions, les groupes que tu as créés, et tes séjours sur ce téléphone. Pour garder tes séjours, télécharge-les d’abord dans Réglages, « Mes données ».'), formulaire([champPasse()], 'Tout effacer', async f => { depart = true; try { await (await serveur()).compte.supprimer(f.elements.passe.value); } catch (e) { depart = false; throw e; } for (const s of await lister()) await oublier(s.id); await effacerMiennes(); d.close(); sortir('Ton compte est effacé.', true); }, 'danger'));
+  const effacer = el('details', { class: 'plus' }, el('summary', {}, 'Effacer mon compte'), el('p', {}, 'Tout disparaît : ton profil, ton pseudo, ta photo, tes positions, les groupes que tu as créés, et tes séjours sur ce téléphone. Pour garder tes séjours, télécharge-les d’abord dans Réglages, « Mes données ».'), formulaire([champPasse()], 'Tout effacer', async f => { depart = true; try { await (await serveur()).compte.supprimer(f.elements.passe.value); await quitterNotifs(); } catch (e) { depart = false; throw e; } for (const s of await lister()) await oublier(s.id); await effacerMiennes(); d.close(); sortir('Ton compte est effacé.', true); }, 'danger'));
   const partir = el('button', { type: 'button', class: 'second', id: 'me-deconnecter', onclick: async ev => { ev.currentTarget.disabled = true; await quitterCompte(); sortir('À bientôt. Tes séjours restent rangés ici, pour ta prochaine connexion.'); } }, 'Me déconnecter');
   cadre(d, p.prenom || 'Mon compte', invite ? el('p', { class: 'note' }, 'Tu es en invité : tout marche, mais seulement sur ce téléphone.') : adresse(), invite || !moi ? null : monPseudo(), invite || !moi || !pseudoGarde() ? null : monPublic(), invite || !moi || !pseudoGarde() ? null : lesBloques(), formulaire(champsProfil(p), 'Enregistrer', async f => { const x = lireChamps(f); noter(await (await serveur()).compte.ecrireProfil({ prenom: x.prenom, groupes: (await relireProfil())?.groupes || [] }), x); montrerCompte(); dire('Profil enregistré'); }),
     l.length ? el('div', { class: 'bloc' }, el('h3', {}, 'Pour ton sac'), el('ul', {}, l.map(x => el('li', {}, x)))) : null,
@@ -80,7 +81,7 @@ function montrerCompte() {
     ...(marche ? [el('div', { class: 'avis', id: 'compte-en-marche' }, el('strong', {}, 'Séjour en cours : tu restes connecté'), el('p', {}, 'Se reconnecter demande du réseau. Pour te déconnecter ou effacer ton compte, termine d’abord ton séjour.'))] : invite ? [] : [effacer, partir])); if (!d.open) d.showModal();
 }
 // Ma position disparaît du serveur, puis la session se ferme. Sans réseau, on n'attend pas.
-export const quitterCompte = () => { depart = true; return dispo && (profil || moi) ? Promise.race([(partage() ? cacher().catch(() => {}) : Promise.resolve()).then(serveur).then(s => s.compte.deconnecter()), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}) : Promise.resolve(); };
+export const quitterCompte = () => { depart = true; return dispo && (profil || moi) ? Promise.race([Promise.all([partage() ? cacher().catch(() => {}) : null, quitterNotifs()]).then(serveur).then(s => s.compte.deconnecter()), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}) : Promise.resolve(); };
 // `ensuite` : ce que la personne voulait faire. Sans session, elle passe par la porte, puis reprend là.
 export async function ouvrirCompte(ensuite = null, pourquoi = '') {
   const d = $('moi'); let ferme = false; cadre(d, 'Mon compte', el('p', { role: 'status' }, 'Connexion…')); if (!d.open) d.showModal(); d.addEventListener('close', () => { ferme = true; }, { once: true });

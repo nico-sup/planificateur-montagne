@@ -59,6 +59,13 @@ A friend can invite you to head out together. Nothing leaves your phone until yo
 | Friends, requests and follows: who, to whom, date (we see them) | Connect you | Contract | Until you remove them or delete your account |
 | Invitation to head out together (encrypted content; we see who invites whom, and when) | Deliver it to your friend | Contract | It stops working after 3 hours for an activity, 7 days for a group. It is erased when answered, or later when your friend opens the app |
 
+If you turn on notifications, your iPhone alerts you even when the app is closed. The message only says that a request, an approval or an invitation is waiting: no username, no place. You choose which ones to receive, and you can turn them all off in “My friends”.
+
+| Data | Why | Legal basis | Until when |
+| --- | --- | --- | --- |
+| Your phone’s notification identifier (given by Apple), language, chosen notifications | Alert you | Your consent | Until you turn notifications off, sign out or delete your account |
+| Latest notifications sent: from which mailbox, what type, when | Avoid alerting you twice for the same thing | Legitimate interest: preventing abuse | Replaced with each new notification, at the latest when the account is deleted |
+
 ## Routes shared on the map
 
 Your trips and activities stay private. You can rate one and, if you tick “Share on the map”, show it to all users. They then see your username, the name you give it, your rating, your tags, your description, the distance, the ascent and the track. The track is cut a few hundred metres from the start and the finish. The date, your first name and your town are not included. These routes are not encrypted.
@@ -113,6 +120,8 @@ You can withdraw permission at any time in your iPhone settings.
 ## Who receives data
 
 **Google (Firebase)** hosts accounts and groups on our behalf. Authentication is processed in the United States. Google states that it is certified under the EU-US Data Privacy Framework. The database (profiles, usernames, groups) is hosted in the European Union, in Google’s “eur3” location.
+
+**Apple** delivers notifications to your iPhone, if you turned them on. Apple receives your phone’s notification identifier and the text of the message, which contains nothing about you or your friends. The program that sends them runs at Google, in Belgium.
 
 **GitHub** hosts our website and logs visitors’ IP addresses for security.
 
