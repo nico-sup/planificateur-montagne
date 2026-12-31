@@ -122,7 +122,7 @@ You can withdraw permission at any time in your iPhone settings.
 | --- | --- |
 | IGN Géoplateforme, OpenTopoMap, swisstopo (geo.admin.ch) | Maps, places, elevations |
 | Nominatim, Overpass (overpass-api.de and private.coffee), Photon (Komoot) | Finding places and paths |
-| BRouter | Route calculation |
+| BRouter | Route calculation. The short loops in the “Map” tab start from your location, rounded to about a hundred metres |
 | refuges.info | Mountain huts |
 | Terrain Tiles (Amazon Web Services) | Terrain |
 | Open-Meteo | Weather |

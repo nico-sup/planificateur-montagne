@@ -1,4 +1,4 @@
-// L'onglet « Carte » : les itinéraires partagés par leurs auteurs, et les circuits connus d'OpenStreetMap. Les séjours créés par l'app n'y entrent jamais d'eux-mêmes.
+// L'onglet « Carte » : les itinéraires partagés par leurs auteurs, et les circuits connus d'OpenStreetMap et, autour de soi, de petites boucles tracées par l'app. Les séjours créés par l'app n'y entrent jamais d'eux-mêmes.
 import L from 'leaflet';
 import { avecCompte, choixEtoiles, etoiles } from './avis-vue.js';
 import { carte, montrerMoi, pastille, plein } from './carte.js';
@@ -10,46 +10,49 @@ import { gpsPossible, suivreGps } from './natif.js';
 import { dispo, enClair, serveur } from './nuage.js';
 import { casesVues, effort, enchainer, garderPour, jalons, MOTIFS, nomCircuit, TAGS } from './parcours.js';
 import { ACTIVITES } from './sac.js';
-import { circuitsPres } from './services.js';
+import { bouclesPres, circuitsPres } from './services.js';
 import { $, dire, ecrire, el, km, lireStock, nb, picto } from './ui.js';
 const MASQUES = 'pm-parcours-masques', OU = 'pm-carte-ou', PRES = 11.5, RAYON = 'pm-carte-rayon', RAYONS = [10, 20, 30, 50], rayonVoulu = () => { const k = +lireStock(localStorage, RAYON); return RAYONS.includes(k) ? k : 30; }, FRAIS = 3e5, ll = ([x, y]) => [y, x], masques = () => { try { return JSON.parse(lireStock(localStorage, MASQUES)) || []; } catch { return []; } };
 // `depart()` : où ouvrir la carte la première fois. `refaire(points, nom)` ouvre l'écran de tracé.
 export function ecranParcours({ chercher, depart, refaire, abonner = () => null, profil = null }) {
-  const calque = L.layerGroup(), vus = new Map(), circuits = new Map(), filtre = { sorte: '', activite: '', tag: '' }, visible = () => document.body.dataset.vue === 'carte'; let choisi = null, avant = null, attente = 0, autour = null, zone = null, soucis = new Map(), ferme = false; // `ferme` : la session n'est pas ouverte, on propose le compte au lieu d'une panne
+  const calque = L.layerGroup(), vus = new Map(), circuits = new Map(), filtre = { sorte: '', activite: '', tag: '' }, visible = () => document.body.dataset.vue === 'carte'; let choisi = null, avant = null, attente = 0, autour = null, zone = null, soucis = new Map(), boucles = { l: [], cours: false }, cadre = null, ferme = false; // `ferme` : la session n'est pas ouverte, on propose le compte au lieu d'une panne
   const champ = el('input', { id: 'lieu-carte', autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'search', placeholder: 'Un village, un sommet, un lac', 'aria-label': 'Aller à un lieu', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'suggestions-lieu-carte', 'aria-autocomplete': 'list' }), sugg = el('ul', { id: 'suggestions-lieu-carte', class: 'suggestions', role: 'listbox', 'aria-label': 'Lieux proposés', hidden: true });
   const choix = (nom, l) => l.map(([k, t]) => el('label', {}, el('input', { type: 'radio', name: `carte-${nom}`, value: k, checked: !k, onchange: () => { filtre[nom] = k; compteFiltres(); dessiner(); } }), el('span', {}, t)));
   const actifs = el('b', { class: 'nombre-filtres', hidden: true }), compteFiltres = () => { const n = !!filtre.activite + !!filtre.tag; actifs.hidden = !n; actifs.textContent = n; };
   const fiche = el('div', { id: 'parcours-choisi', 'aria-live': 'polite' }), etat = el('p', { class: 'note', role: 'status' }), liste = el('ul', { class: 'parcours' }), sansCompte = el('div', { class: 'note', id: 'carte-compte', hidden: true }, el('p', {}, 'Avec un compte, tu vois aussi les itinéraires partagés par les autres.'), el('button', { type: 'button', class: 'second', onclick: () => ouvrirCompte(() => charger()) }, 'Ouvrir mon compte')), panne = el('div', { class: 'alerte', id: 'panne-carte', role: 'alert', hidden: true }), suite = el('button', { type: 'button', class: 'second', id: 'suite-carte', hidden: true, onclick: () => { zone.page++; chercherConnus(); } }, 'Afficher les suivants');
   const rayon = el('fieldset', { id: 'rayon-carte', hidden: true }, el('legend', {}, 'Rayon autour de toi'), el('div', { class: 'segments' }, RAYONS.map(k => el('label', {}, el('input', { type: 'radio', name: 'carte-rayon', value: k, checked: k === rayonVoulu(), onchange: () => { ecrire(localStorage, RAYON, k); if (autour) lancerAutour(autour.p); } }), el('span', {}, `${k} km`)))));
-  // Les points de couleur des trois choix servent de légende à la carte.
-  $('vue-carte').append(fiche, el('h1', { class: 'hors-vue' }, 'Itinéraires'), el('div', { class: 'recherche' }, champ, sugg), panne, etat, sansCompte, rayon, el('div', { class: 'segments sortes', role: 'group', 'aria-label': 'Afficher' }, choix('sorte', [['', 'Tout'], ['partages', 'Utilisateurs'], ['connus', 'Connus']])),
+  const maj = el('p', { class: 'note', id: 'maj-circuits', hidden: true });
+  // Les points de couleur des choix servent de légende à la carte.
+  $('vue-carte').append(fiche, el('h1', { class: 'hors-vue' }, 'Itinéraires'), el('div', { class: 'recherche' }, champ, sugg), panne, etat, sansCompte, rayon, el('div', { class: 'segments sortes', role: 'group', 'aria-label': 'Afficher' }, choix('sorte', [['', 'Tout'], ['partages', 'Utilisateurs'], ['connus', 'Connus'], ['boucles', 'Boucles']])),
     el('details', { class: 'plus', id: 'filtres-carte' }, el('summary', {}, el('span', {}, 'Filtrer'), actifs), el('fieldset', {}, el('legend', {}, 'Activité'), el('div', { class: 'puces choix' }, choix('activite', [['', 'Toutes'], ...Object.entries(ACTIVITES).map(([k, a]) => [k, a.nom])]))), el('fieldset', {}, el('legend', {}, 'Tag'), el('div', { class: 'puces choix' }, choix('tag', [['', 'Tous'], ...TAGS])))),
-    liste, suite, el('p', { class: 'note' }, 'Tes séjours restent privés, sauf ceux que tu partages.'));
+    liste, suite, maj, el('p', { class: 'note' }, 'Tes séjours restent privés, sauf ceux que tu partages.'));
   chercher(champ, sugg, x => { champ.value = ''; champ.blur(); finAutour(); carte.setView(ll(x.coord), 13, { animate: false }); });
   // Le début du tracé. Pour un partagé, c'est le premier point après la coupe : jamais le vrai départ.
-  const debut = x => ll((x.suite ||= x.voies ? enchainer(x.lignes) : x.lignes[0])[0]), loin = x => distance(autour.p, [debut(x)[1], debut(x)[0]]) / 1000, touche = x => (autour ? loin(x) <= autour.km : carte.getBounds().contains(debut(x)));
+  // Une boucle part toujours de moi : son point est posé à son bout le plus loin, pour les distinguer.
+  const debut = x => ll(x.loin || (x.suite ||= x.voies ? enchainer(x.lignes) : x.lignes[0])[0]), loin = x => x.loin ? 0 : distance(autour.p, [debut(x)[1], debut(x)[0]]) / 1000, touche = x => (autour ? loin(x) <= autour.km : carte.getBounds().contains(debut(x)));
   // Un circuit connu n'a ni tag ni auteur : choisir un tag ne montre que les partagés.
-  const partages = () => (filtre.sorte === 'connus' ? [] : garderPour([...new Map([...vus.values()].flatMap(v => v.l).map(x => [x.id, x])).values()], filtre).filter(x => !masques().includes(x.id) && touche(x)).sort((a, b) => b.moyenne - a.moyenne || b.nb - a.nb));
+  const partages = () => (filtre.sorte && filtre.sorte !== 'partages' ? [] : garderPour([...new Map([...vus.values()].flatMap(v => v.l).map(x => [x.id, x])).values()], filtre).filter(x => !masques().includes(x.id) && touche(x)).sort((a, b) => b.moyenne - a.moyenne || b.nb - a.nb));
   // Moins d'un kilomètre : une simple liaison entre deux sentiers, pas une sortie.
-  const connus = () => (filtre.sorte === 'partages' || filtre.tag || !['', 'rando', 'trail', 'balade'].includes(filtre.activite) || (!autour && carte.getZoom() < 8) ? [] : [...new Map([...circuits.values()].flat().map(c => [c.id, c])).values()].filter(c => (filtre.activite !== 'trail' || c.course) && kmDe(c) >= 1 && touche(c)));
+  const connus = () => ((filtre.sorte && filtre.sorte !== 'connus') || filtre.tag || !['', 'rando', 'trail', 'balade'].includes(filtre.activite) || (!autour && carte.getZoom() < 8) ? [] : [...new Map([...circuits.values()].flat().map(c => [c.id, c])).values()].filter(c => (filtre.activite !== 'trail' || c.course) && kmDe(c) >= 1 && touche(c)));
+  const tracees = () => (autour && ['', 'boucles'].includes(filtre.sorte) && !filtre.tag && ['', 'rando', 'trail', 'balade'].includes(filtre.activite) ? boucles.l : []);
   const kmDe = c => c.km || c.lignes.reduce((s, l) => s + cumul(l).at(-1), 0) / 1000;
-  const nommer = (x, sorte) => (sorte === 'connus' ? nomCircuit(x) : { nom: x.nom, propre: true }), titre = (b, x, sorte) => { const n = nommer(x, sorte); return el(b, n.propre ? { translate: 'no' } : {}, n.nom); };
-  const resume = (x, sorte) => (sorte === 'connus' ? `Circuit connu, ${km(kmDe(x))} km` : `${ACTIVITES[x.activite].nom}, ${km(x.km)} km, ${nb(x.dplus)} m de montée`);
-  const ligne = ({ x, sorte }) => el('li', { class: sorte }, el('button', { type: 'button', class: 'ouvrir', 'data-parcours': x.id, onclick: () => choisir(x, sorte) }, el('span', {}, titre('strong', x, sorte), el('small', {}, resume(x, sorte)), autour ? el('small', { class: 'loin' }, `À ${km(Math.max(.1, loin(x)))} km de toi`) : null, sorte === 'connus' ? null : el('small', { class: 'auteur' }, etoiles(x.moyenne, x.nb), el('span', { translate: 'no' }, `@${x.pseudo}`))), picto('retour', 20)));
+  const nommer = (x, sorte) => (sorte === 'connus' ? nomCircuit(x) : sorte === 'boucles' ? { nom: x.par ? `Boucle : ${x.par}` : `Boucle ${x.cote}`, propre: false } : { nom: x.nom, propre: true }), titre = (b, x, sorte) => { const n = nommer(x, sorte); return el(b, n.propre ? { translate: 'no' } : {}, n.nom); };
+  const resume = (x, sorte) => (sorte === 'connus' ? `Circuit connu, ${km(kmDe(x))} km` : sorte === 'boucles' ? `Tracée par l’app, ${km(x.km)} km, ${nb(x.dplus)} m de montée` : `${ACTIVITES[x.activite].nom}, ${km(x.km)} km, ${nb(x.dplus)} m de montée`);
+  const ligne = ({ x, sorte }) => el('li', { class: sorte }, el('button', { type: 'button', class: 'ouvrir', 'data-parcours': x.id, onclick: () => choisir(x, sorte) }, el('span', {}, titre('strong', x, sorte), el('small', {}, resume(x, sorte)), autour ? el('small', { class: 'loin' }, sorte === 'boucles' ? 'Part de ta position' : `À ${km(Math.max(.1, loin(x)))} km de toi`) : null, sorte !== 'partages' ? null : el('small', { class: 'auteur' }, etoiles(x.moyenne, x.nb), el('span', { translate: 'no' }, `@${x.pseudo}`))), picto('retour', 20)));
   // Un point = une trace. Ceux qui se toucheraient à l'écran s'écartent un peu ; en approchant, chacun revient à son départ.
-  const DESSIN = { partages: ['personne', '#ffd95e', '#16211b'], connus: ['trace', '#6b3fa0', '#fff'] }, ECART = 32;
+  const DESSIN = { partages: ['personne', '#ffd95e', '#16211b'], connus: ['trace', '#6b3fa0', '#fff'], boucles: ['boucle', '#c2410c', '#fff'] }, ECART = 32;
   function repere({ x, sorte }, pris, ouvert = false) {
     const ou = debut(x), xy = carte.latLngToContainerPoint(ou), libre = p => pris.every(q => q.distanceTo(p) >= ECART - 1); let p = xy; for (let k = 0; k < 18 && !libre(p); k++) { const r = k < 6 ? 1 : 2, a = (k < 6 ? k / 6 : (k - 6) / 12) * 2 * Math.PI; p = xy.add([Math.cos(a) * r * ECART, Math.sin(a) * r * ECART]); } if (!libre(p)) p = xy; pris.push(p);
     const n = nommer(x, sorte), m = L.marker(carte.containerPointToLatLng(p), { icon: pastille(`depart-carte ${sorte}${ouvert ? ' ouvert' : choisi ? ' pale' : ''}`, picto(DESSIN[sorte][0], 18), 40), title: n.nom, zIndexOffset: ouvert ? 1000 : 0 }).on('click', () => !ouvert && choisir(x, sorte)).addTo(calque), e = m.getElement(); e.setAttribute('aria-label', n.nom); if (n.propre) e.setAttribute('translate', 'no');
   }
   function dessiner() {
-    if (!visible()) return; calque.clearLayers(); const l = [...partages().map(x => ({ x, sorte: 'partages' })), ...connus().map(x => ({ x, sorte: 'connus' }))].sort((a, b) => (autour ? loin(a.x) - loin(b.x) : 0)), p = l.filter(y => y.sorte === 'partages').length, pris = [];
+    if (!visible()) return; calque.clearLayers(); const l = [...partages().map(x => ({ x, sorte: 'partages' })), ...tracees().map(x => ({ x, sorte: 'boucles' })), ...connus().map(x => ({ x, sorte: 'connus' }))].sort((a, b) => (autour ? loin(a.x) - loin(b.x) : 0)), p = l.filter(y => y.sorte === 'partages').length, pris = [];
     if (choisi) { const t = choisi.x.lignes.map(m => m.map(ll)), [, dedans, bord] = DESSIN[choisi.sorte]; for (const [color, weight] of [[bord, 9], [dedans, 5]]) L.polyline(t, { color, weight, interactive: false }).addTo(calque); repere(choisi, pris, true); }
     for (const y of l) if (choisi?.x.id !== y.x.id) repere(y, pris);
-    const filtres = filtre.activite || filtre.tag || filtre.sorte, cours = zone?.cours || attendus > 0; suite.hidden = !zone?.reste || cours || filtre.sorte === 'partages'; rayon.hidden = !autour;
-    etat.textContent = cours ? (autour ? `Je cherche les itinéraires à moins de ${autour.km} km de toi…` : 'Je cherche les itinéraires…') : l.length ? (autour && zone?.reste ? `Les ${l.length} plus proches, à moins de ${autour.km} km de toi` : autour ? `Itinéraires à moins de ${autour.km} km de toi : ${l.length}` : `Départs sur cette carte : ${l.length}`) : filtres ? 'Rien ici avec ces filtres.' : soucis.size ? '' : autour?.km === RAYONS.at(-1) ? `Aucun itinéraire trouvé à moins de ${autour.km} km de toi.`: autour ? `Aucun itinéraire trouvé à moins de ${autour.km} km de toi. Choisis un rayon plus large.` : carte.getZoom() < PRES ? 'Approche la carte pour voir les circuits connus.' : 'Rien ici pour l’instant. Déplace la carte, ou partage un de tes itinéraires.';
+    const filtres = filtre.activite || filtre.tag || filtre.sorte, cours = zone?.cours || attendus > 0, seules = filtre.sorte === 'boucles', trace = autour && boucles.cours && (seules || !filtre.sorte); suite.hidden = !zone?.reste || cours || !['', 'connus'].includes(filtre.sorte); rayon.hidden = !autour;
+    etat.textContent = trace && !(cours && !l.length && !seules) ? 'Je trace de petites boucles autour de toi…' : seules ? (!autour ? 'Touche « Ma position » : l’app trace de petites boucles autour de toi.' : l.length ? `Boucles tracées depuis ta position : ${l.length}` : filtre.tag || filtre.activite ? 'Rien ici avec ces filtres.' : soucis.has('boucles') ? '' : 'Aucune petite boucle trouvée ici.') : cours ? (autour ? `Je cherche les itinéraires à moins de ${autour.km} km de toi…` : 'Je cherche les itinéraires…') : l.length ? (autour && zone?.reste ? `Les ${nb(l.length)} plus proches, à moins de ${autour.km} km de toi` : autour ? `Itinéraires à moins de ${autour.km} km de toi : ${l.length}` : `Départs sur cette carte : ${l.length}`) : filtres ? 'Rien ici avec ces filtres.' : soucis.size ? '' : autour?.km === RAYONS.at(-1) ? `Aucun itinéraire trouvé à moins de ${autour.km} km de toi.`: autour ? `Aucun itinéraire trouvé à moins de ${autour.km} km de toi. Choisis un rayon plus large.` : carte.getZoom() < PRES ? 'Approche la carte pour voir les circuits connus.' : 'Rien ici pour l’instant. Déplace la carte, ou partage un de tes itinéraires.';
     sansCompte.hidden = !dispo || (!!monProfil() && !ferme);
-    panne.hidden = !soucis.size; panne.replaceChildren(...[...soucis.values()].map(t => el('p', {}, t)), soucis.size ? el('button', { type: 'button', class: 'second', onclick: () => { soucis.clear(); if (autour) chercherConnus(); charger(); } }, 'Réessayer') : '');
+    panne.hidden = !soucis.size; panne.replaceChildren(...[...soucis.values()].map(t => el('p', {}, t)), soucis.size ? el('button', { type: 'button', class: 'second', onclick: () => { const sansBoucles = soucis.has('boucles'); soucis.clear(); if (autour) { if (sansBoucles) tracerBoucles(); chercherConnus(); } charger(); } }, 'Réessayer') : '');
     liste.replaceChildren(...l.slice(0, autour ? 120 : p > 40 ? 80 : p + 40).map(ligne));
   }
   const enHaut = () => { if (document.body.classList.contains('carte-pleine')) plein(false); $('panneau').scrollTop = 0; scrollTo(0, 0); };
@@ -64,6 +67,10 @@ export function ecranParcours({ chercher, depart, refaire, abonner = () => null,
         el('button', { type: 'button', class: 'principal', id: 'refaire-parcours', onclick: () => refaire(jalons([x.suite]), nommer(x, sorte).nom) }, 'Préparer cette sortie'), el('p', { class: 'note' }, 'Départ donné à titre indicatif. Tracé : © les contributeurs d’OpenStreetMap.')].filter(Boolean)); corps(x.dplus);
       // La montée se calcule avec le relief, une fois, et seulement si les tronçons se suivent vraiment.
       if (x.dplus === undefined) { x.dplus = null; if (cumul(x.suite).at(-1) > .9 * x.lignes.reduce((t, l) => t + cumul(l).at(-1), 0)) avecRelief({ pts: x.suite.map(([a, b]) => [a, b, null, 0, 0]) }).then(r => { if (r) { x.dplus = Math.round(r.dplus / 10) * 10; if (choisi?.x === x) corps(x.dplus); } }).catch(() => {}); } return;
+    }
+    if (sorte === 'boucles') {
+      return fiche.replaceChildren(tete(genre('boucles', 'Boucle tracée par l’app'), titre('h2', x, sorte)), chiffres(['Distance', `${km(x.km)} km`], ['Montée', `${nb(x.dplus)} m`], ['Effort', effort(x.km, x.dplus)]),
+        el('button', { type: 'button', class: 'principal', id: 'refaire-parcours', onclick: () => refaire(jalons(x.lignes), nommer(x, sorte).nom) }, 'Préparer cette sortie'), el('p', { class: 'note' }, 'Calculée sur les sentiers de la carte, elle part de ta position. Ce n’est pas un circuit balisé et personne ne l’a vérifiée. Renseigne-toi avant de partir. Tracé : © les contributeurs d’OpenStreetMap.'));
     }
     const mien = x.pseudo === pseudoGarde(), retirer = async ev => { ev.currentTarget.disabled = true; try { await (await serveur()).parcours.retirer(x.id); vus.clear(); fermerChoisi(); charger(); dire('Itinéraire retiré de la carte'); } catch (e) { dire(enClair(e)); montrerChoisi(); } };
     const note = el('div', {}), dit = el('span', {}, etoiles(x.moyenne, x.nb)), maj = r => { if (r) { Object.assign(x, r); dit.replaceChildren(etoiles(x.moyenne, x.nb)); dessiner(); } };
@@ -86,17 +93,23 @@ export function ecranParcours({ chercher, depart, refaire, abonner = () => null,
   // Les circuits connus de la zone en cours, vingt à la fois, du plus proche au plus loin.
   async function chercherConnus() {
     const z = zone; if (!z) return; z.cours = true; soucis.delete('connus'); dessiner();
-    try { const r = await circuitsPres(z.coord, z.km, z.page); circuits.set(`${z.cle}|${z.page}`, r.circuits); z.reste = r.reste; } catch { if (z === zone) { soucis.set('connus', 'Les circuits connus ne répondent pas pour l’instant.'); zone = autour ? z : null; } }
+    try { const r = await circuitsPres(z.coord, z.km, z.page); circuits.set(`${z.cle}|${z.page}`, r.circuits); z.reste = r.reste; if (r.le) maj.textContent = `Circuits connus mis à jour le ${new Date(`${r.le}T12:00`).toLocaleDateString('fr-FR')}.`; maj.hidden = !r.le; } catch { if (z === zone) { soucis.set('connus', 'Les circuits connus ne répondent pas pour l’instant.'); zone = autour ? z : null; } }
     z.cours = false; if (z !== zone && zone) return; if (autour && z === zone && !z.page && !choisi) cadrerAutour(); dessiner();
   }
   // ---- Autour de moi ----
-  function finAutour() { if (!autour) return; autour = zone = null; }
+  function finAutour() { if (!autour) return; autour = zone = cadre = null; boucles = { l: [], cours: false }; soucis.delete('boucles'); }
   function lancerAutour(p) {
     // Le serveur public reçoit une position arrondie à un kilomètre environ, jamais le point exact.
-    autour = { p, km: rayonVoulu() }; const coord = p.map(v => +v.toFixed(2)); zone = { cle: `autour|${coord}|${autour.km}`, coord, km: autour.km, page: 0 }; soucis.clear(); chercherConnus(); charger();
+    autour = { p, km: rayonVoulu() }; const coord = p.map(v => +v.toFixed(2)); zone = { cle: `autour|${coord}|${autour.km}`, coord, km: autour.km, page: 0 }; soucis.clear(); cadre = null; chercherConnus(); charger(); tracerBoucles();
+  }
+  // Le calcul d'itinéraire reçoit une position arrondie à cent mètres environ. Changer de rayon ne retrace rien.
+  async function tracerBoucles() {
+    const cle = autour.p.map(v => v.toFixed(3)).join(); if (boucles.cle === cle && (boucles.cours || boucles.l.length)) return; const b = boucles = { cle, l: [], cours: true }; dessiner();
+    try { await bouclesPres(autour.p, l => { if (b !== boucles) return; b.l = l; if (!choisi) cadrerAutour(); dessiner(); }, () => b === boucles && visible()); } catch { if (b === boucles) soucis.set('boucles', 'Les petites boucles ne se calculent pas pour l’instant.'); }
+    if (b === boucles) { b.cours = false; dessiner(); }
   }
   // Ma position et les départs les plus proches tiennent dans la carte.
-  function cadrerAutour() { const l = [...partages(), ...connus()].sort((a, b) => loin(a) - loin(b)).slice(0, 8); if (l.length) carte.fitBounds([ll(autour.p), ...l.map(debut)], { paddingTopLeft: [40, 70], paddingBottomRight: [70, 56], maxZoom: 14, animate: false }); }
+  function cadrerAutour() { if (cadre && !cadre.equals(carte.getCenter())) return; /* la personne a bougé la carte */ const l = [...tracees(), ...partages(), ...connus()].sort((a, b) => loin(a) - loin(b)).slice(0, 8); if (l.length) carte.fitBounds([ll(autour.p), ...l.map(debut)], { paddingTopLeft: [40, 70], paddingBottomRight: [70, 56], maxZoom: 14, animate: false }); cadre = carte.getCenter(); }
   // Une seule mesure, puis le téléphone arrête de chercher. La position sert à placer la carte et à chercher autour : elle n'est ni gardée avec un itinéraire, ni envoyée à d'autres.
   let cherche = null, vuMoi = false; const moi = $('carte-moi'), finMoi = () => { cherche?.(); cherche = null; moi.removeAttribute('aria-busy'); }; moi.prepend(picto('position', 20)); moi.hidden = !gpsPossible();
   moi.addEventListener('click', () => {

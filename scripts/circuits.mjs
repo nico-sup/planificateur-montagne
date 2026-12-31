@@ -1,8 +1,7 @@
 // Prépare les circuits connus à l'avance : l'app lit de petits fichiers sur le site, sans attendre un serveur public saturé.
-// Entrée : un extrait d'OpenStreetMap déjà filtré, au format OPL (voir .github/workflows/circuits.yml). Sortie : circuits/index.json et un fichier par case.
-// Usage : node scripts/circuits.mjs extrait.opl [dossier]. S'arrête sans rien changer si le résultat est douteux.
-import { createHash } from 'node:crypto'; import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { createInterface } from 'node:readline';
-import { BOITE, caseDe, plier } from '../src/circuits.js'; import { cumul } from '../src/geo.js'; import { coder, simplifier } from '../src/groupe.js'; import { enchainer } from '../src/parcours.js';
+// Appelé par .github/workflows/circuits.yml, une fois par mois. S'arrête sans rien changer si le résultat est douteux. Entrées : extraits d'OpenStreetMap filtrés par osmium.
+import { execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { createInterface } from 'node:readline';
+import { caseDe, casesAutour, PAS, plier } from '../src/circuits.js'; import { cumul } from '../src/geo.js'; import { coder, simplifier } from '../src/groupe.js'; import { MASSIFS } from '../src/massifs.js'; import { enchainer } from '../src/parcours.js';
 const clair = s => s.replace(/%([0-9a-f]+)%/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)));
 // Une ligne OPL : une lettre et un numéro, puis des champs repérés par leur première lettre.
 export function lireOpl(ligne) {
@@ -28,21 +27,41 @@ export async function lire(lignes) {
   }
   return { circuits, lieux };
 }
-export function ranger({ circuits, lieux }, le) {
-  const cases = {}, [o, s, e, n] = BOITE, dans = (x, y) => x >= o && x < e && y >= s && y < n, la = (x, y) => (cases[caseDe(x, y)] ||= { c: [], l: [] });
-  for (const c of circuits) if (dans(c[8], c[9])) la(c[8], c[9]).c.push(c); for (const l of lieux) if (dans(l[2], l[3])) la(l[2], l[3]).l.push(l);
-  // Toujours le même ordre : un fichier qui n'a pas changé garde son empreinte, et personne ne le retélécharge.
-  const fichiers = {}, tuiles = {}; for (const k of Object.keys(cases).sort()) { const c = cases[k]; c.c.sort((a, b) => a[0] - b[0]); c.l = [...new Map(c.l.map(l => [l.join(), l])).entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]); fichiers[k] = JSON.stringify(c); tuiles[k] = createHash('sha1').update(fichiers[k]).digest('hex').slice(0, 8); }
-  return { index: { le, nb: Object.values(cases).reduce((t, c) => t + c.c.length, 0), tuiles }, fichiers };
+// Les cases à préparer : toute la France, et les alentours de chaque massif proposé par l'app. Une case de plus tout autour, marquée « bord » : elle complète, sans prétendre être entière.
+export function cases(france, massifs = MASSIFS) {
+  const c = new Set(france), tout = new Set(); for (const m of massifs) for (const k of casesAutour(m.coord, 25)) c.add(k); for (const k of c) { const [x, y] = k.split('_').map(Number); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) tout.add(`${x + a}_${y + b}`); }
+  return { coeur: c, tout };
 }
-// Le résultat remplace l'ancien seulement s'il est crédible : ni vide, ni coupé, ni amputé d'un coin.
-export function souci(neuf, avant, secteurs = [[6.07, 45.09, 'Alpe d’Huez'], [6.87, 45.92, 'Chamonix'], [6.64, 44.9, 'Briançon']]) {
-  if (neuf.nb < 300) return `seulement ${neuf.nb} circuits`; if (avant && neuf.nb < .85 * avant.nb) return `${neuf.nb} circuits au lieu de ${avant.nb}`;
-  if (avant && Object.keys(neuf.tuiles).length < .9 * Object.keys(avant.tuiles).length) return 'des secteurs entiers ont disparu'; const vide = secteurs.find(([x, y]) => !neuf.tuiles[caseDe(x, y)]); return vide ? `rien autour de ${vide[2]}` : null;
+// Des blocs de 3 degrés au plus : chacun tient en mémoire.
+export const blocs = tout => { const l = new Map(); for (const k of tout) { const [x, y] = k.split('_').map(Number), b = `${Math.floor(x / 12)}_${Math.floor(y / 12)}`, v = l.get(b) || [Infinity, Infinity, -Infinity, -Infinity]; l.set(b, [Math.min(v[0], x), Math.min(v[1], y), Math.max(v[2], x + 1), Math.max(v[3], y + 1)]); } return [...l].map(([nom, v]) => ({ nom, bbox: v.map(n => n * PAS) })); };
+// Range dans `tas` ce qui part des cases voulues et du bloc.
+export function verser(tas, { circuits, lieux }, tout, bloc = null) {
+  const la = (x, y) => { const k = caseDe(x, y); if (!tout.has(k) || (bloc && k.split('_').map(n => Math.floor(n / 12)).join('_') !== bloc)) return null; return (tas[k] ||= { c: [], l: [] }); };
+  for (const c of circuits) la(c[8], c[9])?.c.push(c); for (const l of lieux) la(l[2], l[3])?.l.push(l);
 }
+export function ranger(tas, { coeur, tout }, le) {
+  // Toujours le même ordre : un fichier qui n'a pas changé garde son empreinte, et personne ne le retélécharge. Empreinte vide : rien ici, et c'est normal.
+  const fichiers = {}, tuiles = {}; for (const k of [...tout].sort()) { const c = tas[k]; if (!c) { tuiles[k] = ''; continue; } c.c.sort((a, b) => a[0] - b[0]); c.l = [...new Map(c.l.map(l => [l.join(), l])).entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]); fichiers[k] = JSON.stringify(c); tuiles[k] = createHash('sha1').update(fichiers[k]).digest('hex').slice(0, 8); }
+  return { index: { le, nb: Object.values(tas).reduce((t, c) => t + c.c.length, 0), bords: [...tout].filter(k => !coeur.has(k)).sort(), tuiles }, fichiers };
+}
+// Le résultat remplace l'ancien seulement s'il est crédible : ni vide, ni coupé, ni amputé d'un pays.
+const TEMOINS = [[6.07, 45.09, 'Alpe d’Huez'], [6.87, 45.92, 'Chamonix'], [0, 42.74, 'Gavarnie'], [2.35, 48.85, 'Paris'], [11.76, 46.56, 'Val Gardena'], [-3.36, 36.96, 'Sierra Nevada'], [8.8, 61.5, 'Jotunheimen'], [20.2, 49.14, 'Tatras'], [24.7, 45.6, 'Făgăraș'], [23.45, 42.2, 'Rila'], [-5.1, 56.7, 'Lochaber'], [137.6, 36.2, 'Alpes japonaises']];
+export function souci(neuf, avant, temoins = TEMOINS) {
+  const pleines = x => Object.values(x.tuiles).filter(Boolean).length; if (neuf.nb < 300) return `seulement ${neuf.nb} circuits`; if (avant && neuf.nb < .85 * avant.nb) return `${neuf.nb} circuits au lieu de ${avant.nb}`;
+  if (avant && pleines(neuf) < .95 * pleines(avant)) return 'des secteurs entiers ont disparu'; const vide = temoins.find(([x, y]) => !neuf.tuiles[caseDe(x, y)]); return vide ? `rien autour de ${vide[2]}` : null;
+}
+const lignesDe = f => createInterface({ input: createReadStream(f), crlfDelay: Infinity });
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const [, , source, dossier = 'circuits'] = process.argv, avant = existsSync(`${dossier}/index.json`) ? JSON.parse(readFileSync(`${dossier}/index.json`, 'utf8')) : null;
-  const r = ranger(await lire(createInterface({ input: createReadStream(source), crlfDelay: Infinity })), new Date().toISOString().slice(0, 10)), non = souci(r.index, avant); console.log(`${r.index.nb} circuits, ${Object.keys(r.fichiers).length} fichiers, ${Math.round(Object.values(r.fichiers).join('').length / 1000)} ko`);
-  if (non) { console.error(`Résultat douteux, les anciens circuits restent : ${non}`); process.exit(1); }
-  rmSync(dossier, { recursive: true, force: true }); mkdirSync(dossier, { recursive: true }); for (const [k, t] of Object.entries(r.fichiers)) writeFileSync(`${dossier}/${k}.json`, t); writeFileSync(`${dossier}/index.json`, JSON.stringify(r.index));
+  const [, , quoi, source, travail] = process.argv;
+  // 1. Les cases habitées d'un extrait de la France, d'après ses villages.
+  if (quoi === 'cases') { const l = new Set(); for await (const x of lignesDe(source)) { const n = lireOpl(x); if (n.type === 'n' && n.lon != null) l.add(caseDe(n.lon, n.lat)); } writeFileSync(travail, JSON.stringify([...l])); }
+  // 2. Tout ranger. `source` : l'extrait filtré et réuni ; `travail` : le dossier des cases-*.json, où l'on découpe aussi.
+  if (quoi === 'ranger') {
+    const c = cases(readdirSync(travail).filter(f => /^cases-.*\.json$/.test(f)).flatMap(f => JSON.parse(readFileSync(`${travail}/${f}`, 'utf8')))), l = blocs(c.tout), tas = {}, osmium = (...a) => execFileSync('osmium', a, { stdio: ['ignore', 'ignore', 'inherit'] });
+    writeFileSync(`${travail}/blocs.json`, JSON.stringify({ directory: travail, extracts: l.map(b => ({ output: `bloc-${b.nom}.pbf`, bbox: b.bbox })) })); osmium('extract', '-c', `${travail}/blocs.json`, '-s', 'smart', '-S', 'types=any', '--overwrite', source);
+    for (const { nom } of l) { const f = `${travail}/bloc-${nom}`; osmium('add-locations-to-ways', `${f}.pbf`, '-f', 'opl,add_metadata=false', '-o', `${f}.opl`, '--overwrite'); verser(tas, await lire(lignesDe(`${f}.opl`)), c.tout, nom); for (const x of ['.pbf', '.opl']) rmSync(f + x); }
+    const avant = existsSync('circuits/index.json') ? JSON.parse(readFileSync('circuits/index.json', 'utf8')) : null, r = ranger(tas, c, new Date().toISOString().slice(0, 10)), non = souci(r.index, avant); console.log(`${r.index.nb} circuits, ${Object.keys(r.fichiers).length} fichiers, ${Math.round(Object.values(r.fichiers).reduce((t, x) => t + x.length, 0) / 1000)} ko`);
+    if (non) { console.error(`Résultat douteux, les anciens circuits restent : ${non}`); process.exit(1); }
+    rmSync('circuits', { recursive: true, force: true }); mkdirSync('circuits'); for (const [k, t] of Object.entries(r.fichiers)) writeFileSync(`circuits/${k}.json`, t); writeFileSync('circuits/index.json', JSON.stringify(r.index));
+  }
 }
