@@ -8,7 +8,7 @@ import { allure, TYPES } from './libre.js';
 import { NOM } from './nom.js';
 import { gpsPossible, natif, notifier, suivreGps } from './natif.js';
 import { branche, clore, mesure, partage, SANS_RESEAU, tenir } from './partage.js';
-import { $, dire, ecrire, el, km, lireStock, nb, picto, svg } from './ui.js';
+import { $, dire, ecrire, el, km, lireStock, nb, picto, svg, ecrit } from './ui.js';
 const CLE = 'pm-activite', CLE_ECRAN = 'pm-ecran'; let vif = null, liens = null, vue = null, verrou = null;
 // `lire(a)` rend { s, t }, `deposer(a, x)` range la journée finie dans son séjour, `ouvrir(a)` ramène à la carte, `finie(a)` montre le bilan.
 export const brancherActivite = l => { liens = l; };
@@ -110,7 +110,7 @@ export function blocLibre(ici) {
   const battre = () => { if (vif !== moi) return; h.temps.textContent = chrono(secondes(a)); h.etat.textContent = enPause(a) ? 'En pause' : 'En cours'; };
   const dessiner = () => {
     if (vif !== moi) return; battre(); h.km.textContent = `${km(a.km)} km`; h.dplus.textContent = a.max == null ? '–' : `${nb(a.dplus)} m`; h.mouv.textContent = temps(a.mouvement); h.allure.textContent = allure(a.km, a.mouvement, a.type) || '–';
-    h.souci.hidden = !vif.souci; h.souci.textContent = vif.souci || ''; const dit = !a.la ? 'J’attends ta position.' : 'Ta trace se dessine sur la carte.'; if (h.ou.textContent !== dit) h.ou.textContent = dit; montrerParcouru(morceaux(a)); if (a.la) ici(a.la.p);
+    h.souci.hidden = !vif.souci; h.souci.textContent = vif.souci || ''; const dit = !a.la ? 'J’attends ta position.' : 'Ta trace se dessine sur la carte.'; ecrit(h.ou, dit); montrerParcouru(morceaux(a)); if (a.la) ici(a.la.p);
   };
   h.boutons(); vue = { boite, dessiner, battre }; dessiner();
   return { boite, fermer() { if (vue?.boite === boite) vue = null; } };

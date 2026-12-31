@@ -4473,5 +4473,12 @@
   "Choisis tes couleurs dans « Réglages ». Tu peux aussi y revoir ce tuto.": "Choose your colours in “Settings”. You can also see this tour again there.",
   "Salut {0} !": "Hi {0}!",
   "Bienvenue !": "Welcome!",
-  "Je te fais découvrir l’app. Ça prend une minute.": "Let me show you around the app. It takes a minute."
+  "Je te fais découvrir l’app. Ça prend une minute.": "Let me show you around the app. It takes a minute.",
+  "Utilisateurs": "Users",
+  "Circuit connu": "Known route",
+  "Itinéraire d’un utilisateur": "Route from a user",
+  "Sentier balisé n° {0}": "Waymarked trail no. {0}",
+  "Modéré": "Moderate",
+  "Soutenu": "Demanding",
+  "Très soutenu": "Very demanding"
 }

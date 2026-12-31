@@ -12,3 +12,10 @@ test('ce qui part et ce qui revient', () => {
 });
 test('ni numéro, ni adresse, ni lien', () => { for (const t of ['appelle le 06 12 34 56 78', '+33612345678', 'a.b@exemple.fr', 'va sur www.x.fr', 'monsite.com']) assert.ok(souciTexte(t), t); for (const t of ['1200 m de montée, col à 2 504 m', 'J1 puis J2. Très beau', 'GR 5 et GR 54']) assert.equal(souciTexte(t), null, t); });
 test('un parcours est trouvé par le carré que la carte montre', () => { const c = casesDe([6.9, 45.9]); assert.ok(casesVues([6.8, 45.8, 7.1, 46.1]).includes(c[0])); assert.ok(casesVues([-5, 41, 10, 51]).includes(c[1])); assert.equal(casesVues([-180, -80, 180, 80]), null); });
+
+test('circuits connus : tronçons dans tous les sens remis bout à bout, et un nom qui n’est pas un numéro', async () => {
+  const { effort, enchainer, nomCircuit } = await import('../src/parcours.js'), P = i => [6 + i * .001, 45];
+  assert.deepEqual(enchainer([[P(2), P(1), P(0)], [P(4), P(3), P(2)], [P(4), P(5)]]).map(p => Math.round((p[0] - 6) * 1000)), [0, 1, 2, 2, 3, 4, 4, 5]); assert.equal(enchainer([[P(0), P(1)], [P(90), P(91)]]).length, 2);
+  assert.equal(nomCircuit({ nom: 'Tour des Lacs' }).nom, 'Tour des Lacs'); assert.equal(nomCircuit({ nom: '12', de: 'Huez', vers: 'Oz' }).nom, 'Huez → Oz'); assert.deepEqual(nomCircuit({ nom: '12' }), { nom: 'Sentier balisé n° 12', propre: false });
+  assert.deepEqual([effort(6, 300), effort(26, 1450, 3), effort(20, 1500)], ['Facile', 'Modéré', 'Très soutenu']);
+});

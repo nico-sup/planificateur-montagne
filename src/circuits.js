@@ -16,7 +16,7 @@ export function lireCircuits(json) {
     if (t.amenity) continue; const voies = (e.members || []).filter(m => m.type === 'way' && !/^(alternat|excursion|approach|connection)/.test(m.role || '')); for (const m of voies) balises.add(m.ref);
     if (/^(iwn|nwn)$/.test(t.network || '') || !(t.name || t.ref)) continue;
     const lignes = voies.map(m => (m.geometry || []).filter(Boolean).map(p => [p.lon, p.lat])); if (!lignes.length || voies.some(m => !m.geometry || m.geometry.some(p => !p))) continue; // sort du secteur : trop long pour une sortie
-    circuits.push({ id: e.id, nom: t.name || t.ref, ref: t.ref || null, km: parseFloat(String(t.distance || '').replace(',', '.')) || null, gestion: t.operator || null, course: t.route === 'running', voies: voies.map(m => m.ref), lignes });
+    circuits.push({ id: e.id, nom: t.name || t.ref, ref: t.ref || null, km: parseFloat(String(t.distance || '').replace(',', '.')) || null, gestion: t.operator || null, course: t.route === 'running', de: t.from || null, vers: t.to || null, voies: voies.map(m => m.ref), lignes });
   }
   return { circuits, parkings, sommets, balises: [...balises] };
 }

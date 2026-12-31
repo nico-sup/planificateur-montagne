@@ -56,3 +56,14 @@ export function lireParcours(id, d) {
 export const garderPour = (l, { activite = '', tag = '' }) => l.filter(x => (!activite || x.activite === activite) && (!tag || x.tags.includes(tag)));
 // Pour refaire le tracé soi-même : assez de points pour suivre le même chemin, pas plus que l'écran de tracé n'en accepte.
 export function jalons(lignes, max = 30) { const l = lignes.flat(), d = cumul(l), n = Math.min(max, Math.max(2, Math.round(d.at(-1) / 700) + 1)), out = []; let i = 0; for (let k = 0; k < n; k++) { const m = d.at(-1) * k / (n - 1); while (i < l.length - 1 && d[i] < m) i++; out.push({ coord: l[i].map(v => +v.toFixed(5)) }); } return out.filter((p, k) => !k || String(p.coord) !== String(out[k - 1].coord)); }
+// ---- Circuits connus ----
+// OpenStreetMap donne des tronçons, chacun dans son sens : on les met bout à bout. Ce qui est trop loin de la suite reste de côté.
+export function enchainer(lignes) {
+  const reste = lignes.filter(l => l.length > 1).map(l => [...l]); if (!reste.length) return []; let out = reste.shift(); if (reste.length) { const loin = p => Math.min(...reste.flatMap(l => [distance(p, l[0]), distance(p, l.at(-1))])); if (loin(out[0]) < loin(out.at(-1))) out.reverse(); }
+  while (reste.length) { const p = out.at(-1); let k = 0, d = Infinity; for (let i = 0; i < reste.length && d > 5; i++) { const e = Math.min(distance(p, reste[i][0]), distance(p, reste[i].at(-1))); if (e < d) { d = e; k = i; } } if (d > 300) break; const [l] = reste.splice(k, 1); if (distance(p, l.at(-1)) < distance(p, l[0])) l.reverse(); out = out.concat(l); }
+  return out;
+}
+// Un numéro n'est pas un nom. `propre` : écrit sur la carte, donc jamais traduit.
+export const nomCircuit = c => (/\p{L}{3}/u.test(c.nom) ? { nom: c.nom, propre: true } : c.de && c.vers && c.de !== c.vers ? { nom: `${c.de} → ${c.vers}`, propre: true } : { nom: `Sentier balisé n° ${c.nom}`, propre: false });
+// L'effort d'une journée : 100 m de montée comptent comme 1 km. Il ne dit rien des passages techniques.
+export const effort = (km, dplus, jours = 1) => { const e = (km + dplus / 100) / jours; return e < 12 ? 'Facile' : e < 20 ? 'Modéré' : e < 32 ? 'Soutenu' : 'Très soutenu'; };

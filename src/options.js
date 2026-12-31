@@ -1,6 +1,6 @@
 // Les réglages du trajet, une ligne par question, fermées au départ. Chaque ligne dit déjà ce qui est choisi, sans l'ouvrir.
 import { ecrire, lireStock } from './stockage.js';
-import { el, jourFr, nb, picto } from './ui.js';
+import { el, jourFr, nb, picto, ecrit } from './ui.js';
 const PICTOS = { activite: 'col', lieux: 'spot', refuges: 'lune', parcours: 'trace', distance: 'niveau', passages: 'raideur', budget: 'historique' }, SAC = ['', 'Facile', 'Montagne', 'Exigeant', 'Alpin', 'Alpin difficile'];
 const liste = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0]), noms = (t, n = 2) => (t.length > n ? `${t.slice(0, n).join(', ')} et ${t.length - n} de plus` : liste(t));
 const lireListe = t => { try { return JSON.parse(t || '[]'); } catch { return []; } };
@@ -20,7 +20,7 @@ export function resumes(c) {
 }
 const groupes = () => [...document.querySelectorAll('.option')], CLE = 'pm-ouverts';
 // `base` : les réglages de départ. Une ligne changée ressort.
-export function majOptions(c, base) { const r = resumes(c), b = resumes(base); for (const g of groupes()) { const k = g.dataset.groupe, x = g.querySelector('summary small'); if (x.textContent !== r[k]) x.textContent = r[k]; g.classList.toggle('change', r[k] !== b[k]); } }
+export function majOptions(c, base) { const r = resumes(c), b = resumes(base); for (const g of groupes()) { const k = g.dataset.groupe, x = g.querySelector('summary small'); ecrit(x, r[k]); g.classList.toggle('change', r[k] !== b[k]); } }
 // Un groupe ouvert le reste si la page se recharge, le temps de la visite.
 export function brancherOptions() {
   const ouverts = new Set((lireStock(sessionStorage, CLE) || '').split(',')); for (const g of groupes()) { const s = g.querySelector('summary'); s.addEventListener('click', ev => { if (g.open) return; ev.preventDefault(); seule(g, s); }); s.prepend(el('i', {}, picto(PICTOS[g.dataset.groupe], 22))); g.open = ouverts.has(g.dataset.groupe); g.addEventListener('toggle', () => ecrire(sessionStorage, CLE, groupes().filter(x => x.open).map(x => x.dataset.groupe).join())); }

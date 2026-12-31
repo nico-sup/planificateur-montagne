@@ -14,7 +14,7 @@ import { gpsPossible, natif, notifier, ouvrirReglages, partagerTexte, partageTex
 import { arriver, brancher, clore, fini, mesure, partage, SANS_RESEAU } from './partage.js';
 import { consignes } from './doutes.js';
 import { boutDe, longueur, tropLong } from './doutes-vue.js';
-import { $, dire, el, km, nb, picto } from './ui.js';
+import { $, dire, el, km, nb, picto, ecrit } from './ui.js';
 let vie = null, surUrgence = () => {}, surSommets = () => {}; const large = matchMedia('(min-width:960px)');
 const heures = h => enHeures(h).replaceAll(' ', '\u00a0');
 // Centré dans la partie visible, au-dessus du panneau.
@@ -45,12 +45,12 @@ export function suivre(t, { date, groupe, pas, fin, journee } = {}) {
     if (vie !== v) return; const lien = !!groupe && partage()?.id === groupe.id; garde.hidden = lien; if (!groupe) return; envoi.hidden = false;
     if (!lien) { if (v.partage) { v.partage = false; fini(); } envoi.classList.remove('souci'); envoi.classList.add('muet'); dit.textContent = 'Le groupe ne voit pas ta position.'; envoi.replaceChildren(dit, el('div', { class: 'rang' }, montre)); return; }
     envoi.classList.remove('muet'); envoi.replaceChildren(dit, el('div', { class: 'rang' }, groupe.marche() ? null : arrive, cesse)); if (v.partage) return; v.partage = true;
-    brancher(e => { if (vie !== v || !e) return; if (dit.textContent !== e.texte) dit.textContent = e.texte; envoi.classList.toggle('souci', e.souci); if (!partage()) envoi.replaceChildren(dit); }); if (v.fix) envoyerPoint();
+    brancher(e => { if (vie !== v || !e) return; ecrit(dit, e.texte); envoi.classList.toggle('souci', e.souci); if (!partage()) envoi.replaceChildren(dit); }); if (v.fix) envoyerPoint();
   };
   const envoyerPoint = () => mesure({ p: v.fix.p, alt: v.fix.alt, precision: v.fix.precision, quand: v.fix.quand, ...v.place }); addEventListener('partage', v.poser);
   $('terrain').replaceChildren(el('div', { class: 'tete-terrain' }, etat, fermer), envoi, muet, reglages, vieux, detail, portion, journee?.boite || '', groupe?.gens.boite || '', suite, abri, route, el('div', { class: 'rang' }, appel, el('button', { type: 'button', class: 'second', onclick: () => surSommets() }, 'Sommets'), bis), el('div', { class: 'ici' }, coord, dicte, haut, el('div', { class: 'rang' }, envoyer)), el('p', { class: 'note' }, garde, (natif ? 'Le suivi continue écran éteint et te prévient si tu quittes la trace. Garde l’app ouverte en arrière-plan : la fermer arrête le suivi. Il use la batterie : arrête-le en arrivant.' : `Le suivi s’arrête quand l’écran s’éteint : rouvre l’app pour vérifier.`))); v.poser();
   $('terrain').hidden = false; document.body.classList.add('sur-terrain'); if (!large.matches && !document.body.classList.contains('carte-pleine')) { v.agrandi = true; plein(true); }
-  const ecrireEtat = (texte, classe) => { if (etat.textContent !== texte) etat.textContent = texte; etat.className = `etat ${classe}`; }, montrer = (n, texte) => { n.hidden = !texte; if (texte && n.textContent !== texte) n.textContent = texte; };
+  const ecrireEtat = (texte, classe) => { ecrit(etat, texte); etat.className = `etat ${classe}`; }, montrer = (n, texte) => { n.hidden = !texte; if (texte) ecrit(n, texte); };
   function vieillir() { if (vie !== v || !v.fix) return; const a = Date.now() - v.fix.quand; montrer(vieux, a <= (natif ? 18e4 : 45e3) ? '' : natif ? `Dernière position il y a ${age(a)} : soit tu n’as pas bougé, soit le téléphone ne capte plus les satellites.` : `Position d’il y a ${age(a)} : le téléphone ne capte plus les satellites.`); }
   const direAlt = () => { haut.textContent = `Précision : ${Math.round(v.fix.precision)} m. Altitude : ${v.fix.alt != null ? `environ ${nb(v.fix.alt)} m` : 'inconnue'}.`; };
   function recu(pos) {

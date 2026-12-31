@@ -64,7 +64,7 @@ body:is([data-vue=form],[data-vue=surprise],[data-vue=entrainement]) .action{bac
 /* Les mots posés sur l'image restent lisibles, quelle que soit leur hauteur. */
 .pied-prop{isolation:isolate}.pied-prop::before{content:"";position:absolute;z-index:-1;inset:-2.6rem -1.15rem -1.15rem;background:linear-gradient(transparent,color-mix(in srgb,var(--m4) 74%,transparent) 2.8rem)}
 @media(max-width:639px){#tete-creer>.affiche{background:linear-gradient(var(--ciel1) 38%,var(--ciel2) 125%)}}
-#panneau .genres button{padding-inline:.4rem}
+#panneau .genres button{padding-inline:.1rem}
 /* Sans itinéraire : la distance en grand, et la même feuille claire que pendant une étape. */
 body[data-vue=libre] .panneau{background:var(--papier)}#vue-libre .activite.en-cours{padding:0}#vue-libre .activite.en-cours>.rang{bottom:0;margin-bottom:0;padding-bottom:.6rem}
 .types-libre button{box-shadow:inset 0 0 0 1.5px var(--trait)}

@@ -3,7 +3,7 @@ import { collection, deleteDoc, doc, getDoc, getDocs, limit, query, runTransacti
 import { nouvelId } from './groupe.js';
 import { LIMITE, lireParcours, MOTIFS, noteValable } from './parcours.js';
 const clair = t => Object.assign(new Error(t), { clair: true });
-export function ouvrirParcours({ db, moi, monPseudo }) {
+export function ouvrirParcours({ db, moi, monPseudo, attendre }) {
   const D = (...x) => doc(db, ...x), P = id => D('parcours', id), A = id => D('parcoursAuteurs', id), N = id => D('parcoursNotes', `${moi()}_${id}`), pseudo = async () => { const p = await monPseudo(); if (!p) throw clair('Choisis d’abord ton pseudo.'); return p; };
   const miens = async uid => (await getDocs(query(collection(db, 'parcoursAuteurs'), where('uid', '==', uid)))).docs;
   const parcours = {
@@ -16,7 +16,8 @@ export function ouvrirParcours({ db, moi, monPseudo }) {
     retirer: async id => { const b = writeBatch(db); b.delete(P(id)); b.delete(A(id)); b.delete(N(id)); await b.commit(); },
     // 'la', 'parti', ou le motif si la modération l'a retiré.
     etat: async id => { const [p, a] = await Promise.all([getDoc(P(id)), getDoc(A(id)).catch(e => { if (e.code === 'permission-denied') return null; throw e; })]); return p.exists() ? 'la' : a?.exists() && a.data().retire ? a.data().retire : 'parti'; },
-    autour: async cases => (await getDocs(query(collection(db, 'parcours'), where('cases', 'array-contains-any', cases), limit(LIMITE)))).docs.map(d => lireParcours(d.id, d.data())).filter(Boolean),
+    autour: async cases => { await attendre(); moi(); // app rouverte à l'instant : la session se relit d'abord ; sans compte, le message le dit
+      return (await getDocs(query(collection(db, 'parcours'), where('cases', 'array-contains-any', cases), limit(LIMITE)))).docs.map(d => lireParcours(d.id, d.data())).filter(Boolean); },
     maNote: async id => { const d = await getDoc(N(id)); return d.exists() ? d.data().n : null; },
     // Une note par personne. La moyenne et la note changent ensemble, ou pas du tout. `null` : je retire la mienne.
     noter: async (id, n) => {

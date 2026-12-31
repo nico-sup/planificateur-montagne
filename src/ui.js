@@ -7,6 +7,8 @@ export function el(nom, attrs = {}, ...enfants) {
   e.append(...enfants.flat(Infinity).filter(x => x != null && x !== false)); return e;
 }
 export const svg = (n, a = {}, ...x) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...x.filter(y => y != null)); return e; };
+// Change un texte seulement s'il est différent, sans compter les espaces insécables posés à l'affichage (lisible.js) : un lecteur d'écran ne le relit pas pour rien.
+export const ecrit = (n, t) => { const net = s => String(s ?? '').replaceAll('\u00a0', ' '); if (net(n.textContent) !== net(t)) n.textContent = t; };
 // Pictogrammes au trait, dessinés sur une grille de 24.
 const TRAITS = {
   sommets: 'M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M5.500 16.500l4-7 2.500 4 1.700-2.500 4.800 5.500z', camera: 'M4 7.500h3.500L9 5h6l1.500 2.500H20a1.500 1.500 0 0 1 1.500 1.500v9a1.500 1.500 0 0 1-1.500 1.500H4A1.500 1.500 0 0 1 2.500 18V9A1.500 1.500 0 0 1 4 7.500zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z', liste: 'M8.500 6.500H20M8.500 12H20M8.500 17.500H20M4 6.500h.1M4 12h.1M4 17.500h.1',
