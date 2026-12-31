@@ -37,7 +37,7 @@ const ecrans = () => [
     ['Note ton matériel dans « Profil », « Mes affaires » : le groupe voit ce que tu peux apporter.', 'L’app propose qui porte quoi, à poids égal. Vous ajustez.', 'Tu le retrouves en haut du séjour et en bas, dans « Groupes ».']]] : []),
   ['Rends ton app unique', 'Chaque sortie raconte ton histoire, et ton profil l’écrit pour toi.',
     [fiche('personne', nomDuProfil(), 'Ton profil n’appartient qu’à toi'), el('span', { class: 'tuto-themes' }, ...['#faf7ee', '#16211b', '#3d2a55', '#0f4c5c', '#c8793a', '#7c8f5a'].map(c => el('i', { style: `background:${c}` })))],
-    ['Un col, une nuit en refuge, un beau dénivelé : tu gagnes un timbre, sans rien faire de plus.', 'Tes sorties et tes affaires se rangent dans « Profil ». Personne n’aura le même que toi.', 'Choisis tes couleurs dans « Réglages ». Tu peux aussi y revoir ce tuto.']],
+    ['Un col, une nuit en refuge, un beau dénivelé : tu gagnes un timbre, sans rien faire de plus.', 'Tes sorties et tes affaires se rangent dans « Profil », le rond en haut. Personne n’aura le même que toi.', 'Choisis tes couleurs dans « Réglages ». Tu peux aussi y revoir ce tuto.']],
   ['En cas de problème, touche SOS', 'Le bouton rouge est en haut de chaque page.',
     [el('span', { class: 'tuto-sos' }, 'SOS')],
     ['Il te donne le numéro à appeler et le texte à lire, avec ta position.', 'L’app peut se tromper : sur place, fie-toi au terrain et à la météo.']],
