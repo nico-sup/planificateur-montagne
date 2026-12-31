@@ -5,7 +5,7 @@ Z="$(pwd)/$1"; D=$(mktemp -d)/Altisente; mkdir -p "$D/node_modules/@capacitor" "
 tar -cf - --exclude build --exclude DerivedData --exclude xcuserdata ios | tar -xf - -C "$D"
 for p in ios filesystem local-notifications push-notifications share; do cp -R "node_modules/@capacitor/$p" "$D/node_modules/@capacitor/"; done
 cp -R node_modules/@capacitor-community/background-geolocation "$D/node_modules/@capacitor-community/"
-cp -RL node_modules/upfar-moteur "$D/node_modules/"; rm -rf "$D"/node_modules/upfar-moteur/{android,partage,essais} # le moteur Kotlin est déjà fabriqué : Xcode n'a rien à installer
+cp -R moteur "$D/"; rm -rf "$D"/moteur/{android,partage,essais} # le moteur Kotlin est déjà fabriqué : Xcode n'a rien à installer
 rm -rf "$D"/node_modules/@capacitor*/*/android "$D"/node_modules/@capacitor*/*/node_modules
 cat > "$D/LISEZ-MOI.txt" <<'T'
 ALTISENTE SUR TON IPHONE
