@@ -31,3 +31,14 @@ export function lireCircuits(json, etapes = false) {
   }
   return { circuits, parkings, sommets, balises: [...balises] };
 }
+// ---- Circuits préparés à l'avance, en petits fichiers sur le site (scripts/circuits.mjs) ----
+export const BOITE = [5, 43.5, 7.8, 46.6], PAS = .25; // les Alpes françaises et leurs voisines, en cases d'un quart de degré
+export const caseDe = (x, y) => `${Math.floor(x / PAS)}_${Math.floor(y / PAS)}`;
+const CHAMPS = ['id', 'nom', 'ref', 'km', 'gestion', 'course', 'de', 'vers'];
+export const plier = c => [...CHAMPS.map(k => (k === 'course' ? +c[k] : c[k])), +c.depart[0].toFixed(5), +c.depart[1].toFixed(5), c.trace];
+export const deplier = (l, lireTrace) => { const lignes = lireTrace(l[10]); return { ...Object.fromEntries(CHAMPS.map((k, i) => [k, l[i]])), course: !!l[5], voies: [], lignes, depart: [l[8], l[9]] }; };
+// Les cases touchées par un cercle, et si le cercle tient tout entier dans ce qui est préparé.
+export function casesPretes([x, y], km) {
+  const dy = km / 111.32, dx = dy / Math.cos(y * Math.PI / 180), l = []; for (let a = Math.floor((x - dx) / PAS); a <= Math.floor((x + dx) / PAS); a++) for (let b = Math.floor((y - dy) / PAS); b <= Math.floor((y + dy) / PAS); b++) l.push(`${a}_${b}`);
+  const [o, s, e, n] = BOITE; return { cases: l, entier: x - dx >= o && x + dx <= e && y - dy >= s && y + dy <= n };
+}

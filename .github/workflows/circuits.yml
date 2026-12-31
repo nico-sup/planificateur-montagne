@@ -1,0 +1,45 @@
+# Une fois par mois, relit les circuits balisés d'OpenStreetMap pour les Alpes et met à jour les fichiers du site.
+# Un résultat douteux (vide, coupé) ne remplace rien : la tâche échoue, GitHub envoie un e-mail, les anciens circuits restent.
+name: Circuits de la carte
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 4 * *'
+  push:
+    branches: [claude/carte-boucles]
+    paths: [scripts/circuits.mjs, .github/workflows/circuits.yml]
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: circuits
+jobs:
+  circuits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Extrait OpenStreetMap des Alpes (Geofabrik)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          curl -fsSL --retry 3 -A "Upfar-circuits" -o "$RUNNER_TEMP/alpes.pbf" https://download.geofabrik.de/europe/alps-latest.osm.pbf
+          cd "$RUNNER_TEMP"; ls -lh alpes.pbf; osmium fileinfo alpes.pbf | grep -A3 -i box
+          osmium tags-filter alpes.pbf r/route=hiking,foot,running,walking n/natural=peak,volcano,saddle n/mountain_pass=yes w/natural=water nw/tourism=alpine_hut,wilderness_hut n/place=village,hamlet -o filtre.pbf
+          osmium extract -b 5,43.5,7.8,46.6 -s smart -S types=any filtre.pbf -o zone.pbf
+          osmium add-locations-to-ways zone.pbf -o lieux.pbf
+          osmium cat lieux.pbf -f opl,add_metadata=false -o zone.opl; ls -lh zone.opl
+      - name: Petits fichiers, seulement si le résultat est crédible
+        run: node --max-old-space-size=6000 scripts/circuits.mjs "$RUNNER_TEMP/zone.opl"
+      - name: Mettre en ligne
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          rm -rf docs/circuits; cp -r circuits docs/circuits
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add circuits docs/circuits; git diff --cached --quiet && exit 0
+          git commit -qm "Circuits de la carte : mise à jour d'OpenStreetMap"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          git fetch -q && git diff --quiet HEAD @{u}
+          # Un envoi fait par une tâche ne relance pas le site tout seul : on le demande.
+          if [ "$GITHUB_REF_NAME" = master ]; then gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"; fi
