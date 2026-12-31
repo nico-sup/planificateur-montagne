@@ -7,14 +7,25 @@ export function requeteCircuits(coord, km = RAYON_CLASSIQUES) {
   return `[out:json][timeout:40];relation["route"~"^(hiking|foot|running|walking)$"](around:${AUTOUR},${court(coord)});out geom(${b});nwr["amenity"="parking"]["access"!~"^(private|no|customers|permit)$"]["parking"!~"^(underground|multi-storey|street_side|lane)$"](around:${AUTOUR},${court(coord)});out tags center;node["natural"~"^(peak|volcano)$"]["name"](around:4500,${court(coord)});out;`;
 }
 // Circuits locaux et parkings, tels que la carte les donne. Les grandes traversées (GR) ne servent qu'à reconnaître les chemins balisés.
-export function lireCircuits(json) {
+// ---- L'onglet « Carte » : d'abord la liste, légère, dans un grand rayon, puis le tracé des plus proches seulement ----
+export const PLUS_PROCHES = 20;
+const LIGNES = 'relation["route"~"^(hiking|foot|running|walking)$"]';
+export function requeteListe(coord, km) { const dy = km / 111.32, dx = dy / Math.cos(coord[1] * Math.PI / 180), b = `(${[coord[1] - dy, coord[0] - dx, coord[1] + dy, coord[0] + dx].map(v => v.toFixed(3)).join()})`; return `[out:json][timeout:30];(${LIGNES}["name"]${b};${LIGNES}[!"name"]["ref"]${b};);out tags bb;`; }
+export const requeteTraces = ids => `[out:json][timeout:40];relation(id:${ids.join()});out geom;`;
+// Ni bout de liaison, ni réseau entier, ni grande traversée : ce qui tient en une ou quelques journées. Une étape de GR y a sa place.
+export function choisirListe(json, coord, km) {
+  const cos = Math.cos(coord[1] * Math.PI / 180), l = [];
+  for (const e of json.elements || []) { const b = e.bounds; if (e.type !== 'relation' || !b) continue; const h = (b.maxlat - b.minlat) * 111, w = (b.maxlon - b.minlon) * 111 * cos, t = Math.max(h, w), dy = Math.max(b.minlat - coord[1], 0, coord[1] - b.maxlat) * 111, dx = Math.max(b.minlon - coord[0], 0, coord[0] - b.maxlon) * 111 * cos; const d = Math.hypot(dx, dy); if (t >= .3 && t <= 25 && d <= km) l.push([d, e.id]); }
+  return l.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
+export function lireCircuits(json, etapes = false) {
   const circuits = [], parkings = [], sommets = [], balises = new Set();
   for (const e of json.elements || []) {
     const t = e.tags || {};
     if (e.type === 'node' && /^(peak|volcano)$/.test(t.natural || '')) { sommets.push({ type: 'sommet', nom: t.name, coord: [e.lon, e.lat], alt: Math.round(parseFloat(t.ele)) || null }); continue; }
     if (e.type !== 'relation') { const c = e.lon != null ? [e.lon, e.lat] : e.center && [e.center.lon, e.center.lat]; if (c && t.amenity === 'parking') parkings.push({ nom: t.name || null, coord: c, alt: Math.round(parseFloat(t.ele)) || null }); continue; }
     if (t.amenity) continue; const voies = (e.members || []).filter(m => m.type === 'way' && !/^(alternat|excursion|approach|connection)/.test(m.role || '')); for (const m of voies) balises.add(m.ref);
-    if (/^(iwn|nwn)$/.test(t.network || '') || !(t.name || t.ref)) continue;
+    if ((!etapes && /^(iwn|nwn)$/.test(t.network || '')) || !(t.name || t.ref)) continue;
     const lignes = voies.map(m => (m.geometry || []).filter(Boolean).map(p => [p.lon, p.lat])); if (!lignes.length || voies.some(m => !m.geometry || m.geometry.some(p => !p))) continue; // sort du secteur : trop long pour une sortie
     circuits.push({ id: e.id, nom: t.name || t.ref, ref: t.ref || null, km: parseFloat(String(t.distance || '').replace(',', '.')) || null, gestion: t.operator || null, course: t.route === 'running', de: t.from || null, vers: t.to || null, voies: voies.map(m => m.ref), lignes });
   }
