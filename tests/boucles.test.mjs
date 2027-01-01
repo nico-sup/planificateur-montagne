@@ -38,3 +38,9 @@ test('pistes de ski de fond : avec ou sans nom, un réseau sans nom compte une f
   const { circuits } = await lire((async function* () { yield* opl; })()), l = circuits.map(c => [c[0], c[1], c[11]]).sort((a, b) => a[0] - b[0]);
   assert.deepEqual(l, [[-5, 'La Verte', 'skifond'], [-1, null, 'skifond'], [9, 'Grande boucle', 'skifond']]);
 });
+
+test('le ski de fond est rangé à part : une ancienne version de l’app ne le lit pas', async () => {
+  const { ranger } = await import('../scripts/circuits.mjs'), c = (id, g) => [id, 'x', null, 3, null, 0, null, null, 6.1, 45.1, '', ...(g ? [g] : [])];
+  const r = ranger({ '24_180': { c: [c(2, 'skifond'), c(1, '')], g: [], l: [] } }, { coeur: new Set(['24_180']), tout: new Set(['24_180']) }, '2027-01-01'), t = JSON.parse(r.fichiers['24_180']);
+  assert.deepEqual([t.c.map(x => x[0]), t.f.map(x => x[0]), r.index.nb], [[1], [2], 2]);
+});
