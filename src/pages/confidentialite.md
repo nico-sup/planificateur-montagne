@@ -102,9 +102,9 @@ Une activité n’entre dans le feed que si tu touches « Publier ». Elle est v
 
 Ces personnes voient ton pseudo et ta photo de profil, le nom et le mot que tu écris, tes tags, le type d’activité, la distance, la montée, la durée, un moment de la journée (matin, jour, soir ou nuit), l’heure de la publication, le tracé et son relief, et tes photos. Le départ et l’arrivée sont cachés comme pour la carte, sauf si tu choisis « Tracé complet ». L’heure de ta sortie et ta vitesse ne partent pas.
 
-Tu peux ajouter cinq photos. Elles sont réduites sur ton téléphone, et le lieu, la date et l’appareil cachés dans le fichier sont retirés avant l’envoi. Elles n’ont pas d’adresse publique : l’appli vérifie à chaque lecture que la personne a le droit de les voir. Une personne qui les a vues peut toutefois en avoir gardé une copie. Ces contenus ne sont pas chiffrés : nous y avons techniquement accès.
+Tu peux ajouter trois photos. Elles sont réduites sur ton téléphone, et le lieu, la date et l’appareil cachés dans le fichier sont retirés avant l’envoi. Elles n’ont pas d’adresse publique : l’appli vérifie à chaque lecture que la personne a le droit de les voir. Une personne qui les a vues peut toutefois en avoir gardé une copie. Ces contenus ne sont pas chiffrés : nous y avons techniquement accès.
 
-Les commentaires sont visibles par toutes les personnes qui voient la publication, avec le pseudo de leur auteur. Tu peux supprimer les tiens, supprimer ceux que tu reçois, ou couper les commentaires. Les autres voient le nombre de « Bravo », pas qui les a envoyés. La liste « À faire » reste sur ton téléphone et dans ta sauvegarde.
+Les commentaires sont visibles par toutes les personnes qui voient la publication, avec le pseudo de leur auteur. Tu peux supprimer les tiens, supprimer ceux que tu reçois, ou couper les commentaires. Ton téléphone et notre serveur comparent chaque commentaire à une liste de mots interdits : s’il en contient un, il n’est ni publié, ni gardé. Les autres voient le nombre de « Bravo », pas qui les a envoyés. La liste « À faire » reste sur ton téléphone et dans ta sauvegarde.
 
 | Donnée | Pourquoi | Base légale | Durée |
 |---|---|---|---|

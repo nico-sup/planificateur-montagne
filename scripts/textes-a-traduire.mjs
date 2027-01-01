@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { normer, traducteur } from '../src/traduire.js';
 const src = new URL('../src/', import.meta.url), lire = f => readFileSync(new URL(f, src), 'utf8'), mots = JSON.parse(lire('anglais.json')), t = traducteur(mots), vus = process.argv.slice(2);
 // Consignes pour l'IA, messages aux refuges et aux secours, noms propres : ils ont déjà leur langue.
-const SANS = ['ai.js', 'resa.js', 'urgence.js', 'envies.js', 'voie.js', 'logos.js', 'massifs-photos.js', 'massifs.js', 'sw.js', 'topos-textes.js', 'topos-camptocamp.js', 'traduire.js', 'anglais.js', 'langue.js', 'langue-vue.js', 'serveur-config.js'];
+const SANS = ['ai.js', 'gros-mots.js', 'resa.js', 'urgence.js', 'envies.js', 'voie.js', 'logos.js', 'massifs-photos.js', 'massifs.js', 'sw.js', 'topos-textes.js', 'topos-camptocamp.js', 'traduire.js', 'anglais.js', 'langue.js', 'langue-vue.js', 'serveur-config.js'];
 const HORS = /^(class|id|type|d|viewBox|href|role|style|for|name|target|rel|src|method|mode|key|format|lang|points|transform)$/, COMPARE = /^(includes|indexOf|startsWith|endsWith|test|has|get|querySelector|querySelectorAll|closest|getElementById|createElement|addEventListener)$/;
 const humain = s => /[À-ÿ’«»œ…]/.test(s) || /\p{L}{2,} \p{L}/u.test(s) || /^\p{Lu}\p{Ll}{2}/u.test(s), technique = s => /[<>=]|^https?:|^[#./[]|pm-|--|rgb|^[MLHVCSQTAZ\d .,-]+$/i.test(s.replace(/\{\d+\}/g, '1'));
 // Un modèle est connu s'il est dans le dictionnaire, ou si le moteur sait le lire une fois ses parties remplies.

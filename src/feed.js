@@ -1,10 +1,11 @@
 // Une activité publiée dans le feed : ce qui part, et ce qu'on accepte de lire. Calculs purs.
 // Part : nom, mot, tags, type, distance, montée, durée, moment de la journée, tracé coupé, relief de ce qui reste du tracé, photos. Jamais : l'heure exacte du départ, la vitesse, la ville, ni une position en direct.
 import { distance } from './geo.js';
+import { grossier } from './gros-mots.js';
 import { coder, lireTrace, simplifier } from './groupe.js';
 import { TYPES } from './libre.js';
 import { cacherBouts, rondPour, souciTexte, tagsPropres } from './parcours.js';
-export const MOT_MAX = 300, NOM_MAX = 80, PHOTOS_MAX = 5, PHOTO_MAX = 260000, PAR_PAGE = 10, CIELS = ['matin', 'jour', 'soir', 'nuit'];
+export const MOT_MAX = 300, NOM_MAX = 80, PHOTOS_MAX = 3, PHOTO_MAX = 260000, PAR_PAGE = 10, CIELS = ['matin', 'jour', 'soir', 'nuit'];
 export const typeConnu = k => (TYPES[k] ? k : k === 'balade' ? 'rando' : 'autre');
 export const ciel = quand => { const h = new Date(quand).getHours(); return h < 5 || h >= 21 ? 'nuit' : h < 10 ? 'matin' : h < 17 ? 'jour' : 'soir'; };
 // Une courbe de 48 points. Ce qui est caché du tracé l'est aussi du relief : une altitude suffit parfois à reconnaître une maison.
@@ -28,7 +29,8 @@ export function lirePost(uid, id, d) {
     return { uid, id, type: typeConnu(d.type), nom: d.nom.slice(0, NOM_MAX), texte: String(d.texte || '').slice(0, MOT_MAX), tags: tagsPropres(d.tags), km: d.km, dplus: d.dplus, duree: d.duree, ciel: CIELS.includes(d.ciel) ? d.ciel : 'jour', lignes, relief: relief.length > 7 && relief.every(z => borne(z, -500, 9000)) ? relief : [], cache: d.cache, photos: (Array.isArray(d.photos) ? d.photos : []).filter(f => /^[a-z0-9]{8}$/.test(f)).slice(0, PHOTOS_MAX), muet: !!d.muet, nbB: Math.max(0, d.nbB | 0), nbC: Math.max(0, d.nbC | 0), le: d.le };
   } catch { return null; }
 }
-export const souciCommentaire = t => (!t.trim() ? 'Écris ton commentaire.' : souciTexte(t));
+export const VULGAIRE = 'Message non envoyé, à cause de vulgarité ou de méchanceté. Il a été supprimé.';
+export const souciCommentaire = t => (!t.trim() ? 'Écris ton commentaire.' : grossier(t) ? VULGAIRE : souciTexte(t));
 // ---- L'heure, et ce que les amis font ensemble ----
 const MOMENTS = [[5, 'Cette nuit'], [12, 'Ce matin'], [18, 'Cet après-midi'], [24, 'Ce soir']];
 // Précis aujourd'hui, puis le jour.
