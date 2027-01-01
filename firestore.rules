@@ -34,6 +34,18 @@ service cloud.firestore {
       }
     }
 
+    // ---- Sauvegarde du téléphone ----
+    // Séjours, activités, matériel et réglages d'une personne qui a dit oui. Elle seule les lit, les écrit et les efface : ni ami, ni abonné, ni modération.
+    match /sauvegardes/{uid} {
+      allow get, delete: if moi() == uid;
+      allow create, update: if moi() == uid && request.auth.token.get('email', '') != '' && request.resource.data.keys().hasOnly(['le']) && request.resource.data.le == request.time;
+      match /pieces/{k} {
+        function bon(d) { return d.keys().hasOnly(['gz', 'sur', 'donnees', 'le']) && d.gz is bool && d.sur is number && d.sur >= 1 && d.sur <= 7 && d.donnees is bytes && d.donnees.size() <= 900000 && d.le == request.time; }
+        allow get, list, delete: if moi() == uid;
+        allow create, update: if moi() == uid && exists(/databases/$(base)/documents/sauvegardes/$(uid)) && k.matches('(reglages|[sa][0-9]+([.][0-9]+)?)_[0-6]') && bon(request.resource.data);
+      }
+    }
+
     // ---- Pseudos ----
     // « pseudos/@nico » occupe la place, « identites/{uid} » dit qui la tient. Les deux s'écrivent ensemble ou pas du tout :
     // si deux personnes choisissent le même au même instant, la seconde trouve la place prise et tout est refusé.

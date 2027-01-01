@@ -15,6 +15,7 @@ import { ouvrirEnvois } from './envoi-serveur.js';
 import { ouvrirAmis } from './amis-serveur.js';
 import { ouvrirNotifs } from './notifs-serveur.js';
 import { ouvrirParcours } from './parcours-serveur.js';
+import { ouvrirSauvegarde } from './sauvegarde-serveur.js';
 import { jpegNu, MOTIFS, pratiquesPropres } from './public.js';
 import { nommer, souciPseudo } from './pseudo.js';
 import { lireVoix, lireVote, resumeOption } from './vote.js';
@@ -100,7 +101,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
       const u = auth.currentUser; moi(); if (!u.isAnonymous) await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, passe)); const p = await lireProfil();
       await pret.effacer().catch(e => { if (e.code !== 'permission-denied') throw e; }); // règles du prêt pas encore en ligne : rien à effacer
       for (const id of p?.groupes || []) { const g = await getDoc(G(id)).catch(() => null); if (!g?.exists()) continue; await (g.data().chef === u.uid ? groupe.terminer(id, false) : groupe.quitter(id, false)); }
-      await deleteDoc(doc(db, 'publics', u.uid)).catch(refuse); await carte.vider().catch(refuse); await rendrePseudo(); await deleteDoc(doc(db, 'profils', u.uid)); // Un invité n'a pas de mot de passe à redonner : si son identité est trop ancienne pour être effacée, on la quitte, vide.
+      await deleteDoc(doc(db, 'publics', u.uid)).catch(refuse); await carte.vider().catch(refuse); await sauvegarde.effacer(u.uid).catch(refuse); await rendrePseudo(); await deleteDoc(doc(db, 'profils', u.uid)); // Un invité n'a pas de mot de passe à redonner : si son identité est trop ancienne pour être effacée, on la quitte, vide.
       try { await deleteUser(u); } catch (e) { if (!u.isAnonymous || e.code !== 'auth/requires-recent-login') throw e; await signOut(auth); }
     },
   };
@@ -200,6 +201,9 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const carte = ouvrirParcours({ attendre: () => auth.authStateReady(), db, moi, monPseudo });
   const amities = ouvrirAmis({ db, moi, lireSimple, pseudoDe, outils });
   const notifs = ouvrirNotifs({ db, maBoite: outils.maBoite });
+  // Pièces lues d'un coup, dans l'ordre demandé. null : elle n'existe pas.
+  const lirePlusieurs = async (chemins, delai) => { const r = await insister(`${ORIGINE.base}/v1/${RACINE}:batchGet`, { documents: chemins.map(c => `${RACINE}/${c}`) }, delai), m = new Map(r.filter(x => x.found).map(x => [x.found.name, Object.fromEntries(Object.entries(x.found.fields).map(([k, y]) => [k, lu(y)]))])); return chemins.map(c => m.get(`${RACINE}/${c}`) || null); };
+  const sauvegarde = ouvrirSauvegarde({ moi, lireSimple, lirePlusieurs, emballer, deballer, v, nom: c => `${RACINE}/${c}`, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), interroger: (chemin, structuredQuery) => insister(`${ORIGINE.base}/v1/${RACINE}/${chemin}:runQuery`, { structuredQuery }, 6e4) });
   const { annonce, fil, ...reste } = pret;
-  return { moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout(amities.amis), suivre: amities.suivre, suivreDemandes: amities.suivreDemandes }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  return { sauvegarde, moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout(amities.amis), suivre: amities.suivre, suivreDemandes: amities.suivreDemandes }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

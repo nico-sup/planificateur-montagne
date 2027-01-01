@@ -8,7 +8,7 @@ import UIKit
 public class MoteurPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "MoteurPlugin"
     public let jsName = "Moteur"
-    public let pluginMethods: [CAPPluginMethod] = ["suivre", "arreter", "fond", "lire", "relancer", "activite", "pause", "finActivite", "guider", "partager", "couper", "regarder", "vus", "etat", "essai"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    public let pluginMethods: [CAPPluginMethod] = ["suivre", "arreter", "fond", "lire", "relancer", "activite", "pause", "finActivite", "guider", "partager", "couper", "regarder", "vus", "etat", "essai", "coffre"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
     private let tel = MoteurTelephone.seul
     private var fond = true, devant = true
     private var m: Moteur { tel.moteur }
@@ -45,6 +45,14 @@ public class MoteurPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func regarder(_ call: CAPPluginCall) { faire(call) { self.m.regarder(oui: call.getBool("oui") ?? false); return [:] } }
     @objc func vus(_ call: CAPPluginCall) { faire(call) { self.m.vus(jusqua: Int64(call.getDouble("jusqua") ?? 0)); return [:] } }
     @objc func etat(_ call: CAPPluginCall) { faire(call) { let c = self.m.compte; return ["n": Int(self.m.numero), "km": c?.km ?? 0, "dplus": c?.dplus ?? 0, "activite": self.m.activite, "partage": self.m.etatPartage()] } }
+    // Les clés des groupes, dans le trousseau de l'iPhone : il survit à l'app supprimée, et rien ne part vers un serveur. Sans `valeur`, lit seulement ; vide, efface.
+    @objc func coffre(_ call: CAPPluginCall) {
+        faire(call) {
+            let nom = "page-" + (call.getString("nom") ?? "")
+            if let v = call.getString("valeur") { self.tel.garder(nom: nom, valeur: v, secret: true) }
+            return ["valeur": self.tel.lire(nom: nom, secret: true)]
+        }
+    }
     // Pour les essais : la page vérifie qu'elle sait ouvrir ce que le téléphone chiffre.
     @objc func essai(_ call: CAPPluginCall) { faire(call) { ["corps": self.tel.chiffrer(cle: call.getString("cle") ?? "", contexte: call.getString("contexte") ?? "", texte: call.getString("texte") ?? "")] } }
 }
