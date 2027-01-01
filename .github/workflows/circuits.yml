@@ -13,7 +13,7 @@ permissions:
   pages: write
   actions: read
 concurrency:
-  group: circuits-essai
+  group: circuits-essai-2
 jobs:
   extrait:
     runs-on: ubuntu-latest
@@ -22,7 +22,7 @@ jobs:
       max-parallel: 2 # un serveur gratuit : peu de demandes à la fois
       fail-fast: false
       matrix:
-        lieu: [europe/france, europe/slovenia]
+        lieu: [europe/slovenia]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -42,6 +42,7 @@ jobs:
         with: { name: 'extrait-${{ env.NOM }}', path: sortie, retention-days: 3, compression-level: 0 }
   circuits:
     needs: extrait
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -51,8 +52,11 @@ jobs:
       - uses: actions/download-artifact@v5
         with: { path: extraits, pattern: 'extrait-*', merge-multiple: true, run-id: 53070381366, github-token: '${{ github.token }}' }
       - uses: actions/download-artifact@v5
+        with: { path: extraits, pattern: 'extrait-*', merge-multiple: true, run-id: 53086200450, github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v5
         with: { path: extraits, pattern: 'extrait-*', merge-multiple: true, run-id: 53078871300, github-token: '${{ github.token }}' }
       - uses: actions/download-artifact@v5
+        continue-on-error: true
         with: { path: extraits, merge-multiple: true }
       - name: Petits fichiers, seulement si le résultat est crédible
         run: |
