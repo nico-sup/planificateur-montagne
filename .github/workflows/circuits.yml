@@ -1,10 +1,13 @@
-# Une fois par mois, relit les circuits balisés d'OpenStreetMap pour toute la France et les massifs de l'app, et met à jour les fichiers du site.
+# Une fois par mois, relit les tracés d'OpenStreetMap pour tous les pays de l'app, et met à jour les fichiers du site.
 # Un résultat douteux (vide, coupé) ne remplace rien : la tâche échoue, GitHub envoie un e-mail, les anciens circuits restent.
 name: Circuits de la carte
 on:
   workflow_dispatch:
   schedule:
     - cron: '17 3 4 * *'
+  push:
+    branches: [claude/carte-tout-le-rayon]
+    paths: [scripts/circuits.mjs, .github/workflows/circuits.yml]
 permissions:
   contents: write
   pages: write
@@ -18,7 +21,7 @@ jobs:
       max-parallel: 5
       fail-fast: false
       matrix:
-        lieu: [europe/france, europe/alps, europe/spain, europe/andorra, europe/italy/centro, europe/italy/sud, europe/norway, europe/slovakia, europe/poland/malopolskie, europe/romania, europe/bulgaria, europe/greece, europe/montenegro, europe/albania, europe/united-kingdom/scotland, africa/morocco, asia/nepal, asia/japan/chubu, europe/france/guadeloupe, europe/france/martinique, europe/france/guyane, europe/france/mayotte, europe/france/reunion]
+        lieu: [europe/france, europe/germany, europe/italy, europe/switzerland, europe/austria, europe/slovenia, europe/spain, europe/andorra, europe/norway, europe/slovakia, europe/poland, europe/romania, europe/bulgaria, europe/greece, europe/montenegro, europe/albania, europe/united-kingdom, africa/morocco, asia/nepal, asia/japan, europe/france/guadeloupe, europe/france/martinique, europe/france/guyane, europe/france/mayotte, europe/france/reunion]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -29,8 +32,8 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
           n=${LIEU//\//-}; mkdir sortie; echo "NOM=$n" >> "$GITHUB_ENV"
           curl -fsSL --retry 8 --retry-delay 30 --retry-all-errors --connect-timeout 30 -A "Upfar-circuits" -o "$RUNNER_TEMP/x.pbf" "https://download.geofabrik.de/$LIEU-latest.osm.pbf"; ls -lh "$RUNNER_TEMP/x.pbf"
-          osmium tags-filter "$RUNNER_TEMP/x.pbf" r/route=hiking,foot,running,walking n/natural=peak,volcano,saddle n/mountain_pass=yes w/natural=water nw/tourism=alpine_hut,wilderness_hut n/place=village,hamlet -o "sortie/$n.pbf"
-          if [[ $LIEU == europe/france* ]]; then osmium tags-filter "sortie/$n.pbf" n/place=village,hamlet -R -f opl,add_metadata=false -o "$RUNNER_TEMP/v.opl"; node scripts/circuits.mjs cases "$RUNNER_TEMP/v.opl" "sortie/cases-$n.json"; fi
+          osmium tags-filter "$RUNNER_TEMP/x.pbf" r/route=hiking,foot,running,walking,snowshoe,via_ferrata r/piste:type=skitour,hike,snowshoe w/highway=via_ferrata w/piste:type=skitour,hike,snowshoe n/natural=peak,volcano,saddle n/mountain_pass=yes w/natural=water nw/tourism=alpine_hut,wilderness_hut n/place=village,hamlet -o "sortie/$n.pbf"
+          rm "$RUNNER_TEMP/x.pbf"; osmium tags-filter "sortie/$n.pbf" n/place=village,hamlet -R -f opl,add_metadata=false -o "$RUNNER_TEMP/v.opl"; node scripts/circuits.mjs cases "$RUNNER_TEMP/v.opl" "sortie/cases-$n.json"
           ls -lh sortie
       - uses: actions/upload-artifact@v5
         with: { name: 'extrait-${{ env.NOM }}', path: sortie, retention-days: 3, compression-level: 0 }
@@ -48,8 +51,12 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
           mv extraits "$RUNNER_TEMP/e"; cd "$RUNNER_TEMP/e"; osmium merge *.pbf -o ../tout.osm.pbf; ls -lh ../tout.osm.pbf; rm *.pbf; cd "$GITHUB_WORKSPACE"
-          node --max-old-space-size=6000 scripts/circuits.mjs ranger "$RUNNER_TEMP/tout.osm.pbf" "$RUNNER_TEMP/e"; du -sh circuits; tar cz circuits | wc -c
+          node --max-old-space-size=12000 scripts/circuits.mjs ranger "$RUNNER_TEMP/tout.osm.pbf" "$RUNNER_TEMP/e"; du -sh circuits; tar cz circuits | wc -c
+      - uses: actions/upload-artifact@v5
+        if: github.ref_name != 'master'
+        with: { name: circuits-prets, path: circuits, retention-days: 3 }
       - name: Mettre en ligne
+        if: github.ref_name == 'master'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           rm -rf docs/circuits; cp -r circuits docs/circuits

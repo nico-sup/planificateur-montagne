@@ -31,12 +31,21 @@ export function lireCircuits(json, etapes = false) {
   }
   return { circuits, parkings, sommets, balises: [...balises] };
 }
+import { distance } from './geo.js';
 // ---- Circuits préparés à l'avance, en petits fichiers sur le site (scripts/circuits.mjs) ----
 export const PAS = .25; // des cases d'un quart de degré : 28 km sur 20 environ
 export const caseDe = (x, y) => `${Math.floor(x / PAS)}_${Math.floor(y / PAS)}`;
 const CHAMPS = ['id', 'nom', 'ref', 'km', 'gestion', 'course', 'de', 'vers'];
-export const plier = c => [...CHAMPS.map(k => (k === 'course' ? +c[k] : c[k])), +c.depart[0].toFixed(5), +c.depart[1].toFixed(5), c.trace];
-export const deplier = (l, lireTrace) => { const lignes = lireTrace(l[10]); return { ...Object.fromEntries(CHAMPS.map((k, i) => [k, l[i]])), course: !!l[5], voies: [], lignes, depart: [l[8], l[9]] }; };
+export const plier = c => [...CHAMPS.map(k => (k === 'course' ? +c[k] : c[k])), +c.depart[0].toFixed(5), +c.depart[1].toFixed(5), c.trace, ...(c.genre ? [c.genre] : [])];
+// Le tracé n'est décodé que si on l'ouvre : un rayon peut en montrer des centaines.
+const auBesoin = (x, lire) => { let l; return Object.defineProperty(x, 'lignes', { enumerable: true, get: () => (l ||= lire()) }); };
+export const deplier = (l, lireTrace) => auBesoin({ ...Object.fromEntries(CHAMPS.map((k, i) => [k, l[i]])), course: !!l[5], voies: [], genre: l[11] || '', depart: [l[8], l[9]] }, () => lireTrace(l[10]));
+// Un grand tracé, réuni à partir des cases lues : il compte une fois, à l'endroit où il passe le plus près. Null s'il ne passe pas dans le rayon.
+export function reunirGrand(morceaux, p, kmMax, lireTrace) {
+  const lignes = morceaux.flatMap(m => lireTrace(m[8])), [id, nom, ref, km, gestion, genre, de, vers] = morceaux[0]; let pres = null, d = Infinity;
+  for (const l of lignes) for (const q of l) { const e = distance(p, q); if (e < d) { d = e; pres = q; } } if (d > kmMax * 1000) return null;
+  return { id, nom, ref, km, gestion, genre: genre || '', de, vers, grand: true, course: false, voies: [], depart: pres, lignes: lignes.filter(l => l.some(q => distance(p, q) < (kmMax + 10) * 1000)) };
+}
 // Les cases touchées par un cercle.
 export function casesAutour([x, y], km) {
   const dy = km / 111.32, dx = dy / Math.cos(y * Math.PI / 180), l = []; for (let a = Math.floor((x - dx) / PAS); a <= Math.floor((x + dx) / PAS); a++) for (let b = Math.floor((y - dy) / PAS); b <= Math.floor((y + dy) / PAS); b++) l.push(`${a}_${b}`); return l;

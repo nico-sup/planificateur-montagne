@@ -1,7 +1,7 @@
 // Prépare les circuits connus à l'avance : l'app lit de petits fichiers sur le site, sans attendre un serveur public saturé.
 // Appelé par .github/workflows/circuits.yml, une fois par mois. S'arrête sans rien changer si le résultat est douteux. Entrées : extraits d'OpenStreetMap filtrés par osmium.
 import { execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { createInterface } from 'node:readline';
-import { caseDe, casesAutour, PAS, plier } from '../src/circuits.js'; import { cumul } from '../src/geo.js'; import { coder, simplifier } from '../src/groupe.js'; import { MASSIFS } from '../src/massifs.js'; import { enchainer } from '../src/parcours.js';
+import { caseDe, casesAutour, PAS, plier } from '../src/circuits.js'; import { cumul, distance } from '../src/geo.js'; import { coder, simplifier } from '../src/groupe.js'; import { MASSIFS } from '../src/massifs.js'; import { enchainer } from '../src/parcours.js';
 const clair = s => s.replace(/%([0-9a-f]+)%/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)));
 // Une ligne OPL : une lettre et un numéro, puis des champs repérés par leur première lettre.
 export function lireOpl(ligne) {
@@ -13,36 +13,58 @@ export function lireOpl(ligne) {
   return x;
 }
 const GENRES = t => (/^(peak|volcano)$/.test(t.natural) ? 'sommet' : t.natural === 'saddle' || t.mountain_pass === 'yes' ? 'col' : t.natural === 'water' ? 'lac' : /^(alpine_hut|wilderness_hut)$/.test(t.tourism) ? 'refuge' : /^(village|hamlet)$/.test(t.place) ? 'village' : null);
-export async function lire(lignes) {
-  const voies = new Map(), relations = [], lieux = [];
-  for await (const l of lignes) { if (!l) continue; const x = lireOpl(l); if (x.type === 'r') { if (/^(hiking|foot|running|walking)$/.test(x.tags.route)) relations.push(x); continue; } if (x.type === 'w' && x.pts?.length > 1) voies.set(x.id, x.pts);
-    const g = x.tags.name && GENRES(x.tags), p = x.type === 'n' ? [x.lon, x.lat] : x.pts?.[0]; if (g && p) lieux.push([x.tags.name.slice(0, 60), g, +p[0].toFixed(4), +p[1].toFixed(4)]); }
-  const circuits = [];
-  for (const { id, tags: t, membres = [] } of relations) {
-    const m = membres.filter(m => m.type === 'w' && !/^(alternat|excursion|approach|connection)/.test(m.role)); if (!(t.name || t.ref) || !m.length || m.some(x => !voies.has(x.id))) continue; // incomplet : pas de demi-tracé
-    let lignes = m.map(x => simplifier(voies.get(x.id), 6)); const p = lignes.flat(), X = p.map(q => q[0]), Y = p.map(q => q[1]), bas = Math.min, haut = Math.max, a = X.reduce((r, v) => bas(r, v)), b = X.reduce((r, v) => haut(r, v)), c = Y.reduce((r, v) => bas(r, v)), d = Y.reduce((r, v) => haut(r, v)), t2 = haut((d - c) * 111, (b - a) * 111 * Math.cos(c * Math.PI / 180));
-    const total = lignes.reduce((s, l) => s + cumul(l).at(-1), 0); if (t2 < .3 || t2 > 25 || total < 1000) continue; // liaison ou grande traversée
-    const suite = enchainer(lignes); if (cumul(suite).at(-1) > .98 * total) lignes = [simplifier(suite, 6)]; else { const i = lignes.findIndex(l => [l[0], l.at(-1)].some(q => String(q) === String(suite[0]))); lignes.unshift(...lignes.splice(i, 1)); }
-    circuits.push(plier({ id, nom: (t.name || t.ref).slice(0, 120), ref: t.ref || null, km: parseFloat(String(t.distance || '').replace(',', '.')) || null, gestion: t.operator || null, course: t.route === 'running', de: t.from || null, vers: t.to || null, depart: suite[0], trace: lignes.map(coder).join(' ') }));
-  }
-  return { circuits, lieux };
+// Ce que l'app sait montrer : à pied, en via ferrata, à ski de randonnée, en raquettes. Le vélo et le ski de piste restent dehors.
+const genreDe = t => (t.highway === 'via_ferrata' || t.route === 'via_ferrata' ? 'ferrata' : /skitour/.test(t['piste:type']) ? 'skirando' : /^(hike|snowshoe)$/.test(t['piste:type']) || t.route === 'snowshoe' ? 'raquettes' : /^(hiking|foot|running|walking)$/.test(t.route) ? '' : null);
+const tailleDe = lignes => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const l of lignes) for (const [x, y] of l) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return Math.max((d - b) * 111, (c - a) * 111 * Math.cos(b * Math.PI / 180)); }, long = lignes => lignes.reduce((s, l) => s + cumul(l).at(-1), 0), net = s => String(s).slice(0, 120);
+// Des centaines de tronçons mis bout à bout par leurs extrémités communes, sans tout comparer.
+export function chaines(lignes) {
+  const bouts = new Map(), pris = new Set(), cle = p => p.join(), noter = (k, i) => bouts.get(k)?.push(i) ?? bouts.set(k, [i]); lignes.forEach((l, i) => { noter(cle(l[0]), i); noter(cle(l.at(-1)), i); }); const out = [];
+  const suivant = p => bouts.get(cle(p)).find(i => !pris.has(i));
+  for (let i = 0; i < lignes.length; i++) { if (pris.has(i)) continue; pris.add(i); let l = [...lignes[i]]; for (const sens of [0, 1]) { for (let k; (k = suivant(l.at(-1))) != null;) { pris.add(k); const m = lignes[k]; l = l.concat((cle(m[0]) === cle(l.at(-1)) ? m : [...m].reverse()).slice(1)); } if (!sens) l.reverse(); } out.push(l); }
+  return out;
 }
-// Les cases à préparer : toute la France, et les alentours de chaque massif proposé par l'app. Une case de plus tout autour, marquée « bord » : elle complète, sans prétendre être entière.
-export function cases(france, massifs = MASSIFS) {
-  const c = new Set(france), tout = new Set(); for (const m of massifs) for (const k of casesAutour(m.coord, 25)) c.add(k); for (const k of c) { const [x, y] = k.split('_').map(Number); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) tout.add(`${x + a}_${y + b}`); }
+// Un long tracé, rangé case par case : chaque morceau garde un point dans la case d'à côté, pour qu'aucun trou ne se voie.
+export function decouper(lignes) {
+  const out = {}; for (const l of lignes) { let m = [l[0]], k = caseDe(...l[0]); for (let i = 1; i < l.length; i++) { const n = caseDe(...l[i]); m.push(l[i]); if (n !== k) { (out[k] ||= []).push(m); m = [l[i - 1], l[i]]; k = n; } } if (m.length > 1) (out[k] ||= []).push(m); } return out;
+}
+export async function lire(lignes) {
+  const voies = new Map(), relations = [], lieux = [], seules = [];
+  for await (const l of lignes) { if (!l) continue; const x = lireOpl(l); if (x.type === 'r') { if (genreDe(x.tags) != null) relations.push(x); continue; } if (x.type === 'w' && x.pts?.length > 1) { voies.set(x.id, x.pts); if (genreDe(x.tags)) seules.push(x); }
+    const g = x.tags.name && GENRES(x.tags), p = x.type === 'n' ? [x.lon, x.lat] : x.pts?.[0]; if (g && p) lieux.push([x.tags.name.slice(0, 60), g, +p[0].toFixed(4), +p[1].toFixed(4)]); }
+  const circuits = [], grands = [], dedans = new Set();
+  const ajouter = (id, t, genre, lignes, mini) => {
+    const total = long(lignes); if (total < mini) return; const suite = enchainer(lignes); if (cumul(suite).at(-1) > .98 * total) lignes = [simplifier(suite, 6)]; else { const i = lignes.findIndex(l => [l[0], l.at(-1)].some(q => String(q) === String(suite[0]))); lignes.unshift(...lignes.splice(i, 1)); }
+    circuits.push(plier({ id, nom: t.name || t.ref ? net(t.name || t.ref) : null, ref: t.ref || null, km: parseFloat(String(t.distance || '').replace(',', '.')) || +(total / 1000).toFixed(1), gestion: t.operator || null, course: t.route === 'running', de: t.from || null, vers: t.to || null, depart: suite[0], trace: lignes.map(coder).join(' '), genre }));
+  };
+  for (const { id, tags: t, membres = [] } of relations) {
+    const m = membres.filter(m => m.type === 'w' && !/^(alternat|excursion|approach|connection)/.test(m.role)), la = m.filter(x => voies.has(x.id)), genre = genreDe(t); if (!(t.name || t.ref) || !la.length) continue; if (genre) for (const x of la) dedans.add(x.id);
+    const brut = la.map(x => voies.get(x.id)), taille = tailleDe(brut); if (taille < .3) continue;
+    if (taille <= 25) { if (la.length === m.length) ajouter(id, t, genre, brut.map(l => simplifier(l, 6)), 1000); continue; } // incomplet : pas de demi-tracé
+    // Grande randonnée ou traversée : elle ne part pas d'ici, elle y passe. Seuls les morceaux des environs sont lus.
+    const km = parseFloat(String(t.distance || '').replace(',', '.')) || Math.round(long(brut) / 1000), lignes = chaines([...new Set(la.map(x => x.id))].map(i => voies.get(i))).map(l => simplifier(l, 12));
+    for (const [k, l] of Object.entries(decouper(lignes))) grands.push([k, [id, net(t.name || t.ref), t.ref || null, km, t.operator || null, genre, t.from || null, t.to || null, l.map(coder).join(' ')]]);
+  }
+  // Via ferrata et ski de randonnée dessinés sans relation : les voisins du même nom forment un seul tracé. Sans nom, seule une via ferrata compte.
+  const tas = []; for (const x of seules) { if (dedans.has(x.id)) continue; const genre = genreDe(x.tags), nom = x.tags.name || ''; if (!nom && genre !== 'ferrata') continue; const pres = t => t.genre === genre && t.nom === nom && t.bouts.some(a => [x.pts[0], x.pts.at(-1)].some(b => distance(a, b) < 400)), l = tas.filter(pres), t = l[0] || { id: x.id, genre, nom, tags: x.tags, bouts: [], pts: [] }; if (!l.length) tas.push(t); for (const u of l.slice(1)) { t.bouts.push(...u.bouts); t.pts.push(...u.pts); tas.splice(tas.indexOf(u), 1); } t.bouts.push(x.pts[0], x.pts.at(-1)); t.pts.push(x.pts); }
+  for (const t of tas) ajouter(-t.id, { ...t.tags, name: t.nom, ref: null }, t.genre, t.pts.map(l => simplifier(l, 4)), t.genre === 'ferrata' ? 60 : 1000);
+  return { circuits, grands, lieux };
+}
+// Les cases à préparer : tous les villages des pays de l'app, et les alentours de chacun de ses massifs. Une case de plus tout autour, marquée « bord » : elle complète, sans prétendre être entière.
+export function cases(habitees, massifs = MASSIFS) {
+  const c = new Set(habitees), tout = new Set(); for (const m of massifs) for (const k of casesAutour(m.coord, 25)) c.add(k); for (const k of c) { const [x, y] = k.split('_').map(Number); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) tout.add(`${x + a}_${y + b}`); }
   return { coeur: c, tout };
 }
 // Des blocs de 3 degrés au plus : chacun tient en mémoire.
 export const blocs = tout => { const l = new Map(); for (const k of tout) { const [x, y] = k.split('_').map(Number), b = `${Math.floor(x / 12)}_${Math.floor(y / 12)}`, v = l.get(b) || [Infinity, Infinity, -Infinity, -Infinity]; l.set(b, [Math.min(v[0], x), Math.min(v[1], y), Math.max(v[2], x + 1), Math.max(v[3], y + 1)]); } return [...l].map(([nom, v]) => ({ nom, bbox: v.map(n => n * PAS) })); };
 // Range dans `tas` ce qui part des cases voulues et du bloc.
-export function verser(tas, { circuits, lieux }, tout, bloc = null) {
-  const la = (x, y) => { const k = caseDe(x, y); if (!tout.has(k) || (bloc && k.split('_').map(n => Math.floor(n / 12)).join('_') !== bloc)) return null; return (tas[k] ||= { c: [], l: [] }); };
-  for (const c of circuits) la(c[8], c[9])?.c.push(c); for (const l of lieux) la(l[2], l[3])?.l.push(l);
+export function verser(tas, { circuits, grands = [], lieux }, tout, bloc = null) {
+  const la = (x, y, k = caseDe(x, y)) => { if (!tout.has(k) || (bloc && k.split('_').map(n => Math.floor(n / 12)).join('_') !== bloc)) return null; return (tas[k] ||= { c: [], g: [], l: [] }); };
+  for (const c of circuits) la(c[8], c[9])?.c.push(c); for (const [k, g] of grands) la(0, 0, k)?.g.push(g); for (const l of lieux) la(l[2], l[3])?.l.push(l);
 }
 export function ranger(tas, { coeur, tout }, le) {
   // Toujours le même ordre : un fichier qui n'a pas changé garde son empreinte, et personne ne le retélécharge. Empreinte vide : rien ici, et c'est normal.
-  const fichiers = {}, tuiles = {}; for (const k of [...tout].sort()) { const c = tas[k]; if (!c) { tuiles[k] = ''; continue; } c.c.sort((a, b) => a[0] - b[0]); c.l = [...new Map(c.l.map(l => [l.join(), l])).entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]); fichiers[k] = JSON.stringify(c); tuiles[k] = createHash('sha1').update(fichiers[k]).digest('hex').slice(0, 8); }
-  return { index: { le, nb: Object.values(tas).reduce((t, c) => t + c.c.length, 0), bords: [...tout].filter(k => !coeur.has(k)).sort(), tuiles }, fichiers };
+  const fichiers = {}, tuiles = {}; for (const k of [...tout].sort()) { const c = tas[k]; if (!c) { tuiles[k] = ''; continue; } for (const x of [c.c, c.g]) x.sort((a, b) => a[0] - b[0]); c.l = [...new Map(c.l.map(l => [l.join(), l])).entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]); fichiers[k] = JSON.stringify(c); tuiles[k] = createHash('sha1').update(fichiers[k]).digest('hex').slice(0, 8); }
+  return { index: { le, grands: new Set(Object.values(tas).flatMap(c => c.g.map(x => x[0]))).size, nb: Object.values(tas).reduce((t, c) => t + c.c.length, 0), bords: [...tout].filter(k => !coeur.has(k)).sort(), tuiles }, fichiers };
 }
 // Le résultat remplace l'ancien seulement s'il est crédible : ni vide, ni coupé, ni amputé d'un pays.
 const TEMOINS = [[6.07, 45.09, 'Alpe d’Huez'], [6.87, 45.92, 'Chamonix'], [0, 42.74, 'Gavarnie'], [2.35, 48.85, 'Paris'], [11.76, 46.56, 'Val Gardena'], [-3.36, 36.96, 'Sierra Nevada'], [8.8, 61.5, 'Jotunheimen'], [20.2, 49.14, 'Tatras'], [24.7, 45.6, 'Făgăraș'], [23.45, 42.2, 'Rila'], [-5.1, 56.7, 'Lochaber'], [137.6, 36.2, 'Alpes japonaises']];
@@ -53,7 +75,7 @@ export function souci(neuf, avant, temoins = TEMOINS) {
 const lignesDe = f => createInterface({ input: createReadStream(f), crlfDelay: Infinity });
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [, , quoi, source, travail] = process.argv;
-  // 1. Les cases habitées d'un extrait de la France, d'après ses villages.
+  // 1. Les cases habitées d'un extrait, d'après ses villages.
   if (quoi === 'cases') { const l = new Set(); for await (const x of lignesDe(source)) { const n = lireOpl(x); if (n.type === 'n' && n.lon != null) l.add(caseDe(n.lon, n.lat)); } writeFileSync(travail, JSON.stringify([...l])); }
   // 2. Tout ranger. `source` : l'extrait filtré et réuni ; `travail` : le dossier des cases-*.json, où l'on découpe aussi.
   if (quoi === 'ranger') {
@@ -65,7 +87,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       for (const { nom } of l.slice(i, i + 20)) { const f = `${travail}/bloc-${nom}`; osmium('add-locations-to-ways', `${f}.pbf`, '-f', 'opl,add_metadata=false', '-o', `${f}.opl`, '--overwrite'); verser(tas, await lire(lignesDe(`${f}.opl`)), c.tout, nom); for (const x of ['.pbf', '.opl']) rmSync(f + x); }
       console.log(`${Math.min(l.length, i + 20)} blocs sur ${l.length}`);
     }
-    const avant = existsSync('circuits/index.json') ? JSON.parse(readFileSync('circuits/index.json', 'utf8')) : null, r = ranger(tas, c, new Date().toISOString().slice(0, 10)), non = souci(r.index, avant); console.log(`${r.index.nb} circuits, ${Object.keys(r.fichiers).length} fichiers, ${Math.round(Object.values(r.fichiers).reduce((t, x) => t + x.length, 0) / 1000)} ko`);
+    const avant = existsSync('circuits/index.json') ? JSON.parse(readFileSync('circuits/index.json', 'utf8')) : null, r = ranger(tas, c, new Date().toISOString().slice(0, 10)), non = souci(r.index, avant); console.log(`${r.index.nb} circuits, ${r.index.grands} grands tracés, ${Object.keys(r.fichiers).length} fichiers, ${Math.round(Object.values(r.fichiers).reduce((t, x) => t + x.length, 0) / 1000)} ko`);
     if (non) { console.error(`Résultat douteux, les anciens circuits restent : ${non}`); process.exit(1); }
     rmSync('circuits', { recursive: true, force: true }); mkdirSync('circuits'); for (const [k, t] of Object.entries(r.fichiers)) writeFileSync(`circuits/${k}.json`, t); writeFileSync('circuits/index.json', JSON.stringify(r.index));
   }
