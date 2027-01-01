@@ -2,7 +2,7 @@ import { aPeuPres } from './apeupres.js'; import { lireRegles, requeteRegles } f
 import { etatOsm, etatRi, fusionToit, signalement } from './toit.js';
 import { confortOsm, confortRi } from './confort.js';
 import { lireElements, lireLignes } from './flux.js'; import { Relief } from './relief.js'; import { Reseau, compacter, requeteReseau } from './reseau.js';
-import { horsLigne } from './reserve.js'; import { lireTrace, SITE, simplifier } from './groupe.js'; import { natif } from './natif.js'; import { demandesBoucles, lireBoucle, enchainerDemandes } from './boucles.js'; import { casesAutour, caseDe, choisirListe, deplier, lireCircuits, PLUS_PROCHES, requeteCircuits, requeteListe, requeteTraces } from './circuits.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
+import { horsLigne } from './reserve.js'; import { lireTrace, SITE, simplifier } from './groupe.js'; import { natif } from './natif.js'; import { demandesBoucles, lireBoucle, enchainerDemandes } from './boucles.js'; import { casesAutour, caseDe, choisirListe, deplier, reunirGrand, lireCircuits, PLUS_PROCHES, requeteCircuits, requeteListe, requeteTraces } from './circuits.js'; import { boite, distance, distanceLigne, joindreAnneaux } from './geo.js'; import { estPrecis, groupe, ressemble, simple } from './envies.js';
 
 export class ErreurService extends Error {
   constructor(service, detail) { super(`${service} : ${detail}`); this.service = service; }
@@ -383,17 +383,20 @@ const lireSommaire = () => (sommaire ||= preparer('index.json', 8000).then(x => 
 async function lireCase(k) {
   const h = (await lireSommaire()).tuiles[k]; if (!h) return { c: [], l: [] }; const cle = `case|${k}|${h}`; if (!casesLues.has(cle)) { const p = memoZone(cle).then(x => x || preparer(`${k}.json?h=${h}`, 20000).then(x => { memoZone(cle, x); return x; })); casesLues.set(cle, p); p.catch(() => casesLues.delete(cle)); } return casesLues.get(cle);
 }
-async function circuitsPrets(coord, km, page) {
-  const l = (await Promise.all(casesAutour(coord, km).map(lireCase))).flatMap(x => x.c).map(c => [distance(coord, [c[8], c[9]]) / 1000, c]).filter(([d]) => d <= km).sort((a, b) => a[0] - b[0]);
-  return { circuits: l.slice(page * PLUS_PROCHES, (page + 1) * PLUS_PROCHES).map(([, c]) => deplier(c, lireTrace)), reste: Math.max(0, l.length - (page + 1) * PLUS_PROCHES), le: (await lireSommaire()).le };
+// Tout ce qui est connu dans le rayon, du plus proche au plus loin : les départs, et les grands tracés qui y passent. Un tracé à cheval sur plusieurs cases compte une fois.
+async function circuitsPrets(coord, km) {
+  const lues = await Promise.all(casesAutour(coord, km).map(lireCase)), m = (x, y) => distance(coord, [x, y]) / 1000, grands = new Map(); for (const g of lues.flatMap(x => x.g || [])) grands.get(g[0])?.push(g) ?? grands.set(g[0], [g]);
+  const l = [...lues.flatMap(x => x.c).filter(c => m(c[8], c[9]) <= km).map(c => deplier(c, lireTrace)), ...[...grands.values()].map(g => reunirGrand(g, coord, km, lireTrace)).filter(Boolean)].map(x => [m(...x.depart), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return { circuits: l, reste: 0, le: (await lireSommaire()).le };
 }
 // Les noms (cols, sommets, lacs, refuges) autour d'un point, pour nommer une boucle.
 export async function nomsPres(coord, km = 8) { try { return (await Promise.all(casesAutour(coord, km).map(lireCase))).flatMap(x => x.l); } catch { return []; } }
-export async function circuitsPres(coord, km, page = 0) {
+// `large` : la carte montre trop grand pour le serveur public, seuls les fichiers préparés comptent.
+export async function circuitsPres(coord, km, page = 0, large = false) {
   const k = caseDe(...coord), s = await lireSommaire().catch(() => null), pret = s && k in s.tuiles && !s.bords?.includes(k);
-  if (pret) try { return await circuitsPrets(coord, km, page); } catch { /* site injoignable : on tente le serveur public */ }
+  if (pret) try { return await circuitsPrets(coord, km); } catch { /* site injoignable : on tente le serveur public */ }
+  if (large) return s ? circuitsPrets(coord, km).catch(() => ({ circuits: [], reste: 0 })) : { circuits: [], reste: 0 };
   // Au bord de ce qui est préparé, une partie vaut mieux que rien quand le serveur public ne répond pas.
-  try { return await circuitsPublics(coord, km, page); } catch (e) { const r = s && !pret && await circuitsPrets(coord, km, page).catch(() => null); if (r?.circuits.length) return r; throw e; }
+  try { return await circuitsPublics(coord, km, page); } catch (e) { const r = s && !pret && await circuitsPrets(coord, km).catch(() => null); if (r?.circuits.length) return r; throw e; }
 }
 // De petites boucles tracées par l'app depuis un point, une demande à la fois. `recu` les donne dès qu'elles arrivent ; `encore()` dit si elles sont toujours attendues.
 export async function bouclesPres(coord, recu, encore) {

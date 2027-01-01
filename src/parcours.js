@@ -54,6 +54,8 @@ export function lireParcours(id, d) {
   } catch { return null; }
 }
 export const garderPour = (l, { activite = '', tag = '' }) => l.filter(x => (!activite || x.activite === activite) && (!tag || x.tags.includes(tag)));
+// D'un grand tracé, ce qu'on peut faire d'ici : au plus 8 km de chaque côté du point le plus proche.
+export function morceau(lignes, p, m = 8000) { let l = null, k = 0, d = Infinity; for (const x of lignes) x.forEach((q, i) => { const e = distance(p, q); if (e < d) { d = e; l = x; k = i; } }); const c = cumul(l), a = c.findIndex(v => v >= c[k] - m), b = c.findLastIndex(v => v <= c[k] + m); return l.slice(a, b + 1); }
 // Pour refaire le tracé soi-même : assez de points pour suivre le même chemin, pas plus que l'écran de tracé n'en accepte.
 export function jalons(lignes, max = 30) { const l = lignes.flat(), d = cumul(l), n = Math.min(max, Math.max(2, Math.round(d.at(-1) / 700) + 1)), out = []; let i = 0; for (let k = 0; k < n; k++) { const m = d.at(-1) * k / (n - 1); while (i < l.length - 1 && d[i] < m) i++; out.push({ coord: l[i].map(v => +v.toFixed(5)) }); } return out.filter((p, k) => !k || String(p.coord) !== String(out[k - 1].coord)); }
 // ---- Circuits connus ----
@@ -64,6 +66,7 @@ export function enchainer(lignes) {
   return out;
 }
 // Un numéro n'est pas un nom. `propre` : écrit sur la carte, donc jamais traduit.
-export const nomCircuit = c => (/\p{L}{3}/u.test(c.nom) ? { nom: c.nom, propre: true } : c.de && c.vers && c.de !== c.vers ? { nom: `${c.de} → ${c.vers}`, propre: true } : /\p{L}/u.test(c.nom) ? { nom: c.nom, propre: true } : { nom: `Sentier balisé n° ${c.nom}`, propre: false });
+export const GENRES = { ferrata: 'Via ferrata', skirando: 'Ski de rando', raquettes: 'Raquettes' };
+export const nomCircuit = c => (!c.nom ? { nom: GENRES[c.genre] || 'Sentier balisé', propre: false } : /\p{L}{3}/u.test(c.nom) ? { nom: c.nom, propre: true } : c.de && c.vers && c.de !== c.vers ? { nom: `${c.de} → ${c.vers}`, propre: true } : /\p{L}/u.test(c.nom) ? { nom: c.nom, propre: true } : { nom: `Sentier balisé n° ${c.nom}`, propre: false });
 // L'effort d'une journée : 100 m de montée comptent comme 1 km. Il ne dit rien des passages techniques.
 export const effort = (km, dplus, jours = 1) => { const e = (km + dplus / 100) / jours; return e < 12 ? 'Facile' : e < 20 ? 'Modéré' : e < 32 ? 'Soutenu' : 'Très soutenu'; };

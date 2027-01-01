@@ -4660,5 +4660,12 @@
   "Messages": "Messages",
   "Messages de prêt": "Lending messages",
   "Moteur": "Moteur",
-  "Suivi de la trace": "Track recording"
+  "Suivi de la trace": "Track recording",
+  "Grand tracé, {0} km en tout": "Long route, {0} km in all",
+  "Passe à {0} km de toi": "Passes {0} km from you",
+  "Grand tracé connu": "Known long route",
+  "En tout": "In all",
+  "De toi": "From you",
+  "Sentier balisé": "Waymarked path",
+  "Ce tracé continue plus loin : la carte montre ce qui passe près d’ici, et la sortie préparée garde 16 km au plus. Tracé : © les contributeurs d’OpenStreetMap.": "This route goes on further: the map shows the part near here, and the outing you plan keeps 16 km at most. Route: © OpenStreetMap contributors."
 }
