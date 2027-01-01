@@ -42,6 +42,7 @@ jobs:
         with: { name: essai-android, path: captures }
   iphone:
     runs-on: macos-latest
+    permissions: { contents: write } # PROVISOIRE
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -56,6 +57,11 @@ jobs:
           cd moteur/ios && zip -qry ../../moteur-ios.zip MoteurPartage.xcframework && ls -la ../../moteur-ios.zip
       - uses: actions/upload-artifact@v5
         with: { name: moteur-ios, path: moteur-ios.zip }
+      - name: PROVISOIRE ranger le moteur
+        if: github.ref == 'refs/heads/claude/moteur-relecture'
+        run: |
+          git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add moteur/ios/MoteurPartage.xcframework && git commit -qm "Moteur pour iPhone, refait" && git push origin HEAD:claude/moteur-relecture
       - run: npm run app
       - name: Projet prêt à ouvrir dans Xcode
         run: scripts/projet-xcode.sh altisente-mac.zip && mkdir -p build/verif && unzip -q altisente-mac.zip -d build/verif
