@@ -199,18 +199,21 @@ service cloud.firestore {
       function admis() { return exists(identite()) && (exists(lien(maBoite(), sienne())) || (exists(lien(sienne(), maBoite())) && get(lien(sienne(), maBoite())).data.type == 'suit')); }
       allow get: if moi() != '' && (moi() == uid || modo() || ouvert() || admis());
       allow create, update: if moi() == uid && exists(identite()) && !exists(/databases/$(base)/documents/exclus/$(uid))
-        && request.resource.data.keys().hasOnly(['activites', 'photo', 'maj']) && request.resource.data.maj == request.time
-        && request.resource.data.activites is list && request.resource.data.activites.size() <= 6
-        && request.resource.data.activites.hasOnly(['rando', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando'])
+        && request.resource.data.keys().hasOnly(['activites', 'gouts', 'photo', 'maj']) && request.resource.data.maj == request.time
+        && request.resource.data.activites is list && request.resource.data.activites.size() <= 11
+        && request.resource.data.activites.hasOnly(['rando', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando', 'skifond', 'escalade', 'renfo', 'muscu', 'yoga'])
+        && (!('gouts' in request.resource.data) || (request.resource.data.gouts is list && request.resource.data.gouts.size() <= 22 && request.resource.data.gouts.hasOnly(['sommets', 'lacs', 'foret', 'neige', 'animaux', 'lever', 'refuge', 'bivouac', 'calme', 'decouvrir', 'photo', 'musique', 'lecture', 'dessin', 'cuisine', 'jardin', 'voyage', 'jeux', 'danse', 'velo', 'natation', 'cinema'])))
         && (request.resource.data.photo == null || (request.resource.data.photo is bytes && request.resource.data.photo.size() <= 40000));
       allow delete: if moi() == uid || modo();
       // Le défi de l'année, si la personne a choisi de le montrer : des jours, des nombres et des types. Mêmes lecteurs que le profil.
       match /defi/annee {
         allow get: if moi() != '' && (moi() == uid || ouvert() || admis());
-        allow create, update: if moi() == uid && exists(identite()) && request.resource.data.keys().hasOnly(['an', 'jours', 'types', 'total'])
+        allow create, update: if moi() == uid && exists(identite()) && request.resource.data.keys().hasOnly(['an', 'jours', 'types', 'total', 'choix', 'but'])
           && request.resource.data.an is int && request.resource.data.an >= 2026 && request.resource.data.an <= 2100 && request.resource.data.jours is string && request.resource.data.jours.matches('[01]{365,366}')
           && request.resource.data.total is int && request.resource.data.total >= 0 && request.resource.data.total < 10000
-          && request.resource.data.types is string && request.resource.data.types.matches('((rando|trail|skifond|ferrata|alpi|escalade|renfo|muscu|yoga|autre|raquettes|skirando):[0-9]{1,4},?){0,12}');
+          && request.resource.data.types is string && request.resource.data.types.matches('((rando|trail|skifond|ferrata|alpi|escalade|renfo|muscu|yoga|autre|raquettes|skirando):[0-9]{1,4},?){0,12}')
+          && (!('choix' in request.resource.data) || (request.resource.data.choix is string && request.resource.data.choix.matches('jour|dehors|varie|rythme:[1-6]|sport:(rando|trail|skifond|raquettes|escalade|renfo|muscu|yoga)')))
+          && (!('but' in request.resource.data) || (request.resource.data.but is int && request.resource.data.but >= 1 && request.resource.data.but <= 400));
         allow delete: if moi() == uid;
       }
     }

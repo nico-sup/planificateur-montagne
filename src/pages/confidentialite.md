@@ -47,7 +47,7 @@ Tu arrêtes la sauvegarde et effaces la copie dans « Mon compte », « Ma sauve
 
 ## Ton pseudo et ton profil visible
 
-Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes activités préférées. Ton profil est privé au départ : les autres voient seulement ton pseudo. Voient aussi la photo et les activités : tes amis, les abonnés que tu as acceptés, et les personnes à qui tu demandes d’être ami ou à qui tu demandes à t’abonner. Tu peux rendre ton profil public : toute personne qui a un compte le voit alors, et peut s’abonner sans ton accord. Si tu reviens en privé, tes abonnés gardent leur accès jusqu’à ce que tu les retires. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés ne figurent jamais sur ce profil.
+Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes goûts : activités préférées, ce que tu aimes dehors, loisirs. Tu les coches dans des listes, et rien n’est obligatoire. Ton profil est privé au départ : les autres voient seulement ton pseudo. Voient aussi la photo et les goûts : tes amis, les abonnés que tu as acceptés, et les personnes à qui tu demandes d’être ami ou à qui tu demandes à t’abonner. Tu peux rendre ton profil public : toute personne qui a un compte le voit alors, et peut s’abonner sans ton accord. Si tu reviens en privé, tes abonnés gardent leur accès jusqu’à ce que tu les retires. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés ne figurent jamais sur ce profil.
 
 Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, pas le lien, et rien n’est demandé à Instagram. La photo est réduite sur ton téléphone, et le lieu et la date cachés dedans sont retirés avant l’envoi.
 
@@ -57,11 +57,11 @@ Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, 
 | Itinéraire envoyé à un pseudo (chiffré ; nous voyons qui envoie à qui, et quand) | Le remettre à la bonne personne | Contrat | Jusqu’à la réponse de la personne. Sans réponse, il expire après 30 jours et s’efface à l’ouverture suivante de son appli |
 | Pseudos que tu bloques | Ne plus recevoir leurs envois | Contrat | Jusqu’à ce que tu les débloques ou effaces ton compte |
 | Choix d’un profil public | Montrer ton profil à tous les comptes | Ton accord | Jusqu’à ce que tu repasses en privé |
-| Photo, activités (facultatives) | Te faire reconnaître | Ton accord | Jusqu’à ce que tu les retires |
-| Défi de l’année (facultatif) : jours actifs, nombre et types d’activités ; « Bravo ! » envoyés : qui, à qui, date (nous les voyons) | Montrer ton défi sur ton profil, vous encourager entre amis | Ton accord | Jusqu’à ce que tu le caches, arrêtes le défi ou effaces ton compte |
+| Photo, goûts : activités, ce que tu aimes dehors, loisirs (facultatifs) | Te faire reconnaître, te proposer des défis | Ton accord | Jusqu’à ce que tu les retires |
+| Défi de l’année (facultatif) : défi choisi et objectif, jours actifs, nombre et types d’activités ; « Bravo ! » envoyés : qui, à qui, date (nous les voyons) | Montrer ton défi sur ton profil, vous encourager entre amis | Ton accord | Jusqu’à ce que tu le caches, arrêtes le défi ou effaces ton compte |
 | Signalement d’un profil : qui signale, qui est signalé, motif, date | Protéger les utilisateurs | Intérêt légitime : la sécurité | Le temps de le traiter et de protéger les utilisateurs |
 
-Si tu relèves le défi de l’année, tu choisis de le montrer ou non. Les personnes qui voient ton profil voient alors tes jours actifs, le nombre de tes activités et leurs types. Jamais un lieu, un tracé, une heure ni une distance. Tu changes d’avis quand tu veux, dans « Qui voit mon défi ? ».
+Si tu relèves le défi de l’année, tu choisis de le montrer ou non. Les personnes qui voient ton profil voient alors le défi choisi et son objectif, tes jours actifs, le nombre de tes activités et leurs types. Jamais un lieu, un tracé, une heure ni une distance. Tu changes d’avis quand tu veux, dans « Qui voit mon défi ? ».
 
 ## Tes amis et tes abonnés
 
@@ -116,7 +116,7 @@ Le contenu d’un groupe est chiffré sur ton téléphone avant de partir. La cl
 
 Toute personne qui reçoit le lien peut ouvrir ce qu’il partage : envoie-le seulement à des personnes de confiance.
 
-Ton prénom, ton pseudo, ta photo et tes activités préférées ne sont pas chiffrés de cette façon : nous y avons techniquement accès. C’est aussi le cas de ta sauvegarde.
+Ton prénom, ton pseudo, ta photo, tes goûts et le défi que tu montres ne sont pas chiffrés de cette façon : nous y avons techniquement accès. C’est aussi le cas de ta sauvegarde.
 
 ## Ta position
 

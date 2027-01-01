@@ -32,7 +32,7 @@ export function bilan({ an, jours, types, total }, auj = aujourdhui()) {
 export const ecrireTypes = t => Object.entries(t).map(([k, n]) => `${k}:${n}`).join();
 export function lirePublic(x) {
   const an = Number(x?.an), total = Number(x?.total); if (!Number.isInteger(an) || an < 2020 || an > 2100 || typeof x.jours !== 'string' || !/^[01]+$/.test(x.jours) || x.jours.length !== joursDe(an) || !Number.isInteger(total)) return null;
-  return { an, jours: x.jours, total, types: Object.fromEntries(String(x.types || '').split(',').map(y => y.split(':')).filter(([k, n]) => NOMS[k] && +n > 0).map(([k, n]) => [k, +n])) };
+  return { an, jours: x.jours, total, choix: x.choix, but: Number(x.but) || null, types: Object.fromEntries(String(x.types || '').split(',').map(y => y.split(':')).filter(([k, n]) => NOMS[k] && +n > 0).map(([k, n]) => [k, +n])) };
 }
 // Les sept jours de la semaine en cours : lundi d'abord. null : hors de l'année.
 export function semaine(r) { const d = new Date(Date.UTC(r.an, 0, 1 + r.ici, 12)), lundi = r.ici - (d.getUTCDay() + 6) % 7; return [...Array(7)].map((_, k) => { const i = lundi + k; return { i, fait: r.jours[i] === '1', auj: i === r.ici, futur: i > r.ici }; }); }
@@ -49,7 +49,7 @@ export function exploitsDefi(l) {
 }
 
 // ---- Ce que la personne a choisi, et les timbres atteints ----
-// { depuis : jour où le défi a été lancé, montre : visible sur le profil, dates : { timbre : jour } }. Un timbre gagné reste, même si l'activité est supprimée.
+// { depuis : jour où le défi a été lancé, choix, but, an, sport : le défi choisi et son objectif (src/choix-defi.js ; sans choix, une activité par jour), montre : visible sur le profil, dates : { timbre : jour } }. Un timbre gagné reste, même si l'activité est supprimée.
 const CLE = 'pm-defi';
 export const lireDefi = () => { try { const x = JSON.parse(lireStock(localStorage, CLE)); return x && typeof x === 'object' && !Array.isArray(x) ? { dates: {}, ...x } : { dates: {} }; } catch { return { dates: {} }; } };
 export const noterDefi = plus => { const x = { ...lireDefi(), ...plus }; ecrire(localStorage, CLE, JSON.stringify(x)); return x; };

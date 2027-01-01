@@ -17,7 +17,7 @@ import { ouvrirDefi } from './defi-serveur.js';
 import { ouvrirNotifs } from './notifs-serveur.js';
 import { ouvrirParcours } from './parcours-serveur.js';
 import { ouvrirSauvegarde } from './sauvegarde-serveur.js';
-import { jpegNu, MOTIFS, pratiquesPropres } from './public.js';
+import { goutsPropres, jpegNu, MOTIFS, pratiquesPropres } from './public.js';
 import { nommer, souciPseudo } from './pseudo.js';
 import { lireVoix, lireVote, resumeOption } from './vote.js';
 import { jourDe } from './calendrier.js';
@@ -70,11 +70,11 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   }
   // ---- Profil visible ----
   // Pseudo, photo et activités, rien d'autre. La photo est dans le document lui-même : le stockage de fichiers de Firebase demande la formule payante.
-  const publicDe = async uid => { const d = await lireSimple(`publics/${uid}`).catch(refuse); if (!d) return { activites: [], photo: null, prive: true }; if (!d.exists()) return null; const x = d.data(), photo = x.photo?.toUint8Array(); return { activites: pratiquesPropres(x.activites), photo: photo && jpegNu(photo) ? photo : null }; };
-  // `photo` absente : elle ne change pas. `null` : elle est supprimée.
-  const montrer = async ({ activites, photo }) => { if (photo && !jpegNu(photo)) throw clair('Cette photo n’est pas utilisable.'); if (!await monPseudo()) throw clair('Choisis d’abord ton pseudo.'); const uid = moi(), deja = photo === undefined ? await publicDe(uid) : null, garde = photo ?? deja?.photo ?? null, a = pratiquesPropres(activites);
+  const publicDe = async uid => { const d = await lireSimple(`publics/${uid}`).catch(refuse); if (!d) return { activites: [], gouts: [], photo: null, prive: true }; if (!d.exists()) return null; const x = d.data(), photo = x.photo?.toUint8Array(); return { activites: pratiquesPropres(x.activites), gouts: goutsPropres(x.gouts), photo: photo && jpegNu(photo) ? photo : null }; };
+  // `photo` ou `gouts` absents : ils ne changent pas. `null` : elle est supprimée.
+  const montrer = async ({ activites, gouts, photo }) => { if (photo && !jpegNu(photo)) throw clair('Cette photo n’est pas utilisable.'); if (!await monPseudo()) throw clair('Choisis d’abord ton pseudo.'); const uid = moi(), deja = photo === undefined || gouts === undefined ? await publicDe(uid) : null, garde = photo === undefined ? deja?.photo ?? null : photo, g = goutsPropres(gouts ?? deja?.gouts), a = pratiquesPropres(activites);
     if (deja?.prive) throw clair('Ton profil n’a pas pu être relu. Réessaie plus tard.'); // sans quoi la photo serait effacée sans l'avoir demandé
-    await setDoc(doc(db, 'publics', uid), { activites: a, photo: garde ? Bytes.fromUint8Array(garde) : null, maj: serverTimestamp() }); return { activites: a, photo: garde }; };
+    await setDoc(doc(db, 'publics', uid), { activites: a, gouts: g, photo: garde ? Bytes.fromUint8Array(garde) : null, maj: serverTimestamp() }); return { activites: a, gouts: g, photo: garde }; };
   // Une fois par personne. Signaler deux fois ne change rien : la première suffit, et on ne le dit pas comme une erreur.
   const signalerProfil = async (vise, motif) => { if (!MOTIFS.some(([k]) => k === motif)) throw clair('Choisis un motif.'); const chemin = `profilsSignales/${moi()}_${vise}`; try { await ecrireSimple(chemin, { par: moi(), vise, motif }, 'le'); } catch (e) { if (e.code !== 'permission-denied' || !(await lireSimple(chemin)).exists()) throw e; } };
   // Rendu avec le compte : quelqu'un d'autre pourra le prendre. Un serveur sans ces règles n'a rien à rendre.

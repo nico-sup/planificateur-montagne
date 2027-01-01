@@ -167,11 +167,16 @@ test('profil privé ou public : ce que chacun voit, et rien ne s’accepte à la
   await a.amis.rendrePublic(true); assert.ok(await voit(b, ua)); assert.ok(await voit(inv, ua)); await a.amis.bloquer(bb, P('privb')); assert.equal(await voit(b, ua), false); await a.envois.debloquer(bb); await a.amis.rendrePublic(false); assert.equal(await voit(b, ua), false); assert.ok(await voit(c, ua));
 });
 test('défi : montré par choix, lu comme le profil, et « Bravo » entre amis seulement', async () => {
-  const [a, b, c] = await Promise.all(['Defia', 'Defib', 'Defic'].map(n => personne(n))), P = n => `${n}_${serie}`, uid = (await a.compte.qui()).uid, r = { an: 2027, jours: '1'.repeat(12) + '0'.repeat(353), types: { rando: 9, yoga: 3 }, total: 12 };
+  const [a, b, c] = await Promise.all(['Defia', 'Defib', 'Defic'].map(n => personne(n))), P = n => `${n}_${serie}`, uid = (await a.compte.qui()).uid, r = { an: 2027, jours: '1'.repeat(12) + '0'.repeat(353), types: { rando: 9, yoga: 3 }, total: 12, choix: 'sport:yoga', but: 40 };
   await refuse(a.defi.montrer(r), 'sans pseudo'); for (const [s, n] of [[a, 'defia'], [b, 'defib'], [c, 'defic']]) await s.compte.choisirPseudo(P(n)); assert.equal(await a.defi.de(uid), null);
-  await a.defi.montrer(r); assert.deepEqual(await a.defi.de(uid), { an: 2027, jours: r.jours, total: 12, types: r.types }); assert.equal(await b.defi.de(uid), null, 'profil privé');
-  for (const faux of [{ jours: 'chez moi' }, { total: -1 }, { types: { 'appelle-moi': 1 } }, { types: { insulte: 1 } }]) await refuse(a.defi.montrer({ ...r, ...faux }), JSON.stringify(faux));
+  await a.defi.montrer(r); assert.deepEqual(await a.defi.de(uid), r); await a.defi.montrer({ ...r, choix: 'rythme:3' }); await a.defi.montrer(r); assert.equal(await b.defi.de(uid), null, 'profil privé');
+  for (const faux of [{ jours: 'chez moi' }, { total: -1 }, { types: { 'appelle-moi': 1 } }, { types: { insulte: 1 } }, { choix: 'sport:alpi' }, { choix: 'x' }, { but: 0 }, { but: 401 }]) await refuse(a.defi.montrer({ ...r, ...faux }), JSON.stringify(faux));
   await b.amis.demander(P('defia'), 'ami'); const d = (await a.amis.liste()).demandes[0]; await refuse(a.defi.bravo(d.b), 'pas encore amis'); await a.amis.accepter(d.b, d.de); assert.equal((await b.defi.de(uid)).total, 12); assert.equal(await c.defi.de(uid), null, 'une inconnue');
   const ba = (await b.amis.liste()).amis[0].b; await b.defi.bravo(ba); await refuse(b.defi.bravo(ba), 'deux de suite'); await refuse(c.defi.bravo(ba), 'une inconnue'); assert.deepEqual(await a.defi.bravos(), [d.b]); assert.deepEqual(await b.defi.bravos(), []);
   await a.defi.cacher(); assert.equal(await b.defi.de(uid), null); await a.defi.montrer(r); await a.compte.supprimer('marmotte-agile-47'); for (const ch of [`publics/${uid}/defi/annee`, `boites/${ba}/bravos/${d.b}`]) assert.match(await brut(ch), /NOT_FOUND/, ch);
+});
+test('goûts : des listes fermées, gardés quand seule la photo change, et une app d’avant écrit encore', async () => {
+  const a = await personne('Gouts'), uid = (await a.compte.qui()).uid, photo = Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0, 2, ...Array(300).fill(9)]); await a.compte.choisirPseudo(`gouts_${serie}`);
+  await a.compte.montrer({ activites: ['escalade', 'yoga'], gouts: ['lacs', 'photo', 'inconnu'] }); await a.compte.montrer({ activites: ['escalade'], photo }); let x = await a.compte.publicDe(uid); assert.deepEqual([x.activites, x.gouts, !!x.photo], [['escalade'], ['lacs', 'photo'], true]);
+  await a.compte.montrer({ activites: ['rando'], gouts: [] }); x = await a.compte.publicDe(uid); assert.deepEqual([x.gouts, !!x.photo], [[], true]); await a.compte.montrer({ activites: [], photo: null }); assert.equal((await a.compte.publicDe(uid)).photo, null);
 });

@@ -1,11 +1,11 @@
-// Le défi montré sur le profil, et les « Bravo » entre amis. Des jours, des nombres et des types, rien d'autre : ni lieu, ni tracé, ni heure. Les droits sont dans firestore.rules.
+// Le défi montré sur le profil, et les « Bravo » entre amis. Le défi choisi, des jours, des nombres et des types, rien d'autre : ni lieu, ni tracé, ni heure. Les droits sont dans firestore.rules.
 import { collection, deleteDoc, doc, getDocs, limit, query, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { ecrireTypes, lirePublic } from './defi.js';
 const FRAIS = 36 * 36e5;
 export function ouvrirDefi({ db, moi, lireSimple, outils: { B, maBoite } }) {
   const D = uid => doc(db, 'publics', uid, 'defi', 'annee'), refuse = e => { if (e.code !== 'permission-denied') throw e; return null; };
   const defi = {
-    montrer: r => setDoc(D(moi()), { an: r.an, jours: r.jours, types: ecrireTypes(r.types), total: r.total }),
+    montrer: r => setDoc(D(moi()), { an: r.an, jours: r.jours, types: ecrireTypes(r.types), total: r.total, choix: r.choix, but: r.but }),
     cacher: () => deleteDoc(D(moi())),
     // null : rien à voir, ou pas le droit.
     de: async uid => { const d = await lireSimple(`publics/${uid}/defi/annee`).catch(refuse); return d?.exists() ? lirePublic(d.data()) : null; },

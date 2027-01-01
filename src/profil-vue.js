@@ -1,6 +1,8 @@
 // Le haut de l'onglet « Profil » : qui je suis, et ses trois volets (activités, matériel, cartes).
 import { monProfil, ouvrirCompte } from './compte-vue.js';
 import { lireCercle, liste, profilPublic } from './amis.js';
+import { lireGouts } from './gouts.js';
+import { ouvrirGouts, puces } from './gouts-vue.js';
 import { onglets } from './journal-vue.js';
 import { estInvite, portraitGarde, pseudoGarde } from './mien.js';
 import { dispo } from './nuage.js';
@@ -15,7 +17,7 @@ function moi() {
   const p = monProfil(), pseudo = p && !estInvite() ? pseudoGarde() : null, sport = SPORTS.find(([k]) => k === p?.sport)?.[1], dit = estInvite() ? 'En invité, sur ce téléphone' : sport ? `Sport : ${sport.toLowerCase()}` : p ? 'Mon profil' : 'Sur cet appareil', ouvert = profilPublic();
   return el('div', { class: 'moi-profil' }, p && !estInvite() && portraitGarde() ? portraitTouchable(portraitGarde(), 76) : el('span', { class: 'initiales', 'aria-hidden': 'true' }, p ? initiales(p.prenom) : picto('personne', 30)), pseudo ? compteurs() : null,
     el('div', { class: 'qui-suis-je' }, el('strong', {}, p?.prenom || 'Mon profil'), pseudo ? el('small', {}, el('span', { class: 'arobase', translate: 'no' }, `@${pseudo}`), ' ', el('span', { id: 'profil-ouvert', class: ouvert ? null : 'ferme' }, ouvert ? null : picto('cadenas', 15), ouvert ? 'Profil public' : 'Profil privé')) : el('small', {}, dit)),
-    dispo ? el('button', { type: 'button', class: 'second', id: 'modifier-profil', onclick: () => ouvrirCompte() }, 'Modifier le profil') : null);
+    puces(lireGouts() || { activites: [], gouts: [] }, 4), el('div', { class: 'gestes-moi' }, dispo ? el('button', { type: 'button', class: 'second', id: 'modifier-profil', onclick: () => ouvrirCompte() }, 'Modifier le profil') : null, el('button', { type: 'button', class: 'second', id: 'mes-gouts', onclick: () => ouvrirGouts() }, 'Mes goûts')));
 }
 export const hautProfil = (actif, aller) => { versAmis = aller; return [moi(), onglets(actif, aller)]; };
 // Le bouton « Profil », en haut de l'écran : ma photo, sinon mes initiales.

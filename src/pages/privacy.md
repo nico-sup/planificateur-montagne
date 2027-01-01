@@ -47,7 +47,7 @@ You can stop the backup and delete the copy in “My account”, “My backup”
 
 ## Your username and visible profile
 
-If you have an account, you choose a username. You can add a photo and your favourite activities. Your profile is private at first: others only see your username. Those who also see the photo and activities: your friends, the followers you have accepted, and people you ask to be friends with or ask to follow. You can make your profile public: anyone with an account then sees it, and can follow you without your approval. If you go back to private, your followers keep their access until you remove them. Someone who knows your username can send you a route, which you accept or refuse. Your email, height, gender, trips and routes never appear there.
+If you have an account, you choose a username. You can add a photo and your likes: favourite activities, what you like outdoors, hobbies. You tick them in lists, and nothing is required. Your profile is private at first: others only see your username. Those who also see the photo and likes: your friends, the followers you have accepted, and people you ask to be friends with or ask to follow. You can make your profile public: anyone with an account then sees it, and can follow you without your approval. If you go back to private, your followers keep their access until you remove them. Someone who knows your username can send you a route, which you accept or refuse. Your email, height, gender, trips and routes never appear there.
 
 You can paste the link to your Instagram profile: we keep only the name, not the link, and nothing is requested from Instagram. The photo is resized on your phone, and the place and date hidden in it are removed before it is sent.
 
@@ -57,11 +57,11 @@ You can paste the link to your Instagram profile: we keep only the name, not the
 | Route sent to a username (encrypted; we see who sends to whom, and when) | Deliver it to the right person | Contract | Until the person answers. Without an answer, it expires after 30 days and is erased the next time they open the app |
 | Usernames you block | Stop receiving what they send | Contract | Until you unblock them or delete your account |
 | Choice of a public profile | Show your profile to all accounts | Your consent | Until you go back to private |
-| Photo, activities (optional) | Help people recognise you | Your consent | Until you remove them |
-| Challenge of the year (optional): active days, number and types of activities; “Well done!” sent: who, to whom, date (we see them) | Show your challenge on your profile, cheer each other on between friends | Your consent | Until you hide it, stop the challenge or delete your account |
+| Photo, likes: activities, what you like outdoors, hobbies (optional) | Help people recognise you, suggest challenges to you | Your consent | Until you remove them |
+| Challenge of the year (optional): chosen challenge and goal, active days, number and types of activities; “Well done!” sent: who, to whom, date (we see them) | Show your challenge on your profile, cheer each other on between friends | Your consent | Until you hide it, stop the challenge or delete your account |
 | Profile report: who reports, who is reported, reason, date | Protect users | Legitimate interest: safety | For as long as needed to handle it and protect users |
 
-If you take up the challenge of the year, you choose whether to show it. People who can see your profile then see your active days, how many activities you did and their types. Never a place, a track, a time or a distance. You can change your mind at any time, in “Who sees my challenge?”.
+If you take up the challenge of the year, you choose whether to show it. People who can see your profile then see the challenge you chose and its goal, your active days, how many activities you did and their types. Never a place, a track, a time or a distance. You can change your mind at any time, in “Who sees my challenge?”.
 
 ## Your friends and followers
 
@@ -116,7 +116,7 @@ The content of a group is encrypted on your phone before it is sent. The key is 
 
 Anyone who receives the link can open what it shares: only send it to people you trust.
 
-Your first name, username, photo and favourite activities are not encrypted this way: we technically have access to them. This is also the case for your backup.
+Your first name, username, photo, likes and the challenge you show are not encrypted this way: we technically have access to them. This is also the case for your backup.
 
 ## Your location
 
