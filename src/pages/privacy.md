@@ -74,7 +74,9 @@ A friend can invite you to head out together. Nothing leaves your phone until yo
 | Friends, requests and follows: who, to whom, date (we see them) | Connect you | Contract | Until you remove them or delete your account |
 | Invitation to head out together (encrypted content; we see who invites whom, and when) | Deliver it to your friend | Contract | It stops working after 3 hours for an activity, 7 days for a group. It is erased when answered, or later when your friend opens the app |
 
-If you turn on notifications, your iPhone alerts you even when the app is closed. The message only says that a request, an approval or an invitation is waiting: no username, no place. You choose which ones to receive, and you can turn them all off in “My friends”.
+If you turn on notifications, your iPhone alerts you even when the app is closed. The message only says that a request, an approval, an invitation or a cheer is waiting: no username, no place. You choose which ones to receive, and you can turn them all off in “My friends”.
+
+Reminders (an activity idea, your challenge) are prepared by your phone, using your tastes and your activities. Nothing is sent for this, neither to us nor to Apple. They are off at first and can be turned off in Settings, “Notifications”.
 
 | Data | Why | Legal basis | Until when |
 | --- | --- | --- | --- |

@@ -75,5 +75,7 @@ export const notifier = (titre, texte) => { if (natif) outils().then(o => o.noti
 // Écrire sur le serveur du groupe. Dans l'application, c'est le téléphone qui envoie : Android ralentit le réseau de la page après 5 minutes écran éteint.
 export const posterNatif = async (url, corps, entetes) => (await outils()).poster(url, corps, entetes);
 // Prévenu app fermée : iPhone seulement. Une version d'essai peut poser un faux téléphone.
+// Les rappels que le téléphone prépare et fait sonner seul, iPhone et Android.
+export const locales = (typeof __ESSAI__ !== 'undefined' && __ESSAI__ && globalThis.__rappels) || (natif ? { permis: async () => (await outils()).permisRappels(), demander: async () => (await outils()).demanderRappels(), poser: async l => (await outils()).poserRappels(l), ecouter: async f => (await outils()).ecouterRappels(f) } : null);
 const faux = typeof __ESSAI__ !== 'undefined' && __ESSAI__ ? globalThis.__alertes : null;
 export const alertes = faux || (pont === 'ios' ? { permis: async () => (await outils()).permisPush(), demander: async () => (await outils()).demanderPush(), inscrire: async () => (await outils()).inscrirePush(), couper: async () => (await outils()).couperPush(), ecouter: async (...x) => (await outils()).ecouterPush(...x) } : null);

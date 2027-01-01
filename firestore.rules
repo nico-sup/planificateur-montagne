@@ -180,7 +180,7 @@ service cloud.firestore {
       allow get, list, delete: if moi() != '' && resource.data.boite == maBoite();
       allow create, update: if moi() != '' && jeton.matches('[0-9a-f]{64,200}') && request.resource.data.keys().hasOnly(['boite', 'langue', 'choix', 'le'])
         && request.resource.data.boite == maBoite() && request.resource.data.langue in ['fr', 'en'] && request.resource.data.le == request.time
-        && request.resource.data.choix is list && request.resource.data.choix.size() > 0 && request.resource.data.choix.size() <= 3 && request.resource.data.choix.hasOnly(['demande', 'accepte', 'invite']);
+        && request.resource.data.choix is list && request.resource.data.choix.size() > 0 && request.resource.data.choix.size() <= 4 && request.resource.data.choix.hasOnly(['demande', 'accepte', 'invite', 'bravo']);
     }
     // Ce qui a déjà sonné depuis un jour. Écrit par le programme d'envoi seulement ; il part avec le compte.
     match /avertis/{b} { allow delete: if moi() != '' && maBoite() == b; }

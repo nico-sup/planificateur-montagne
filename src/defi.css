@@ -30,3 +30,4 @@
 .gestes-moi{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.6rem}.moi-profil>.pratiques{grid-column:1/-1;justify-content:flex-start;margin:0}
 #amis fieldset:has(.puces){border:0;padding:0;margin:0;min-width:0;display:grid;gap:.6rem}#amis fieldset:has(.puces) legend{padding:0;margin-bottom:.6rem;font:800 1.2rem/1.2 var(--affiche)}
 @media(max-width:389px){.liste-defi>li{grid-template-columns:auto minmax(0,1fr)}.liste-defi>li>.second{grid-column:1/-1}}
+.heure-rappel{display:flex;align-items:center;justify-content:space-between;gap:1rem;font-weight:700;margin:.4rem 0 1rem}.heure-rappel input{width:auto;min-height:44px}#mes-rappels small{display:block;color:var(--doux)}

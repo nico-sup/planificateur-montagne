@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import http2 from 'node:http2'; import { generateKeyPairSync, verify } from 'node:crypto';
-import { appelVers, lienVers, message, noterEnvoi, TEXTES } from '../functions/quoi.js'; import { envoyer } from '../functions/apple.js'; import { aRedire, SORTES } from '../src/notifs.js';
+import { appelVers, bravoVers, lienVers, message, noterEnvoi, TEXTES } from '../functions/quoi.js'; import { envoyer } from '../functions/apple.js'; import { aRedire, SORTES } from '../src/notifs.js';
 const t = n => ({ toMillis: () => n }), l = (type, le = 0, plus = {}) => ({ type, le: t(le), ...plus });
 test('qui prévenir : une demande, un accord, et rien d’autre', () => {
   assert.deepEqual(lienVers('b', 'a', null, l('ami', 5), null), { a: 'b', de: 'a', quoi: 'demande' }); assert.deepEqual(lienVers('b', 'a', null, l('ami', 5), l('ami', 2)), { a: 'b', de: 'a', quoi: 'accepte' });
@@ -8,6 +8,7 @@ test('qui prévenir : une demande, un accord, et rien d’autre', () => {
   for (const [x, y] of [[null, l('suit')], [l('ami'), null], [l('ami', 1), l('ami', 2)], [l('veut'), l('suit')]]) assert.equal(lienVers('b', 'a', x, y, null), null);
 });
 test('une invitation neuve ou refaite sonne, une invitation passée ou effacée non', () => { const x = { le: t(1), fin: t(100) }; assert.equal(appelVers('b', 'a', null, x, 50).fin, 100); assert.ok(appelVers('b', 'a', x, { ...x, le: t(2) }, 50)); assert.equal(appelVers('b', 'a', x, x, 50), null); assert.equal(appelVers('b', 'a', null, x, 200), null); assert.equal(appelVers('b', 'a', x, null, 50), null); });
+test('un « Bravo » neuf ou refait sonne, un « Bravo » effacé non', () => { const x = { le: t(1) }; assert.deepEqual(bravoVers('b', 'a', null, x), { a: 'b', de: 'a', quoi: 'bravo' }); assert.ok(bravoVers('b', 'a', x, { le: t(2) })); assert.equal(bravoVers('b', 'a', x, x), null); assert.equal(bravoVers('b', 'a', x, null), null); });
 test('demander et annuler en boucle ne fait pas sonner en boucle', () => {
   const x = { de: 'a', quoi: 'demande' }, un = noterEnvoi({}, x, 1e9); assert.equal(noterEnvoi(un, x, 1e9 + 36e5), null); assert.ok(noterEnvoi(un, { ...x, quoi: 'invite' }, 1e9)); assert.deepEqual(noterEnvoi(un, x, 1e9 + 9e7), { 'a|demande': 1e9 + 9e7 });
   assert.equal(noterEnvoi(Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`p${i}|demande`, 1e9])), x, 1e9 + 1), null);
