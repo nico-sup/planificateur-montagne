@@ -26,3 +26,8 @@ test('la carte suit la saison, et chaque tracé connu a son activité', async ()
   const fond = { genre: 'skifond' }, course = { genre: '', course: true }, rando = { genre: '', course: false }; assert.equal(typeCircuit(course), 'trail');
   assert.ok(deSaison(fond, 'hiver') && !deSaison(fond, 'ete') && !deSaison(fond, 'hiver', 'skirando') && deSaison(course, 'ete', 'trail') && !deSaison(course, 'ete', 'rando') && deSaison(rando, 'ete', 'balade') && !deSaison(rando, 'hiver'));
 });
+
+test('le parking proposé est proche du départ, ou de toute la boucle', async () => {
+  const { parkingDe } = await import('../src/parcours.js'), l = [[[6, 45], [6.02, 45]]], A = [6.002, 45, 'Haut'], B = [6.019, 45.001], loin = [6.1, 45];
+  assert.deepEqual(parkingDe([loin, B, A], l, false), { coord: [6.002, 45], nom: 'Haut', m: 150 }); assert.deepEqual(parkingDe([loin, B], l, true), { coord: [6.019, 45.001], nom: '', m: 100 }); assert.equal(parkingDe([loin], l, true), null); assert.equal(parkingDe([], l, true), null);
+});
