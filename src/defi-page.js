@@ -3,6 +3,8 @@ import { seance } from './activite.js';
 import { mesAmis } from './amis-vue.js';
 import { profilPublic } from './amis.js';
 import { avecDefi, butConseille, mesure, proposer, regler } from './choix-defi.js';
+import { montrerCreation } from './defi-creer.js';
+import { lirePerso } from './defi-perso.js';
 import { monProfil } from './compte-vue.js';
 import { annee, aujourdhui, bilan, compte, ecrireTypes, lireDefi, noterDefi } from './defi.js';
 import { carteDefi, demanderSeance, imageDefi, montrerChoix, montrerDefi, montrerReglage, motDuJour } from './defi-vue.js';
@@ -18,14 +20,16 @@ import { dispo, enClair, serveur } from './nuage.js';
 import { ouvrirProfil } from './public-vue.js';
 import { ouvrirNotifications, rappelsPossibles, tenirRappels } from './rappels-vue.js';
 import { $, dire, ecrire, el, lireStock } from './ui.js';
-const ENVOYE = 'pm-defi-envoye', BRAVOS = 'pm-bravos', FRAIS = 10 * 6e4; let liens = {}, amis = null, bravos = [], souci = '', quand = 0, tour = 0, qui = null;
+const ENVOYE = 'pm-defi-envoye', BRAVOS = 'pm-bravos', FRAIS = 10 * 6e4; let liens = {}, amis = null, bravos = [], souci = '', quand = 0, tour = 0, qui = null, vu = 0;
 export const brancherDefi = l => { liens = l; };
-const pret = () => dispo && !estInvite() && !!pseudoGarde(), mienne = l => avecDefi(annee(l)), resume = async () => mienne(await liens.activites());
+const pret = () => dispo && !estInvite() && !!pseudoGarde(), mienne = l => avecDefi(annee(l)), tous = l => { const r = annee(l), d = lireDefi(); return [d, ...(d.autres || [])].map(x => avecDefi(r, x)); };
+// Le défi n° i : le premier est celui que les amis voient, les suivants restent pour soi.
+const noterAu = (i, x) => { if (!i) return noterDefi(x); const autres = [...lireDefi().autres || []]; autres[i - 1] = x; noterDefi({ autres }); };
 const lireBravos = () => { try { return JSON.parse(lireStock(localStorage, BRAVOS)) || {}; } catch { return {}; } };
 
 // ---- Ce qui part sur le profil ----
 // La signature porte le pseudo : un autre compte sur ce téléphone renvoie tout.
-const signer = r => `${pseudoGarde()}|${r.an}|${ecrireTypes(r.types)}|${r.jours}|${r.choix}|${r.but}`; let envoi = Promise.resolve();
+const signer = r => `${pseudoGarde()}|${r.an}|${ecrireTypes(r.types)}|${r.jours}|${r.choix}|${r.but}${lirePerso(r.choix) ? `|${r.v}|${r.debut}` : ''}`; let envoi = Promise.resolve();
 export function synchroniser(l) {
   if (lireGouts()?.attend) envoyerGouts();
   const e = lireDefi(); if (!e.depuis || !e.montre || !pret()) return envoi; const r = mienne(l), s = signer(r); if (lireStock(localStorage, ENVOYE) === s) return envoi;
@@ -35,25 +39,30 @@ async function cacher() { await envoi; await (await serveur()).defi.cacher(); ec
 
 // ---- Choisir, lancer, arrêter ----
 // D'abord la liste, puis l'objectif. Changer de défi garde tout : seul le compteur change.
-async function choisir() {
-  const r = await resume(), e = lireDefi(), g = lireGouts(), sport = monProfil()?.sport || '';
-  montrerChoix(proposer(g || {}, sport, r.types), { an: r.an, rempli: !!(g?.activites.length || g?.gouts.length), actuel: e.depuis ? r.choix : null, gouts: () => ouvrirGouts(choisir), but: c => butConseille(r, c, sport), prendre: c => preparer(r, c, sport) });
+async function choisir(i = 0) {
+  const l = await liens.activites(), r = tous(l)[i] || { ...annee(l), choix: null }, e = lireDefi(), g = lireGouts(), sport = monProfil()?.sport || '';
+  montrerChoix(proposer(g || {}, sport, r.types), { an: r.an, rempli: !!(g?.activites.length || g?.gouts.length), actuel: e.depuis ? r.choix : null, gouts: () => ouvrirGouts(() => choisir(i)), but: c => butConseille(r, c, sport), prendre: c => preparer(r, c, sport, i), creer: () => creer(r, sport, i) });
 }
-function preparer(r, choix, sport) {
-  const e = lireDefi(), deja = !!e.depuis; let x = { c: choix, but: deja && r.choix === choix ? r.but : butConseille(r, choix, sport) };
-  const partir = montre => { noterDefi({ depuis: e.depuis || aujourdhui(), montre, choix: x.c, but: x.but, an: r.an, sport }); $('amis').close(); dire(deja ? 'Défi changé' : 'Défi lancé'); liens.compter(); liens.page(); if (document.body.dataset.vue === 'defi') listerDefi(); };
+function preparer(r, choix, sport, i) { let x = { c: choix, but: lireDefi().depuis && r.choix === choix ? r.but : butConseille(r, choix, sport) }; montrerReglage({ lire: () => ({ ...x, v: mesure(r, x.c) }), pas: n => { x = regler(r, x.c, x.but, n, sport); }, retour: () => choisir(i), suite: boutons(r, sport, i, () => x) }); }
+function creer(r, sport, i) { const p = lirePerso(r.choix); montrerCreation(p ? { ...p, but: r.but } : { u: 'fois', d: 'sem', l: [], but: null }, { retour: () => choisir(i), suite: lire => boutons(r, sport, i, lire) }); }
+// Les boutons du bas, les mêmes pour un défi proposé ou créé. Le premier lancement demande si on le montre.
+function boutons(r, sport, i, lire) {
+  const e = lireDefi(), deja = !!e.depuis, partir = montre => { const x = lire(), d = { choix: x.c, but: x.but, an: r.an, sport }; noterAu(i, i ? d : { ...d, depuis: e.depuis || aujourdhui(), montre }); vu = i; $('amis').close(); dire(!deja ? 'Défi lancé' : r.choix ? 'Défi changé' : 'Défi ajouté'); liens.compter(); liens.page(); if (document.body.dataset.vue === 'defi') listerDefi(); };
   const un = (id, classe, texte, montre) => el('button', { type: 'button', class: classe, id, onclick: () => partir(montre) }, texte);
-  const suite = deja || !pret() ? [un('defi-oui', 'principal', deja ? 'Prendre ce défi' : 'Relever le défi', !!e.montre)] : [el('h3', {}, 'Le montrer à tes amis ?'), el('p', {}, 'On tient mieux à plusieurs. Ils verront le défi choisi, tes jours, leur nombre et tes types d’activité. Jamais un lieu, un tracé ni une heure.'), el('p', { class: 'note' }, profilPublic() ? 'Ton profil est public : toute personne qui a un compte pourra le voir.' : 'Ton profil est privé : seuls tes amis et les abonnés que tu as acceptés le verront.'), un('defi-montre', 'principal', 'Oui, sur mon profil', true), un('defi-secret', 'second', 'Non, pour moi seul', false)];
-  montrerReglage({ lire: () => ({ ...x, v: mesure(r, x.c) }), pas: n => { x = regler(r, x.c, x.but, n, sport); }, retour: choisir, suite });
+  return deja || !pret() ? [un('defi-oui', 'principal', deja ? 'Prendre ce défi' : 'Relever le défi', !!e.montre)] : [el('h3', {}, 'Le montrer à tes amis ?'), el('p', {}, 'On tient mieux à plusieurs. Ils verront ton premier défi, où tu en es, tes jours, leur nombre et tes types d’activité. Jamais un lieu, un tracé ni une heure.'), el('p', { class: 'note' }, profilPublic() ? 'Ton profil est public : toute personne qui a un compte pourra le voir.' : 'Ton profil est privé : seuls tes amis et les abonnés que tu as acceptés le verront.'), un('defi-montre', 'principal', 'Oui, sur mon profil', true), un('defi-secret', 'second', 'Non, pour moi seul', false)];
 }
-async function arreter() { const e = lireDefi(); try { if (e.montre && pret()) await cacher(); } catch (x) { return dire(enClair(x)); } noterDefi({ depuis: null, montre: false }); tenirRappels(); dire('Défi arrêté. Tes activités et tes timbres restent.'); liens.sortir(); }
+async function arreter() {
+  const e = lireDefi(), autres = [...e.autres || []];
+  if (autres.length) { if (vu) { autres.splice(vu - 1, 1); noterDefi({ autres }); } else { const p = autres.shift(); noterDefi({ ...p, autres }); } vu = 0; await liens.compter(); dire('Défi arrêté. Tes activités et tes timbres restent.'); return liens.sortir(); }
+  try { if (e.montre && pret()) await cacher(); } catch (x) { return dire(enClair(x)); } noterDefi({ depuis: null, montre: false }); tenirRappels(); dire('Défi arrêté. Tes activités et tes timbres restent.'); liens.sortir();
+}
 async function montrerOuNon(ev) { const c = ev.target, oui = c.checked; c.disabled = true; try { noterDefi({ montre: oui }); let parti = true; if (oui) { const l = await liens.activites(); await synchroniser(l); parti = lireStock(localStorage, ENVOYE) === signer(mienne(l)); } else await cacher(); dire(!oui ? 'Ton défi n’est plus visible' : parti ? 'Ton défi est sur ton profil' : 'Pas encore envoyé. Ton défi s’affichera dès qu’il y aura du réseau.'); } catch (e) { noterDefi({ montre: !oui }); c.checked = !oui; dire(enClair(e)); } c.disabled = false; }
 
 // ---- La page ----
-export const carte = async l => carteDefi(mienne(l), { ouvrir: liens.page, lancer: choisir });
+export const carte = async l => carteDefi(tous(l), { ouvrir: i => { vu = i; liens.page(); }, lancer: choisir });
 export async function listerDefi() {
-  const n = ++tour, r = await resume(); if (n !== tour) return; if (qui !== pseudoGarde()) { amis = null; bravos = []; qui = pseudoGarde(); } const dessiner = () => { if (n === tour && document.body.dataset.vue === 'defi') montrerDefi(r, options); };
-  const options = { get amis() { return pret() ? amis : []; }, get bravos() { return bravos; }, get souci() { return souci; }, moi: pseudoGarde(), peutMontrer: pret(), profil: ouvrirProfil, bravo, versAmis: liens.amis, demarrer: liens.demarrer, deja: () => demanderSeance(ajouterSeance), montrer: montrerOuNon, arreter, changer: choisir, rappels: rappelsPossibles() ? ouvrirNotifications : null, partager: () => partager(r) }; dessiner();
+  const n = ++tour, l = tous(await liens.activites()), r = l[vu] || l[vu = 0]; if (n !== tour) return; if (qui !== pseudoGarde()) { amis = null; bravos = []; qui = pseudoGarde(); } const dessiner = () => { if (n === tour && document.body.dataset.vue === 'defi') montrerDefi(r, options); };
+  const options = { get amis() { return pret() ? amis : []; }, get bravos() { return bravos; }, get souci() { return souci; }, principal: l[0], moi: pseudoGarde(), peutMontrer: pret(), profil: ouvrirProfil, bravo, versAmis: liens.amis, demarrer: liens.demarrer, deja: () => demanderSeance(ajouterSeance), montrer: montrerOuNon, arreter, changer: () => choisir(vu), rappels: rappelsPossibles() ? ouvrirNotifications : null, partager: () => partager(r) }; dessiner();
   if (!pret() || (amis && Date.now() - quand < FRAIS)) return;
   try { const S = await serveur(), l = (await mesAmis()).slice(0, 30), envoyes = lireBravos(), [d, b] = await Promise.all([Promise.all(l.map(x => S.defi.de(x.uid).catch(() => null))), S.defi.bravos().catch(() => [])]); bravos = b.map(k => l.find(x => x.b === k)?.de).filter(Boolean); amis = l.map((x, i) => ({ ...x, r: d[i] && avecDefi(bilan(d[i]), d[i]), envoye: envoyes[x.b] === aujourdhui() })); souci = ''; quand = Date.now(); } catch (e) { souci = amis ? '' : enClair(e); }
   dessiner();

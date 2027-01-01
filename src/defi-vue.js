@@ -2,6 +2,7 @@
 import { temps } from './activite.js';
 import { ditDefi, nomDefi, phraseDefi, pictoDefi, unite } from './choix-defi.js';
 import { cadre } from './compte-vue.js';
+import { duree, lirePerso } from './defi-perso.js';
 import { jourDuRang, lireDefi, NOMS, pictoDe, semaine } from './defi.js';
 import { initiales } from './groupe.js';
 import { TYPES } from './libre.js';
@@ -30,12 +31,16 @@ function phrase(r) {
   return r.serie ? `Dix minutes aujourd’hui, et ta série passe à ${r.serie + 1} jours.` : `On repart quand tu veux : tes ${pluriel(r.n, 'jour', 'jours')} restent gagnés.`;
 }
 // Dans l'unité du défi choisi : jours, sorties, séances.
-const mots = r => `${unite(r.choix, r.v)} sur ${nb(r.but)}`, tete = r => el('div', { class: 'tete-defi' }, el('p', { class: 'sur-defi' }, `Défi ${r.an}`), el('p', { class: 'nom-defi' }, nomDefi(r.choix)), el('p', { class: 'nombre-defi' }, el('b', {}, nb(r.v)), ' ', el('span', {}, mots(r))), montee(r.v, r.but, r.choix === 'jour' ? PALIERS.slice(1, -1) : [.25, .5, .75].map(k => r.but * k)));
+const mots = r => `${unite(r.choix, r.v)} sur ${nb(r.but)}${duree(r.choix) && ` ${duree(r.choix)}`}`, tete = (r, changer) => el('div', { class: 'tete-defi' }, changer ? el('button', { type: 'button', class: 'second', id: 'changer-defi', onclick: changer }, 'Changer de défi') : null, el('p', { class: 'sur-defi' }, `Défi ${r.an}`), el('p', { class: 'nom-defi' }, nomDefi(r.choix)), el('p', { class: 'nombre-defi' }, el('b', {}, nb(r.v)), ' ', el('span', {}, mots(r))), montee(r.v, r.but, r.choix === 'jour' ? PALIERS.slice(1, -1) : [.25, .5, .75].map(k => r.but * k)));
 
 // ---- En haut de « Mes activités » ----
-export function carteDefi(r, { ouvrir, lancer }) {
-  if (!lireDefi().depuis) return el('section', { class: 'carte-defi neuf', id: 'carte-defi' }, el('div', { class: 'pied-defi' }, el('h2', {}, 'Choisis ton défi de l’année'), el('p', {}, 'Une activité par jour, ou un défi à ta mesure. Tout compte, dès dix minutes.'), el('button', { type: 'button', class: 'principal', id: 'lancer-defi', onclick: lancer }, 'Choisir mon défi')));
-  return el('section', { class: 'carte-defi', id: 'carte-defi' }, el('button', { type: 'button', class: 'ouvrir-defi', id: 'ouvrir-defi', 'aria-label': `Défi ${r.an} : ${nb(r.v)} ${mots(r)}. Ouvrir`, onclick: ouvrir }, tete(r)), el('div', { class: 'pied-defi' }, points(r), el('p', {}, phrase(r)), el('button', { type: 'button', class: 'second', onclick: ouvrir }, 'Voir mon défi')));
+// Une carte par défi, à faire glisser. Celle d'après dépasse toujours un peu : un autre défi, ou la place pour en ajouter un.
+export function carteDefi(l, { ouvrir, lancer }) {
+  if (!lireDefi().depuis) return el('section', { class: 'carte-defi neuf', id: 'carte-defi' }, el('div', { class: 'pied-defi' }, el('h2', {}, 'Choisis ton défi de l’année'), el('p', {}, 'Une activité par jour, ou un défi à ta mesure. Tout compte, dès dix minutes.'), el('button', { type: 'button', class: 'principal', id: 'lancer-defi', onclick: () => lancer(0) }, 'Choisir mon défi')));
+  return el('div', { class: 'piste-defis', role: 'group', 'aria-label': 'Mes défis', tabindex: 0 }, l.map((r, i) => uneCarte(r, i, { ouvrir: () => ouvrir(i), lancer: () => lancer(i) })), l.length < 5 ? el('button', { type: 'button', class: 'plus-defi', id: 'plus-defi', onclick: () => lancer(l.length) }, picto('ajouter', 32), el('strong', {}, 'Ajouter un défi'), el('small', {}, 'Tu peux en suivre plusieurs.')) : null);
+}
+function uneCarte(r, i, { ouvrir, lancer }) {
+  return el('section', { class: 'carte-defi', id: i ? null : 'carte-defi' }, el('button', { type: 'button', class: 'ouvrir-defi', id: i ? null : 'ouvrir-defi', 'aria-label': `Défi ${r.an} : ${nb(r.v)} ${mots(r)}. Ouvrir`, onclick: ouvrir }, tete(r)), el('div', { class: 'pied-defi' }, points(r), el('p', {}, phrase(r)), el('button', { type: 'button', class: 'second', onclick: ouvrir }, 'Voir mon défi'), el('button', { type: 'button', class: 'lien', id: i ? null : 'changer-defi-profil', onclick: lancer }, 'Changer de défi')));
 }
 // ---- L'année, un point par jour ----
 export function grille(r) {
@@ -53,8 +58,8 @@ const enJours = n => pluriel(n, 'jour', 'jours'), nombres = r => chiffres([['Sé
 
 // ---- Les amis ----
 // `amis` : null pendant la lecture, sinon [{ de, b, uid, r, envoye }]. `r` null : la personne ne montre pas de défi.
-function lesAmis(r, { amis, moi, profil, bravo, versAmis, souci, bravos }) {
-  const l = (amis || []).filter(x => x.r), rangs = [...l, { moi: true, de: moi, r }].sort((a, b) => b.r.n - a.r.n);
+function lesAmis(r, { principal = r, amis, moi, profil, bravo, versAmis, souci, bravos }) {
+  const l = (amis || []).filter(x => x.r), rangs = [...l, { moi: true, de: moi, r: principal }].sort((a, b) => b.r.n - a.r.n);
   const ligne = x => el('li', { class: x.moi ? 'moi' : null }, x.moi ? el('span', { class: 'rond-ami', 'aria-hidden': 'true' }, initiales(x.de || 'Moi')) : el('button', { type: 'button', class: 'rond-ami', 'aria-label': `Profil de @${x.de}`, onclick: () => profil(x.uid) }, initiales(x.de)),
     el('div', {}, x.moi ? el('strong', {}, 'Toi') : el('strong', { class: 'arobase', translate: 'no' }, `@${x.de}`), el('small', {}, nomDefi(x.r.choix)), el('small', {}, `${nb(x.r.v)} ${mots(x.r)}`), points(x.r, true)),
     x.moi ? null : el('button', { type: 'button', class: 'second', disabled: x.envoye, onclick: async ev => { const b = ev.currentTarget; b.disabled = true; if (await bravo(x)) b.textContent = 'Envoyé'; else b.disabled = false; } }, x.envoye ? 'Envoyé' : x.r.fait ? 'Bravo !' : 'Encourager'));
@@ -66,22 +71,21 @@ function lesAmis(r, { amis, moi, profil, bravo, versAmis, souci, bravos }) {
 // ---- La page ----
 export function montrerDefi(r, o) {
   const suivant = PALIERS.find(x => x > r.n), etat = lireDefi();
-  $('vue-defi').replaceChildren(...[el('h1', { class: 'cache' }, `Défi ${r.an}`), el('section', { class: 'carte-defi pleine' }, tete(r), el('div', { class: 'pied-defi' }, points(r), el('p', { class: 'mot-defi' }, phrase(r)), el('button', { type: 'button', class: r.fait ? 'second' : 'principal', id: 'bouger', onclick: o.demarrer }, r.fait ? 'Encore une activité' : 'Bouger aujourd’hui'), el('button', { type: 'button', class: 'lien', id: 'deja-faite', onclick: o.deja }, 'Ajouter une activité déjà faite'))),
+  $('vue-defi').replaceChildren(...[el('h1', { class: 'cache' }, `Défi ${r.an}`), el('section', { class: 'carte-defi pleine' }, tete(r, o.changer), el('div', { class: 'pied-defi' }, points(r), el('p', { class: 'mot-defi' }, phrase(r)), el('button', { type: 'button', class: r.fait ? 'second' : 'principal', id: 'bouger', onclick: o.demarrer }, r.fait ? 'Encore une activité' : 'Bouger aujourd’hui'), el('button', { type: 'button', class: 'lien', id: 'deja-faite', onclick: o.deja }, 'Ajouter une activité déjà faite'))),
     nombres(r),
-    r.choix !== 'jour' ? el('button', { type: 'button', class: 'second', id: 'changer-defi', onclick: o.changer }, 'Changer de défi') : null,
     r.choix === 'jour' && suivant ? el('div', { class: 'prochain-defi' }, el('p', {}, el('strong', {}, suivant - r.n > 1 ? `Encore ${suivant - r.n} jours` : 'Encore 1 jour'), ` pour le timbre des ${suivant} jours`), el('div', { class: 'jauge', 'aria-hidden': 'true' }, el('i', { style: `width:${(r.n / suivant * 100).toFixed(1)}%` }))) : null,
     o.rappels ? el('button', { type: 'button', class: 'second', id: 'defi-rappels', onclick: o.rappels }, 'Mes rappels') : null,
     lesAmis(r, o), el('button', { type: 'button', class: 'principal partager-defi', id: 'partager-defi', onclick: o.partager }, picto('partager', 20), 'Partager mon défi'),
     el('section', { class: 'bloc' }, el('h2', {}, 'Mon année'), grille(r)), parType(r) ? el('section', { class: 'bloc' }, el('h2', {}, 'Mes activités'), parType(r)) : null,
     el('details', { class: 'plus', id: 'regles-defi' }, el('summary', {}, 'Comment ça compte ?'), el('ul', {}, ['Une activité d’au moins dix minutes, ou d’un kilomètre, et le jour est gagné.', 'Un jour manqué n’efface rien : tes jours restent gagnés.', 'Un jour de repos par semaine ne casse pas ta série. Blessé, malade ou mauvais temps : repose-toi.', 'Tes activités depuis le 1er janvier comptent déjà.'].map(x => el('li', {}, x)))),
-    el('details', { class: 'plus', id: 'reglages-defi' }, el('summary', {}, 'Qui voit mon défi ?'), o.peutMontrer ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'montrer-defi', checked: !!etat.montre, onchange: o.montrer }), el('span', {}, 'Le montrer sur mon profil', el('small', {}, 'Aux mêmes personnes que ton profil'))) : el('p', {}, 'Toi seul. Pour le montrer à tes amis, choisis un pseudo dans « Mon compte ».'), el('p', { class: 'note' }, 'Ils voient le défi choisi, tes jours, leur nombre et tes types d’activité. Jamais un lieu, un tracé ni une heure.'), r.choix === 'jour' ? el('button', { type: 'button', class: 'lien', id: 'changer-defi', onclick: o.changer }, 'Changer de défi') : null, el('button', { type: 'button', class: 'lien', id: 'arreter-defi', onclick: o.arreter }, 'Arrêter le défi'))].filter(Boolean));
+    el('details', { class: 'plus', id: 'reglages-defi' }, el('summary', {}, 'Qui voit mon défi ?'), o.peutMontrer ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'montrer-defi', checked: !!etat.montre, onchange: o.montrer }), el('span', {}, 'Le montrer sur mon profil', el('small', {}, 'Aux mêmes personnes que ton profil'))) : el('p', {}, 'Toi seul. Pour le montrer à tes amis, choisis un pseudo dans « Mon compte ».'), el('p', { class: 'note' }, 'Ils voient ton premier défi, où tu en es, tes jours, leur nombre et tes types d’activité. Jamais un lieu, un tracé ni une heure.'), el('button', { type: 'button', class: 'lien', id: 'arreter-defi', onclick: o.arreter }, 'Arrêter le défi'))].filter(Boolean));
 }
 // ---- Choisir ----
 // Une carte par défi. Ceux d'après mes goûts d'abord.
-export function montrerChoix({ pourToi, autres }, { an, rempli, prendre, gouts, actuel, but }) {
+export function montrerChoix({ pourToi, autres }, { an, rempli, prendre, creer, gouts, actuel, but }) {
   const d = $('amis'), ligne = c => el('button', { type: 'button', class: 'un-defi', 'data-defi': c, onclick: () => prendre(c) }, picto(pictoDefi(c), 28), el('span', {}, el('strong', {}, nomDefi(c)), el('small', {}, c === actuel ? 'Ton défi en ce moment' : c === 'dehors' || c.startsWith('sport:') ? `${nb(but(c))} ${unite(c, but(c))} d’ici fin décembre` : ditDefi(c))));
-  cadre(d, `Ton défi ${an}`, pourToi.length ? el('section', { class: 'choix-defi', id: 'defis-pour-toi' }, el('h3', {}, 'Pour toi'), pourToi.map(ligne)) : null, rempli ? null : el('div', { class: 'vers-gouts' }, el('p', {}, 'Dis ce que tu aimes, et je te propose des défis à ta mesure.'), el('button', { type: 'button', class: 'second', id: 'defi-gouts', onclick: gouts }, 'Dire mes goûts')),
-    el('section', { class: 'choix-defi' }, pourToi.length ? el('h3', {}, 'D’autres défis') : null, autres.map(ligne)), rempli ? el('button', { type: 'button', class: 'lien', id: 'defi-gouts', onclick: gouts }, 'Modifier mes goûts') : null); if (!d.open) d.showModal(); d.scrollTop = 0;
+  cadre(d, `Ton défi ${an}`, el('button', { type: 'button', class: 'un-defi creer-defi', id: 'creer-defi', onclick: creer }, picto('ajouter', 28), el('span', {}, el('strong', {}, lirePerso(actuel) ? 'Modifier mon défi' : 'Créer mon défi'), el('small', {}, 'Tes activités, ton objectif, ta durée.'))), pourToi.length ? el('section', { class: 'choix-defi', id: 'defis-pour-toi' }, el('h3', {}, 'Pour toi'), pourToi.map(ligne)) : null, rempli ? null : el('div', { class: 'vers-gouts' }, el('p', {}, 'Dis ce que tu aimes, et je te propose des défis à ta mesure.'), el('button', { type: 'button', class: 'second', id: 'defi-gouts', onclick: gouts }, 'Dire mes goûts')),
+    el('section', { class: 'choix-defi' }, el('h3', {}, pourToi.length ? 'D’autres défis' : 'Des idées de défis'), autres.map(ligne)), rempli ? el('button', { type: 'button', class: 'lien', id: 'defi-gouts', onclick: gouts }, 'Modifier mes goûts') : null); if (!d.open) d.showModal(); d.scrollTop = 0;
 }
 // Le défi choisi, à régler avant de dire oui. `lire` rend { c, but, v }, `pas` le change.
 export function montrerReglage({ lire, pas, retour, suite }) {

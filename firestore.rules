@@ -208,12 +208,13 @@ service cloud.firestore {
       // Le défi de l'année, si la personne a choisi de le montrer : des jours, des nombres et des types. Mêmes lecteurs que le profil.
       match /defi/annee {
         allow get: if moi() != '' && (moi() == uid || ouvert() || admis());
-        allow create, update: if moi() == uid && exists(identite()) && request.resource.data.keys().hasOnly(['an', 'jours', 'types', 'total', 'choix', 'but'])
+        allow create, update: if moi() == uid && exists(identite()) && request.resource.data.keys().hasOnly(['an', 'jours', 'types', 'total', 'choix', 'but', 'v', 'debut'])
           && request.resource.data.an is int && request.resource.data.an >= 2026 && request.resource.data.an <= 2100 && request.resource.data.jours is string && request.resource.data.jours.matches('[01]{365,366}')
           && request.resource.data.total is int && request.resource.data.total >= 0 && request.resource.data.total < 10000
           && request.resource.data.types is string && request.resource.data.types.matches('((rando|trail|skifond|ferrata|alpi|escalade|renfo|muscu|yoga|autre|raquettes|skirando):[0-9]{1,4},?){0,12}')
-          && (!('choix' in request.resource.data) || (request.resource.data.choix is string && request.resource.data.choix.matches('jour|dehors|varie|rythme:[1-6]|sport:(rando|trail|skifond|raquettes|escalade|renfo|muscu|yoga)')))
-          && (!('but' in request.resource.data) || (request.resource.data.but is int && request.resource.data.but >= 1 && request.resource.data.but <= 400));
+          && (!('choix' in request.resource.data) || (request.resource.data.choix is string && request.resource.data.choix.matches('jour|dehors|varie|rythme:[1-6]|sport:(rando|trail|skifond|raquettes|escalade|renfo|muscu|yoga)|perso:(fois|km|m|h):(sem|mois|an):(tout|(rando|trail|skifond|ferrata|alpi|escalade|renfo|muscu|yoga|autre|raquettes|skirando)([+](rando|trail|skifond|ferrata|alpi|escalade|renfo|muscu|yoga|autre|raquettes|skirando)){0,11})')))
+          && (!('but' in request.resource.data) || (request.resource.data.but is int && request.resource.data.but >= 1 && request.resource.data.but <= 200000))
+          && (!('v' in request.resource.data) || (request.resource.data.v is number && request.resource.data.v >= 0 && request.resource.data.v < 10000000)) && (!('debut' in request.resource.data) || (request.resource.data.debut is int && request.resource.data.debut >= 0 && request.resource.data.debut <= 366));
         allow delete: if moi() == uid;
       }
       // ---- Feed : une activité publiée, ses photos, ses « Bravo » et ses commentaires ----

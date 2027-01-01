@@ -5,7 +5,7 @@ const FRAIS = 36 * 36e5;
 export function ouvrirDefi({ db, moi, lireSimple, outils: { B, maBoite } }) {
   const D = uid => doc(db, 'publics', uid, 'defi', 'annee'), refuse = e => { if (e.code !== 'permission-denied') throw e; return null; };
   const defi = {
-    montrer: r => setDoc(D(moi()), { an: r.an, jours: r.jours, types: ecrireTypes(r.types), total: r.total, choix: r.choix, but: r.but }),
+    montrer: r => setDoc(D(moi()), { an: r.an, jours: r.jours, types: ecrireTypes(r.types), total: r.total, choix: r.choix, but: r.but, ...(r.choix?.startsWith('perso:') ? { v: r.v, debut: r.debut } : {}) }),
     cacher: () => deleteDoc(D(moi())),
     // null : rien à voir, ou pas le droit.
     de: async uid => { const d = await lireSimple(`publics/${uid}/defi/annee`).catch(refuse); return d?.exists() ? lirePublic(d.data()) : null; },
