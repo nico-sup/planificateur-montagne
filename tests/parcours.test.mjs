@@ -43,3 +43,10 @@ test('un tracé repris se suit exactement, sauf par-dessus un trou', async () =>
   assert.equal(lireParcours('a', { ...p, cache: undefined, pseudo: 'lea', total: 4, nb: 1 }).cache, null);
 });
 test('les itinéraires des utilisateurs suivent la saison de leur activité', async () => { const { PARTAGEES, saisonDuType } = await import('../src/parcours.js'); assert.deepEqual(PARTAGEES.filter(t => saisonDuType(t) === 'hiver').sort(), ['raquettes', 'skifond', 'skirando']); });
+test('un circuit en morceaux : tout relié quand c’est sûr, sinon ce qui manque est dit', async () => {
+  const { raccorder } = await import('../src/raccord.js'), { memeChemin } = await import('../src/parcours.js'), P = (x, y) => [6 + x * .001, 45 + y * .001], m = l => l.reduce((s, x) => s + longueur([x]) * 1000, 0);
+  const haut = [P(0, 0), P(0, 10), P(10, 10)], bas = [P(10, 10), P(10, 0), P(0, 0)], queue = [P(5, -3), P(5, 0)], r = raccorder([bas, queue, haut]); // la queue touche le milieu d'un morceau
+  assert.equal(r.lignes.length, 1); assert.equal(r.manque, 0); assert.ok(Math.abs(r.refait - m([queue])) < 15, `${r.refait}`); assert.ok(Math.abs(m(r.lignes) - m([haut, bas]) - 2 * m([queue])) < 30); assert.ok(distance(r.lignes[0][0], queue[0]) < 1 && distance(r.lignes[0].at(-1), queue[0]) < 1, 'part du parking et y revient');
+  const loin = [P(30, 0), P(30, 8)], t = raccorder([haut, bas, loin]); assert.ok(Math.abs(t.manque - m([loin])) < 2); assert.ok(Math.abs(m(t.lignes) - m([haut, bas])) < 2);
+  assert.deepEqual(raccorder([haut]), { lignes: [haut], manque: 0, refait: 0 }); const droit = [P(0, 0), P(4, 0)], detour = [P(0, 0), P(1, .8), P(3, .8), P(4, 0)]; assert.ok(memeChemin(detour, droit, true)); assert.ok(!memeChemin(detour, droit));
+});
