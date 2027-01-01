@@ -14,8 +14,10 @@ const PHRASES = ['(sale|sales|gros|pauvre|espece de|bande de|t es un|tu es un) p
 export const LETTRES = [['[àâäÀÂÄ4@]', 'a'], ['[éèêëÉÈÊË3]', 'e'], ['[îïÎÏ1!]', 'i'], ['[ôöÔÖ0]', 'o'], ['[ùûüÙÛÜ]', 'u'], ['[çÇ]', 'c'], ['[5$]', 's'], ['[œŒ]', 'oe']];
 const BORD = '[^a-z]', ecrire = point => m => m.replace(/[a-z]\??| /g, x => { if (x === ' ') return `${BORD}{1,3}`; const y = (/[aeiou]/.test(x[0]) ? `[${x[0]}*]+` : `${x[0]}+`) + (point ? '[._]?' : ''); return x[1] ? `(${y})?` : y; });
 const ESPACES = ['pute', 'merde', 'salope', 'connard', 'encule', 'fuck', 'bitch'].map(m => [...m].join('[ -]'));
+// Écrit tel quel, avec un seul « l » : « salle noire » et « neige sale, noire de boue » doivent passer.
+const EXACTS = ['s+[a*]+l[e*]+s?[ ._-]{1,3}n+[o*]+[i*]+r+[e*]?s?'];
 // Firebase refuse un motif de plus de 4096 signes : plusieurs motifs courts.
 const paquets = l => l.reduce((r, m) => { if (!r.length || r.at(-1).length + m.length > 2400) r.push(m); else r[r.length - 1] += `|${m}`; return r; }, []);
-export const MOTIFS_REGLES = paquets([...[...MOTS, ...HAINE].map(ecrire(true)), ...PHRASES.map(ecrire(false)), ...ESPACES]).map(m => `(?s)(.*${BORD})?(${m})(${BORD}.*)?`);
+export const MOTIFS_REGLES = paquets([...[...MOTS, ...HAINE].map(ecrire(true)), ...PHRASES.map(ecrire(false)), ...ESPACES, ...EXACTS]).map(m => `(?s)(.*${BORD})?(${m})(${BORD}.*)?`);
 const LUS = MOTIFS_REGLES.map(m => new RegExp(`^(?:${m.slice(4)})$`, 's')), plat = t => LETTRES.reduce((x, [de, a]) => x.replace(new RegExp(de, 'g'), a), t.normalize('NFC').toLowerCase().replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, ''));
 export const grossier = t => { const x = plat(String(t)); return LUS.some(m => m.test(x)); };
