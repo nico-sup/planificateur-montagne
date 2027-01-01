@@ -582,7 +582,7 @@ const parcours = {
   // Carte : le serveur public des circuits ne répond pas. L'app le dit, puis « Réessayer » les affiche.
   async 'carte-panne'() {
     const p = await ouvrir({ ...devices['iPhone 14'], geolocation: { longitude: 7.1, latitude: 45.7 }, permissions: ['geolocation'] }); let coupe = true; await p.route(/overpass/, r => (coupe ? r.abort() : r.fallback()));
-    await p.click('#ouvrir-carte'); await p.click('#carte-moi'); await p.waitForSelector('#panne-carte:not([hidden])', { timeout: 60000 }); assert.match(await p.textContent('#panne-carte'), /circuits connus ne répondent pas/); assert.ok(await p.isVisible('#rayon-carte')); await photo(p, '1-panne'); await large(p, 'panne'); assert.deepEqual(await p.evaluate(contraste), []); assert.deepEqual(await p.evaluate(maniable), []);
+    await p.click('#ouvrir-carte'); await p.locator('#saison-carte label').nth(1).click(); await p.click('#carte-moi'); await p.waitForSelector('#panne-carte:not([hidden])', { timeout: 60000 }); assert.match(await p.textContent('#panne-carte'), /circuits connus ne répondent pas/); assert.ok(await p.isVisible('#rayon-carte')); await photo(p, '1-panne'); await large(p, 'panne'); assert.deepEqual(await p.evaluate(contraste), []); assert.deepEqual(await p.evaluate(maniable), []);
     coupe = false; await p.locator('#panne-carte button').click(); await p.waitForSelector('ul.parcours li.connus', { timeout: 30000 }); assert.ok(await p.isHidden('#panne-carte')); await photo(p, '2-revenu');
   },
   async partage() {
