@@ -3,7 +3,9 @@ import { REPRISE } from './activite.js';
 import { massifDe, saison } from './collection.js';
 import { monde, Relief, tuile, Z } from './relief.js';
 import { ecrire, lireStock } from './stockage.js';
-export const TYPES = { rando: ['Randonnée', 'sommet'], trail: ['Course à pied', 'trace'], ferrata: ['Via ferrata', 'paroi'], alpi: ['Alpinisme', 'haut'] };
+// `true` : sans GPS. En salle ou sur un mur, la position ne dit rien et viderait la batterie : seul le temps compte.
+export const TYPES = { rando: ['Randonnée', 'sommet'], trail: ['Course à pied', 'course'], skifond: ['Ski de fond', 'neige'], ferrata: ['Via ferrata', 'paroi'], alpi: ['Alpinisme', 'haut'], escalade: ['Escalade', 'escalade', true], renfo: ['Renforcement', 'renfo', true], muscu: ['Musculation', 'muscu', true], yoga: ['Yoga, étirements', 'yoga', true], autre: ['Autre sport', 'chrono', true] };
+export const sansGps = k => !!TYPES[k]?.[2];
 const CLE = 'pm-type-libre'; export const dernierType = () => { const k = lireStock(localStorage, CLE); return TYPES[k] ? k : null; }, retenirType = k => ecrire(localStorage, CLE, k);
 // En courant, on parle en minutes par kilomètre ; à pied, en kilomètres par heure.
 export function allure(km, s, type) { if (!(s > 120) || !(km > .05)) return null; if (type !== 'trail') return `${(km / s * 3600).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km/h`; const m = Math.round(s / km); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} /km`; }
@@ -26,7 +28,7 @@ export async function avecRelief(x, lire = tuile) {
 // Ce qu'une activité libre apporte à la collection : distance, montée, saison, massif. Pas de col, faute de tracé pour les nommer.
 // `guide` : un séjour était suivi en même temps, ses kilomètres y sont déjà comptés.
 export function bilanLibre({ id, nom, x }) {
-  if (!x.libre || !(x.km > .5) || !x.pts.length) return null; const p = x.pts[x.pts.length >> 1], date = new Date(x.debut).toLocaleDateString('sv-SE');
+  if (!x.libre || x.salle || !(x.km > .5) || !x.pts.length) return null; const p = x.pts[x.pts.length >> 1], date = new Date(x.debut).toLocaleDateString('sv-SE');
   return { cle: `libre|${id}`, sejour: id, nom, date, dates: [date], km: x.guide ? 0 : x.km, dplus: x.guide ? 0 : x.dplus, max: x.max || 0, cols: [], colsJour: 0, nuits: [], activite: x.type, pays: null, massif: x.guide ? null : massifDe({ etapes: [{ coords: [p] }] }), saisons: Math.abs(p[1]) >= 23 ? [saison(date, p[1])] : [], equipe: x.equipe?.length > 1 ? [...x.equipe].sort() : [], aube: null, tard: false, demitour: false, debut: x.debut, source: 'gps' };
 }
 export const bilansLibres = l => l.map(bilanLibre).filter(Boolean);

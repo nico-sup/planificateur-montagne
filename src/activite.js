@@ -7,7 +7,7 @@ import { xml } from './export.js';
 const FLOU = 60, TROU = 90, TROU_MAX = 5 * 3600, OUBLI = 30 * 60; // mètres, puis secondes
 // Au-delà, ce n'est plus de la marche : voiture, bus ou télécabine. À ski, on descend plus vite.
 const LENT = { ferrata: .08, alpi: .08 }; // m/s à plat : sur une paroi, on avance à peine sur la carte
-const VITE = { skirando: 25 }, vitesseMax = type => VITE[type] || 7; // m/s
+const VITE = { skirando: 25, skifond: 15 }, vitesseMax = type => VITE[type] || 7; // m/s
 // Un point : [longitude, latitude, altitude, secondes depuis le départ, sorte].
 export const MESURE = 0, REPRISE = 1, ESTIME = 2; // REPRISE : rien n'est compté depuis le point d'avant. ESTIME : lu sur la trace, le téléphone ne mesurait pas.
 const longueurs = new WeakMap(), cumulDe = e => { let d = longueurs.get(e); if (!d) longueurs.set(e, d = cumul(e.coords)); return d; };
@@ -17,11 +17,11 @@ export function placer(t, p, j, avant = null, km = null) { // `km` : où l'on é
   const l = t.etapes.map((e, k) => ({ j: k, ...projeterSuite(p, e.coords, k === avant && km != null ? km * 1000 : null, cumulDe(e)) })), min = Math.min(...l.map(x => x.ecart)), pres = l.filter(x => x.ecart <= min + 25);
   const x = pres.find(q => q.j === (avant ?? j)) || pres.find(q => q.j === j) || pres[0]; return { ...x, km: x.m / 1000 };
 }
-// `libre` : partie sans itinéraire, rien n'est comparé à une trace.
-export const creer = ({ sejour, i, nom, j, type = 'rando', libre = false, quand = Date.now() }) => ({ sejour, i, nom, j, type, ...(libre ? { libre } : {}), debut: quand, pauses: [], pts: [], km: 0, dplus: 0, dmoins: 0, max: null, mouvement: 0, estime: 0, verse: 0 });
+// `libre` : partie sans itinéraire, rien n'est comparé à une trace. `salle` : ni position ni moteur, seulement le temps.
+export const creer = ({ sejour, i, nom, j, type = 'rando', libre = false, salle = false, quand = Date.now() }) => ({ sejour, i, nom, j, type, ...(libre ? { libre } : {}), ...(salle ? { salle } : {}), debut: quand, pauses: [], pts: [], km: 0, dplus: 0, dmoins: 0, max: null, mouvement: 0, estime: 0, verse: 0 });
 // Retrouvée dans le moteur du téléphone quand la page a perdu la sienne : « départ, type, libre, jour, pauses », une ligne chacun. Son séjour n'est plus connu : elle continue seule.
 export function retrouvee(texte, types) {
-  const [debut, type, , , pauses = ''] = texte.split('\n'); if (!(+debut > 0)) return null; const k = types[type] ? type : 'rando';
+  const [debut, type, , , pauses = ''] = texte.split('\n'); if (!(+debut > 0)) return null; const k = types[type] ? type : type === 'skirando' && types.skifond ? 'skifond' : 'rando'; // le moteur ne connaît pas le ski de fond : il le garde comme du ski de rando (natif-outils.js)
   return { ...creer({ sejour: null, i: -1, nom: types[k][0], j: 0, type: k, libre: true, quand: +debut }), pauses: pauses.split(' ').filter(Boolean).map(p => p.split(',').map(Number)).map(([x, y]) => [x, y || null]) };
 }
 export const enPause = a => a.pauses.length > 0 && a.pauses.at(-1)[1] == null;
@@ -58,11 +58,15 @@ export const auBout = (a, t) => !!a.la?.sur && a.la.j === a.j && t.etapes[a.j].k
 
 // L'heure de fin. Une activité oubliée s'arrête à la dernière fois où l'on a bougé, pas au moment où l'on y repense.
 export function finDe(a, quand = Date.now()) { const fin = enPause(a) ? a.pauses.at(-1)[0] : quand, dernier = a.la ? a.debut + a.la.s * 1000 : null; return dernier && fin - dernier > OUBLI * 1000 ? Math.max(dernier, ...a.pauses.map(([, y]) => y || 0)) : fin; }
-export const oubliee = (a, quand = Date.now()) => quand - Math.max(a.debut + (a.la?.s || 0) * 1000, ...a.pauses.map(([x, y]) => y || x)) > 12 * 36e5;
-export function terminer(a, quand = Date.now()) {
+// En salle, rien ne dit quand elle s'est vraiment arrêtée : la personne corrige la durée elle-même.
+export const oubliee = (a, quand = Date.now()) => !a.salle && quand - Math.max(a.debut + (a.la?.s || 0) * 1000, ...a.pauses.map(([x, y]) => y || x)) > 12 * 36e5;
+export function terminer(a, quand = Date.now(), duree = null) {
+  if (a.salle) return seance(a.type, a.debut, Math.max(60, Math.round(duree ?? secondes(a, quand))));
   const fin = finDe(a, quand), pauses = a.pauses.filter(([x]) => x < fin).map(([x, y]) => [x, Math.min(y ?? fin, fin)]);
-  return { id: a.debut, j: a.j, debut: a.debut, fin, duree: Math.round(secondes({ ...a, pauses }, fin)), mouvement: Math.round(Math.min(a.mouvement, secondes({ ...a, pauses }, fin))), km: rond(a.km, 100), dplus: Math.round(a.dplus), dmoins: Math.round(a.dmoins), max: a.max, estime: rond(a.estime, 100), ...(quand - fin > OUBLI * 1000 ? { recale: true } : {}), ...(a.baro >= a.pts.length * .9 && a.pts.length > 1 ? { baro: true } : {}), ...(a.libre ? { libre: true, type: a.type, ...(a.guide ? { guide: true } : {}), ...(a.groupe?.gens?.length > 1 ? { equipe: a.groupe.gens } : {}) } : {}), pts: a.pts };
+  return { id: a.debut, j: a.j, debut: a.debut, fin, duree: Math.round(secondes({ ...a, pauses }, fin)), mouvement: Math.round(Math.min(a.mouvement, secondes({ ...a, pauses }, fin))), km: rond(a.km, 100), dplus: Math.round(a.dplus), dmoins: Math.round(a.dmoins), max: a.max, estime: rond(a.estime, 100), ...(quand - fin > OUBLI * 1000 ? { recale: true } : {}), ...(a.baro >= a.pts.length * .9 && a.pts.length > 1 ? { baro: true } : {}), ...(a.libre ? { libre: true, type: a.type, ...(a.guide ? { guide: true } : {}), ...(a.groupe?.gens?.length > 1 ? { equipe: a.groupe.gens } : {}) } : { sorte: a.type }), pts: a.pts };
 }
+// Une séance sans GPS : un type, un début, une durée.
+export const seance = (type, debut, duree) => ({ id: debut, j: 0, debut, fin: debut + duree * 1000, duree, mouvement: 0, km: 0, dplus: 0, dmoins: 0, max: null, estime: 0, libre: true, salle: true, type, pts: [] });
 // Plusieurs activités le même jour (une coupure, un nouveau départ) font une seule journée.
 export function journee(l, j = null) { const x = (l || []).filter(y => j == null || y.j === j); if (!x.length) return null; const s = k => x.reduce((n, y) => n + (y[k] || 0), 0), hauts = x.map(y => y.max).filter(Number.isFinite); return { km: s('km'), dplus: s('dplus'), dmoins: s('dmoins'), duree: s('duree'), mouvement: s('mouvement'), estime: s('estime'), max: hauts.length ? Math.max(...hauts) : null, debut: Math.min(...x.map(y => y.debut)) }; }
 

@@ -166,3 +166,12 @@ test('profil privé ou public : ce que chacun voit, et rien ne s’accepte à la
   // Public : tout le monde, sauf une personne bloquée. Retour en privé : fermé.
   await a.amis.rendrePublic(true); assert.ok(await voit(b, ua)); assert.ok(await voit(inv, ua)); await a.amis.bloquer(bb, P('privb')); assert.equal(await voit(b, ua), false); await a.envois.debloquer(bb); await a.amis.rendrePublic(false); assert.equal(await voit(b, ua), false); assert.ok(await voit(c, ua));
 });
+test('défi : montré par choix, lu comme le profil, et « Bravo » entre amis seulement', async () => {
+  const [a, b, c] = await Promise.all(['Defia', 'Defib', 'Defic'].map(n => personne(n))), P = n => `${n}_${serie}`, uid = (await a.compte.qui()).uid, r = { an: 2027, jours: '1'.repeat(12) + '0'.repeat(353), types: { rando: 9, yoga: 3 }, total: 12 };
+  await refuse(a.defi.montrer(r), 'sans pseudo'); for (const [s, n] of [[a, 'defia'], [b, 'defib'], [c, 'defic']]) await s.compte.choisirPseudo(P(n)); assert.equal(await a.defi.de(uid), null);
+  await a.defi.montrer(r); assert.deepEqual(await a.defi.de(uid), { an: 2027, jours: r.jours, total: 12, types: r.types }); assert.equal(await b.defi.de(uid), null, 'profil privé');
+  for (const faux of [{ jours: 'chez moi' }, { total: -1 }, { types: { 'appelle-moi': 1 } }, { types: { insulte: 1 } }]) await refuse(a.defi.montrer({ ...r, ...faux }), JSON.stringify(faux));
+  await b.amis.demander(P('defia'), 'ami'); const d = (await a.amis.liste()).demandes[0]; await refuse(a.defi.bravo(d.b), 'pas encore amis'); await a.amis.accepter(d.b, d.de); assert.equal((await b.defi.de(uid)).total, 12); assert.equal(await c.defi.de(uid), null, 'une inconnue');
+  const ba = (await b.amis.liste()).amis[0].b; await b.defi.bravo(ba); await refuse(b.defi.bravo(ba), 'deux de suite'); await refuse(c.defi.bravo(ba), 'une inconnue'); assert.deepEqual(await a.defi.bravos(), [d.b]); assert.deepEqual(await b.defi.bravos(), []);
+  await a.defi.cacher(); assert.equal(await b.defi.de(uid), null); await a.defi.montrer(r); await a.compte.supprimer('marmotte-agile-47'); for (const ch of [`publics/${uid}/defi/annee`, `boites/${ba}/bravos/${d.b}`]) assert.match(await brut(ch), /NOT_FOUND/, ch);
+});

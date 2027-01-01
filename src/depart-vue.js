@@ -8,7 +8,7 @@ import { aujourdhui, enCours } from './sejour.js';
 import { jourPropose, ordonner, tracePrevue } from './depart.js';
 import { niveauJour } from './sections.js';
 import { badge } from './sections-vue.js';
-import { dernierType, retenirType, TYPES } from './libre.js';
+import { dernierType, retenirType, sansGps, TYPES } from './libre.js';
 import { alerteDe } from './sac.js';
 import { $, ecrire, el, jourFr, km, lireStock, nb, picto } from './ui.js';
 const AUTRES = 4, CLE = 'pm-depart';
@@ -18,10 +18,11 @@ const PRUDENCE = { ferrata: 'Sans itinéraire, l’app ne connaît ni la difficu
 // Partir sans itinéraire : on dit ce que l'on fait, et c'est tout.
 function sansItineraire(lancer, inviter) {
   let type = dernierType(); const avis = el('p', { class: 'avis', role: 'status', hidden: true }), go = el('button', { type: 'button', class: 'principal lancer', id: 'partir-libre', onclick: () => { go.disabled = true; retenirType(type); lancer(type); } }, picto('depart', 26), el('span', {}));
-  const choix = el('div', { class: 'types-libre', role: 'group', 'aria-label': 'Quelle activité ?' }, Object.entries(TYPES).map(([k, [nom, p]]) => el('button', { type: 'button', 'data-type': k, onclick: () => { type = k; maj(); } }, picto(p, 26), nom)));
+  const choix = [[false, 'Dehors, avec ta trace'], [true, 'Sans GPS, juste le temps']].map(([sans, titre]) => el('section', { class: 'groupe-types' }, el('h3', {}, titre), el('div', { class: 'types-libre', role: 'group', 'aria-label': titre }, Object.entries(TYPES).filter(([k]) => sansGps(k) === sans).map(([k, [nom, p]]) => el('button', { type: 'button', 'data-type': k, onclick: () => { type = k; maj(); } }, picto(p, 24), nom)))));
+  const gps = el('p', { class: 'alerte' }, 'Cet appareil ne donne pas sa position : l’activité ne peut pas démarrer ici.'), dit = el('p', { class: 'note' });
   const avec = inviter && gpsPossible() ? el('button', { type: 'button', class: 'second', id: 'inviter-libre', onclick: () => { retenirType(type); inviter(type); } }, picto('groupe', 20), 'Inviter un ami') : null;
-  const maj = () => { if (avec) avec.disabled = !type; for (const b of choix.children) b.setAttribute('aria-pressed', String(b.dataset.type === type)); go.disabled = !type; go.lastChild.textContent = type ? 'Démarrer' : 'Choisis ton activité'; avis.hidden = !PRUDENCE[type]; avis.textContent = PRUDENCE[type] || ''; }; maj();
-  return el('section', { class: 'depart', id: 'depart-libre', 'aria-label': 'Partir sans itinéraire' }, el('h2', {}, 'Que fais-tu aujourd’hui ?'), choix, avis, gpsPossible() ? go : el('p', { class: 'alerte' }, 'Cet appareil ne donne pas sa position : l’activité ne peut pas démarrer ici.'), avec, el('p', { class: 'note' }, 'À la fin, ton tracé, ta distance, ta montée et ton temps sont enregistrés.'));
+  const maj = () => { const sans = sansGps(type); if (avec) { avec.disabled = !type; avec.hidden = sans; } gps.hidden = sans || gpsPossible(); go.hidden = !gps.hidden; dit.textContent = sans ? 'À la fin, ton temps est enregistré. Le GPS reste éteint.' : 'À la fin, ton tracé, ta distance, ta montée et ton temps sont enregistrés.'; for (const b of choix.flatMap(x => [...x.querySelectorAll('button')])) b.setAttribute('aria-pressed', String(b.dataset.type === type)); go.disabled = !type; go.lastChild.textContent = type ? 'Démarrer' : 'Choisis ton activité'; avis.hidden = !PRUDENCE[type]; avis.textContent = PRUDENCE[type] || ''; }; maj();
+  return el('section', { class: 'depart', id: 'depart-libre', 'aria-label': 'Partir sans itinéraire' }, el('h2', {}, 'Que fais-tu aujourd’hui ?'), choix, avis, gps, go, avec, dit);
 }
 // `partir(s, i, j)` lance l'enregistrement, `voir(s, i)` ouvre la fiche (ou les propositions si i est absent).
 export function montrerDepart(liste, { voulu = null, version = null, groupe = () => null, partis = () => [], jourLance = () => null, ditPartis, partir, partirLibre, inviterLibre = null, inviterSortie = null, voir, creer, proposer, sejours, entrainement }) {

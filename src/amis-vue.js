@@ -23,6 +23,8 @@ async function relire(force = false) {
   if (!pret()) return null; if (qui !== pseudoGarde()) { r = null; qui = pseudoGarde(); } if (!force && r && Date.now() - quand < 6e4) return r; await session(); const l = await (await A()).liste(); if (!l) return null;
   r = l; quand = Date.now(); const avant = JSON.stringify(lireCercle()); noterCercle(r); direDemandes(r.demandes.length + r.veulent.length); if (JSON.stringify(lireCercle()) !== avant) { majHautProfil(); liens.compter?.(); } return r;
 }
+// Pour le défi : la même liste, sans la relire si elle est fraîche.
+export const mesAmis = async () => (await relire())?.amis || [];
 // Une demande nouvelle se dit une fois.
 const releverAmis = () => relire(true).then(x => { const neufs = [...(x?.demandes || []), ...(x?.veulent || [])].filter(d => !vues.has(d.b)); for (const d of neufs) vues.add(d.b); if (x) dessiner(); if (neufs.length && document.body.dataset.vue !== 'amis') dire(neufs.length > 1 ? `${neufs.length} nouvelles demandes` : neufs[0].type === 'ami' ? `@${neufs[0].de} te demande en ami` : `@${neufs[0].de} veut s’abonner à toi`, 'Voir', () => liens.page()); });
 // La pastille vit toute seule : au lancement, au retour dans l'app, et pendant qu'elle est ouverte.

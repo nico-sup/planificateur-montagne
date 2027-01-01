@@ -29,4 +29,4 @@ export function compterCercle(avant, r, jour) {
 }
 export function noterCercle(r) { const x = compterCercle(lireCercle(), r, new Date().toLocaleDateString('sv-SE')); ecrire(localStorage, CLE, JSON.stringify(x)); return x; }
 // Une invitation reçue : une forme bancale est ignorée.
-export const appelSain = x => !!x && /^[\w-]{22}$/.test(x.id) && /^[\w-]{12}$/.test(x.code) && /^[\w-]{22}$/.test(x.cle) && ['rando', 'trail', 'ferrata', 'alpi', 'sejour'].includes(x.type);
+export const appelSain = x => !!x && /^[\w-]{22}$/.test(x.id) && /^[\w-]{12}$/.test(x.code) && /^[\w-]{22}$/.test(x.cle) && ['rando', 'trail', 'skifond', 'ferrata', 'alpi', 'sejour'].includes(x.type);

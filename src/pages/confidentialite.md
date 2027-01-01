@@ -58,7 +58,10 @@ Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, 
 | Pseudos que tu bloques | Ne plus recevoir leurs envois | Contrat | Jusqu’à ce que tu les débloques ou effaces ton compte |
 | Choix d’un profil public | Montrer ton profil à tous les comptes | Ton accord | Jusqu’à ce que tu repasses en privé |
 | Photo, activités (facultatives) | Te faire reconnaître | Ton accord | Jusqu’à ce que tu les retires |
+| Défi de l’année (facultatif) : jours actifs, nombre et types d’activités ; « Bravo ! » envoyés : qui, à qui, date (nous les voyons) | Montrer ton défi sur ton profil, vous encourager entre amis | Ton accord | Jusqu’à ce que tu le caches, arrêtes le défi ou effaces ton compte |
 | Signalement d’un profil : qui signale, qui est signalé, motif, date | Protéger les utilisateurs | Intérêt légitime : la sécurité | Le temps de le traiter et de protéger les utilisateurs |
+
+Si tu relèves le défi de l’année, tu choisis de le montrer ou non. Les personnes qui voient ton profil voient alors tes jours actifs, le nombre de tes activités et leurs types. Jamais un lieu, un tracé, une heure ni une distance. Tu changes d’avis quand tu veux, dans « Qui voit mon défi ? ».
 
 ## Tes amis et tes abonnés
 
