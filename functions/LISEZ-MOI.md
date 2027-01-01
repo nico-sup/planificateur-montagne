@@ -18,7 +18,7 @@
 7. `npx firebase-tools@16 functions:artifacts:setpolicy --project altisente` : efface les anciennes images, pour rester dans la part gratuite.
 8. Publier l'app ensuite. Une app plus ancienne marche comme avant.
 
-Pour une mise à jour (« Bravo », par exemple) : étapes 3 à 6 sur le Mac, sans refaire la clé si elle est déjà au coffre, puis l'app. Contrôle : `npx firebase-tools@16 functions:list --project altisente` doit montrer `lien`, `appel` et `bravo`. Les rappels (idée d'activité, défi) viennent du téléphone : rien à mettre en ligne pour eux.
+Pour une mise à jour (« Bravo », par exemple) : étapes 3 à 6 sur le Mac, sans refaire la clé si elle est déjà au coffre, puis l'app. Contrôle : `npx firebase-tools@16 functions:list --project altisente` doit montrer `lien`, `appel`, `bravo` et `commentaire`. Les rappels (idée d'activité, défi) viennent du téléphone : rien à mettre en ligne pour eux.
 
 TestFlight et l'App Store utilisent les serveurs de production d'Apple. Une app lancée depuis Xcode ne reçoit rien : son jeton est refusé, puis effacé.
 

@@ -47,7 +47,7 @@ You can stop the backup and delete the copy in “My account”, “My backup”
 
 ## Your username and visible profile
 
-If you have an account, you choose a username. You can add a photo and your likes: favourite activities, what you like outdoors, hobbies. You tick them in lists, and nothing is required. Your profile is private at first: others only see your username. Those who also see the photo and likes: your friends, the followers you have accepted, and people you ask to be friends with or ask to follow. You can make your profile public: anyone with an account then sees it, and can follow you without your approval. If you go back to private, your followers keep their access until you remove them. Someone who knows your username can send you a route, which you accept or refuse. Your email, height, gender, trips and routes never appear there.
+If you have an account, you choose a username. You can add a photo and your likes: favourite activities, what you like outdoors, hobbies. You tick them in lists, and nothing is required. Your profile is private at first: others only see your username. Those who also see the photo and likes: your friends, the followers you have accepted, and people you ask to be friends with or ask to follow. You can make your profile public: anyone with an account then sees it, and can follow you without your approval. If you go back to private, your followers keep their access until you remove them. Someone who knows your username can send you a route, which you accept or refuse. Your email, height, gender, trips and routes never appear there. The same people also see the activities you post to the feed.
 
 You can paste the link to your Instagram profile: we keep only the name, not the link, and nothing is requested from Instagram. The photo is resized on your phone, and the place and date hidden in it are removed before it is sent.
 
@@ -74,7 +74,7 @@ A friend can invite you to head out together. Nothing leaves your phone until yo
 | Friends, requests and follows: who, to whom, date (we see them) | Connect you | Contract | Until you remove them or delete your account |
 | Invitation to head out together (encrypted content; we see who invites whom, and when) | Deliver it to your friend | Contract | It stops working after 3 hours for an activity, 7 days for a group. It is erased when answered, or later when your friend opens the app |
 
-If you turn on notifications, your iPhone alerts you even when the app is closed. The message only says that a request, an approval, an invitation or a cheer is waiting: no username, no place. You choose which ones to receive, and you can turn them all off in “My friends”.
+If you turn on notifications, your iPhone alerts you even when the app is closed. The message only says that a request, an approval, an invitation, a cheer or a comment is waiting: no username, no place. You choose which ones to receive, and you can turn them all off in “My friends”.
 
 Reminders (an activity idea, your challenge) are prepared by your phone, using your tastes and your activities. Nothing is sent for this, neither to us nor to Apple. They are off at first and can be turned off in Settings, “Notifications”.
 
@@ -95,6 +95,24 @@ You can remove your route at any time. Someone who has already copied it may sti
 | Link between your account and the route, date shared (visible to you and moderation) | Let you edit it and prevent abuse | Contract | Same period. If moderation removes it, with the reason, until the account is deleted |
 | Rating you give a route (others only see the average) | Work out the average, once per person | Contract | Until the account is deleted |
 | Report of a route: who reports, route, reason, date | Protect users | Legitimate interest: safety | Until it has been handled |
+
+## The feed
+
+An activity only enters the feed if you tap “Post”. It is seen by the same people as your profile: your friends and the followers you accepted if your profile is private, anyone with an account if it is public. If you switch to public, your older posts become visible too. If you go back to private, they leave “Everyone”.
+
+These people see your username and profile photo, the name and words you write, your tags, the activity type, distance, climb, duration, a time of day (morning, day, evening or night), the time of posting, the track and its elevation, and your photos. The start and finish are hidden as on the map, unless you choose the full track. The time of your outing and your speed are not sent.
+
+You can add five photos. They are reduced on your phone, and the location, date and device hidden in the file are removed before sending. They have no public address: each time, the app checks that the person is allowed to see them. Someone who has seen them may still have kept a copy. This content is not encrypted: we technically have access to it.
+
+Comments are visible to everyone who sees the post, with their author’s username. You can delete yours, delete those you receive, or turn comments off. Others see the number of cheers, not who sent them. The “To do” list stays on your phone and in your backup.
+
+| Data | Why | Legal basis | How long |
+|---|---|---|---|
+| Post: text, tags, figures, track, elevation, photos, date | Show it to the people you chose | Contract | Until you remove it or delete your account |
+| Comments and cheers: who, on what, date | Talk about an outing | Contract | Until they, the post or your account are deleted |
+| Time of your last comment | Prevent mass sending | Legitimate interest: preventing abuse | Until the account is deleted |
+| Report: who reports, content, reason, date | Protect users | Legitimate interest: safety | Until it is handled |
+| Reason for a removal by moderation | Tell you why | Legitimate interest: safety | Until the account is deleted |
 
 ## Gear lending
 
@@ -169,7 +187,7 @@ You can ask to access your data, correct it, erase it, receive a copy in a reusa
 
 - **Copy what your phone keeps**: Settings, “My data”, “Download my data”.
 - **Correct your profile**: “My account”.
-- **Delete your account**: “My account”, “Delete my account”. Your profile, your backup, your shared routes, the ratings you gave, your locations, your place in groups and the groups you created are erased, along with your trips on this phone. As a guest, leaving guest mode erases what the server keeps about you. Google can take up to 180 days to remove copies from its systems.
+- **Delete your account**: “My account”, “Delete my account”. Your profile, your backup, your feed posts with their photos, your comments and cheers, your shared routes, the ratings you gave, your locations, your place in groups and the groups you created are erased, along with your trips on this phone. As a guest, leaving guest mode erases what the server keeps about you. Google can take up to 180 days to remove copies from its systems.
 - **Anything else**: write to nicowebdev.dev@gmail.com. We answer within one month.
 
 If the answer does not suit you, you can [file a complaint with the CNIL](https://www.cnil.fr/plaintes), the French data protection authority, or with the authority in your country.

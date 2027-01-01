@@ -47,7 +47,7 @@ Tu arrêtes la sauvegarde et effaces la copie dans « Mon compte », « Ma sauve
 
 ## Ton pseudo et ton profil visible
 
-Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes goûts : activités préférées, ce que tu aimes dehors, loisirs. Tu les coches dans des listes, et rien n’est obligatoire. Ton profil est privé au départ : les autres voient seulement ton pseudo. Voient aussi la photo et les goûts : tes amis, les abonnés que tu as acceptés, et les personnes à qui tu demandes d’être ami ou à qui tu demandes à t’abonner. Tu peux rendre ton profil public : toute personne qui a un compte le voit alors, et peut s’abonner sans ton accord. Si tu reviens en privé, tes abonnés gardent leur accès jusqu’à ce que tu les retires. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés ne figurent jamais sur ce profil.
+Si tu as un compte, tu choisis un pseudo. Tu peux y ajouter une photo et tes goûts : activités préférées, ce que tu aimes dehors, loisirs. Tu les coches dans des listes, et rien n’est obligatoire. Ton profil est privé au départ : les autres voient seulement ton pseudo. Voient aussi la photo et les goûts : tes amis, les abonnés que tu as acceptés, et les personnes à qui tu demandes d’être ami ou à qui tu demandes à t’abonner. Tu peux rendre ton profil public : toute personne qui a un compte le voit alors, et peut s’abonner sans ton accord. Si tu reviens en privé, tes abonnés gardent leur accès jusqu’à ce que tu les retires. Une personne qui connaît ton pseudo peut t’envoyer un itinéraire, que tu acceptes ou refuses. Ton e-mail, ta taille, ton sexe, tes séjours et tes tracés ne figurent jamais sur ce profil. Les mêmes personnes voient aussi les activités que tu publies dans le feed.
 
 Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, pas le lien, et rien n’est demandé à Instagram. La photo est réduite sur ton téléphone, et le lieu et la date cachés dedans sont retirés avant l’envoi.
 
@@ -74,7 +74,7 @@ Un ami peut t’inviter à partir ensemble. Rien ne part de ton téléphone tant
 | Amis, demandes et abonnements : qui, à qui, date (nous les voyons) | Vous relier | Contrat | Jusqu’à ce que tu les retires ou effaces ton compte |
 | Invitation à partir ensemble (contenu chiffré ; nous voyons qui invite qui, et quand) | La remettre à ton ami | Contrat | Elle ne marche plus après 3 heures pour une activité, 7 jours pour un groupe. Elle est effacée à la réponse, ou plus tard à l’ouverture de l’appli par ton ami |
 
-Si tu actives les notifications, ton iPhone te prévient même quand l’appli est fermée. Le message dit seulement qu’une demande, un accord, une invitation ou un encouragement t’attend : ni pseudo, ni lieu. Tu choisis lesquelles recevoir, et tu peux tout couper dans « Mes amis ».
+Si tu actives les notifications, ton iPhone te prévient même quand l’appli est fermée. Le message dit seulement qu’une demande, un accord, une invitation, un encouragement ou un commentaire t’attend : ni pseudo, ni lieu. Tu choisis lesquelles recevoir, et tu peux tout couper dans « Mes amis ».
 
 Les rappels (une idée d’activité, ton défi) sont préparés par ton téléphone, avec tes goûts et tes activités. Rien n’est envoyé pour cela, ni à nous, ni à Apple. Ils sont éteints au départ et se coupent dans Réglages, « Notifications ».
 
@@ -95,6 +95,24 @@ Tu peux retirer ton itinéraire à tout moment. Une personne qui l’a déjà co
 | Lien entre ton compte et l’itinéraire, date du partage (visibles par toi et la modération) | Te laisser le modifier et empêcher les abus | Contrat | Même durée. Si la modération le retire, avec le motif, jusqu’à l’effacement du compte |
 | Note que tu donnes à un itinéraire (les autres voient seulement la moyenne) | Calculer la moyenne, une fois par personne | Contrat | Jusqu’à l’effacement du compte |
 | Signalement d’un itinéraire : qui signale, itinéraire, motif, date | Protéger les utilisateurs | Intérêt légitime : la sécurité | Jusqu’à ce qu’il soit traité |
+
+## Le feed
+
+Une activité n’entre dans le feed que si tu touches « Publier ». Elle est vue par les mêmes personnes que ton profil : tes amis et les abonnés que tu as acceptés si ton profil est privé, toute personne qui a un compte s’il est public. Si tu passes en public, tes anciennes publications deviennent visibles aussi. Si tu reviens en privé, elles sortent de « Tout le monde ».
+
+Ces personnes voient ton pseudo et ta photo de profil, le nom et le mot que tu écris, tes tags, le type d’activité, la distance, la montée, la durée, un moment de la journée (matin, jour, soir ou nuit), l’heure de la publication, le tracé et son relief, et tes photos. Le départ et l’arrivée sont cachés comme pour la carte, sauf si tu choisis « Tracé complet ». L’heure de ta sortie et ta vitesse ne partent pas.
+
+Tu peux ajouter cinq photos. Elles sont réduites sur ton téléphone, et le lieu, la date et l’appareil cachés dans le fichier sont retirés avant l’envoi. Elles n’ont pas d’adresse publique : l’appli vérifie à chaque lecture que la personne a le droit de les voir. Une personne qui les a vues peut toutefois en avoir gardé une copie. Ces contenus ne sont pas chiffrés : nous y avons techniquement accès.
+
+Les commentaires sont visibles par toutes les personnes qui voient la publication, avec le pseudo de leur auteur. Tu peux supprimer les tiens, supprimer ceux que tu reçois, ou couper les commentaires. Les autres voient le nombre de « Bravo », pas qui les a envoyés. La liste « À faire » reste sur ton téléphone et dans ta sauvegarde.
+
+| Donnée | Pourquoi | Base légale | Durée |
+|---|---|---|---|
+| Publication : textes, tags, chiffres, tracé, relief, photos, date | La montrer aux personnes que tu as choisies | Contrat | Jusqu’à ce que tu la retires ou effaces ton compte |
+| Commentaires et « Bravo » : qui, sur quoi, date | Échanger autour d’une sortie | Contrat | Jusqu’à leur suppression, celle de la publication ou de ton compte |
+| Heure de ton dernier commentaire | Empêcher les envois en série | Intérêt légitime : éviter les abus | Jusqu’à l’effacement du compte |
+| Signalement : qui signale, contenu, motif, date | Protéger les utilisateurs | Intérêt légitime : la sécurité | Jusqu’à ce qu’il soit traité |
+| Motif d’un retrait par la modération | Te dire pourquoi | Intérêt légitime : la sécurité | Jusqu’à l’effacement du compte |
 
 ## Le prêt de matériel
 
@@ -169,7 +187,7 @@ Tu peux demander l’accès à tes données, leur correction, leur effacement, l
 
 - **Copier ce que garde ton téléphone** : Réglages, « Mes données », « Télécharger mes données ».
 - **Corriger ton profil** : « Mon compte ».
-- **Effacer ton compte** : « Mon compte », « Effacer mon compte ». Ton profil, ta sauvegarde, tes itinéraires partagés, les notes que tu as données, tes positions, ta présence dans les groupes et les groupes que tu as créés sont effacés, ainsi que tes séjours sur ce téléphone. En invité, « Quitter le mode invité » efface ce que le serveur garde sur toi. Google peut mettre jusqu’à 180 jours à retirer les copies de ses systèmes.
+- **Effacer ton compte** : « Mon compte », « Effacer mon compte ». Ton profil, ta sauvegarde, tes publications du feed avec leurs photos, tes commentaires et tes « Bravo », tes itinéraires partagés, les notes que tu as données, tes positions, ta présence dans les groupes et les groupes que tu as créés sont effacés, ainsi que tes séjours sur ce téléphone. En invité, « Quitter le mode invité » efface ce que le serveur garde sur toi. Google peut mettre jusqu’à 180 jours à retirer les copies de ses systèmes.
 - **Tout le reste** : écris à nicowebdev.dev@gmail.com. Nous répondons sous un mois.
 
 Si la réponse ne te convient pas, tu peux [déposer une plainte auprès de la CNIL](https://www.cnil.fr/plaintes).

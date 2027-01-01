@@ -15,6 +15,7 @@ import { ouvrirEnvois } from './envoi-serveur.js';
 import { ouvrirAmis } from './amis-serveur.js';
 import { ouvrirDefi } from './defi-serveur.js';
 import { ouvrirNotifs } from './notifs-serveur.js';
+import { ouvrirFeed } from './feed-serveur.js';
 import { ouvrirParcours } from './parcours-serveur.js';
 import { ouvrirSauvegarde } from './sauvegarde-serveur.js';
 import { goutsPropres, jpegNu, MOTIFS, pratiquesPropres } from './public.js';
@@ -37,7 +38,7 @@ const LIMITE = 950000;
 // Hors réseau, Firebase garde l'écriture et n'en dit rien : au bout de 15 s on le dit.
 const presser = (p, delai = 15000) => { let m; return Promise.race([p, new Promise((_, non) => { m = setTimeout(() => non(Object.assign(new Error('hors réseau'), { code: 'unavailable' })), delai); })]).finally(() => clearTimeout(m)); };
 // Envoyer ou recevoir un séjour entier prend du temps en montagne : ces trois-là ont leur propre patience.
-const LONGS = { creer: 9e4, courir: 6e4, liste: 3e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4, equiper: 6e4, voter: 6e4, proposer: 9e4, envoyer: 9e4, ouvrir: 9e4, recus: 4e4, retenir: 9e4, effacer: 6e4, menage: 6e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
+const LONGS = { publier: 9e4, modifier: 9e4, photo: 6e4, tous: 3e4, supprimer: 6e4, creer: 9e4, courir: 6e4, liste: 3e4, rejoindre: 12e4, sejour: 2e5, porter: 6e4, equiper: 6e4, voter: 6e4, proposer: 9e4, envoyer: 9e4, ouvrir: 9e4, recus: 4e4, retenir: 9e4, effacer: 6e4, menage: 6e4 }, presserTout = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...x) => presser(f(...x), LONGS[k])]));
 // Safari garde parfois pour lui ce que Firebase envoie au fil de l'eau : là, on lui demande des réponses entières.
 const safari = () => { const n = globalThis.navigator?.userAgent || ''; return /AppleWebKit/.test(n) && !/Chrome|Chromium|Android/.test(n); };
 const poster1 = async (url, corps, entetes) => { const q = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) }); return { status: q.status, data: await q.json().catch(() => null) }; };
@@ -78,7 +79,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   // Une fois par personne. Signaler deux fois ne change rien : la première suffit, et on ne le dit pas comme une erreur.
   const signalerProfil = async (vise, motif) => { if (!MOTIFS.some(([k]) => k === motif)) throw clair('Choisis un motif.'); const chemin = `profilsSignales/${moi()}_${vise}`; try { await ecrireSimple(chemin, { par: moi(), vise, motif }, 'le'); } catch (e) { if (e.code !== 'permission-denied' || !(await lireSimple(chemin)).exists()) throw e; } };
   // Rendu avec le compte : quelqu'un d'autre pourra le prendre. Un serveur sans ces règles n'a rien à rendre.
-  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await notifs.vider(boite).catch(refuse); await defis.vider(boite).catch(refuse); await amities.vider(boite).catch(refuse); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
+  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await notifs.vider(boite).catch(refuse); await defis.vider(boite).catch(refuse); await amities.vider(boite).catch(refuse); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`, `rythmes/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
   const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified, invite: u.isAnonymous } : null);
   const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
   const compte = {
@@ -103,7 +104,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
       const u = auth.currentUser; moi(); if (!u.isAnonymous) await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, passe)); const p = await lireProfil();
       await pret.effacer().catch(e => { if (e.code !== 'permission-denied') throw e; }); // règles du prêt pas encore en ligne : rien à effacer
       for (const id of p?.groupes || []) { const g = await getDoc(G(id)).catch(() => null); if (!g?.exists()) continue; await (g.data().chef === u.uid ? groupe.terminer(id, false) : groupe.quitter(id, false)); }
-      await deleteDoc(doc(db, 'publics', u.uid)).catch(refuse); await carte.vider().catch(refuse); await sauvegarde.effacer(u.uid).catch(refuse); await rendrePseudo(); await deleteDoc(doc(db, 'profils', u.uid)); // Un invité n'a pas de mot de passe à redonner : si son identité est trop ancienne pour être effacée, on la quitte, vide.
+      await feedEntier.vider().catch(refuse); await deleteDoc(doc(db, 'publics', u.uid)).catch(refuse); await carte.vider().catch(refuse); await sauvegarde.effacer(u.uid).catch(refuse); await rendrePseudo(); await deleteDoc(doc(db, 'profils', u.uid)); // Un invité n'a pas de mot de passe à redonner : si son identité est trop ancienne pour être effacée, on la quitte, vide.
       try { await deleteUser(u); } catch (e) { if (!u.isAnonymous || e.code !== 'auth/requires-recent-login') throw e; await signOut(auth); }
     },
   };
@@ -201,12 +202,15 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   }
   const { envois, naitre, vider, outils } = ouvrirEnvois({ db, moi, lireSimple, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), nom: c => `${RACINE}/${c}`, v, empaqueter, deballer, alleger, cles: clesEnvois });
   const carte = ouvrirParcours({ attendre: () => auth.authStateReady(), db, moi, monPseudo });
+  const feedEntier = ouvrirFeed({ db, moi, attendre: () => auth.authStateReady(), pseudoDe, lireSimple, outils });
   const amities = ouvrirAmis({ db, moi, lireSimple, pseudoDe, outils });
   const defis = ouvrirDefi({ db, moi, lireSimple, outils });
   const notifs = ouvrirNotifs({ db, maBoite: outils.maBoite });
   // Pièces lues d'un coup, dans l'ordre demandé. null : elle n'existe pas.
   const lirePlusieurs = async (chemins, delai) => { const r = await insister(`${ORIGINE.base}/v1/${RACINE}:batchGet`, { documents: chemins.map(c => `${RACINE}/${c}`) }, delai), m = new Map(r.filter(x => x.found).map(x => [x.found.name, Object.fromEntries(Object.entries(x.found.fields).map(([k, y]) => [k, lu(y)]))])); return chemins.map(c => m.get(`${RACINE}/${c}`) || null); };
   const sauvegarde = ouvrirSauvegarde({ moi, lireSimple, lirePlusieurs, emballer, deballer, v, nom: c => `${RACINE}/${c}`, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), interroger: (chemin, structuredQuery) => insister(`${ORIGINE.base}/v1/${RACINE}/${chemin}:runQuery`, { structuredQuery }, 6e4) });
+  // Privé : les publications quittent « Tout le monde » avant que le profil se ferme. Public : elles y entrent après.
+  const rendrePublic = async oui => { if (!oui) await feedEntier.feed.suivreProfil(false).catch(refuse); await amities.amis.rendrePublic(oui); if (oui) await feedEntier.feed.suivreProfil(true).catch(refuse); };
   const { annonce, fil, ...reste } = pret;
-  return { sauvegarde, defi: presserTout(defis.defi), moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout(amities.amis), suivre: amities.suivre, suivreDemandes: amities.suivreDemandes }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  return { sauvegarde, feed: presserTout(feedEntier.feed), defi: presserTout(defis.defi), moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout({ ...amities.amis, rendrePublic }), suivre: amities.suivre, suivreDemandes: amities.suivreDemandes }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

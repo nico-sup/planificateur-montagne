@@ -1,6 +1,6 @@
 # Conditions d’utilisation d’Upfar
 
-Version du 30 décembre 2026
+Version du 1er janvier 2027
 
 Upfar aide à préparer et à suivre des sorties en montagne. L’appli donne des informations, jamais la garantie qu’un parcours est sûr : la décision de partir, de continuer ou de faire demi-tour t’appartient.
 
@@ -58,6 +58,8 @@ Le lien d’invitation ouvre le contenu du groupe : partage-le seulement avec de
 Tu gardes tes droits sur ce que tu crées. Tu nous autorises seulement à l’héberger et à le transmettre aux personnes que tu choisis, le temps nécessaire au service.
 
 **Itinéraires partagés sur la carte.** Partager est ton choix, itinéraire par itinéraire. Tu autorises alors Upfar à le montrer à tous les utilisateurs, qui peuvent s’en servir pour leurs sorties, jusqu’à ce que tu le retires. Partage seulement un parcours permis, sans adresse, sans données sur une autre personne, sans insulte ni publicité. Ces itinéraires viennent des utilisateurs et ne sont pas vérifiés : une bonne note ne dit pas qu’un parcours est sûr. Chacun peut en signaler un. Une personne lit chaque signalement et peut retirer l’itinéraire. L’auteur en voit la raison dans l’appli et peut contester par e-mail.
+
+**Feed.** Publier une activité, des photos ou un commentaire est ton choix. Tu autorises alors Upfar à les montrer aux personnes qui peuvent voir ton profil, jusqu’à ce que tu les retires. Publie seulement des photos qui t’appartiennent, avec l’accord des personnes visibles, et jamais celles d’un enfant sans l’accord de ses parents. Sont interdits : insultes, menaces, haine, harcèlement, nudité, violence, publicité, et les informations privées sur une autre personne. Tu réponds de ce que tu publies. Chacun peut signaler ou bloquer. Une personne lit chaque signalement et peut retirer le contenu ; l’auteur d’une publication en voit la raison dans l’appli, et chacun peut contester par e-mail. Une trace publiée n’est pas vérifiée et ne dit pas qu’un parcours est sûr.
 
 ## 7. Le prêt de matériel entre utilisateurs
 
