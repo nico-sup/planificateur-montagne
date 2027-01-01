@@ -13,7 +13,7 @@ permissions:
   pages: write
   actions: read
 concurrency:
-  group: circuits-essai-2
+  group: circuits-essai-3
 jobs:
   extrait:
     runs-on: ubuntu-latest
@@ -41,8 +41,6 @@ jobs:
       - uses: actions/upload-artifact@v5
         with: { name: 'extrait-${{ env.NOM }}', path: sortie, retention-days: 3, compression-level: 0 }
   circuits:
-    needs: extrait
-    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -61,7 +59,8 @@ jobs:
       - name: Petits fichiers, seulement si le résultat est crédible
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
-          mv extraits "$RUNNER_TEMP/e"; cd "$RUNNER_TEMP/e"; osmium merge *.pbf -o ../tout.osm.pbf; ls -lh ../tout.osm.pbf; rm *.pbf; cd "$GITHUB_WORKSPACE"
+          # Deux pays voisins pris à un jour d'écart gardent deux versions d'un même objet : on garde la dernière.
+          mv extraits "$RUNNER_TEMP/e"; cd "$RUNNER_TEMP/e"; osmium merge *.pbf -o ../deux.osm.pbf; osmium time-filter ../deux.osm.pbf -o ../tout.osm.pbf; rm ../deux.osm.pbf; ls -lh ../tout.osm.pbf; rm *.pbf; cd "$GITHUB_WORKSPACE"
           node --max-old-space-size=12000 scripts/circuits.mjs ranger "$RUNNER_TEMP/tout.osm.pbf" "$RUNNER_TEMP/e"; du -sh circuits; tar cz circuits | wc -c
       - uses: actions/upload-artifact@v5
         if: github.ref_name != 'master'
