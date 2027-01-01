@@ -19,3 +19,5 @@ export function denuder(o) {
 }
 // Le plus grand carré, au centre : largeur, hauteur donnent où couper.
 export const carre = (l, h) => { const c = Math.min(l, h); return { x: Math.round((l - c) / 2), y: Math.round((h - c) / 2), c }; };
+// Une photo reçue du serveur, prête à s'afficher et à être gardée sur le téléphone.
+export const en64 = o => { let s = ''; for (const x of o) s += String.fromCharCode(x); return `data:image/jpeg;base64,${btoa(s)}`; };

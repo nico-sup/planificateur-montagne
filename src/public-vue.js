@@ -4,10 +4,10 @@ import { noterPublic, profilPublic } from './amis.js';
 import { portraitGarde, noterPortrait, pseudoGarde } from './mien.js';
 import { enClair, serveur } from './nuage.js';
 import { contactPret } from './pret-reglage.js';
-import { carre, COTE, denuder, jpegNu, MOTIFS, nomPratique, POIDS, PRATIQUES } from './public.js';
+import { carre, COTE, denuder, en64, jpegNu, MOTIFS, nomPratique, POIDS, PRATIQUES } from './public.js';
 import { lireStock, ecrire } from './stockage.js';
 import { $, dire, el, picto } from './ui.js';
-const clair = t => Object.assign(new Error(t), { clair: true }), en64 = o => { let s = ''; for (const x of o) s += String.fromCharCode(x); return `data:image/jpeg;base64,${btoa(s)}`; };
+const clair = t => Object.assign(new Error(t), { clair: true });
 // Redessinée sur ce téléphone avant tout envoi : ce qui part est une petite image neuve, sans rien de caché.
 export async function preparerPhoto(f) {
   const u = URL.createObjectURL(f), i = new Image(); i.src = u;
@@ -18,7 +18,7 @@ export async function preparerPhoto(f) {
     throw clair('Cette photo n’a pas pu être préparée. Choisis-en une autre.');
   } finally { URL.revokeObjectURL(u); }
 }
-export const portrait = (src, taille = 96) => el('span', { class: 'portrait', style: `--t:${taille}px` }, src ? el('img', { src, alt: '', width: taille, height: taille }) : picto('personne', Math.round(taille * .5)));
+export const portrait = (src, taille = 96) => el('span', { class: 'portrait', style: `--t:${taille}px` }, src ? el('img', { src, alt: '', width: taille, height: taille, decoding: 'sync' }) : picto('personne', Math.round(taille * .5)));
 // Une photo s'ouvre en plus grand d'un appui ; un autre appui, n'importe où, la referme.
 function agrandir(src) {
   const d = el('dialog', { id: 'photo-grande', 'aria-label': 'Photo de profil', onclick: () => d.close() }, el('img', { src, alt: '', width: COTE, height: COTE }), el('button', { type: 'button', class: 'second' }, 'Fermer'));
@@ -27,10 +27,12 @@ function agrandir(src) {
 export const portraitTouchable = (src, taille) => (src ? el('button', { type: 'button', class: 'voir-portrait', 'aria-label': 'Voir la photo en grand', onclick: () => agrandir(src) }, portrait(src, taille)) : portrait(src, taille));
 const fiche = x => el('div', { class: 'fiche-publique' }, portraitTouchable(x.photo, 120), el('strong', { class: 'arobase', translate: 'no' }, `@${x.pseudo}`), x.prive ? el('p', {}, 'Ce profil est privé. Tu verras sa photo et ses activités quand la personne aura accepté ta demande.') : null, x.activites.length ? el('ul', { class: 'pratiques', 'aria-label': 'Activités' }, x.activites.map(k => el('li', {}, nomPratique(k)))) : null);
 // ---- Le mien ----
+// La bulle du haut et la page « Profil » suivent tout de suite.
+const garderPortrait = x => { noterPortrait(x); document.dispatchEvent(new Event('portrait')); };
 let mien = null;
 export function monPublic() {
   const boite = el('div', { class: 'bloc', id: 'mon-public' }), uid = quiSuisJe()?.uid; if (mien?.uid !== uid) mien = null;
-  const envoyer = async (x, mot) => { const neuf = await (await serveur()).compte.montrer(x); mien = { uid, public: mien?.public ?? false, ...neuf, photo: neuf.photo ? en64(neuf.photo) : null }; noterPortrait(mien.photo); dessiner(); dire(mot); };
+  const envoyer = async (x, mot) => { const neuf = await (await serveur()).compte.montrer(x); mien = { uid, public: mien?.public ?? false, ...neuf, photo: neuf.photo ? en64(neuf.photo) : null }; garderPortrait(mien.photo); dessiner(); dire(mot); };
   function dessiner() {
     const p = pseudoGarde(), a = mien?.activites || [], photo = mien ? mien.photo : portraitGarde(), souci = el('p', { class: 'alerte', role: 'alert', hidden: true }), essayer = async (b, f) => { b.disabled = true; souci.hidden = true; try { await f(); } catch (e) { const x = e?.code === 'permission-denied' && await (await serveur()).moderation.photoExclue().catch(() => null); souci.textContent = x ? `Ton profil visible a été retiré le ${new Date(x.le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}. Raison : ${MOTIFS.find(([k]) => k === x.motif)?.[1] || 'non-respect des règles'}. Pour contester, écris à ${contactPret}.` : enClair(e); souci.hidden = false; } finally { b.disabled = false; } };
     const f = el('input', { type: 'file', accept: 'image/*', id: 'photo-profil', hidden: true }), choisir = el('button', { type: 'button', class: 'second', id: 'choisir-photo', disabled: !mien, onclick: () => f.click() }, photo ? 'Changer la photo' : 'Ajouter une photo');
@@ -42,7 +44,7 @@ export function monPublic() {
       el('p', { class: 'note' }, ouvert ? 'Toute personne qui a un compte peut voir ton profil et s’abonner à toi.' : 'Les autres voient seulement ton pseudo. Tu acceptes chaque demande : la personne peut alors voir ton profil.'));
     boite.replaceChildren(el('h3', {}, 'Ce que les autres voient'), qui, el('details', { class: 'plus', id: 'qui-voit-quoi' }, el('summary', {}, 'Qui voit quoi ?'), el('p', {}, 'Quand tu demandes à une personne d’être ami, ou que tu t’abonnes à elle, elle voit aussi ton profil. Tes abonnés actuels le gardent si tu passes en privé : tu peux les retirer dans « Amis ». Jamais ton e-mail, ta position, tes séjours ni tes tracés sur ce profil. Un itinéraire que tu partages sur la carte reste visible par tous, avec ton pseudo.')), el('div', { class: 'rang mon-portrait' }, portraitTouchable(photo, 72), el('div', {}, f, choisir, oter)), el('p', { class: 'note' }, 'La photo est facultative, et peut être un paysage ou un dessin. Le lieu et la date cachés dedans sont retirés avant l’envoi.'), cases, souci, mien ? el('button', { type: 'button', class: 'lien', id: 'voir-comme', onclick: () => { $('moi').close(); montrerFiche({ uid, pseudo: p, activites: a, photo }, true); } }, 'Voir mon profil comme les autres') : '');
   }
-  dessiner(); if (!mien) serveur().then(s => Promise.all([s.compte.publicDe(uid), s.amis.estPublic()])).then(([x, ouvert]) => { noterPublic(ouvert); mien = { uid, public: ouvert, activites: x?.activites || [], photo: x?.photo ? en64(x.photo) : null }; noterPortrait(mien.photo); dessiner(); }).catch(() => { boite.append(el('p', { class: 'note' }, 'Pas de réponse du serveur : tu pourras modifier ton profil visible plus tard.')); });
+  dessiner(); if (!mien) serveur().then(s => Promise.all([s.compte.publicDe(uid), s.amis.estPublic()])).then(([x, ouvert]) => { if (x?.prive) throw new Error(); noterPublic(ouvert); mien = { uid, public: ouvert, activites: x?.activites || [], photo: x?.photo ? en64(x.photo) : null }; garderPortrait(mien.photo); dessiner(); }).catch(() => { boite.append(el('p', { class: 'note' }, 'Pas de réponse du serveur : tu pourras modifier ton profil visible plus tard.')); });
   return boite;
 }
 // ---- Celui d'une autre personne ----
