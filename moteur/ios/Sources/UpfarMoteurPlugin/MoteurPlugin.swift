@@ -44,7 +44,7 @@ public class MoteurPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func couper(_ call: CAPPluginCall) { DispatchQueue.main.async { self.m.couper(); self.tel.annuler { call.resolve() } } }
     @objc func regarder(_ call: CAPPluginCall) { faire(call) { self.m.regarder(oui: call.getBool("oui") ?? false); return [:] } }
     @objc func vus(_ call: CAPPluginCall) { faire(call) { self.m.vus(jusqua: Int64(call.getDouble("jusqua") ?? 0)); return [:] } }
-    @objc func etat(_ call: CAPPluginCall) { faire(call) { let c = self.m.compte; return ["n": Int(self.m.numero), "km": c?.km ?? 0, "dplus": c?.dplus ?? 0, "activite": self.m.activite, "partage": self.m.etatPartage()] } }
+    @objc func etat(_ call: CAPPluginCall) { faire(call) { let c = self.m.compte; return ["n": Int(self.m.numero), "km": c?.km ?? 0, "dplus": c?.dplus ?? 0, "activite": self.m.activite, "gardee": self.m.gardee(), "partage": self.m.etatPartage()] } }
     // Les clés des groupes, dans le trousseau de l'iPhone : il survit à l'app supprimée, et rien ne part vers un serveur. Sans `valeur`, lit seulement ; vide, efface.
     @objc func coffre(_ call: CAPPluginCall) {
         faire(call) {

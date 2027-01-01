@@ -15,6 +15,7 @@ import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Base64
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationCallback
@@ -50,7 +51,8 @@ class MoteurTelephone private constructor(private val app: Context) : Telephone 
     @SuppressLint("MissingPermission")
     private fun ouvrir(): LocationCallback {
         val c = object : LocationCallback() {
-            override fun onLocationResult(r: LocationResult) { for (x in r.locations) moteur.position(x.longitude, x.latitude, if (x.hasAccuracy()) x.accuracy.toDouble() else 50.0, if (x.hasAltitude()) x.altitude else Double.NaN, if (x.hasVerticalAccuracy()) x.verticalAccuracyMeters.toDouble() else Double.NaN, x.time)?.let { surMesure?.invoke(it.ligne()) } }
+            // L'heure du téléphone, pas celle du satellite : une horloge en avance ferait jeter le début de la sortie.
+            override fun onLocationResult(r: LocationResult) { for (x in r.locations) moteur.position(x.longitude, x.latitude, if (x.hasAccuracy()) x.accuracy.toDouble() else 50.0, if (x.hasAltitude()) x.altitude else Double.NaN, if (x.hasVerticalAccuracy()) x.verticalAccuracyMeters.toDouble() else Double.NaN, System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - x.elapsedRealtimeNanos) / 1000000)?.let { surMesure?.invoke(it.ligne()) } }
         }
         gps.requestLocationUpdates(LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000).setMinUpdateIntervalMillis(1000).setMinUpdateDistanceMeters(5f).setMaxUpdateDelayMillis(0).build(), c, Looper.getMainLooper()); return c
     }
@@ -74,7 +76,7 @@ class MoteurTelephone private constructor(private val app: Context) : Telephone 
 
     // ---- Journal et réglages, dans l'espace privé de l'app, hors sauvegarde ----
     override fun maintenant() = System.currentTimeMillis()
-    override fun ajouterLigne(ligne: String) { for (i in 0..1) try { val f = fichier ?: FileOutputStream(journal, true).also { fichier = it }; f.write((ligne + "\n").toByteArray()); return } catch (_: Exception) { fichier = null } }
+    override fun ajouterLigne(ligne: String) { for (i in 0..1) try { val f = fichier ?: FileOutputStream(journal, true).also { fichier = it }; f.write(((if (i == 0) "" else "\n") + ligne + "\n").toByteArray()); return } catch (_: Exception) { fichier = null } }
     override fun viderJournal() { try { fichier?.close() } catch (_: Exception) { }; fichier = null; journal.delete() }
     override fun lireJournal() = try { journal.readText() } catch (_: Exception) { "" }
     override fun garder(nom: String, valeur: String, secret: Boolean) { val f = File(dossier, "$nom.txt"); if (valeur.isEmpty()) f.delete() else try { val n = File(dossier, "$nom.neuf"); n.writeText(valeur); n.renameTo(f) } catch (_: Exception) { } }

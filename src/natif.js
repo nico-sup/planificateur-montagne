@@ -23,19 +23,23 @@ export const moteur = natif && !!globalThis.Capacitor?.isPluginAvailable?.('Mote
 export const coffreTel = moteur && pont === 'ios' ? async (nom, valeur) => (await outils()).coffre(nom, valeur) : null;
 const ecoutes = new Set(); let source = null, derniere = null, refus = null, entendu = 0, veille = null;
 export function suivreGps(recu, rate, muet = () => {}, { tout = false, depuis = null, fond = true } = {}) {
-  const x = { recu, rate, muet, tout, fond, attend: null }; if (moteur && depuis != null) { x.attend = []; mesuresDepuis(depuis).catch(() => []).then(l => { const m = [...l, ...x.attend]; x.attend = null; if (ecoutes.has(x)) livrer(x, m); }); } ecoutes.add(x); direFond(); if (refus) { source?.(); source = refus = null; } // permission redonnée entre-temps : on redemande
+  const x = { recu, rate, muet, tout, fond, attend: moteur && depuis != null ? [] : null }; ecoutes.add(x); direFond(); if (refus) { source?.(); source = refus = null; } // permission redonnée entre-temps : on redemande
   if (!source) { derniere = null; entendu = Date.now(); source = brancherGps(); veille ??= setInterval(() => relancerGps(SILENCE), 6e4); }
   else if (derniere && Date.now() - derniere.timestamp < 6e4) { const p = derniere; queueMicrotask(() => { if (ecoutes.has(x)) x.recu(p); }); }
+  // Lu une fois l'écoute en place : rien ne se perd entre les deux. Ce qui arrive pendant la lecture attend, sans doublon.
+  if (x.attend) Promise.resolve(source.pret).then(() => mesuresDepuis(depuis)).catch(() => []).then(l => { const n = l.at(-1)?.n ?? 0, m = [...l, ...x.attend.filter(p => p.n > n)]; x.attend = null; if (ecoutes.has(x)) livrer(x, m); });
   return () => { if (!ecoutes.delete(x) || (direFond(), ecoutes.size)) return; source?.(); source = derniere = refus = null; clearInterval(veille); veille = null; };
 }
 // Un écran qui échoue ne prive pas les autres de la mesure : l'enregistrement passe avant le dessin.
 const atous = f => { for (const y of [...ecoutes]) try { f(y); } catch (e) { console.error(e); } };
 // Un paquet de mesures, de la plus ancienne à la plus récente. `retard` : une autre suit déjà, inutile de dessiner ou d'écrire celle-ci.
-function livrer(x, l) { if (!l.length) return; const d = l.at(-1); try { if (x.tout) l.forEach(p => x.recu(p === d ? p : { ...p, retard: true })); else if (Date.now() - d.timestamp < 6e4) x.recu(d); } catch (e) { console.error(e); } }
+function livrer(x, l) { if (!l.length) return; const d = l.at(-1); const dire = p => { try { x.recu(p); } catch (e) { console.error(e); } }; if (x.tout) l.forEach(p => dire(p === d ? p : { ...p, retard: true })); else if (Date.now() - d.timestamp < 6e4) dire(d); }
 function lot(l) { if (!l.length) return; derniere = l.at(-1); entendu = Date.now(); for (const x of [...ecoutes]) if (x.attend) x.attend.push(...l); else livrer(x, l); }
 const direFond = () => { if (moteur) queueMicrotask(() => { const oui = [...ecoutes].some(x => x.fond); outils().then(o => o.fondMoteur(oui)).catch(() => {}); }); };
 // Ce que le téléphone a mesuré après cette heure, page endormie ou fermée. Vide sans moteur.
 export const mesuresDepuis = async quand => (moteur ? (await outils()).mesures(0, quand) : []);
+// L'activité que le moteur garde, si la page a perdu la sienne. Vide : aucune.
+export const gardeeMoteur = async () => (moteur ? (await (await outils()).etatMoteur()).gardee || '' : '');
 // Avant de terminer : les mesures que la page n'a pas encore lues. Jamais plus de quatre secondes, terminer passe avant tout.
 export const rattraperGps = () => (moteur && source?.rattraper ? Promise.race([source.rattraper(), new Promise(ok => setTimeout(ok, 4000))]).catch(() => {}) : Promise.resolve());
 // L'activité, dite au moteur : il l'enregistre et la compte de son côté. `null` : elle est rangée, il efface tout.
@@ -59,7 +63,7 @@ let relance = 0; globalThis.document?.addEventListener?.('visibilitychange', () 
 function ouvrirGps(recu, rate, muet, lot) {
   if (!natif) { const id = navigator.geolocation.watchPosition(recu, rate, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }); return () => navigator.geolocation.clearWatch(id); }
   let arret = null, fini = false;
-  if (moteur) { const pret = outils().then(o => o.suivreMoteur(l => { if (!fini) lot(l); }, e => { if (!fini) rate(e); }, () => { if (!fini) muet(); })).then(a => { arret = a; if (fini) a(); return a; }, () => { if (!fini) rate({ code: 2 }); }); return Object.assign(() => { fini = true; arret?.(); }, { rattraper: async () => (await pret)?.rattraper() }); }
+  if (moteur) { const pret = outils().then(o => o.suivreMoteur(l => { if (!fini) lot(l); }, e => { if (!fini) rate(e); }, () => { if (!fini) muet(); })).then(a => { arret = a; if (fini) a(); return a; }, () => { if (!fini) rate({ code: 2 }); }); return Object.assign(() => { fini = true; arret?.(); }, { pret, rattraper: async () => (await pret)?.rattraper() }); }
   outils().then(o => o.suivreGps(p => { if (!fini) recu(p); }, e => { if (!fini) rate(e); }, () => { if (!fini) muet(); })).then(a => { arret = a; if (fini) a(); }, () => { if (!fini) rate({ code: 2 }); });
   return () => { fini = true; arret?.(); };
 }

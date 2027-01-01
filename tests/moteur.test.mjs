@@ -4,7 +4,7 @@ const calme = () => new Promise(ok => setTimeout(ok, 20)), ecouteurs = {}, appel
 const Moteur = {
   addListener: async (k, f) => { (ecouteurs[k] ||= new Set()).add(f); return { remove: () => ecouteurs[k].delete(f) }; }, suivre: async () => ({ jeton: 1, n }), arreter: async x => { appels.push(['arreter', x.jeton]); }, fond: async x => { fond = x.oui; },
   lire: async ({ apres, depuis }) => ({ lignes: journal.filter(m => m.n > apres && m.quand > depuis).slice(0, 1000).map(m => m.l).join('\n') }), activite: async x => { appels.push(['activite', x]); }, finActivite: async () => { appels.push(['fin']); }, pause: async x => { appels.push(['pause', x]); },
-  partager: async x => { appels.push(['partager', x]); }, couper: async () => { appels.push(['couper']); }, regarder: async () => {}, vus: async () => {} };
+  etat: async () => ({ gardee: '1700000000000\ntrail\nfalse\n2\n1700000001000,1700000002000 1700000003000,0' }), partager: async x => { appels.push(['partager', x]); }, couper: async () => { appels.push(['couper']); }, regarder: async () => {}, vus: async () => {} };
 const dire = (k, x) => ecouteurs[k]?.forEach(f => f(x)), mesurer = () => { const quand = Date.now() - 5e4 + ++n, l = `${n};${quand};${6 + n / 1e4};45;5;1000;1`; journal.push({ n, quand, l }); if (!cache || fond) dire('mesure', { ligne: l }); return quand; };
 const stock = new Map(), envois = [];
 Object.assign(globalThis, { location: { hostname: 'localhost', protocol: 'capacitor:', href: '' }, webkit: { messageHandlers: { bridge: {} } }, Capacitor: { isPluginAvailable: x => x === 'Moteur' }, localStorage: { getItem: k => stock.get(k) ?? null, setItem: (k, v) => { stock.set(k, String(v)); }, removeItem: k => { stock.delete(k); } }, __faux: Moteur, __groupe: { passeport: async () => ({ uid: 'u', cle: 'c', jeton: 'r' }), envoyer: async (id, x) => { envois.push(x.etat); }, effacer: async () => { envois.push('efface'); }, regards: async () => [] } });
@@ -30,4 +30,13 @@ test('le moteur envoie pendant l’activité, la page reprend la main pour finir
   const t = Date.now(); dire('partage', { etat: JSON.stringify({ id: 'g', arret: false, echec: '', dernier: { t, quand: t, p: [6, 45], v: null, regarde: 0 } }) }); assert.match(partage.etat().texte, /envoyée à/);
   dire('partage', { etat: JSON.stringify({ id: 'g', arret: false, echec: 'Pas de réseau.', dernier: null }) }); assert.equal(partage.etat().souci, true);
   assert.equal(await partage.clore(true), true); assert.equal(appels.at(-1)[0], 'couper'); assert.deepEqual(envois, ['arrive']); partage.tenir(false);
+});
+test('la page a perdu l’activité : elle revient du moteur', async () => {
+  const { retrouvee, enPause } = await import('../src/activite.js'), a = retrouvee(await natif.gardeeMoteur(), { trail: ['Trail'], rando: ['Randonnée'] });
+  assert.equal(a.debut, 17e11); assert.equal(a.libre, true); assert.equal(a.type, 'trail'); assert.deepEqual(a.pauses, [[17e11 + 1000, 17e11 + 2000], [17e11 + 3000, null]]); assert.equal(enPause(a), true); assert.equal(retrouvee('', {}), null);
+});
+test('une écoute lente à démarrer et un écran en panne ne perdent aucune mesure', async () => {
+  const suivre = Moteur.suivre, recu = []; const debut = Date.now() - 1e5; Moteur.suivre = async () => { mesurer(); await calme(); mesurer(); return suivre(); };
+  const avant = journal.length, stop = natif.suivreGps(p => { recu.push(p.n); if (recu.length === 1) throw new Error('écran en panne'); }, () => {}, undefined, { tout: true, depuis: debut }); await calme(); await calme(); mesurer(); await calme();
+  Moteur.suivre = suivre; assert.deepEqual(recu, journal.filter(m => m.quand > debut).map(m => m.n)); assert.equal(journal.length, avant + 3); stop(); await calme();
 });
