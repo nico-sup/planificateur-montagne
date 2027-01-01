@@ -21,7 +21,7 @@ export function placer(t, p, j, avant = null, km = null) { // `km` : où l'on é
 export const creer = ({ sejour, i, nom, j, type = 'rando', libre = false, salle = false, quand = Date.now() }) => ({ sejour, i, nom, j, type, ...(libre ? { libre } : {}), ...(salle ? { salle } : {}), debut: quand, pauses: [], pts: [], km: 0, dplus: 0, dmoins: 0, max: null, mouvement: 0, estime: 0, verse: 0 });
 // Retrouvée dans le moteur du téléphone quand la page a perdu la sienne : « départ, type, libre, jour, pauses », une ligne chacun. Son séjour n'est plus connu : elle continue seule.
 export function retrouvee(texte, types) {
-  const [debut, type, , , pauses = ''] = texte.split('\n'); if (!(+debut > 0)) return null; const k = types[type] ? type : type === 'skirando' && types.skifond ? 'skifond' : 'rando'; // le moteur ne connaît pas le ski de fond : il le garde comme du ski de rando (natif-outils.js)
+  const [debut, type, , , pauses = ''] = texte.split('\n'); if (!(+debut > 0)) return null; const k = types[type] ? type : 'rando'; // le ski de fond y est gardé comme du ski de rando (natif-outils.js) : la personne peut corriger
   return { ...creer({ sejour: null, i: -1, nom: types[k][0], j: 0, type: k, libre: true, quand: +debut }), pauses: pauses.split(' ').filter(Boolean).map(p => p.split(',').map(Number)).map(([x, y]) => [x, y || null]) };
 }
 export const enPause = a => a.pauses.length > 0 && a.pauses.at(-1)[1] == null;

@@ -3,8 +3,8 @@
 import { ecrire, lireStock } from './stockage.js';
 import { TYPES } from './libre.js';
 export const ASSEZ = 600, REPOS = 7; // secondes ; un repos tous les sept jours
-export const NOMS = { ...Object.fromEntries(Object.entries(TYPES).map(([k, [n]]) => [k, n])), raquettes: 'Raquettes', skirando: 'Ski de rando' };
-export const pictoDe = k => TYPES[k]?.[1] || (k === 'raquettes' || k === 'skirando' ? 'neige' : 'chrono');
+export const NOMS = Object.fromEntries(Object.entries(TYPES).map(([k, [n]]) => [k, n]));
+export const pictoDe = k => TYPES[k]?.[1] || 'chrono';
 const iso = t => new Date(t).toLocaleDateString('sv-SE'), rang = d => Math.round((Date.parse(`${d}T12:00:00Z`) - Date.parse(`${d.slice(0, 4)}-01-01T12:00:00Z`)) / 864e5);
 export const jourDuRang = (an, i) => new Date(Date.UTC(an, 0, 1 + i, 12)).toISOString().slice(0, 10), joursDe = an => rang(`${an}-12-31`) + 1;
 export const aujourdhui = () => iso(Date.now());
@@ -48,6 +48,13 @@ export function exploitsDefi(l) {
   return suite;
 }
 
+// Une activité a changé de type : les timbres que l'ancien type avait donnés suivent. `cartes` : ceux qui se datent une fois pour toutes, chacun avec `val` et `but`.
+// Un jour retenu qui ne vient pas de ces activités (l'une d'elles a été supprimée depuis) ne bouge pas.
+export function datesCorrigees(cartes, dates, avant, apres) {
+  const jour = (suite, q) => suite.find(x => q.val(x) >= q.but)?.date, [a, b] = [avant, apres].map(exploitsDefi), r = { ...dates };
+  for (const q of cartes) if (r[q.id] && r[q.id] === jour(a, q)) { const d = jour(b, q); if (d) r[q.id] = d; else delete r[q.id]; }
+  return r;
+}
 // ---- Ce que la personne a choisi, et les timbres atteints ----
 // { depuis : jour où le défi a été lancé, choix, but, an, sport : le défi choisi et son objectif (src/choix-defi.js ; sans choix, une activité par jour), montre : visible sur le profil, dates : { timbre : jour } }. Un timbre gagné reste, même si l'activité est supprimée.
 const CLE = 'pm-defi';

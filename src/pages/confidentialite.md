@@ -74,7 +74,9 @@ Un ami peut t’inviter à partir ensemble. Rien ne part de ton téléphone tant
 | Amis, demandes et abonnements : qui, à qui, date (nous les voyons) | Vous relier | Contrat | Jusqu’à ce que tu les retires ou effaces ton compte |
 | Invitation à partir ensemble (contenu chiffré ; nous voyons qui invite qui, et quand) | La remettre à ton ami | Contrat | Elle ne marche plus après 3 heures pour une activité, 7 jours pour un groupe. Elle est effacée à la réponse, ou plus tard à l’ouverture de l’appli par ton ami |
 
-Si tu actives les notifications, ton iPhone te prévient même quand l’appli est fermée. Le message dit seulement qu’une demande, un accord ou une invitation t’attend : ni pseudo, ni lieu. Tu choisis lesquelles recevoir, et tu peux tout couper dans « Mes amis ».
+Si tu actives les notifications, ton iPhone te prévient même quand l’appli est fermée. Le message dit seulement qu’une demande, un accord, une invitation ou un encouragement t’attend : ni pseudo, ni lieu. Tu choisis lesquelles recevoir, et tu peux tout couper dans « Mes amis ».
+
+Les rappels (une idée d’activité, ton défi) sont préparés par ton téléphone, avec tes goûts et tes activités. Rien n’est envoyé pour cela, ni à nous, ni à Apple. Ils sont éteints au départ et se coupent dans Réglages, « Notifications ».
 
 | Donnée | Pourquoi | Base légale | Jusqu’à quand |
 | --- | --- | --- | --- |

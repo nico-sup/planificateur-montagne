@@ -70,6 +70,7 @@ export function montrerDefi(r, o) {
     nombres(r),
     r.choix !== 'jour' ? el('button', { type: 'button', class: 'second', id: 'changer-defi', onclick: o.changer }, 'Changer de défi') : null,
     r.choix === 'jour' && suivant ? el('div', { class: 'prochain-defi' }, el('p', {}, el('strong', {}, suivant - r.n > 1 ? `Encore ${suivant - r.n} jours` : 'Encore 1 jour'), ` pour le timbre des ${suivant} jours`), el('div', { class: 'jauge', 'aria-hidden': 'true' }, el('i', { style: `width:${(r.n / suivant * 100).toFixed(1)}%` }))) : null,
+    o.rappels ? el('button', { type: 'button', class: 'second', id: 'defi-rappels', onclick: o.rappels }, 'Mes rappels') : null,
     lesAmis(r, o), el('button', { type: 'button', class: 'principal partager-defi', id: 'partager-defi', onclick: o.partager }, picto('partager', 20), 'Partager mon défi'),
     el('section', { class: 'bloc' }, el('h2', {}, 'Mon année'), grille(r)), parType(r) ? el('section', { class: 'bloc' }, el('h2', {}, 'Mes activités'), parType(r)) : null,
     el('details', { class: 'plus', id: 'regles-defi' }, el('summary', {}, 'Comment ça compte ?'), el('ul', {}, ['Une activité d’au moins dix minutes, ou d’un kilomètre, et le jour est gagné.', 'Un jour manqué n’efface rien : tes jours restent gagnés.', 'Un jour de repos par semaine ne casse pas ta série. Blessé, malade ou mauvais temps : repose-toi.', 'Tes activités depuis le 1er janvier comptent déjà.'].map(x => el('li', {}, x)))),

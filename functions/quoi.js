@@ -3,6 +3,7 @@
 export const TEXTES = {
   demande: { fr: 'Tu as une nouvelle demande.', en: 'You have a new request.' },
   accepte: { fr: 'Ta demande est acceptée.', en: 'Your request was accepted.' },
+  bravo: { fr: 'Un ami t’encourage. Bravo !', en: 'A friend is cheering you on. Well done!' },
   invite: { fr: 'Un ami t’invite à partir ensemble.', en: 'A friend invites you to head out together.' },
 };
 const JOUR = 864e5, ms = t => t?.toMillis?.() ?? 0;
@@ -17,8 +18,10 @@ export function lienVers(b, par, avant, apres, inverse) {
   return ms(inverse.le) <= ms(apres.le) ? { a: b, de: par, quoi: 'accepte' } : null;
 }
 export const appelVers = (b, par, avant, apres, maintenant) => (apres && ms(apres.le) !== ms(avant?.le) && ms(apres.fin) > maintenant ? { a: b, de: par, quoi: 'invite', fin: ms(apres.fin) } : null);
+// « Bravo » : les règles n'en laissent passer qu'un par ami et par demi-journée.
+export const bravoVers = (b, par, avant, apres) => (apres && ms(apres.le) !== ms(avant?.le) ? { a: b, de: par, quoi: 'bravo' } : null);
 // Demander, annuler, redemander ne fait pas sonner deux fois. Trente par jour au plus, toutes personnes confondues.
-const PAUSE = { demande: JOUR, accepte: JOUR, invite: 2 * 6e4 }, MAX = 30;
+const PAUSE = { demande: JOUR, accepte: JOUR, invite: 2 * 6e4, bravo: JOUR / 4 }, MAX = 30;
 export function noterEnvoi(vus, { de, quoi }, maintenant) {
   const garde = Object.fromEntries(Object.entries(vus || {}).filter(([, t]) => maintenant - t < JOUR)), k = `${de}|${quoi}`;
   if (maintenant - (garde[k] || 0) < PAUSE[quoi] || Object.keys(garde).length >= MAX) return null;

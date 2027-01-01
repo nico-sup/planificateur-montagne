@@ -5,6 +5,7 @@ import { couleur, nomFichier, telecharger } from './export.js';
 import { cumul } from './geo.js';
 import { lireApart, retirer } from './journal.js';
 import { allure, sansGps, TYPES } from './libre.js';
+import { boutonType, demanderType } from './type-vue.js';
 import { NOM } from './nom.js';
 import { activiteMoteur, gardeeMoteur, gpsPossible, mesuresDepuis, moteur, natif, notifierIci, pauseMoteur, rattraperGps, rienEnCours, silenceGps, suivreGps } from './natif.js';
 import { courirAvec } from './ensemble.js';
@@ -66,6 +67,9 @@ export function demarrer(s, i, j, ensemble = false) { if (vif || !gpsPossible())
 // Partir sans itinéraire : seul le type d'activité est connu.
 // `g` : le groupe { id, fin } quand on part à plusieurs. Ma position lui est montrée jusqu'à « Terminer ».
 export function demarrerLibre(type, g = null) { const salle = sansGps(type); if (vif || !(salle || gpsPossible())) return; const nom = TYPES[type][0], a = creer({ sejour: null, i: -1, nom, j: 0, type, libre: true, salle }); if (g) { a.groupe = g; courirAvec(g, a); } lancer(a, null); liens.change?.(); dire(`${nom} : c’est parti`); }
+// Trompé de type : il change en route, le temps et la trace continuent. Avec ou sans GPS, cela ne change pas : rien n'a été mesuré de l'autre côté.
+// Le moteur du téléphone garde le type du départ : lui ne s'en sert que pour reconnaître un trajet en voiture.
+const changer = () => { const moi = vif; demanderType(moi.a.type, type => { if (vif !== moi) return; const { a } = moi; if (a.nom === TYPES[a.type][0]) a.nom = TYPES[type][0]; a.type = type; sauver(); liens.ouvrir(a); maj(); dire(`Activité changée : ${TYPES[type][0]}`); }, { permis: k => sansGps(k) === !!moi.a.salle }); };
 // L'activité tourne déjà : quelqu'un la rejoint, ou je rejoins la sienne.
 export function ajouterGroupe(g) { if (!vif?.a.libre || vif.a.groupe) return; vif.a.groupe = g; courirAvec(g, vif.a); tenir(true); sauver(); }
 // Qui a couru avec moi, pour les timbres de groupe.
@@ -137,7 +141,7 @@ export function blocActivite(s, i, prevu) {
 // Sans GPS : le temps en grand, et rien d'autre. Il tourne même app fermée, puisqu'on retient seulement l'heure du départ.
 export function blocSalle() {
   const { a } = vif, moi = vif, h = { temps: el('strong', { class: 'grand-chrono', id: 'chrono' }), etat: el('p', { class: 'note' }), souci: el('p', { class: 'alerte', hidden: true }), ...commandes('Terminer et enregistrer ?') };
-  const boite = el('section', { class: 'activite en-cours salle', id: 'activite', 'aria-label': 'Activité en cours' }, el('div', { class: 'tete-salle' }, picto(TYPES[a.type][1], 44), el('h1', {}, a.nom)), h.temps, h.etat, h.souci, h.rang, el('p', { class: 'note' }, 'Pas de GPS, donc pas de batterie perdue. Tu peux verrouiller ton téléphone ou fermer l’app : le temps continue.'));
+  const boite = el('section', { class: 'activite en-cours salle', id: 'activite', 'aria-label': 'Activité en cours' }, el('div', { class: 'tete-salle' }, picto(TYPES[a.type][1], 44), el('h1', {}, a.nom)), h.temps, h.etat, h.souci, h.rang, boutonType(changer, 'changer-en-cours'), el('p', { class: 'note' }, 'Pas de GPS, donc pas de batterie perdue. Tu peux verrouiller ton téléphone ou fermer l’app : le temps continue.'));
   const battre = () => { if (vif !== moi) return; const s = secondes(a), long = s > LONGUE; h.temps.textContent = chrono(s); h.etat.textContent = enPause(a) ? 'En pause' : 'En cours'; h.souci.hidden = !(long || vif.souci); h.souci.textContent = vif.souci || (long ? 'Ton activité tourne depuis longtemps. Si tu as oublié de l’arrêter, touche « Terminer » : je propose 1 h, et tu corriges.' : ''); };
   h.boutons(); vue = { boite, dessiner: battre, battre }; battre();
   return { boite, fermer() { if (vue?.boite === boite) vue = null; } };
@@ -149,7 +153,7 @@ export function blocLibre(ici) {
   const gens = a.groupe ? blocGens({ groupe: a.groupe, libre: true }) : null, envoi = el('p', { class: 'note envoi' }), cacher = el('button', { type: 'button', class: 'lien', id: 'cacher-course', onclick: () => { if (partagee(a)) clore().then(su => dire(su ? 'Ta position n’est plus visible' : SANS_RESEAU)); else { courirAvec(a.groupe, a); tenir(true); } direEnvoi(); } });
   const direEnvoi = () => { if (!gens) return; const x = partagee(a) ? etat() : null; ecrit(envoi, x?.texte || 'Le groupe ne voit pas ta position.'); ecrit(cacher, x ? 'Cacher ma position' : 'Montrer ma position'); };
   const ensemble = gens ? el('div', { class: 'course-ensemble' }, gens.boite, envoi, cacher) : '', inviter = dispo ? el('button', { type: 'button', class: 'second', id: 'inviter-course', onclick: () => liens.inviter(a) }, picto('groupe', 20), 'Inviter un ami') : '';
-  const boite = el('section', { class: 'activite en-cours', id: 'activite', 'aria-label': 'Activité en cours' }, el('div', { class: 'tete-activite' }, el('h1', {}, a.nom), h.etat), h.km, h.souci, el('dl', { class: 'chiffres trois' }, tuile('Temps', h.temps), tuile('Montée', h.dplus), tuile('Allure', h.allure)), h.ou, h.rang, ensemble, inviter, el('details', { class: 'plus' }, el('summary', {}, 'Plus de détails'), el('dl', { class: 'chiffres' }, tuile('En mouvement', h.mouv)), el('p', { class: 'note' }, natif ? `L’activité continue écran verrouillé et dans une autre app. Ne ferme pas ${NOM} en la balayant : l’enregistrement s’arrêterait.` : 'Sur le site, l’enregistrement s’arrête quand l’écran s’éteint ou que tu changes d’app. Le trou est alors compté en ligne droite.'), allume() || ''));
+  const boite = el('section', { class: 'activite en-cours', id: 'activite', 'aria-label': 'Activité en cours' }, el('div', { class: 'tete-activite' }, el('h1', {}, a.nom), h.etat), h.km, h.souci, el('dl', { class: 'chiffres trois' }, tuile('Temps', h.temps), tuile('Montée', h.dplus), tuile('Allure', h.allure)), h.ou, h.rang, boutonType(changer, 'changer-en-cours'), ensemble, inviter, el('details', { class: 'plus' }, el('summary', {}, 'Plus de détails'), el('dl', { class: 'chiffres' }, tuile('En mouvement', h.mouv)), el('p', { class: 'note' }, natif ? `L’activité continue écran verrouillé et dans une autre app. Ne ferme pas ${NOM} en la balayant : l’enregistrement s’arrêterait.` : 'Sur le site, l’enregistrement s’arrête quand l’écran s’éteint ou que tu changes d’app. Le trou est alors compté en ligne droite.'), allume() || ''));
   const battre = () => { if (vif !== moi) return; h.temps.textContent = chrono(secondes(a)); h.etat.textContent = enPause(a) ? 'En pause' : 'En cours'; direEnvoi(); };
   const dessiner = () => {
     if (vif !== moi) return; battre(); h.km.textContent = `${km(a.km)} km`; h.dplus.textContent = a.max == null ? '–' : `${nb(a.dplus)} m`; h.mouv.textContent = temps(a.mouvement); h.allure.textContent = allure(a.km, a.mouvement, a.type) || '–';

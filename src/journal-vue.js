@@ -4,6 +4,7 @@ import { nomFichier, telecharger } from './export.js';
 import { pastilleAmis, pastilleCartes } from './collection-vue.js';
 import { pictoDe } from './defi.js';
 import { allure, aRecaler } from './libre.js';
+import { boutonType } from './type-vue.js';
 import { pastillePret } from './pret-vue.js';
 import { $, el, km, nb, picto, svg } from './ui.js';
 const quand = q => { const d = new Date(q); return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`; };
@@ -23,9 +24,9 @@ export function montrerJournal(l, { ouvrir, haut, demarrer, defi = null }) {
     ...(l.length ? [l.length > 1 ? chiffres([['Activités', nb(l.length)], ['Distance', `${km(tout.km)} km`], ['Montée', `${nb(tout.dplus)} m`]]) : null, el('ul', { class: 'activites' }, l.map(carte))].filter(Boolean) : [el('div', { class: 'vide' }, el('h2', {}, 'Rien pour l’instant'), el('p', {}, 'Touche « Démarrer » au départ, puis « Terminer » à l’arrivée : ta trace se range ici toute seule.'), el('button', { type: 'button', class: 'principal', onclick: demarrer }, 'Démarrer une activité'))]));
 }
 // `voirSejour` manque quand le séjour a été supprimé.
-export function montrerActivite(a, { voirSejour, supprimer, toutes, avis = null, proposer = null, gagne = null }) {
+export function montrerActivite(a, { voirSejour, supprimer, toutes, avis = null, proposer = null, gagne = null, changer = null }) {
   const { x } = a, trace = morceaux(x).length > 0, sansAlt = x.libre && x.max == null;
-  $('vue-activite').replaceChildren(...[el('header', { class: 'titre' }, el('h1', {}, a.nom), sousTitre(a) ? el('p', {}, sousTitre(a)) : null, el('p', { class: 'note' }, quand(x.debut))), gagne, proposer,
+  $('vue-activite').replaceChildren(...[el('header', { class: 'titre' }, el('h1', {}, a.nom), sousTitre(a) ? el('p', {}, sousTitre(a)) : null, el('p', { class: 'note' }, quand(x.debut)), changer ? boutonType(changer, 'changer-type') : null), gagne, proposer,
     chiffres(x.salle ? [['Temps', temps(x.duree)]] : [['Distance', `${km(x.km)} km`], ['Montée', sansAlt ? '–' : `${nb(x.dplus)} m`], ['Descente', sansAlt ? '–' : `${nb(x.dmoins)} m`], ['Temps', temps(x.duree)], [x.libre ? 'En mouvement' : 'En marche', temps(x.mouvement)], allure(x.km, x.mouvement, x.type) && ['Allure', allure(x.km, x.mouvement, x.type)], Number.isFinite(x.max) && ['Point haut', `${nb(x.max)} m`]]),
     a.prevu ? el('p', { class: 'note' }, `Prévu ce jour-là : ${km(a.prevu.km)} km et ${nb(a.prevu.dplus)} m de montée.`) : null,
     aRecaler(x) ? el('p', { class: 'note', id: 'a-recaler' }, sansAlt ? 'Le téléphone n’a pas donné l’altitude. Je calcule la montée avec le relief dès qu’il y a du réseau.' : 'Montée mesurée par le téléphone. Je l’affine avec le relief dès qu’il y a du réseau.') : null,

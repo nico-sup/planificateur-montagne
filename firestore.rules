@@ -180,7 +180,7 @@ service cloud.firestore {
       allow get, list, delete: if moi() != '' && resource.data.boite == maBoite();
       allow create, update: if moi() != '' && jeton.matches('[0-9a-f]{64,200}') && request.resource.data.keys().hasOnly(['boite', 'langue', 'choix', 'le'])
         && request.resource.data.boite == maBoite() && request.resource.data.langue in ['fr', 'en'] && request.resource.data.le == request.time
-        && request.resource.data.choix is list && request.resource.data.choix.size() > 0 && request.resource.data.choix.size() <= 3 && request.resource.data.choix.hasOnly(['demande', 'accepte', 'invite']);
+        && request.resource.data.choix is list && request.resource.data.choix.size() > 0 && request.resource.data.choix.size() <= 4 && request.resource.data.choix.hasOnly(['demande', 'accepte', 'invite', 'bravo']);
     }
     // Ce qui a déjà sonné depuis un jour. Écrit par le programme d'envoi seulement ; il part avec le compte.
     match /avertis/{b} { allow delete: if moi() != '' && maBoite() == b; }
@@ -243,7 +243,7 @@ service cloud.firestore {
       }
       function bon(d) {
         return d.keys().hasOnly(['pseudo', 'nom', 'texte', 'tags', 'activite', 'jours', 'km', 'dplus', 'cases', 'trace', 'total', 'nb']) && texte(d)
-          && d.activite in ['rando', 'balade', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando'] && d.jours is int && d.jours >= 1 && d.jours <= 60
+          && d.activite in ['rando', 'balade', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando', 'skifond'] && d.jours is int && d.jours >= 1 && d.jours <= 60
           && d.km is int && d.km >= 1 && d.km <= 2000 && d.dplus is int && d.dplus >= 0 && d.dplus <= 200000 && court(d.trace, 12000)
           && d.cases is list && d.cases.size() == 2 && d.cases[0].matches('c1:-?[0-9]{1,3}_-?[0-9]{1,3}') && d.cases[1].matches('c5:-?[0-9]{1,3}_-?[0-9]{1,3}');
       }

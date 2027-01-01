@@ -19,3 +19,10 @@ test('circuits connus : tronçons dans tous les sens remis bout à bout, et un n
   assert.equal(nomCircuit({ nom: 'Tour des Lacs' }).nom, 'Tour des Lacs'); assert.equal(nomCircuit({ nom: '12', de: 'Huez', vers: 'Oz' }).nom, 'Huez → Oz'); assert.deepEqual(nomCircuit({ nom: '12' }), { nom: 'Sentier balisé n° 12', propre: false });
   assert.deepEqual([effort(6, 300), effort(26, 1450, 3), effort(20, 1500)], ['Facile', 'Modéré', 'Très soutenu']);
 });
+
+test('la carte suit la saison, et chaque tracé connu a son activité', async () => {
+  const { deSaison, saisonDe, typeCircuit } = await import('../src/parcours.js'), d = (m, j) => saisonDe(new Date(2027, m - 1, j));
+  assert.deepEqual([d(1, 1), d(4, 15), d(4, 16), d(8, 1), d(11, 30), d(12, 1)], ['hiver', 'hiver', 'ete', 'ete', 'ete', 'hiver']);
+  const fond = { genre: 'skifond' }, course = { genre: '', course: true }, rando = { genre: '', course: false }; assert.equal(typeCircuit(course), 'trail');
+  assert.ok(deSaison(fond, 'hiver') && !deSaison(fond, 'ete') && !deSaison(fond, 'hiver', 'skirando') && deSaison(course, 'ete', 'trail') && !deSaison(course, 'ete', 'rando') && deSaison(rando, 'ete', 'balade') && !deSaison(rando, 'hiver'));
+});

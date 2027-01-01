@@ -33,7 +33,7 @@ import { allerVoir, quitterLieu, carte, cadrer, fermerPortion, choisirFond, cleI
 import { afficherFiche, alertes, caractere, enBref, envoyerGpx, hautProp, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
-import { gpsPossible, natif, suivreGps } from './natif.js'; import { ecouterNotifs, notifsPossibles, tenirNotifs } from './notifs-vue.js';
+import { gpsPossible, natif, suivreGps } from './natif.js'; import { ecouterNotifs, tenirNotifs } from './notifs-vue.js'; import { brancherRappels, ouvrirNotifications, reglerPossible, tenirRappels } from './rappels-vue.js';
 import { surveiller } from './version.js';
 import { aCommencer, aujourdhui, commencer, enCours as sejourEnCours, guidait, guider } from './sejour.js';
 import { ouvrirUrgence, urgenceEnCours } from './urgence-vue.js';
@@ -73,12 +73,14 @@ import { brancherPublic, ouvrirProfil, ouvrirProfilDe } from './public-vue.js';
 import { hautProfil, majHautProfil } from './profil-vue.js';
 import { morceaux } from './activite.js';
 import { abandonner, blocActivite, blocLibre, blocSalle, brancherActivite, changerTrace, demarrer as demarrerJour, ajouterGroupe, demarrerLibre, enMarche, guidee, noterGensLibre, reprendre } from './activite-vue.js';
-import { aRecaler, avecRelief, bilanLibre, bilansLibres } from './libre.js';
+import { aRecaler, avecRelief, bilanLibre, bilansLibres, corrigerType, TYPES } from './libre.js';
+import { demanderType } from './type-vue.js';
 import { jourDuCalendrier, tracePrevue } from './depart.js';
 import { montrerDepart } from './depart-vue.js';
 import { poserChoix } from './vote.js';
+import { retenirType } from './libre.js';
 import { brancherDefi, carte as carteDefi, listerDefi, motDeFin, synchroniser } from './defi-page.js';
-import { activiteNeuve, brancherCollection, listerCollection, majCollection, profilOuvert } from './collection-vue.js';
+import { activiteNeuve, brancherCollection, corrigerTimbres, listerCollection, majCollection, profilOuvert } from './collection-vue.js';
 import { dispo } from './nuage.js';
 import { cacher, oublierPartage, partage } from './partage.js';
 import { groupeDe, partagerAvec } from './ensemble.js';
@@ -691,7 +693,7 @@ function montrerFiche(historique = true, surPlace = false) {
 }
 
 // ---- Mes séjours ----
-async function compter() { const l = await lister(), n = l.length; compter.ids = new Set(l.map(s => s.id)); const apart = await lireApart(); reperer(l, sejourEnCours()); majAccueil(); const tout = rassembler(l, apart); majCollection(l, bilansLibres(apart), tout); synchroniser(tout); $('activites-accueil').hidden = !tout.length; $('compte').textContent = n; $('compte').hidden = !n; $('ouvrir-sejours').setAttribute('aria-label', n ? `Mes séjours : ${n}` : 'Mes séjours'); }
+async function compter() { const l = await lister(), n = l.length; compter.ids = new Set(l.map(s => s.id)); const apart = await lireApart(); reperer(l, sejourEnCours()); majAccueil(); const tout = rassembler(l, apart); majCollection(l, bilansLibres(apart), tout); synchroniser(tout); tenirRappels(); $('activites-accueil').hidden = !tout.length; $('compte').textContent = n; $('compte').hidden = !n; $('ouvrir-sejours').setAttribute('aria-label', n ? `Mes séjours : ${n}` : 'Mes séjours'); }
 // `seuls` : la liste ne montre que ce qui est enregistré.
 async function ouvrir(id, i, historique = true, seuls = false) {
   const s = await lireSejour(id); if (!s?.props?.length) return false; for (const p of s.props) situerSpots(p); if (s.props[i]) poserChoix(s, i); etat.s = s; etat.seuls = seuls ? s.id : null; etat.zone = null; etat.criteres = nettoyer(s.criteres); if (!s.traceur) remplir(etat.criteres); fondPays(s.pays); etat.i = s.props[i] ? i : i == null && s.props.length === 1 ? 0 : -1;
@@ -720,10 +722,17 @@ async function listerActivites() { const l = rassembler(await lister(), await li
 async function voirActivite(id, historique = true) {
   const course = ++etat.course, tout = rassembler(await lister(), await lireApart()), a = tout.find(y => y.id === id); if (course !== etat.course) return; if (!a) { montrer('activites', false); dessiner(null); return listerActivites(); }
   const s = a.sejour == null ? null : await lireSejour(a.sejour), i = s ? s.props.findIndex(t => t.nom === a.nom) : -1, l = morceaux(a.x); if (course !== etat.course) return; etat.activite = id; montrer('activite', historique); if (a.x.salle) document.body.dataset.salle = '';
-  montrerActivite(a, { gagne: voirActivite.finie === id ? motDeFin(a, tout) : null, toutes: () => allerRange('activites'), voirSejour: i >= 0 ? () => ouvrir(s.id, i) : null, supprimer: () => supprimerActivite(a), ...(l.length && !a.x.monAvis && voirActivite.finie === id ? { proposer: proposerAvis(n => noterActivite(a, n), () => { voirActivite.finie = null; voirActivite(id, false); }) } : { avis: l.length ? boutonAvis(a.x.monAvis, () => noterActivite(a), 'noter-activite') : null }) });
+  montrerActivite(a, { gagne: voirActivite.finie === id ? motDeFin(a, tout) : null, toutes: () => allerRange('activites'), changer: a.x.libre ? () => changerType(a) : null, voirSejour: i >= 0 ? () => ouvrir(s.id, i) : null, supprimer: () => supprimerActivite(a), ...(l.length && !a.x.monAvis && voirActivite.finie === id ? { proposer: proposerAvis(n => noterActivite(a, n), () => { voirActivite.finie = null; voirActivite(id, false); }) } : { avis: l.length ? boutonAvis(a.x.monAvis, () => noterActivite(a), 'noter-activite') : null }) });
   dessiner(i >= 0 ? s.props[i] : null, contexte()); montrerParcouru(l); if (l.length) cadrer({ etapes: l.map(coords => ({ coords })) });
   // La montée d'une activité libre s'affine avec le relief : une seule fois, quand le réseau le permet.
   if (!aRecaler(a.x)) return; const x = await avecRelief(a.x); if (!x || !(await lireApart()).some(y => y.id === id) || !await garderApart({ ...a, x })) return; compter(); if (etat.vue === 'activite' && etat.activite === id) voirActivite(id, false);
+}
+// Trompé de type au départ. Profil, timbres, défi et sauvegarde se recalculent tous depuis le journal. L'itinéraire déjà partagé, lui, ne peut pas changer de type.
+function changerType(a) {
+  demanderType(a.x.type, async type => {
+    const avant = rassembler(await lister(), await lireApart()), ici = avant.find(y => y.id === a.id); if (!ici) return; const neuf = corrigerType(ici, type);
+    if (!await garderApart(neuf)) return dire('Pas encore enregistrée. Réessaie.'); corrigerTimbres(avant, avant.map(y => (y.id === a.id ? neuf : y))); await compter(); if (etat.vue === 'activite' && etat.activite === a.id) await voirActivite(a.id, false); dire(`Activité changée : ${TYPES[type][0]}`);
+  }, { note: a.x.monAvis?.parcours ? 'Ton itinéraire partagé sur la carte garde l’ancienne activité. Pour la corriger, retire-le de la carte avec « Modifier mon avis », puis partage-le à nouveau.' : null });
 }
 async function supprimerActivite(a) {
   const s = a.present ? await sejourDe(a) : null, avant = s?.activites; if (s) { const l = (avant?.[a.nom] || []).filter(x => x.id !== a.id), { [a.nom]: _, ...x } = avant || {}; s.activites = l.length ? { ...x, [a.nom]: l } : x; await garder(s); } if (a.x.libre) plierLibre(bilanLibre(a)); await retirerActivite(a.id); compter(); allerRange('activites');
@@ -763,7 +772,7 @@ $('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = tr
 $('form-reglages').addEventListener('submit', () => { const cle = $('cle').value.trim() || null, g = $('garder').checked; ecrire(sessionStorage, 'pm-cle', cle); ecrire(localStorage, 'pm-cle', g ? cle : null); ecrire(localStorage, 'pm-modele', $('modele').value); ecrire(localStorage, 'pm-ign', $('cle-ign').value.trim() || null); appliquer(); if (etat.vue === 'choix') montrerChoix(false); });
 $('effacer').addEventListener('click', () => { for (const s of [sessionStorage, localStorage]) for (const k of ['pm-cle', 'pm-ign']) ecrire(s, k, null); appliquer(); $('reglages').close(); });
 
-brancherLisible(); brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('reglages-confidentialite').addEventListener('click', ouvrirConfidentialite); $('reglages-conditions').addEventListener('click', ouvrirConditions); $('ligne-notifs').hidden = !notifsPossibles(); $('reglages-notifs').addEventListener('click', () => { $('reglages').close(); allerRange('amis'); $('mes-notifs')?.scrollIntoView({ block: 'center' }); }); $('reglages-langue').addEventListener('click', () => { $('reglages').close(); ouvrirLangue(); }); $('reglages-themes').addEventListener('click', () => { $('reglages').close(); ouvrirThemes(); }); vetir(); majInstaller();
+brancherLisible(); brancherOptions(); $('ouvrir-aide').prepend(picto('aide', 20)); $('reglages-confidentialite').addEventListener('click', ouvrirConfidentialite); $('reglages-conditions').addEventListener('click', ouvrirConditions); $('ligne-notifs').hidden = !reglerPossible(); $('reglages-notifs').addEventListener('click', () => { $('reglages').close(); ouvrirNotifications(); }); $('reglages-langue').addEventListener('click', () => { $('reglages').close(); ouvrirLangue(); }); $('reglages-themes').addEventListener('click', () => { $('reglages').close(); ouvrirThemes(); }); vetir(); majInstaller();
 $('reglages-accueil').addEventListener('click', () => { $('reglages').close(); installer(); });
 
 // ---- Compte et groupe ----
@@ -811,7 +820,8 @@ function reglerSur(r) {
 brancherPorte(() => sos());
 const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); setTimeout(verifierSession, 4000); setTimeout(veillerSauvegarde, 7000); setTimeout(verifierPret, 4500); setTimeout(verifierModeration, 6000); setTimeout(veiller, 1500); setTimeout(notifier, 2000); });
 // Une invitation s'affiche d'elle-même ; une demande ouvre « Mes amis », sauf en pleine activité, où l'on propose seulement.
-const notifier = () => { const page = () => allerRange('amis'); tenirNotifs(); ecouterNotifs(() => {}, quoi => { if (quoi === 'invite') return veillerAppels(); if (enMarche() || urgenceEnCours() || etat.vue === 'attente') dire('Du nouveau dans tes amis', 'Voir', page); else page(); }); };
+const notifier = () => { const page = () => allerRange('amis'); tenirNotifs(); ecouterNotifs(() => {}, quoi => { if (quoi === 'invite') return veillerAppels(); const ou = quoi === 'bravo' ? () => allerRange('defi') : page; if (enMarche() || urgenceEnCours() || etat.vue === 'attente') dire(quoi === 'bravo' ? 'Un ami t’encourage' : 'Du nouveau dans tes amis', 'Voir', ou); else ou(); });
+  brancherRappels({ activites: async () => rassembler(await lister(), await lireApart()), enRoute: enMarche, toucher: x => { if (enMarche() || urgenceEnCours() || etat.vue === 'attente') return; if (x.sorte === 'defi') return allerRange('defi'); if (TYPES[x.type]) retenirType(x.type); ecrire(localStorage, 'pm-depart', 'libre'); allerDemarrer(); } }); tenirRappels(); };
 await demanderLangue(); // la toute première question, avant le compte et le tuto
 {
   // Le formulaire est prêt avant tout : un lien de proche peut arriver alors que la porte est encore fermée.

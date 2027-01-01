@@ -28,3 +28,9 @@ test('retirer le sien, et effacer son compte', async () => {
   await ana.compte.supprimer(PASSE); for (const c of [`parcours/${a}`, `parcoursAuteurs/${a}`, `parcoursNotes/${ana.uid}_${a}`, `parcoursNotes/${ana.uid}_${b}`, `pseudos/@${P('ana')}`]) assert.match(await admin('GET', c), /NOT_FOUND/, c);
   assert.match(await admin('GET', `parcours/${b}`), /"total": \{\s*"integerValue": "3"/); await bob.parcours.retirer(b); assert.equal(await bob.parcours.etat(b), 'parti');
 });
+test('chaque activité de neige garde son nom sur la carte', async () => {
+  const l = ['skifond', 'skirando', 'raquettes'], qui = await Promise.all(l.map(a => personne(a))); await Promise.all(l.map(async (activite, i) => {
+    const { parcours } = enParcours({ nom: `Neige ${activite}`, activite, jours: 1, dplus: 100, lignes: [trace] }, { note: 4, tags: [], texte: '' }, []); assert.equal(parcours.activite, activite);
+    const id = await qui[i].parcours.publier(parcours, 4); assert.equal((await qui[i].parcours.autour(parcours.cases)).find(p => p.id === id).activite, activite);
+  }));
+});

@@ -6,7 +6,7 @@ import { defineSecret, defineString } from 'firebase-functions/params';
 import { logger } from 'firebase-functions/logger';
 import { onDocumentWritten } from 'firebase-functions/firestore';
 import { APPLE, envoyer } from './apple.js';
-import { appelVers, lienVers, message, noterEnvoi } from './quoi.js';
+import { appelVers, bravoVers, lienVers, message, noterEnvoi } from './quoi.js';
 initializeApp(); const db = getFirestore(), JOUR = 864e5;
 const CLE = defineSecret('APNS_CLE'), CLE_ID = defineString('APNS_CLE_ID'), EQUIPE = defineString('APPLE_EQUIPE');
 // À côté de la base (eur3). Trois à la fois au plus : une erreur ou un abus ne peut pas faire grimper la facture.
@@ -25,3 +25,4 @@ export const lien = onDocumentWritten({ ...reglages, document: 'boites/{b}/liens
   await prevenir(lienVers(b, par, avant, apres, apres.type === 'ami' ? (await db.doc(`boites/${par}/liens/${b}`).get()).data() : null));
 });
 export const appel = onDocumentWritten({ ...reglages, document: 'boites/{b}/appels/{par}' }, e => prevenir(appelVers(e.params.b, e.params.par, e.data.before.data(), e.data.after.data(), Date.now())));
+export const bravo = onDocumentWritten({ ...reglages, document: 'boites/{b}/bravos/{par}' }, e => prevenir(bravoVers(e.params.b, e.params.par, e.data.before.data(), e.data.after.data())));

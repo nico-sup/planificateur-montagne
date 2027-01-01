@@ -70,3 +70,11 @@ export const inscrirePush = () => (attente ??= (async () => {
 export const ecouterPush = (recu, touche) => { PushNotifications.addListener('pushNotificationReceived', n => recu(n.data?.quoi)); PushNotifications.addListener('pushNotificationActionPerformed', x => touche(x.notification.data?.quoi)); };
 // Le trousseau de l'iPhone (MoteurPlugin.swift). Rend ce qu'il garde vraiment après l'écriture.
 export const coffre = async (nom, valeur) => (await Moteur.coffre({ nom, ...(valeur == null ? {} : { valeur }) })).valeur || '';
+// Les rappels : un numéro par jour à venir, de 1000 à 1013. L'alerte d'écart garde le sien. Les anciens partent toujours avant les nouveaux.
+const RAPPEL = 'rappels', NUMEROS = [...Array(14)].map((_, i) => ({ id: 1000 + i }));
+export const permisRappels = async () => (await LocalNotifications.checkPermissions()).display.replace('prompt-with-rationale', 'prompt'), demanderRappels = async () => (await LocalNotifications.requestPermissions()).display;
+export async function poserRappels(l) {
+  await LocalNotifications.cancel({ notifications: NUMEROS }); if (!l.length) return; if (android) await LocalNotifications.createChannel({ id: RAPPEL, name: dit('Rappels'), importance: 3, visibility: 0 });
+  await LocalNotifications.schedule({ notifications: l.map(x => ({ id: 1000 + x.i, title: x.titre, body: x.texte, schedule: { at: new Date(x.quand) }, extra: { sorte: x.sorte, type: x.type || '' }, ...(android ? { channelId: RAPPEL, isExactNotification: false } : { sound: 'default' }) })) });
+}
+export const ecouterRappels = f => { LocalNotifications.addListener('localNotificationActionPerformed', x => { if (x.notification.extra?.sorte) f(x.notification.extra); }); };
