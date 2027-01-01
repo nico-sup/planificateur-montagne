@@ -3,7 +3,7 @@ import { jugerAvalanche, lireRisques, NIVEAUX_AVALANCHE, pentesEtape, PRES_TERRA
 import { bulletin } from './saison.js';
 import { el, km, nb, picto, web } from './ui.js';
 const quand = t => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), longueur = m => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${km(m / 1000)} km`), liste = l => l.join(', ');
-const OFFICIEL = { fr: ['Météo-France', 'https://meteofrance.com/meteo-montagne', ', relayé par avalanche.report'], ch: ['SLF', 'https://www.slf.ch/fr/bulletin-davalanches-et-situation-nivologique.html'] };
+export const OFFICIEL = { fr: ['Météo-France', 'https://meteofrance.com/meteo-montagne', ', relayé par avalanche.report'], ch: ['SLF', 'https://www.slf.ch/fr/bulletin-davalanches-et-situation-nivologique.html'] };
 export const puceAvalanche = n => el('span', { class: `avalanche a${n ?? 'x'}` }, el('b', {}, n ?? '?'), n ? NIVEAUX_AVALANCHE[n] : 'Inconnu');
 const etatPuce = (classe, texte) => el('span', { class: `etat-risque ${classe}` }, texte);
 const ligne = (titre, puce, ...x) => el('li', {}, el('div', { class: 'tete-risque' }, el('strong', {}, titre), puce), ...x.flat().filter(Boolean).map(q => (typeof q === 'string' ? el('span', {}, q) : q)));
