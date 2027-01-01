@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=bb32b7fe99"></script>
-<link rel="modulepreload" href="chunk-JQFAMDAI.js"><link rel="modulepreload" href="chunk-Z3HZCWSB.js"><link rel="modulepreload" href="chunk-ISD2IR4B.js"><link rel="modulepreload" href="chunk-XMZLWHYV.js"><link rel="modulepreload" href="chunk-7TFJFMUF.js"><link rel="modulepreload" href="chunk-44CESUWH.js"><link rel="modulepreload" href="chunk-YNSRIVPG.js"><link rel="modulepreload" href="chunk-NGMUBRP7.js"><link rel="modulepreload" href="chunk-J7UR6PSN.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-HDE3LFA6.js"><link rel="modulepreload" href="chunk-KHSKSJAZ.js"><link rel="modulepreload" href="chunk-UW5LJUR2.js"><link rel="modulepreload" href="chunk-FTXEEVJM.js"><link rel="modulepreload" href="chunk-UQIEPCLV.js"><link rel="modulepreload" href="chunk-LXHYW2G2.js"><link rel="stylesheet" href="app.css?v=bb32b7fe99">
+<script src="avant.js?v=7b3ee60058"></script>
+<link rel="modulepreload" href="chunk-LGOZITZ3.js"><link rel="modulepreload" href="chunk-Z3HZCWSB.js"><link rel="modulepreload" href="chunk-ISD2IR4B.js"><link rel="modulepreload" href="chunk-XMZLWHYV.js"><link rel="modulepreload" href="chunk-MT7GQBBO.js"><link rel="modulepreload" href="chunk-F7C5LX4L.js"><link rel="modulepreload" href="chunk-QRUCQF6R.js"><link rel="modulepreload" href="chunk-XRENVLC4.js"><link rel="modulepreload" href="chunk-3LCKI4M4.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-FYUORR4H.js"><link rel="modulepreload" href="chunk-IQ52GUPZ.js"><link rel="modulepreload" href="chunk-KHSKSJAZ.js"><link rel="modulepreload" href="chunk-UW5LJUR2.js"><link rel="modulepreload" href="chunk-FTXEEVJM.js"><link rel="modulepreload" href="chunk-2YK7MXRH.js"><link rel="modulepreload" href="chunk-WQREN5YN.js"><link rel="stylesheet" href="app.css?v=7b3ee60058">
 </head>
 <body data-vue="form" data-saison="ete">
 <div id="porte">
@@ -77,7 +77,7 @@
       </div>
       <div class="champ"><span class="titre-idees" id="t-idees">Pas encore d’idée ?</span><div class="puces" id="idees" role="group" aria-labelledby="t-idees"></div></div>
       <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando, course, via ferrata</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes, ski de rando</small></span></label></fieldset>
-      <div class="avis hiver"><strong>Lis le bulletin d’avalanche le matin même</strong><p>Il ne change pas le tracé. L’app écarte déjà les pentes de 30° et plus, les câbles, les via ferrata et les glaciers.</p></div>
+      <div class="meme-place"><div class="avis" data-pour="hiver"><strong>Lis le bulletin d’avalanche le matin même</strong><p>Il ne change pas le tracé. L’app écarte déjà les pentes de 30° et plus, les câbles, les via ferrata et les glaciers.</p></div><div class="avis" data-pour="ete"><strong>Regarde la météo le matin même</strong><p>L’été, l’orage arrive souvent l’après-midi. Pars tôt, et repère où t’abriter en route.</p></div></div>
       <section class="options" id="ton-trajet" aria-labelledby="t-ton-trajet"><div class="titre-options"><h2 id="t-ton-trajet">Ton trajet</h2><p class="note">Déjà réglé pour toi. Touche une ligne pour changer.</p></div>
       <details class="option" data-groupe="activite"><summary><span><strong>Activité</strong><small></small></span></summary><div class="contenu">
       <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites"></div><p class="note" id="limite" hidden></p></fieldset>
@@ -95,7 +95,7 @@
         <label>Vitesse de marche<select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option><option value="7">Rando course</option><option value="8.5">Course rapide</option></select></label>
       </div></details>
       <details class="option" data-groupe="refuges"><summary><span><strong>Où dormir</strong><small></small></span></summary><div class="contenu">
-      <fieldset class="champ"><legend>Où veux-tu dormir ?</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label class="ete"><input type="radio" name="mode" value="tente"><span>Tente</span></label><label><input type="radio" name="mode" value="mixte"><span>Les deux</span></label></div></fieldset>
+      <fieldset class="champ"><legend>Où veux-tu dormir ?</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label><input type="radio" name="mode" value="tente" id="mode-tente"><span>Tente</span></label><label><input type="radio" name="mode" value="mixte"><span>Les deux</span></label></div></fieldset>
         <div class="champ" id="champ-nuits"><div class="titre-champ"><span id="t-nuits">Nuit par nuit <small>facultatif</small></span></div><ol class="nuits-choisies" id="liste-nuits" aria-labelledby="t-nuits"></ol><input type="hidden" name="nuits"><p class="note" id="note-nuits"></p></div>
       </div></details>
       </section>
@@ -234,6 +234,6 @@
 <dialog id="amis" class="feuille" aria-labelledby="t-amis"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=bb32b7fe99" type="module"></script>
+<script src="app.js?v=7b3ee60058" type="module"></script>
 </body>
 </html>
