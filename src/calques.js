@@ -5,22 +5,25 @@ import { tuile, Z } from './relief.js';
 const N = 256, rad = Math.PI / 180;
 // Classes de pente usuelles des cartes de montagne (30, 35, 40 et 45 degrés).
 export const PENTES = [[20, '#ffe48a', 'Soutenu, 20 à 30°', .42, '20 à 30°'], [30, '#f6b400', 'Raide, 30 à 35°', .6, '30 à 35°'], [35, '#ee6a1c', 'Très raide, 35 à 40°', .62, '35 à 40°'], [40, '#d1273c', 'Extrême, 40 à 45°', .62, '40 à 45°'], [45, '#74308f', 'Paroi, plus de 45°', .62, '45° et +']];
-const RVB = PENTES.map(([, c, , a]) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16), Math.round(a * 255)]);
-export function peindrePente(h, z, y, pixels) {
+// En été, la pente se lit pour l'effort : dès 10 degrés, dans des roses, pour ne jamais la confondre avec l'échelle de la neige.
+export const PENTES_ETE = [[10, '#f3bcd3', 'Ça monte, 10 à 20°', .3, '10 à 20°'], [20, '#e27fab', 'Raide, 20 à 30°', .44, '20 à 30°'], [30, '#bf3f7c', 'Très raide, 30 à 40°', .54, '30 à 40°'], [40, '#6d1450', 'Escarpé, plus de 40°', .62, '40° et +']];
+const enRVB = l => l.map(([, c, , a]) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16), Math.round(a * 255)]), RVB = new Map([PENTES, PENTES_ETE].map(l => [l, enRVB(l)]));
+export function peindrePente(h, z, y, pixels, echelle = PENTES) {
+  const teintes = RVB.get(echelle), der = echelle.length - 1;
   for (let j = 0; j < N; j++) {
     const n = Math.PI - 2 * Math.PI * (y * N + j + .5) / (2 ** z * N), d = 156543.034 * Math.cos(Math.atan(Math.sinh(n))) / 2 ** z, a = Math.max(0, j - 1), b = Math.min(N - 1, j + 1);
     for (let i = 0; i < N; i++) {
       const g = Math.max(0, i - 1), r = Math.min(N - 1, i + 1), p = Math.atan(Math.hypot((h[j * N + r] - h[j * N + g]) / (d * (r - g)), (h[b * N + i] - h[a * N + i]) / (d * (b - a)))) / rad;
-      let k = -1; while (k < 4 && p >= PENTES[k + 1][0]) k++;
-      if (k >= 0) { const o = (j * N + i) * 4, c = RVB[k]; pixels[o] = c[0]; pixels[o + 1] = c[1]; pixels[o + 2] = c[2]; pixels[o + 3] = c[3]; }
+      let k = -1; while (k < der && p >= echelle[k + 1][0]) k++;
+      if (k >= 0) { const o = (j * N + i) * 4, c = teintes[k]; pixels[o] = c[0]; pixels[o + 1] = c[1]; pixels[o + 2] = c[2]; pixels[o + 3] = c[3]; }
     }
   }
 }
 export const CouchePente = L.GridLayer.extend({
-  options: { minZoom: 11, maxZoom: 18, maxNativeZoom: Z, zIndex: 5, className: 'pente' },
+  options: { minZoom: 11, maxZoom: 18, maxNativeZoom: Z, zIndex: 5, className: 'pente', echelle: PENTES },
   createTile(c, fini) {
     const t = document.createElement('canvas'); t.width = t.height = N;
-    tuile(c.z, c.x, c.y).then(h => { const x = t.getContext('2d'), im = x.createImageData(N, N); peindrePente(h, c.z, c.y, im.data); x.putImageData(im, 0, 0); fini(null, t); }, e => fini(e, t));
+    tuile(c.z, c.x, c.y).then(h => { const x = t.getContext('2d'), im = x.createImageData(N, N); peindrePente(h, c.z, c.y, im.data, this.options.echelle); x.putImageData(im, 0, 0); fini(null, t); }, e => fini(e, t));
     return t;
   },
 });

@@ -3,7 +3,7 @@ import { image, photo, reseauFaible } from './reserve.js';
 import { brancherFiche } from './fiche-carte.js';
 import { precision } from './toit.js';
 import L from 'leaflet';
-import { CouchePente, FIABLE, morceauxFiables, morceauxRaides, NIVEAU_TRAIT, partFiable, PENTES, RAIDEUR } from './calques.js';
+import { CouchePente, FIABLE, morceauxFiables, morceauxRaides, NIVEAU_TRAIT, partFiable, PENTES, PENTES_ETE, RAIDEUR } from './calques.js';
 import { morceauxNiveaux, NIVEAUX, partNiveaux } from './sections.js';
 import { jourDe } from './calendrier.js';
 import { CoucheRelief } from './couche-relief.js';
@@ -16,12 +16,14 @@ import { reserver } from './resa.js';
 import { liensLieu } from './lieu-maps.js';
 import { jauges, virgule } from './refuge-vue.js';
 import { NIVEAUX_AVALANCHE } from './risques.js';
+import { panneauCalques } from './calques-vue.js';
+import { saisonDe } from './parcours.js';
 import { calqueAvalanche, TEINTES } from './avalanche-carte.js';
 import { $, dire, ecrire, el, km, lireStock, nb, pc, picto, web } from './ui.js';
 
 const large = matchMedia('(min-width:960px)');
 export const carte = L.map('carte', { zoomControl: false, zoomSnap: .5, attributionControl: true }).setView([45.6, 7.0], 8);
-brancherFiche(carte, src => { if (!src || !gMarque.hasLayer(src)) fermerPortion(); $('fonds').hidden = true; }); carte.attributionControl.setPrefix(false); { const c = carte.attributionControl.getContainer(); c.addEventListener('click', e => { if (!e.target.closest('a')) c.classList.toggle('ouverte'); }); } L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
+brancherFiche(carte, src => { if (!src || !gMarque.hasLayer(src)) fermerPortion(); panneau.ouvrir(false); }); carte.attributionControl.setPrefix(false); { const c = carte.attributionControl.getContainer(); c.addEventListener('click', e => { if (!e.target.closest('a')) c.classList.toggle('ouverte'); }); } L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte); if (large.matches) L.control.zoom({ position: 'bottomright' }).addTo(carte);
 // Chaque morceau de carte est lu sur l'appareil d'abord : préparé pour un séjour, ou déjà vu depuis moins de 30 jours. Un morceau sorti de l'écran n'est plus téléchargé.
 const CoucheGardee = L.TileLayer.extend({
   options: { updateWhenZooming: false }, // pas de téléchargement des niveaux traversés pendant un zoom
@@ -52,16 +54,18 @@ for (const [k, [, , c]] of Object.entries(FONDS)) if (k !== 'relief') { c.on('ti
 addEventListener('online', () => { rates = 0; renfort(false); FONDS[fond][2].redraw(); });
 export const fondPays = pays => choisirFond({ fr: 'ign', ch: 'suisse', li: 'suisse' }[pays] || 'topo');
 export function cleIgn(k) { if (FONDS.scan) { if (fond === 'scan') choisirFond('ign', true); delete FONDS.scan; } if (k) FONDS.scan = ['SCAN 25', 'France, ta clé IGN', L.tileLayer(ign('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR', 'jpeg', k), { className: 'fond-carte', maxNativeZoom: 16, maxZoom: 18, attribution: '© IGN SCAN 25' })]; listerFonds(); }
-function listerFonds() { $('liste-fonds').replaceChildren(...Object.entries(FONDS).map(([k, [n, s]]) => el('button', { type: 'button', 'aria-pressed': String(k === fond), onclick: () => { choisirFond(k, true); $('fonds').hidden = true; } }, el('strong', {}, n), el('small', {}, s)))); }
+function listerFonds() { $('liste-fonds').replaceChildren(...Object.entries(FONDS).map(([k, [n, s]]) => el('button', { type: 'button', 'aria-pressed': String(k === fond), onclick: () => { choisirFond(k, true); } }, el('strong', {}, n), el('small', {}, s)))); }
 
 // ---- Calques ----
-const pente = new CouchePente(), dessin = L.layerGroup().addTo(carte), gSpots = L.layerGroup(), gPhotos = L.layerGroup(), gRefuges = L.layerGroup(), gPlanB = L.layerGroup(), gRisques = L.layerGroup(), gPentes = L.layerGroup(), gMarque = L.layerGroup().addTo(carte);
+const pente = new CouchePente(), penteEte = new CouchePente({ echelle: PENTES_ETE }), dessin = L.layerGroup().addTo(carte), gSpots = L.layerGroup(), gPhotos = L.layerGroup(), gRefuges = L.layerGroup(), gPlanB = L.layerGroup(), gRisques = L.layerGroup(), gPentes = L.layerGroup(), gMarque = L.layerGroup().addTo(carte);
 const actifs = new Set((lireStock(localStorage, 'pm-calques') ?? 'spots,photos').split(',').filter(Boolean)); let sejour = null, contexte = {};
 const CALQUES = [['pente', 'Pente', 'pente'], ['avalanche', 'Avalanche', 'neige'], ['niveau', 'Difficulté', 'niveau'], ['fiable', 'Fiabilité', 'fiable'], ['raideur', 'Raideur', 'raideur'], ['spots', 'Beaux spots', 'spot'], ['photos', 'Photos', 'photo'], ['refuges', 'Refuges', 'refuge'], ['planb', 'Plan B', 'planb'], ['risques', 'Risques', 'alerte'], ['officielles', 'Pentes officielles', 'pente']];
-// Ces trois-là ne dépendent d'aucun séjour : ils servent sur toutes les cartes, et se retrouvent sous « Fond de carte ».
-const PARTOUT = { pente: ['Pentes en couleur', 'Du jaune au violet, dès 20°'], avalanche: ['Avalanche', 'Bulletin du jour, France et Suisse'], officielles: ['Pentes officielles', 'Plus fines, dès 30°'] }, avalanche = calqueAvalanche(carte, () => appliquer());
-const choixPartout = Object.fromEntries(Object.entries(PARTOUT).map(([k, [n, s]]) => [k, el('button', { type: 'button', 'aria-pressed': 'false', 'data-partout': k, onclick: () => { basculer(k); $('fonds').hidden = true; } }, el('strong', {}, n), el('small', {}, s))]));
-$('fonds').prepend(el('p', {}, 'Par-dessus la carte'), el('div', { id: 'liste-calques' }, Object.values(choixPartout)));
+// Ces trois-là ne dépendent d'aucun séjour : ils servent sur toutes les cartes, dans le panneau « Calques ».
+const PARTOUT = ['pente', 'avalanche', 'officielles'], avalanche = calqueAvalanche(carte, () => appliquer()), panneau = panneauCalques({ actifs, basculer, possible: k => k !== 'officielles' || gPentes.getLayers().length > 0 });
+// La saison des calques : celle choisie sur « Carte », celle du jour ailleurs. Un séjour garde l'échelle de la neige, comme sa vue en relief.
+let saisonCarte = saisonDe(new Date()); const saisonIci = () => (document.body.dataset.vue === 'carte' ? saisonCarte : saisonDe(new Date())), enEte = () => !sejour && saisonIci() === 'ete';
+export const fermerCalques = () => panneau.ouvrir(false);
+export function choisirSaison(s) { saisonCarte = s; appliquer(); }
 const puces = Object.fromEntries(CALQUES.map(([k, n, p]) => [k, el('button', { type: 'button', class: 'calque', 'aria-pressed': 'false', 'data-calque': k, onclick: () => basculer(k) }, picto(p, 20), el('span', {}, n))]));
 $('calques').append(...Object.values(puces));
 // Une journée à la fois, et la trace qu'on efface pour lire le vrai sentier sur la carte topo. Ni l'un ni l'autre n'est gardé : un séjour s'ouvre toujours entier.
@@ -83,21 +87,23 @@ export function basculer(k, etat = !actifs.has(k)) {
   ecrire(localStorage, 'pm-calques', [...actifs].join()); appliquer(); if (LIGNES.includes(k)) tracer();
   if (etat && ['pente', 'officielles'].includes(k) && carte.getZoom() < 11) carte.setZoom(11);
 }
-const RAPPEL = () => el('p', { class: 'rappel' }, 'Ne remplace pas le bulletin d’avalanche.');
+const RAPPEL = ete => el('p', { class: 'rappel' }, ete ? 'S’il reste de la neige, lis le bulletin d’avalanche.' : 'Ne remplace pas le bulletin d’avalanche.');
 function appliquer() {
   listerJours();
-  for (const [k] of CALQUES) puces[k].setAttribute('aria-pressed', String(actifs.has(k))); for (const k in choixPartout) choixPartout[k].setAttribute('aria-pressed', String(actifs.has(k)));
-  for (const [k, g] of [['pente', pente], ['spots', gSpots], ['photos', gPhotos], ['refuges', gRefuges], ['planb', gPlanB], ['risques', gRisques], ['officielles', gPentes], ['avalanche', avalanche.g]]) if (actifs.has(k) && (PARTOUT[k] || sejour)) g.addTo(carte); else g.remove();
-  for (const k of ['fiable', 'raideur', 'spots', 'photos', 'refuges']) puces[k].hidden = !sejour; puces.niveau.hidden = !sejour?.etapes.some(e => e.traits?.length); puces.planb.hidden = !sejour?.planB; puces.risques.hidden = !gRisques.getLayers().length; puces.officielles.hidden = choixPartout.officielles.hidden = !gPentes.getLayers().length; $('ouvrir-3d').hidden = !sejour; $('ma-position').hidden = !sejour || document.body.dataset.vue !== 'fiche';
+  for (const [k] of CALQUES) puces[k].setAttribute('aria-pressed', String(actifs.has(k))); panneau.maj(saisonIci());
+  const ete = enEte(); (ete ? pente : penteEte).remove();
+  for (const [k, g] of [['pente', ete ? penteEte : pente], ['spots', gSpots], ['photos', gPhotos], ['refuges', gRefuges], ['planb', gPlanB], ['risques', gRisques], ['officielles', gPentes], ['avalanche', avalanche.g]]) if (actifs.has(k) && (PARTOUT.includes(k) || sejour)) g.addTo(carte); else g.remove();
+  for (const k of ['fiable', 'raideur', 'spots', 'photos', 'refuges']) puces[k].hidden = !sejour; puces.niveau.hidden = !sejour?.etapes.some(e => e.traits?.length); puces.planb.hidden = !sejour?.planB; puces.risques.hidden = !gRisques.getLayers().length; puces.officielles.hidden = !gPentes.getLayers().length; $('ouvrir-3d').hidden = !sejour; $('ma-position').hidden = !sejour || document.body.dataset.vue !== 'fiche';
   const vus = sejour?.etapes.filter((e, j) => montre(j)), l = [], cle = (c, t, tiret, court) => el('li', {}, el('i', { style: tiret ? `background:repeating-linear-gradient(90deg,${c} 0 ${tiret}px,transparent ${tiret}px ${tiret + 4}px)` : `background:${c}` }), el('span', { class: court ? 'long' : null }, t), court ? el('span', { class: 'court' }, court) : null);
+  const bloc = (k, nom, ...c) => l.push(el('div', { class: 'bloc-calque' }, el('div', {}, el('strong', {}, nom), ...c), el('button', { type: 'button', class: 'eteindre', 'data-eteindre': k, 'aria-label': `Éteindre : ${nom}`, onclick: () => basculer(k, false) }, picto('fermer', 16))));
   if (sejour && !visible) l.push(el('div', {}, el('strong', {}, 'Trace masquée'), el('small', {}, 'Tu vois le sentier de la carte. Touche « Trace » pour la remettre.')));
-  if (actifs.has('pente')) l.push(el('div', {}, el('strong', {}, 'Pente du terrain'), el('ul', {}, PENTES.map(([, c, t, , k]) => cle(c, t, 0, k))), el('small', {}, carte.getZoom() < 11 ? 'Rapproche-toi pour la voir.' : 'Maille de 25 m : une petite barre rocheuse peut manquer.'), actifs.has('avalanche') ? null : RAPPEL()));
-  if (actifs.has('avalanche')) { const e = avalanche.etat(); l.push(el('div', {}, el('strong', {}, 'Avalanche, bulletin du jour'), el('ul', {}, NIVEAUX_AVALANCHE.map((n, i) => cle(TEINTES[i], i ? `${i}, ${n.toLowerCase()}` : 'Inconnu', 0, i ? String(i) : '?'))), e ? el('p', { class: 'rappel' }, e) : null, el('p', { class: 'rappel' }, 'Sans couleur : niveau inconnu. Lis le bulletin complet.'), el('small', {}, 'Niveau le plus haut du massif. Touche un chiffre pour le détail.'))); }
+  if (actifs.has('pente')) bloc('pente', 'Pente du terrain', el('ul', {}, (ete ? PENTES_ETE : PENTES).map(([, c, t, , k]) => cle(c, t, 0, k))), el('small', {}, carte.getZoom() < 11 ? 'Rapproche-toi pour la voir.' : 'Maille de 25 m : une petite barre rocheuse peut manquer.'), actifs.has('avalanche') ? null : RAPPEL(ete));
+  if (actifs.has('avalanche')) { const e = avalanche.etat(); bloc('avalanche', 'Avalanche, bulletin du jour', el('ul', {}, NIVEAUX_AVALANCHE.map((n, i) => cle(TEINTES[i], i ? `${i}, ${n.toLowerCase()}` : 'Inconnu', 0, i ? String(i) : '?'))), e ? el('p', { class: 'rappel' }, e) : null, el('p', { class: 'rappel' }, 'Sans couleur : niveau inconnu. Lis le bulletin complet.'), el('small', {}, 'Niveau le plus haut du massif. Touche un chiffre pour le détail.')); }
   if (sejour && actifs.has('niveau')) { const f = partNiveaux(vus); l.push(el('div', {}, el('strong', {}, 'Difficulté du chemin'), f ? el('ul', {}, NIVEAUX.map((n, i) => cle(n.couleur, `${n.signe} ${n.nom}, ${pc(f[i])}`, [0, 0, 9, 3][i]))) : null, el('small', {}, f ? 'Cotation de la carte, ou estimation d’après la pente. Par temps sec, sans neige.' : 'Non mesurée pour ce séjour.'))); }
   if (sejour && actifs.has('fiable')) { const f = partFiable(vus); l.push(el('div', {}, el('strong', {}, 'Fiabilité du chemin'), f ? el('ul', {}, [2, 1, 0].map(k => cle(FIABLE[k][0], `${FIABLE[k][1]}, ${pc(f.parts[k])}`, [3, 9, 0][k]))) : null, el('small', {}, f ? 'Qualité de la description sur OpenStreetMap, pas l’état du sentier.' : 'Non mesurée pour ce séjour.'))); }
   if (sejour && actifs.has('raideur')) l.push(el('div', {}, el('strong', {}, 'Raideur du chemin'), el('ul', {}, RAIDEUR.map(([, c, t, k]) => cle(c, t, 0, k)))));
   if (sejour?.planB && actifs.has('planb')) { const b = sejour.planB.flat(); l.push(el('div', {}, el('strong', {}, 'Plan B'), b.length ? el('ul', {}, cle('var(--encre)', 'En pointillés : touche un tracé pour le détail', 5, 'Touche un pointillé')) : null, el('small', {}, b.length ? 'Mêmes règles de sécurité que la trace. À vérifier sur place.' : 'Aucun plan B sûr trouvé sur la carte. Reviens par où tu es venu.'))); }
-  if (actifs.has('officielles') && gPentes.getLayers().length) { const p = paysPentes().map(k => PENTES_OFFICIELLES[k]); l.push(el('div', {}, el('strong', {}, `Pentes de 30° et plus, ${p.map(x => x[0]).join(' et ')}`), el('small', {}, `Du jaune (30°) au violet (45° et plus). Carte vide hors de ${p.map(x => (x[1] === 'Suisse' ? 'la Suisse' : 'la France')).join(' et ')} : cela ne veut pas dire plat.`), actifs.has('avalanche') || actifs.has('pente') ? null : RAPPEL())); }
+  if (actifs.has('officielles') && gPentes.getLayers().length) { const p = paysPentes().map(k => PENTES_OFFICIELLES[k]); bloc('officielles', `Pentes de 30° et plus, ${p.map(x => x[0]).join(' et ')}`, el('small', {}, `Du jaune (30°) au violet (45° et plus). Carte vide hors de ${p.map(x => (x[1] === 'Suisse' ? 'la Suisse' : 'la France')).join(' et ')} : cela ne veut pas dire plat.`), actifs.has('avalanche') || actifs.has('pente') ? null : RAPPEL()); }
   if (sejour && actifs.has('risques') && gRisques.getLayers().length) l.push(el('div', {}, el('strong', {}, 'Risques connus'), el('ul', {}, cle('#c42a3b', 'Sentier signalé fermé', 5, 'Fermé'), cle('#1f6f8b', 'Déviation', 5), cle('#8a4b12', 'Éboulement ou glissement passé', 0, 'Éboulement')), el('small', {}, 'Seulement ce qui est déclaré.')));
   $('legende').replaceChildren(...l); $('legende').hidden = !l.length;
 }
@@ -223,6 +229,8 @@ export function montrerParcouru(l) { gParcouru.clearLayers(); for (const x of l 
 export function plein(oui) { if (!oui) { fermerPortion(); quitterLieu(); carte.closePopup(); } document.body.classList.toggle('carte-pleine', oui); $('plein').replaceChildren(picto(oui ? 'reduire' : 'plein')); $('plein').setAttribute('aria-label', oui ? 'Réduire la carte' : 'Agrandir la carte'); carte.invalidateSize(); if (oui && carte._popup?.isOpen()) carte._popup.update(); }
 $('plein').append(picto('plein')); $('ouvrir-fonds').append(picto('fond'));
 $('plein').addEventListener('click', () => { plein(!document.body.classList.contains('carte-pleine')); if (sejour) cadrer(sejour, seule); });
-$('ouvrir-fonds').addEventListener('click', () => { $('fonds').hidden = !$('fonds').hidden; if (!$('fonds').hidden) { carte.closePopup(); fermerPortion(); } });
+for (const b of panneau.boutons) b.addEventListener('click', () => { const oui = !panneau.ouvert(); if (oui) { carte.closePopup(); fermerPortion(); } panneau.ouvrir(oui); });
+// Changer d'écran referme le panneau et remet les calques à la saison de cet écran.
+new MutationObserver(() => { panneau.ouvrir(false); appliquer(); }).observe(document.body, { attributes: true, attributeFilter: ['data-vue'] });
 new ResizeObserver(() => carte.invalidateSize()).observe($('carte'));
 listerFonds(); montrerRisques(null); echelle();

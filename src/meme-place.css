@@ -1,0 +1,8 @@
+/* Hiver ou été : deux contenus, une seule place. Le plus grand fixe la hauteur, l'autre reste invisible. */
+.meme-place{display:grid;min-width:0}.meme-place>*{grid-area:1/1;min-width:0;align-content:start;align-items:start}.meme-place>.fantome{visibility:hidden;pointer-events:none}
+.meme-place>[data-pour]{align-content:center;transition:opacity .2s,visibility .2s}.avis[data-pour=ete]{background:var(--teinte);color:var(--encre)}body[data-saison=hiver] [data-pour=ete],body:not([data-saison=hiver]) [data-pour=hiver]{visibility:hidden;opacity:0}
+/* Ces deux résumés font une ou deux lignes selon la saison : la ligne garde la hauteur de deux. */
+.option:is([data-groupe=distance],[data-groupe=passages])>summary{min-height:calc(1rem + 1.25rem + 2*1.35*.92rem)}#etat-carte{min-height:2lh}
+.segments input:disabled+span{opacity:.4;cursor:default}
+.saisons span,#saison-carte span{transition:background-color .2s,color .2s}
+@media(prefers-reduced-motion:no-preference){:is(#activites,#niveaux,#activites-carte)>label,#idees>button{animation:fondu .2s ease-out}@keyframes fondu{from{opacity:0}}}

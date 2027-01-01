@@ -1,7 +1,7 @@
 // Carte en relief, orientable au doigt. Chargée seulement quand on l'ouvre.
 import * as M from 'maplibre-gl';
 import { relief3d } from './themes.js';
-import { peindrePente } from './calques.js';
+import { peindrePente, PENTES, PENTES_ETE } from './calques.js';
 import { couleur, reperes } from './export.js';
 import { presDe } from './geo.js';
 import { tuile, URL_RELIEF } from './relief.js';
@@ -28,7 +28,7 @@ M.addProtocol('relief', async ({ url }, stop) => {
   if (!r) { try { r = await fetch(u, { signal: stop.signal }); if (!r.ok) throw new Error(`relief ${r.status}`); } catch (e) { if (!stop.signal.aborted) vuRelief.rate++; throw e; } c?.put(u, r.clone()).catch(() => {}); } vuRelief.bon++; return { data: await r.arrayBuffer() };
 });
 M.addProtocol('pente', async ({ url }) => {
-  const [z, x, y] = url.slice(8).split('/').map(Number), h = await tuile(z, x, y), t = document.createElement('canvas'); t.width = t.height = 256; const k = t.getContext('2d'), im = k.createImageData(256, 256); peindrePente(h, z, y, im.data); k.putImageData(im, 0, 0);
+  const l = url.slice(8).split('/'), [z, x, y] = l.map(Number), h = await tuile(z, x, y), t = document.createElement('canvas'); t.width = t.height = 256; const k = t.getContext('2d'), im = k.createImageData(256, 256); peindrePente(h, z, y, im.data, l[3] ? PENTES_ETE : PENTES); k.putImageData(im, 0, 0);
   return { data: await (await new Promise(ok => t.toBlob(ok))).arrayBuffer() };
 });
 const ligne = (coords, p) => ({ type: 'Feature', properties: p, geometry: { type: 'LineString', coordinates: coords.map(c => c.slice(0, 2)) } }), fc = features => ({ type: 'FeatureCollection', features });

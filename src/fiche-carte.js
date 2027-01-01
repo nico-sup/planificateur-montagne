@@ -7,7 +7,7 @@ const enBas = p => p._container?.parentNode === $('fiche-carte');
 // Ce que les commandes du haut et de droite couvrent déjà, en pixels de carte.
 function pris(carte) {
   const c = carte.getContainer().getBoundingClientRect(), vus = s => [...document.querySelectorAll(s)].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).filter(r => r.height);
-  return { c, haut: Math.max(0, ...vus('.carte-haut,.calques').map(r => r.bottom - c.top)), droite: Math.max(0, ...vus('.cadre-carte .calque,.outils-carte button').filter(r => r.left > c.left + c.width / 2).map(r => c.right - r.left)), gauche: Math.max(0, ...vus('.carte-haut,.jours-carte').map(r => r.bottom - c.top)) };
+  return { c, haut: Math.max(0, ...vus('.carte-haut,.calques,#ouvrir-calques').map(r => r.bottom - c.top)), droite: Math.max(0, ...vus('.cadre-carte .calque,.outils-carte button').filter(r => r.left > c.left + c.width / 2).map(r => c.right - r.left)), gauche: Math.max(0, ...vus('.carte-haut,.jours-carte').map(r => r.bottom - c.top)) };
 }
 L.Popup.include({
   getPane(n) { return n || large.matches ? getPane.call(this, n) : $('fiche-carte'); },
