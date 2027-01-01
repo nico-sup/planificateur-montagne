@@ -1,6 +1,6 @@
 // Un itinéraire noté, puis partagé sur la carte si son auteur le veut : ce qui part, et ce qu'on accepte de lire. Calculs purs.
 // Visible par tous les comptes : pseudo, nom, texte, étoiles, tracé. Jamais : date, ville de départ, prénom, identifiant de compte, ni le début et la fin du tracé.
-import { cumul, distance, distanceLigne } from './geo.js';
+import { cumul, distance, distanceLigne, presDe } from './geo.js';
 import { coder, lireTrace, simplifier } from './groupe.js';
 import { ACTIVITES } from './sac.js';
 export const TAGS = [['beaute', 'Beau parcours'], ['spots', 'Beaux spots'], ['soleil', 'Au soleil'], ['ombre', 'À l’ombre'], ['technique', 'Technique'], ['court', 'Court'], ['doux', 'Peu de montée'], ['calme', 'Peu de monde'], ['refuges', 'Beaux refuges'], ['haut', 'En altitude']]; // les mêmes que « Trier »
@@ -70,6 +70,11 @@ export function enchainer(lignes) {
 // Un numéro n'est pas un nom. `propre` : écrit sur la carte, donc jamais traduit.
 export const GENRES = { ferrata: 'Via ferrata', skifond: 'Ski de fond', skirando: 'Ski de rando', raquettes: 'Raquettes' };
 // La carte suit la saison : en hiver les tracés sur neige, le reste de l'année ceux à pied. De décembre à la mi-avril, sauf si la personne choisit l'autre.
+// Le parking le plus proche d'un tracé connu : du départ, ou de n'importe où sur une boucle, puisqu'on peut la commencer partout. Null au-delà d'un kilomètre et demi.
+export function parkingDe(parkings, lignes, partout) {
+  let mieux = null, d = 1500; const debut = lignes[0]?.[0]; if (!debut) return null;
+  for (const p of parkings) { const e = partout ? Math.min(...lignes.map(l => (presDe(p, l, d) ? distanceLigne(p, l) : Infinity))) : distance(p, debut); if (e < d) { d = e; mieux = p; } } return mieux && { coord: [mieux[0], mieux[1]], nom: mieux[2] || '', m: Math.round(d / 50) * 50 };
+}
 export const HIVER = ['skifond', 'skirando', 'raquettes'];
 export const saisonDe = d => (d.getMonth() === 11 || d.getMonth() < 3 || (d.getMonth() === 3 && d.getDate() <= 15) ? 'hiver' : 'ete');
 export const typeCircuit = c => c.genre || (c.course ? 'trail' : 'rando');

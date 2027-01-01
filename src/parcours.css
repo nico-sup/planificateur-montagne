@@ -26,3 +26,6 @@ body:not([data-vue=carte]) #carte-moi,body[data-vue=carte] :is(.carte-haut,#nomm
 /* Une couleur par activité, trois au plus par saison. Les choix d'activité servent de légende. */
 .skifond,.trail{--connu:#0f766e}.skirando,.ferrata{--connu:#be185d}
 #activites-carte{margin:0}#activites-carte :is(.skifond,.skirando,.raquettes,.rando,.trail,.ferrata) span::before{content:"";width:12px;height:12px;flex:none;margin-right:.45rem;border-radius:50%;background:var(--connu,#6b3fa0);box-shadow:0 0 0 2px #fff}#activites-carte span{display:flex;align-items:center}#saison-carte span{display:flex;align-items:center;justify-content:center;gap:.45rem}
+.point-recherche{display:block;color:#16211b;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 4px #14201a88)}.point-recherche path{fill:#ffd95e;stroke:#16211b}
+.pastille.parking-carte{width:24px;height:24px;border-radius:6px;background:#3d4a52;color:#fff;border:1.5px solid #fff;font:700 .85rem/1 system-ui,sans-serif;display:grid;place-items:center;box-shadow:0 1px 4px #14201a66}
+#enlever-point{justify-self:start}#enlever-point[hidden],#astuce-point[hidden]{display:none}.garage{display:grid;gap:.5rem;justify-items:start}

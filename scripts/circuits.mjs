@@ -33,9 +33,17 @@ export function domaines(voies) {
   const par = (l, cle) => { const m = new Map(); l.forEach(v => { const k = cle(v); (m.get(k) || m.set(k, []).get(k)).push(v); }); return [...m.values()]; }, rang = new Map(voies.map((v, i) => [v, i]));
   return par(voies, v => tete(rang.get(v))).flatMap(l => (tailleDe(l.map(v => v.pts)) > 25 ? par(l, v => caseDe(...v.pts[0])) : [l])).map(l => ({ id: Math.min(...l.map(v => v.id)), genre: 'skifond', nom: '', tags: {}, pts: l.map(v => v.pts) }));
 }
+// Les parkings ouverts à tous, seulement ceux qui servent à un tracé : à quelques centaines de mètres au plus.
+const garable = t => t.amenity === 'parking' && !/^(private|no|customers|permit|employees|residents)$/.test(t.access || '') && !/^(underground|multi-storey|street_side|lane|rooftop)$/.test(t.parking || '');
+const MAILLE = .003, maille = (x, y) => `${Math.floor(x / MAILLE / 1.4)}_${Math.floor(y / MAILLE)}`;
+export function parkingsUtiles(parkings, traces) {
+  const pres = new Set(); for (const l of traces) l.forEach((p, i) => { const q = l[i - 1] || p, n = Math.ceil(distance(p, q) / 250) || 1; for (let k = 0; k < n; k++) { const x = p[0] + (q[0] - p[0]) * k / n, y = p[1] + (q[1] - p[1]) * k / n; pres.add(maille(x, y)); } });
+  return parkings.filter(([x, y]) => [-1, 0, 1].some(a => [-1, 0, 1].some(b => pres.has(maille(x + a * MAILLE * 1.4, y + b * MAILLE)))));
+}
 export async function lire(lignes) {
+  const garages = [];
   const voies = new Map(), relations = [], lieux = [], seules = [];
-  for await (const l of lignes) { if (!l) continue; const x = lireOpl(l); if (x.type === 'r') { if (genreDe(x.tags) != null) relations.push(x); continue; } if (x.type === 'w' && x.pts?.length > 1) { voies.set(x.id, x.pts); if (genreDe(x.tags)) seules.push(x); }
+  for await (const l of lignes) { if (!l) continue; const x = lireOpl(l); if (x.tags.amenity === 'parking') { const q = x.type === 'n' ? [x.lon, x.lat] : x.pts?.length && x.pts.reduce((s, p) => [s[0] + p[0] / x.pts.length, s[1] + p[1] / x.pts.length], [0, 0]); if (q && q[0] != null && garable(x.tags)) garages.push([+q[0].toFixed(4), +q[1].toFixed(4), ...(x.tags.name ? [x.tags.name.slice(0, 60)] : [])]); continue; } if (x.type === 'r') { if (genreDe(x.tags) != null) relations.push(x); continue; } if (x.type === 'w' && x.pts?.length > 1) { voies.set(x.id, x.pts); if (genreDe(x.tags)) seules.push(x); }
     const g = x.tags.name && GENRES(x.tags), p = x.type === 'n' ? [x.lon, x.lat] : x.pts?.[0]; if (g && p) lieux.push([x.tags.name.slice(0, 60), g, +p[0].toFixed(4), +p[1].toFixed(4)]); }
   const circuits = [], grands = [], dedans = new Set();
   const ajouter = (id, t, genre, lignes, mini) => {
@@ -54,7 +62,7 @@ export async function lire(lignes) {
   // Via ferrata et ski de randonnée dessinés sans relation : les voisins du même nom forment un seul tracé. Sans nom, seule une via ferrata compte.
   const tas = [], rangs = new Map(), fond = []; for (const x of seules) { if (dedans.has(x.id)) continue; const genre = genreDe(x.tags), nom = x.tags['piste:name'] || (genre === 'skifond' && x.tags.highway ? '' : x.tags.name) || ''; if (!nom && genre === 'skifond') fond.push(x); if (!nom && genre !== 'ferrata') continue; const cle = `${genre}|${nom}`, pareils = rangs.get(cle) || rangs.set(cle, []).get(cle), pres = t => t.bouts.some(a => [x.pts[0], x.pts.at(-1)].some(b => distance(a, b) < 400)), l = pareils.filter(pres), t = l[0] || { id: x.id, genre, nom, tags: x.tags, bouts: [], pts: [] }; if (!l.length) pareils.push(t); for (const u of l.slice(1)) { t.bouts.push(...u.bouts); t.pts.push(...u.pts); pareils.splice(pareils.indexOf(u), 1); } t.bouts.push(x.pts[0], x.pts.at(-1)); t.pts.push(x.pts); }
   tas.push(...[...rangs.values()].flat(), ...domaines(fond)); for (const t of tas) ajouter(-t.id, { ...t.tags, name: t.nom, ref: null }, t.genre, t.pts.map(l => simplifier(l, 4)), t.genre === 'ferrata' ? 60 : t.nom ? 1000 : 2000);
-  return { circuits, grands, lieux };
+  return { circuits, grands, lieux, parkings: parkingsUtiles(garages, [...circuits.flatMap(c => lireTrace(c[10])), ...grands.flatMap(([, g]) => lireTrace(g[8]))]) };
 }
 // Les cases à préparer : tous les villages des pays de l'app, et les alentours de chacun de ses massifs. Une case de plus tout autour, marquée « bord » : elle complète, sans prétendre être entière.
 export function cases(habitees, massifs = MASSIFS) {
@@ -64,16 +72,16 @@ export function cases(habitees, massifs = MASSIFS) {
 // Des blocs de 3 degrés au plus : chacun tient en mémoire.
 export const blocs = tout => { const l = new Map(); for (const k of tout) { const [x, y] = k.split('_').map(Number), b = `${Math.floor(x / 12)}_${Math.floor(y / 12)}`, v = l.get(b) || [Infinity, Infinity, -Infinity, -Infinity]; l.set(b, [Math.min(v[0], x), Math.min(v[1], y), Math.max(v[2], x + 1), Math.max(v[3], y + 1)]); } return [...l].map(([nom, v]) => ({ nom, bbox: v.map(n => n * PAS) })); };
 // Range dans `tas` ce qui part des cases voulues et du bloc.
-export function verser(tas, { circuits, grands = [], lieux }, tout, bloc = null) {
+export function verser(tas, { circuits, grands = [], lieux, parkings = [] }, tout, bloc = null) {
   const la = (x, y, k = caseDe(x, y)) => { if (!tout.has(k) || (bloc && k.split('_').map(n => Math.floor(n / 12)).join('_') !== bloc)) return null; return (tas[k] ||= { c: [], g: [], l: [] }); };
-  for (const c of circuits) la(c[8], c[9])?.c.push(c); for (const [k, g] of grands) la(0, 0, k)?.g.push(g); for (const l of lieux) la(l[2], l[3])?.l.push(l);
+  for (const c of circuits) la(c[8], c[9])?.c.push(c); for (const [k, g] of grands) la(0, 0, k)?.g.push(g); for (const l of lieux) la(l[2], l[3])?.l.push(l); for (const p of parkings) { const t = la(p[0], p[1]); if (t) (t.p ||= []).push(p); }
 }
 // Les grands tracés qui font une boucle, d'après tous leurs morceaux : l'app, elle, n'en lit que les environs.
 export function tours(tas) { const g = new Map(); for (const c of Object.values(tas)) for (const x of c.g) (g.get(x[0]) || g.set(x[0], { nom: x[1], de: x[6], vers: x[7], l: [] }).get(x[0])).l.push(...lireTrace(x[8])); return [...g].filter(([, c]) => estBoucle(c.l, diteBoucle(c))).map(([id]) => id).sort((a, b) => a - b); }
 export function ranger(tas, { coeur, tout }, le) {
   // Toujours le même ordre : un fichier qui n'a pas changé garde son empreinte, et personne ne le retélécharge. Empreinte vide : rien ici, et c'est normal.
   // Le ski de fond est rangé à part (`f`) : les versions de l'app d'avant la 2.4 ne le connaissent pas et l'ignorent.
-  const fichiers = {}, tuiles = {}; for (const k of [...tout].sort()) { const c = tas[k]; if (!c) { tuiles[k] = ''; continue; } for (const x of [c.c, c.g]) x.sort((a, b) => a[0] - b[0]); c.l = [...new Map(c.l.map(l => [l.join(), l])).entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]); const f = c.c.filter(x => x[11] === 'skifond'); fichiers[k] = JSON.stringify(f.length ? { ...c, c: c.c.filter(x => x[11] !== 'skifond'), f } : c); tuiles[k] = createHash('sha1').update(fichiers[k]).digest('hex').slice(0, 8); }
+  const fichiers = {}, tuiles = {}; for (const k of [...tout].sort()) { const c = tas[k]; if (!c) { tuiles[k] = ''; continue; } for (const x of [c.c, c.g]) x.sort((a, b) => a[0] - b[0]); c.l = [...new Map(c.l.map(l => [l.join(), l])).entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]); if (c.p) { const m = new Map(); for (const p of c.p.sort((a, b) => !!b[2] - !!a[2] || a[0] - b[0] || a[1] - b[1])) { const q = maille(p[0], p[1]); if (!m.has(q)) m.set(q, p); } c.p = [...m.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]); } const f = c.c.filter(x => x[11] === 'skifond'); fichiers[k] = JSON.stringify(f.length ? { ...c, c: c.c.filter(x => x[11] !== 'skifond'), f } : c); tuiles[k] = createHash('sha1').update(fichiers[k]).digest('hex').slice(0, 8); }
   return { index: { le, tours: tours(tas), grands: new Set(Object.values(tas).flatMap(c => c.g.map(x => x[0]))).size, nb: Object.values(tas).reduce((t, c) => t + c.c.length, 0), bords: [...tout].filter(k => !coeur.has(k)).sort(), tuiles }, fichiers };
 }
 // Le résultat remplace l'ancien seulement s'il est crédible : ni vide, ni coupé, ni amputé d'un pays.
