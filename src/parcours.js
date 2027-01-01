@@ -36,19 +36,21 @@ const carre = (n, x, y) => `c${n}:${Math.floor(y / n)}_${Math.floor(x / n)}`;
 export const casesDe = ([x, y]) => [carre(1, x, y), carre(5, x, y)];
 // Null : la carte montre trop grand.
 export function casesVues([a, b, c, d]) { for (const n of [1, 5]) { const l = new Set(); for (let x = Math.floor(a / n); x <= Math.floor(c / n); x++) for (let y = Math.floor(b / n); y <= Math.floor(d / n); y++) { l.add(carre(n, x * n, y * n)); if (l.size > 30) break; } if (l.size <= (n === 1 ? 9 : 30)) return [...l]; } return null; }
+// Les activités que la carte connaît : les mêmes que dans firestore.rules. L'app ne prépare pas de séjour à ski de fond, mais on peut en partager une trace.
+export const PARTAGEES = [...Object.keys(ACTIVITES), 'skifond'];
 // Ce qui part. Distance et montée sont celles de la sortie entière, les mêmes que dans l'activité : seul le tracé est coupé. `x` : { nom, activite, jours, dplus, lignes } ; `avis` : { note, tags, texte }.
 export function enParcours(x, avis, ronds, hasard) {
   const nom = String(x.nom || '').trim().slice(0, NOM_MAX), texte = String(avis.texte || '').trim().slice(0, TEXTE_MAX), non = souci => ({ souci }), s = souciTexte(`${nom}\n${texte}`);
   if (!nom) return non('Donne un nom à l’itinéraire.'); if (!noteValable(avis.note)) return non('Choisis de 1 à 5 étoiles.'); if (s) return non(s);
   const vues = cacherBouts(x.lignes, ronds, hasard), km = longueur(x.lignes); if (longueur(vues) < 1) return non('Une fois le départ et l’arrivée cachés, il reste trop peu de tracé pour le partager.');
   let trace = ''; for (const t of [8, 15, 30, 60, 120, 250]) { trace = vues.map(l => coder(simplifier(l, t))).join(' '); if (trace.length <= TRACE_MAX) break; } if (trace.length > TRACE_MAX) return non('Ce tracé est trop long pour la carte.');
-  const p = vues.flat(); return { parcours: { nom, texte, tags: tagsPropres(avis.tags), activite: ACTIVITES[x.activite] ? x.activite : 'rando', jours: Math.max(1, Math.min(60, Math.round(x.jours || 1))), km: Math.max(1, Math.round(km)), dplus: Math.max(0, Math.round((x.dplus || 0) / 10) * 10), cases: casesDe(p[Math.floor(p.length / 2)]), trace } };
+  const p = vues.flat(); return { parcours: { nom, texte, tags: tagsPropres(avis.tags), activite: PARTAGEES.includes(x.activite) ? x.activite : 'rando', jours: Math.max(1, Math.min(60, Math.round(x.jours || 1))), km: Math.max(1, Math.round(km)), dplus: Math.max(0, Math.round((x.dplus || 0) / 10) * 10), cases: casesDe(p[Math.floor(p.length / 2)]), trace } };
 }
 // Écrit par quelqu'un d'autre : une fiche bancale est ignorée.
 const borne = (x, a, b) => Number.isFinite(x) && x >= a && x <= b;
 export function lireParcours(id, d) {
   try {
-    if (typeof d?.nom !== 'string' || typeof d.pseudo !== 'string' || typeof d.trace !== 'string' || d.trace.length > TRACE_MAX || !ACTIVITES[d.activite] || !borne(d.km, 0, 2000) || !borne(d.dplus, 0, 2e5) || !borne(d.jours, 1, 60) || !borne(d.nb, 1, 1e9) || !borne(d.total, d.nb, 5 * d.nb)) return null;
+    if (typeof d?.nom !== 'string' || typeof d.pseudo !== 'string' || typeof d.trace !== 'string' || d.trace.length > TRACE_MAX || !PARTAGEES.includes(d.activite) || !borne(d.km, 0, 2000) || !borne(d.dplus, 0, 2e5) || !borne(d.jours, 1, 60) || !borne(d.nb, 1, 1e9) || !borne(d.total, d.nb, 5 * d.nb)) return null;
     const lignes = lireTrace(d.trace).filter(l => l.length > 1 && l.every(p => borne(p[0], -180, 180) && borne(p[1], -90, 90))); if (!lignes.length) return null;
     return { id, pseudo: d.pseudo.slice(0, 30), nom: d.nom.slice(0, NOM_MAX), texte: String(d.texte || '').slice(0, TEXTE_MAX), tags: tagsPropres(d.tags), activite: d.activite, jours: d.jours, km: d.km, dplus: d.dplus, nb: d.nb, moyenne: d.total / d.nb, lignes };
   } catch { return null; }
@@ -66,7 +68,12 @@ export function enchainer(lignes) {
   return out;
 }
 // Un numéro n'est pas un nom. `propre` : écrit sur la carte, donc jamais traduit.
-export const GENRES = { ferrata: 'Via ferrata', skirando: 'Ski de rando', raquettes: 'Raquettes' };
+export const GENRES = { ferrata: 'Via ferrata', skifond: 'Ski de fond', skirando: 'Ski de rando', raquettes: 'Raquettes' };
+// La carte suit la saison : en hiver les tracés sur neige, le reste de l'année ceux à pied. De décembre à la mi-avril, sauf si la personne choisit l'autre.
+export const HIVER = ['skifond', 'skirando', 'raquettes'];
+export const saisonDe = d => (d.getMonth() === 11 || d.getMonth() < 3 || (d.getMonth() === 3 && d.getDate() <= 15) ? 'hiver' : 'ete');
+export const typeCircuit = c => c.genre || (c.course ? 'trail' : 'rando');
+export const deSaison = (c, saison, activite = '') => { const t = typeCircuit(c); return HIVER.includes(t) === (saison === 'hiver') && (!activite || t === activite || (activite === 'balade' && t === 'rando')); };
 export const nomCircuit = c => (!c.nom ? { nom: GENRES[c.genre] || 'Sentier balisé', propre: false } : /\p{L}{3}/u.test(c.nom) ? { nom: c.nom, propre: true } : c.de && c.vers && c.de !== c.vers ? { nom: `${c.de} → ${c.vers}`, propre: true } : /\p{L}/u.test(c.nom) ? { nom: c.nom, propre: true } : { nom: `Sentier balisé n° ${c.nom}`, propre: false });
 // L'effort d'une journée : 100 m de montée comptent comme 1 km. Il ne dit rien des passages techniques.
 export const effort = (km, dplus, jours = 1) => { const e = (km + dplus / 100) / jours; return e < 12 ? 'Facile' : e < 20 ? 'Modéré' : e < 32 ? 'Soutenu' : 'Très soutenu'; };

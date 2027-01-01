@@ -243,7 +243,7 @@ service cloud.firestore {
       }
       function bon(d) {
         return d.keys().hasOnly(['pseudo', 'nom', 'texte', 'tags', 'activite', 'jours', 'km', 'dplus', 'cases', 'trace', 'total', 'nb']) && texte(d)
-          && d.activite in ['rando', 'balade', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando'] && d.jours is int && d.jours >= 1 && d.jours <= 60
+          && d.activite in ['rando', 'balade', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando', 'skifond'] && d.jours is int && d.jours >= 1 && d.jours <= 60
           && d.km is int && d.km >= 1 && d.km <= 2000 && d.dplus is int && d.dplus >= 0 && d.dplus <= 200000 && court(d.trace, 12000)
           && d.cases is list && d.cases.size() == 2 && d.cases[0].matches('c1:-?[0-9]{1,3}_-?[0-9]{1,3}') && d.cases[1].matches('c5:-?[0-9]{1,3}_-?[0-9]{1,3}');
       }
