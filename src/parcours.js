@@ -66,7 +66,12 @@ export function enchainer(lignes) {
   return out;
 }
 // Un numéro n'est pas un nom. `propre` : écrit sur la carte, donc jamais traduit.
-export const GENRES = { ferrata: 'Via ferrata', skirando: 'Ski de rando', raquettes: 'Raquettes' };
+export const GENRES = { ferrata: 'Via ferrata', skifond: 'Ski de fond', skirando: 'Ski de rando', raquettes: 'Raquettes' };
+// La carte suit la saison : en hiver les tracés sur neige, le reste de l'année ceux à pied. De décembre à la mi-avril, sauf si la personne choisit l'autre.
+export const HIVER = ['skifond', 'skirando', 'raquettes'];
+export const saisonDe = d => (d.getMonth() === 11 || d.getMonth() < 3 || (d.getMonth() === 3 && d.getDate() <= 15) ? 'hiver' : 'ete');
+export const typeCircuit = c => c.genre || (c.course ? 'trail' : 'rando');
+export const deSaison = (c, saison, activite = '') => { const t = typeCircuit(c); return HIVER.includes(t) === (saison === 'hiver') && (!activite || t === activite || (activite === 'balade' && t === 'rando')); };
 export const nomCircuit = c => (!c.nom ? { nom: GENRES[c.genre] || 'Sentier balisé', propre: false } : /\p{L}{3}/u.test(c.nom) ? { nom: c.nom, propre: true } : c.de && c.vers && c.de !== c.vers ? { nom: `${c.de} → ${c.vers}`, propre: true } : /\p{L}/u.test(c.nom) ? { nom: c.nom, propre: true } : { nom: `Sentier balisé n° ${c.nom}`, propre: false });
 // L'effort d'une journée : 100 m de montée comptent comme 1 km. Il ne dit rien des passages techniques.
 export const effort = (km, dplus, jours = 1) => { const e = (km + dplus / 100) / jours; return e < 12 ? 'Facile' : e < 20 ? 'Modéré' : e < 32 ? 'Soutenu' : 'Très soutenu'; };
