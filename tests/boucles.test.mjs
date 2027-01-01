@@ -51,3 +51,8 @@ test('parkings : seulement ceux qui servent à un tracé, jamais un parking priv
   const l = await lire((async function* () { yield* opl; })()), tout = new Set(['24_180']), tas = {}; verser(tas, l, tout);
   assert.deepEqual(JSON.parse(ranger(tas, { coeur: tout, tout }, '2027-01-01').fichiers['24_180']).p, [[6.1009, 45.1007, 'Les Pins'], [6.14, 45.1017]]);
 });
+
+test('un circuit qui traverse un parking dessiné reste entier', async () => {
+  const { lire } = await import('../scripts/circuits.mjs'), { circuits, parkings } = await lire(['w1 v0 dV T Nn1x6.1y45.1,n2x6.12y45.1', 'w2 v0 dV Tamenity=parking Nn2x6.12y45.1,n3x6.13y45.1', 'r9 v0 dV Tname=Sentier,route=hiking Mw1@,w2@']);
+  assert.equal(circuits.length, 1); assert.ok(circuits[0][3] > 2.2); assert.equal(parkings.length, 1);
+});
