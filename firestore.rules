@@ -242,7 +242,7 @@ service cloud.firestore {
           && d.tags.hasOnly(['beaute', 'spots', 'soleil', 'ombre', 'technique', 'court', 'doux', 'calme', 'refuges', 'haut']);
       }
       function bon(d) {
-        return d.keys().hasOnly(['pseudo', 'nom', 'texte', 'tags', 'activite', 'jours', 'km', 'dplus', 'cases', 'trace', 'total', 'nb']) && texte(d)
+        return d.keys().hasOnly(['pseudo', 'nom', 'texte', 'tags', 'activite', 'jours', 'km', 'dplus', 'cases', 'trace', 'total', 'nb', 'cache']) && texte(d) && d.get('cache', 0) in [0, 100, 200, 500]
           && d.activite in ['rando', 'balade', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando', 'skifond'] && d.jours is int && d.jours >= 1 && d.jours <= 60
           && d.km is int && d.km >= 1 && d.km <= 2000 && d.dplus is int && d.dplus >= 0 && d.dplus <= 200000 && court(d.trace, 12000)
           && d.cases is list && d.cases.size() == 2 && d.cases[0].matches('c1:-?[0-9]{1,3}_-?[0-9]{1,3}') && d.cases[1].matches('c5:-?[0-9]{1,3}_-?[0-9]{1,3}');
@@ -258,7 +258,7 @@ service cloud.firestore {
       allow create: if moi() != '' && bon(request.resource.data) && request.resource.data.nb == 1 && request.resource.data.total == getAfter(noteDe(id)).data.n
         && !exists(/databases/$(base)/documents/parcoursAuteurs/$(id)) && getAfter(/databases/$(base)/documents/parcoursAuteurs/$(id)).data.uid == moi()
         && getAfter(/databases/$(base)/documents/envois/$(moi())).data.dernier == request.time;
-      allow update: if moi() != '' && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pseudo', 'nom', 'texte', 'tags']) && monParcours(id) && texte(request.resource.data))
+      allow update: if moi() != '' && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pseudo', 'nom', 'texte', 'tags', 'trace', 'cases', 'cache']) && monParcours(id) && bon(request.resource.data))
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['total', 'nb']) && compte(resource.data, request.resource.data)));
       allow delete: if monParcours(id) || modo();
     }

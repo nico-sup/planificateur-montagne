@@ -11,8 +11,8 @@ export function ouvrirParcours({ db, moi, monPseudo, attendre }) {
       const de = await pseudo(), id = nouvelId(), b = writeBatch(db); b.set(P(id), { ...x, pseudo: de, total: note, nb: 1 }); b.set(A(id), { uid: moi(), le: serverTimestamp() }); b.set(N(id), { par: moi(), id, n: note }); b.set(D('envois', moi()), { dernier: serverTimestamp() });
       try { await b.commit(); } catch (e) { if (e.code === 'permission-denied') throw clair('Le partage n’est pas passé. Attends une minute, puis réessaie.'); throw e; } return id;
     },
-    // Le tracé ne change pas : seulement ce que l'auteur a écrit.
-    modifier: async (id, { nom, texte, tags }) => updateDoc(P(id), { nom, texte, tags, pseudo: await pseudo() }),
+    // Ce que l'auteur a écrit, et le tracé seulement s'il a choisi une autre distance cachée. Les notes des autres restent.
+    modifier: async (id, { nom, texte, tags, trace, cases, cache }, aussiTrace = false) => updateDoc(P(id), { nom, texte, tags, ...(aussiTrace ? { trace, cases, cache } : {}), pseudo: await pseudo() }),
     retirer: async id => { const b = writeBatch(db); b.delete(P(id)); b.delete(A(id)); b.delete(N(id)); await b.commit(); },
     // 'la', 'parti', ou le motif si la modération l'a retiré.
     etat: async id => { const [p, a] = await Promise.all([getDoc(P(id)), getDoc(A(id)).catch(e => { if (e.code === 'permission-denied') return null; throw e; })]); return p.exists() ? 'la' : a?.exists() && a.data().retire ? a.data().retire : 'parti'; },
