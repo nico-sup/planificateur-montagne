@@ -19,3 +19,15 @@ test('grands tracés et via ferrata : rangés par case, réunis en un seul', asy
   const g = casesAutour([6.07, 45.05], 10).flatMap(k => (fichiers[k] ? JSON.parse(fichiers[k]).g : [])); const x = reunirGrand(g, [6.07, 45.05], 10, lireTrace); assert.ok(x.grand && x.depart[0] > 6); assert.equal(reunirGrand(g, [6.07, 46], 10, lireTrace), null);
   assert.equal(chaines([[[0, 0], [1, 1]], [[2, 2], [1, 1]], [[2, 2], [3, 3]], [[9, 9], [8, 8]]]).length, 2);
 });
+
+test('une boucle connue est reconnue d’après son tracé, un aller simple ou un aller-retour non', async () => {
+  const { diteBoucle, enBoucle, estBoucle } = await import('../src/parcours.js'), R = (n, a = 0, b = 2 * Math.PI, r = .01) => Array.from({ length: n }, (_, i) => { const t = a + (b - a) * i / (n - 1); return [6 + r * Math.cos(t), 45 + r * .7 * Math.sin(t)]; });
+  const rond = R(60), droit = Array.from({ length: 30 }, (_, i) => [6 + i * .002, 45 + .001 * Math.sin(i)]);
+  assert.equal(estBoucle([rond]), true); assert.equal(estBoucle([R(60, 0, 6.2)]), true, 'départ et arrivée proches mais pas identiques');
+  assert.equal(estBoucle([rond.slice(40), rond.slice(0, 21), rond.slice(20, 41)]), true, 'tronçons dans le désordre');
+  assert.equal(estBoucle([[[6.016, 45], ...rond]]), true, 'une queue jusqu’au parking');
+  assert.equal(estBoucle([droit]), false); assert.equal(estBoucle([[...droit, ...[...droit].reverse()]]), false, 'aller-retour'); assert.equal(estBoucle([R(40, 0, 4)]), false, 'un arc');
+  assert.equal(estBoucle([[[5.98, 45], [5.99, 45], ...rond.map(([x, y]) => [12 - x, y]), ...R(30, 0, Math.PI).map(([x, y]) => [12 - x, y]), [6.02, 45], [6.03, 45]]]), false, 'aller simple avec une boucle au milieu');
+  assert.equal(diteBoucle({ nom: 'Boucle du lac' }), true); assert.equal(diteBoucle({ nom: 'Boucle du lac', de: 'A', vers: 'B' }), false); assert.equal(diteBoucle({ nom: 'Sentier de la Tour de Crest' }), false);
+  assert.equal(enBoucle({ grand: true, boucle: true }), true); assert.equal(enBoucle({ lignes: [rond] }), true);
+});
