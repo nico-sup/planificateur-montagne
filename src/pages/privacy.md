@@ -102,9 +102,9 @@ An activity only enters the feed if you tap “Post”. It is seen by the same p
 
 These people see your username and profile photo, the name and words you write, your tags, the activity type, distance, climb, duration, a time of day (morning, day, evening or night), the time of posting, the track and its elevation, and your photos. The start and finish are hidden as on the map, unless you choose the full track. The time of your outing and your speed are not sent.
 
-You can add five photos. They are reduced on your phone, and the location, date and device hidden in the file are removed before sending. They have no public address: each time, the app checks that the person is allowed to see them. Someone who has seen them may still have kept a copy. This content is not encrypted: we technically have access to it.
+You can add three photos. They are reduced on your phone, and the location, date and device hidden in the file are removed before sending. They have no public address: each time, the app checks that the person is allowed to see them. Someone who has seen them may still have kept a copy. This content is not encrypted: we technically have access to it.
 
-Comments are visible to everyone who sees the post, with their author’s username. You can delete yours, delete those you receive, or turn comments off. Others see the number of cheers, not who sent them. The “To do” list stays on your phone and in your backup.
+Comments are visible to everyone who sees the post, with their author’s username. You can delete yours, delete those you receive, or turn comments off. Your phone and our server check each comment against a list of banned words: if it contains one, it is neither posted nor kept. Others see the number of cheers, not who sent them. The “To do” list stays on your phone and in your backup.
 
 | Data | Why | Legal basis | How long |
 |---|---|---|---|

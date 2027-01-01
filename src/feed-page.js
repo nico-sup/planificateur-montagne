@@ -5,7 +5,7 @@ import { mesLiens } from './amis-vue.js';
 import { choixBouts, distanceDe, garderBouts, habitude, ronds } from './avis-vue.js';
 import { cadre, formulaire, ouvrirCompte, quiSuisJe, session } from './compte-vue.js';
 import { NOMS, pictoDe } from './defi.js';
-import { enPost, MOT_MAX, NOM_MAX, PHOTO_MAX, PHOTOS_MAX, souciCommentaire } from './feed.js';
+import { enPost, MOT_MAX, NOM_MAX, PHOTO_MAX, PHOTOS_MAX, souciCommentaire, VULGAIRE } from './feed.js';
 import { pageFeed } from './feed-vue.js';
 import { direMotif } from './moderation-vue.js';
 import { estInvite, portraitGarde, pseudoGarde } from './mien.js';
@@ -73,7 +73,7 @@ function menu(x) {
 async function commentaires(x) {
   const boite = el('div', { class: 'pile' }, el('p', { role: 'status' }, 'Un instant…')), champ = el('textarea', { id: 'mot-commentaire', name: 'texte', rows: 2, maxlength: 300, placeholder: 'Ton commentaire' }); ouvrir('Commentaires', boite);
   const compter = n => { x.nbC = Math.max(0, n); const c = document.querySelector(`[data-post="${x.id}"] [data-geste=commenter]`); if (c) { c.lastChild.textContent = x.nbC; c.setAttribute('aria-label', `Commentaires : ${x.nbC}`); } };
-  const f = x.muet ? el('p', { class: 'note' }, 'Les nouveaux commentaires sont coupés sur cette publication.') : formulaire([el('div', { class: 'champ' }, el('label', { for: 'mot-commentaire' }, 'Ajouter un commentaire'), champ)], 'Envoyer', async () => { const s = souciCommentaire(champ.value); if (s) throw clair(s); await (await F()).commenter(x.uid, x.id, champ.value); champ.value = ''; compter(x.nbC + 1); await relire(); });
+  const f = x.muet ? el('p', { class: 'note' }, 'Les nouveaux commentaires sont coupés sur cette publication.') : formulaire([el('div', { class: 'champ' }, el('label', { for: 'mot-commentaire' }, 'Ajouter un commentaire'), champ)], 'Envoyer', async () => { const s = souciCommentaire(champ.value); if (s === VULGAIRE) champ.value = ''; if (s) throw clair(s); await (await F()).commenter(x.uid, x.id, champ.value); champ.value = ''; compter(x.nbC + 1); await relire(); });
   async function relire() {
     const moi = quiSuisJe()?.uid, caches = new Set(MASQUES.lire()), l = (await (await F()).commentaires(x.uid, x.id)).filter(c => !caches.has(c.par) && !caches.has(c.id));
     boite.replaceChildren(...[l.length ? el('ul', { class: 'mots-feed' }, l.map(c => el('li', { 'data-mot': c.id }, el('div', {}, el('strong', { translate: c.par === moi ? null : 'no' }, c.par === moi ? 'Toi' : c.pseudo ? `@${c.pseudo}` : 'Compte effacé'), el('time', {}, new Date(c.le).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })), el('p', { translate: 'no' }, c.texte)), b('rond', picto('points', 18), () => plus(c), { 'aria-label': 'Plus de choix' })))) : el('p', { class: 'note' }, 'Pas encore de commentaire.'), f].filter(Boolean));
