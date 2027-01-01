@@ -53,7 +53,7 @@ class MoteurPlugin : Plugin() {
     @PluginMethod fun couper(call: PluginCall) { tel.main.post { m.couper(); tel.apresEnvoi { call.resolve() } } }
     @PluginMethod fun regarder(call: PluginCall) = faire(call) { m.regarder(call.getBoolean("oui", false)!!) }
     @PluginMethod fun vus(call: PluginCall) = faire(call) { m.vus(long(call, "jusqua")) }
-    @PluginMethod fun etat(call: PluginCall) = faire(call) { it.put("n", m.numero).put("km", m.compte?.km ?: 0.0).put("dplus", m.compte?.dplus ?: 0.0).put("activite", m.activite).put("partage", m.etatPartage()) }
+    @PluginMethod fun etat(call: PluginCall) = faire(call) { it.put("n", m.numero).put("km", m.compte?.km ?: 0.0).put("dplus", m.compte?.dplus ?: 0.0).put("activite", m.activite).put("gardee", m.gardee()).put("partage", m.etatPartage()) }
     // Pour les essais : la page vérifie qu'elle sait ouvrir ce que le téléphone chiffre.
     @PluginMethod fun essai(call: PluginCall) = faire(call) { it.put("corps", tel.chiffrer(call.getString("cle", "")!!, call.getString("contexte", "")!!, call.getString("texte", "")!!)) }
     private fun long(call: PluginCall, k: String): Long = (call.data.opt(k) as? Number)?.toLong() ?: 0L // les heures dépassent la taille d'un entier simple

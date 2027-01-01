@@ -49,6 +49,7 @@ export async function suivreMoteur(lot, rate, muet) {
   vu = n; attente.forEach(recue); // `n` : la dernière déjà prise quand l'écoute commence
   return Object.assign(() => { l.forEach(x => x.remove()); return Moteur.arreter({ jeton }).catch(() => {}); }, { rattraper });
 }
+export const etatMoteur = () => Moteur.etat();
 export const fondMoteur = oui => Moteur.fond({ oui });
 // L'itinéraire voyage en texte, une étape par barre : le moteur y place chaque mesure comme le fait activite.js.
 const enTexte = t => (t ? t.etapes.map(e => e.coords.map(([x, y, z]) => `${x},${y},${z ?? ''}`).join(' ')).join('|') : '');

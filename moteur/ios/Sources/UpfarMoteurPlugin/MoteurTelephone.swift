@@ -72,14 +72,14 @@ public final class MoteurTelephone: NSObject, Telephone, CLLocationManagerDelega
     private var journal: URL { dossier.appendingPathComponent("mesures.txt") }
     public func maintenant() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
     public func ajouterLigne(ligne: String) {
-        let o = Data((ligne + "\n").utf8)
+        var o = Data((ligne + "\n").utf8)
         for _ in 0..<2 {
             if fichier == nil {
                 if !FileManager.default.fileExists(atPath: journal.path) { FileManager.default.createFile(atPath: journal.path, contents: nil, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]) }
                 fichier = try? FileHandle(forWritingTo: journal); _ = try? fichier?.seekToEnd()
             }
             if let f = fichier, (try? f.write(contentsOf: o)) != nil { return }
-            fichier = nil // le fichier s'est refermé : une fois de plus
+            fichier = nil; o = Data(("\n" + ligne + "\n").utf8) // le fichier s'est refermé, peut-être au milieu d'une ligne : une fois de plus, sur une ligne neuve
         }
     }
     public func viderJournal() { try? fichier?.close(); fichier = nil; try? FileManager.default.removeItem(at: journal) }

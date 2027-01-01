@@ -54,6 +54,22 @@ class Essais {
         val n = Moteur(f); assertFalse(n.reprendre()); assertEquals(10, n.lire(0, 0, 99).trim().lines().size)
     }
 
+    @Test fun rienNeSePerd() {
+        val f = Faux(); var m = Moteur(f); val debut = f.t; m.suivre(); m.activite(debut, "trail", true, 0, "", "", "")
+        fun courir(n: Int) { repeat(n) { f.t += 4000; m.position(6.0 + (f.t - debut) * 4e-8, 45.0, 6.0, 1000.0, 8.0, f.t) } }
+        fun lignes() = m.lire(0, 0, 9999).trim().lines().size
+        courir(600); m.position(6.1, 45.0, 6.0, 1000.0, 8.0, f.t + 9_000_000); courir(1); assertEquals(601, lignes()) // heure folle : les suivantes comptent
+        f.journal.append("602;17"); m = Moteur(f); m.reprendre(); courir(1); m = Moteur(f); m.reprendre(); assertEquals(602, lignes()) // rien ne se colle à la ligne coupée
+        // Oubliée, puis une écoute sans activité : rien n'est effacé. La même activité repart de son journal.
+        f.t += 13 * 3600000L; m = Moteur(f); assertFalse(m.reprendre()); m.suivre(); assertEquals(602, lignes()); assertTrue(m.gardee().startsWith("$debut\ntrail\ntrue\n0"))
+        m.activite(debut, "trail", true, 0, "", "", ""); assertTrue(m.activite); assertEquals(602, lignes()); assertTrue(m.compte!!.km > 1)
+        // Une nuit sans bouger, l'écoute toujours ouverte : au premier pas, l'activité repart.
+        f.t += 13 * 3600000L; m.tic(); assertFalse(m.activite); courir(20); assertTrue(m.activite); m = Moteur(f); assertTrue(m.reprendre()); assertEquals(622, lignes())
+        // Téléphone pas encore déverrouillé au lancement : illisible, puis la page la relance.
+        val garde = f.stock.toMap(); f.stock.clear(); m = Moteur(f); assertFalse(m.reprendre()); f.stock.putAll(garde); m.suivre(); m.activite(debut, "trail", true, 0, "", "", ""); assertEquals(622, lignes())
+        m.activite(f.t, "rando", true, 0, "", "", ""); assertEquals("", f.journal.toString()); m.finActivite(); assertEquals("", m.gardee())
+    }
+
     @Test fun baro() {
         // 300 m de montée puis descente, GPS faux de 15 m qui saute de 10 : le baromètre doit donner la vraie montée.
         fun montee(avec: Boolean): Double { val a = Altimetre(); val c = Compteur(0, "rando", true, 0, ""); var r = 5L; for (i in 0..1200) { val vrai = 1000 + 300 * sin(i * Math.PI / 1200); r = r * 16807 % 2147483647; val gps = vrai + 15 + 10 * sin(i / 9.0) + (r % 100) / 10.0; val t = i * 6000L; if (avec) a.pression(1013.25 * Math.pow(1 - (vrai + i * .01) / 44330.77, 5.25588), t); val (z, b) = a.fondre(gps, 10.0, t); c.avancer(Mesure(i, t, 6 + i * .0002, 45.0, 5.0, z, b)) }; return c.dplus }

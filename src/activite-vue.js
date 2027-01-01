@@ -1,12 +1,12 @@
 // L'activité du jour à l'écran : le chrono, les kilomètres et le point sur le profil, puis le bilan de chaque journée. L'enregistrement vit ici, même quand la carte est fermée.
-import { auBout, avancer, chrono, continuer, creer, enPause, gpxActivite, journee, morceaux, oubliee, pauser, secondes, temps, terminer } from './activite.js';
+import { auBout, avancer, chrono, continuer, creer, enPause, gpxActivite, journee, morceaux, oubliee, pauser, retrouvee, secondes, temps, terminer } from './activite.js';
 import { montrerParcouru } from './carte.js';
 import { couleur, nomFichier, telecharger } from './export.js';
 import { cumul } from './geo.js';
-import { retirer } from './journal.js';
+import { lireApart, retirer } from './journal.js';
 import { allure, TYPES } from './libre.js';
 import { NOM } from './nom.js';
-import { activiteMoteur, gpsPossible, mesuresDepuis, moteur, natif, notifierIci, pauseMoteur, rattraperGps, rienEnCours, silenceGps, suivreGps } from './natif.js';
+import { activiteMoteur, gardeeMoteur, gpsPossible, mesuresDepuis, moteur, natif, notifierIci, pauseMoteur, rattraperGps, rienEnCours, silenceGps, suivreGps } from './natif.js';
 import { courirAvec } from './ensemble.js';
 import { blocGens } from './ensemble-vue.js';
 import { dispo } from './nuage.js';
@@ -36,11 +36,20 @@ const APRES = 30 * 6e4; // arrivé depuis une demi-heure sans avoir terminé : l
 const vuJusqua = a => (a.la ? a.debut + a.la.s * 1000 : a.debut);
 // Une activité restée sur le téléphone sans avoir pu reprendre n'est jamais écrasée par la suivante : elle est rangée d'abord.
 const gardee = () => { try { const a = JSON.parse(lireStock(localStorage, CLE)); return a?.debut && Array.isArray(a.pts) ? a : null; } catch { return null; } };
-function mettreDeCote(neuve) { const a = gardee(); if (a && a.debut !== neuve.debut && a.pts.length) liens.deposer(a, terminer(a)).catch(console.error); }
+// Son séjour est introuvable : la sortie continue comme activité libre, pour pouvoir la terminer et la garder. Puis tout ce que le téléphone a mesuré sans la page.
+async function completer(a) {
+  let r = await liens.lire(a).catch(() => null); if (!r) { cesser(a, false); Object.assign(a, { libre: true, sejour: null, i: -1, j: 0, type: TYPES[a.type] ? a.type : 'rando' }); r = { s: null, t: null }; }
+  if (moteur) for (const m of await mesuresDepuis(vuJusqua(a)).catch(() => [])) avancer(a, r.t, { p: [m.coords.longitude, m.coords.latitude], precision: m.coords.accuracy, alt: m.coords.altitude, quand: m.timestamp, baro: m.baro });
+  return r;
+}
+async function mettreDeCote(a) { await completer(a); if (a.pts.length) await liens.deposer(a, terminer(a)); }
+// La page a perdu l'activité en cours, pas le téléphone : elle revient, sauf si elle est déjà rangée.
+async function auMoteur() { const a = retrouvee(await gardeeMoteur(), TYPES); return a && !(await lireApart()).some(x => x.id === a.debut) ? a : null; }
 function lancer(a, t) {
-  if (!vif) mettreDeCote(a);
+  const avant = vif ? null : gardee(), ancienne = avant && avant.debut !== a.debut ? avant : null;
   vif = { a, t, neufs: 0, garde: 0 }; sauver(); ecran();
-  activiteMoteur(a, t);
+  // Le moteur efface l'ancienne en commençant la neuve : on lit d'abord ce qu'il en gardait.
+  if (ancienne) Promise.race([mettreDeCote(ancienne).catch(console.error), new Promise(ok => setTimeout(ok, 4000))]).then(() => { if (vif?.a === a) activiteMoteur(a, vif.t); }); else activiteMoteur(a, t);
   vif.arret = suivreGps(pos => {
     if (!vif) return; const c = pos.coords, { a: x, t: tr } = vif; if (!vif.refus) vif.souci = null; const bouge = avancer(x, tr, { p: [c.longitude, c.latitude], precision: c.accuracy, alt: c.altitude ?? null, quand: heureDe(pos), baro: pos.baro }); nourrir(pos, x); if (x.arriveeA && Date.now() - x.arriveeA > APRES) cesser(x, true); if (pos.retard) { if (bouge) vif.neufs++; return; } if (!bouge) return maj();
     if (++vif.neufs >= 10 || Date.now() - vif.garde > 3e4) sauver();
@@ -69,10 +78,8 @@ async function finir(arrive) {
 }
 // Au démarrage : le téléphone avait fermé l'app, l'activité reprend. Oubliée depuis plus de douze heures, elle est rangée telle quelle.
 export async function reprendre() {
-  if (vif) return vif.a; const a = gardee(); if (!a) { rienEnCours(); return null; }
-  // Son séjour est introuvable : la sortie continue comme activité libre, pour pouvoir la terminer et la garder.
-  let r = await liens.lire(a).catch(() => null); if (!r) { cesser(a, false); Object.assign(a, { libre: true, sejour: null, i: -1, j: 0, type: TYPES[a.type] ? a.type : 'rando' }); r = { s: null, t: null }; }
-  if (moteur) for (const m of await mesuresDepuis(vuJusqua(a)).catch(() => [])) avancer(a, r.t, { p: [m.coords.longitude, m.coords.latitude], precision: m.coords.accuracy, alt: m.coords.altitude, quand: m.timestamp, baro: m.baro });
+  if (vif) return vif.a; const a = gardee() || await auMoteur().catch(() => null); if (vif) return vif.a; if (!a) { rienEnCours(); return null; }
+  const r = await completer(a);
   if (vif) return vif.a; // une autre a été lancée pendant ce temps : celle-ci est déjà rangée
   if (oubliee(a)) { if (await liens.deposer(a, terminer(a)) && !vif) { cesser(a, false); ecrire(localStorage, CLE, null); activiteMoteur(null); setTimeout(() => dire(a.libre ? 'Ton activité n’était pas terminée : je l’ai enregistrée jusqu’à ton dernier mouvement' : `Ton jour ${a.j + 1} n’était pas terminé : je l’ai enregistré jusqu’à ton dernier mouvement`), 600); } return null; }
   lancer(a, r.t); return a;
