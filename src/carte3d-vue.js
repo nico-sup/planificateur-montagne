@@ -86,6 +86,8 @@ export async function poser(plat, { tourne, renoncer }) {
     m.remove(); boite.remove(); document.body.classList.remove('en-3d'); plat.getPane('popupPane').style.transform = ''; plat.attributionControl.removeAttribution(RELIEF); plat.eachLayer(l => { if (l instanceof L.GridLayer) l.redraw(); });
   }
   const RELIEF = 'Relief : Mapzen, SRTM, EU-DEM'; active = true; plat.on('layeradd', ajoute); plat.on('layerremove', retire); plat.on('moveend', suivre); plat.eachLayer(l => { if (l instanceof L.Marker) l.on('move', prevoir); });
-  await new Promise(ok => { m.once('style.load', ok); setTimeout(ok, 6000); }); if (!fini) { m.__pret = true; relire(); document.body.classList.add('en-3d'); plat.attributionControl.addAttribution(RELIEF); }
+  // App cachée (téléphone en poche, page rechargée) : rien ne se dessine, donc on attend son retour. Seul le temps visible compte.
+  let vu = 0, veille; const pret = await new Promise(ok => { m.once('style.load', () => ok(true)); veille = setInterval(() => { if (fini || (!document.hidden && ++vu > 15)) ok(false); }, 1000); }); clearInterval(veille);
+  if (!pret) { fermer(); throw new Error('load'); } if (!fini) { m.__pret = true; relire(); document.body.classList.add('en-3d'); plat.attributionControl.addAttribution(RELIEF); }
   return { fermer, nord: () => m.easeTo({ bearing: 0, duration: calme() ? 0 : 350 }), m };
 }

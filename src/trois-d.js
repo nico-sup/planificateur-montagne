@@ -17,10 +17,11 @@ function renoncer(texte) { panne = true; fermer(); montrer(); dire(texte); }
 async function maj(demandee = false) {
   const e = endroit(); voulue = !!e && !panne && choix().includes(e) && $('carte').offsetWidth > 0;
   if (!voulue) { fermer(); return montrer(); } if (ouverte || cours) return montrer();
+  if (document.hidden) { document.addEventListener('visibilitychange', () => maj(), { once: true }); return montrer(); } // app cachée : la 3D attend qu'on la regarde
   bouton.setAttribute('aria-busy', 'true');
   try {
     cours = import('./carte3d-vue.js').then(m => m.poser(carte, { tourne: a => { nord.hidden = Math.abs(a) < 1; nord.firstChild.style.rotate = `${-a}deg`; }, renoncer })); const v = await cours;
-    if (voulue) { ouverte = v; if (demandee) dire(matchMedia('(pointer:coarse)').matches ? 'Deux doigts pour tourner et incliner la carte' : 'Clic droit et glisser pour tourner la carte'); } else v.fermer();
+    if (voulue && !panne) { ouverte = v; if (demandee) dire(matchMedia('(pointer:coarse)').matches ? 'Deux doigts pour tourner et incliner la carte' : 'Clic droit et glisser pour tourner la carte'); } else v.fermer();
   } catch (x) { renoncer(/import|fetch|module|load/i.test(x.message) ? 'La 3D n’a pas pu se charger. La carte reste en 2D.' : 'Ce téléphone ne peut pas afficher la 3D. La carte reste en 2D.'); }
   cours = null; bouton.removeAttribute('aria-busy'); montrer();
 }
