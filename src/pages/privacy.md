@@ -2,7 +2,7 @@
 
 Version of 1 January 2027
 
-Upfar keeps as little data as possible. Your searches, trips and activities stay on your phone, unless you choose to back them up in your account. What goes to our server is for your account and your groups, and the content of your groups is encrypted there. There are no ads, no analytics and no sale of data.
+Upfar keeps as little data as possible. Your searches, trips and activities are on your phone. If you have an account, your saved trips and activities are also backed up to it automatically, and you can stop this. What goes to our server is for your account and your groups, and the content of your groups is encrypted there. There are no ads, no analytics and no sale of data.
 
 ## Who is responsible
 
@@ -12,7 +12,7 @@ For any question about your data: nicowebdev.dev@gmail.com
 
 ## What stays on your phone
 
-- Your trips, routes, activities, gear, height, gender, how often you exercise, earned stamps and settings. If you turn on the backup, a copy also goes to your account: see “Your backup”.
+- Your trips, routes, activities, gear, height, gender, how often you exercise, earned stamps and settings. If you have an account, a copy also goes to it automatically: see “Your backup”.
 - The camera image used to name the summits. It is neither saved nor sent.
 - What you choose on the SOS screen. You decide whether to call or send the text.
 
@@ -29,21 +29,21 @@ You can erase this data in Settings, “My data”, or by deleting the app. Your
 | Your live location and latest points (encrypted) | Show you to your group, and to your family and friends if you want | Your consent | See “Your location” |
 | IP address and device type at sign-in | Protect accounts against abuse | Legitimate interest: security | A few weeks for the IP address, according to Google |
 
-Email, password and first name are required for an account. Without an account, you can enter as a guest with a first name, which can be a nickname. Height, gender and exercise are never required. They stay on your phone, except in your backup if you turn it on. If you gave them in an older version of the app, our server still keeps them: they go with your account, or whenever you ask.
+Email, password and first name are required for an account. Without an account, you can enter as a guest with a first name, which can be a nickname. Height, gender and exercise are never required. They are on your phone and in your backup, unless you stop it. If you gave them in an older version of the app, our server still keeps them: they go with your account, or whenever you ask.
 
 A group ends the day after the last day of the trip. Without a date, it lasts for the length of the trip plus seven days. Its data is erased the next time the person who created it opens the app.
 
 ## Your backup
 
-The app asks whether you want to keep a copy of your data in your account, so that you find everything again if you delete the app or change phone. Nothing is sent without your consent. Guests have no backup.
+As soon as you have an account, the app automatically keeps a copy of your data in it, so that you find everything again if you delete the app or change phone. You are told when you create the account, or once in the app if you already had one. You can stop it at any time. If you had declined or stopped the backup, it stays off. Guests have no backup.
 
 This copy contains your saved trips, your activities with their GPS tracks, your stamps, gear, settings, height, gender and how often you exercise. Tracks show where you walk and may reveal where you live. No other user has access to them. This copy is not end-to-end encrypted: we technically have access to it.
 
 | Data | Why | Legal basis | Until when |
 | --- | --- | --- | --- |
-| Copy of your trips, activities, tracks, stamps, gear, settings, height, gender and exercise | Give them back to you after reinstalling | Your consent | Until you stop the backup or delete your account |
+| Copy of your trips, activities, tracks, stamps, gear, settings, height, gender and exercise | Give them back to you after reinstalling | Your account service, which you can stop | Until you stop the backup or delete your account |
 
-You can stop the backup and delete the copy in “My account”, “My backup”. If you delete a trip or an activity in the app, its copy is deleted too, as soon as there is a network. The keys to your groups and loans are not included. On iPhone, if the backup is on, the keys to your groups are also kept in the phone’s secure keychain. They are never sent to us. The keychain keeps them even if you delete the app, so that your groups come back. They are removed when you stop the backup, delete your account or erase everything from this device in Settings.
+You can stop the backup and delete the copy in “My account”, “My backup”. Your account only keeps a note that you stopped it, so that it does not start again by itself. If you delete a trip or an activity in the app, its copy is deleted too, as soon as there is a network. The keys to your groups and loans are not included. On iPhone, if the backup is on, the keys to your groups are also kept in the phone’s secure keychain. They are never sent to us. The keychain keeps them even if you delete the app, so that your groups come back. They are removed when you stop the backup, delete your account or erase everything from this device in Settings.
 
 ## Your username and visible profile
 
@@ -124,7 +124,7 @@ Your location leaves your phone in four cases only:
 1. **You share it with your group.** It is sent encrypted, with your speed and your latest points: usually less than once a minute, and up to every 5 seconds while someone in the group is looking at the map. To adjust this, your phone also tells the group’s phones that your app is open on the map; the app does not display it. The same applies when you set off with a friend: you see each other until you tap “Finish”. Family and friends see it only if you agree and they have the follow link. They do not need an account.
 2. **You ask for routes near you or starting from your location.** Those coordinates go to the map services, which look for paths around them.
 3. **You send a message yourself** that contains it, for example from the SOS screen.
-4. **You turn on the backup.** The track of each finished activity is copied to your account.
+4. **You have an account and the backup is not stopped.** The track of each finished activity is copied to your account.
 
 When you stop sharing, your point is erased from the server as soon as the network allows. If you choose to report your arrival, the last point stays visible until the group ends. Sharing also stops by itself 30 minutes after arrival or 16 hours after the start, if the app is still running.
 

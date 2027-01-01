@@ -1,16 +1,15 @@
-// La sauvegarde dans le compte : la question posée une fois, l'envoi discret de ce qui change, et le retour de tout après une réinstallation. Les calculs sont dans sauvegarde.js.
-import { cadre, quiSuisJe, relireProfil, session } from './compte-vue.js';
+// La sauvegarde dans le compte : active d'office dès qu'on a un compte, dite une fois, arrêtée dans « Mon compte ». L'envoi discret de ce qui change, et le retour de tout après une réinstallation. Les calculs sont dans sauvegarde.js.
+import { ouvrirCompte, quiSuisJe, relireProfil, session } from './compte-vue.js';
 import { garderApart, lireApart } from './journal.js';
 import { uidGarde } from './mien.js';
 import { coffreTel } from './natif.js';
 import { dispo, enClair, serveur } from './nuage.js';
 import { pretOuvert } from './pret-reglage.js';
 import { aEnvoyer, cleActivite, empreinte, lireCles, lireEtat, lireReglages, noterEtat, propre, salir, surChangement, unirCles, unirReglages } from './sauvegarde.js';
-import { enCours } from './sejour.js';
 import { garder, idsGardes, lister } from './stock.js';
 import { ecrire, lireStock } from './stockage.js';
 import { $, dire, el, nb } from './ui.js';
-const ATTENTE = 2e4, REDEMANDER = 7 * 864e5, clair = t => Object.assign(new Error(t), { clair: true });
+const ATTENTE = 2e4, clair = t => Object.assign(new Error(t), { clair: true });
 // `bloque` : le serveur refuse pour l'instant (règles pas en ligne, quota du jour). On réessaie à la prochaine ouverture.
 let minuteur = null, encours = null, bloque = false, liens = {}, dit = '';
 const S = async () => (await serveur()).sauvegarde, marche = () => !!lireStock(localStorage, 'pm-activite'), compteSur = u => !!u && !u.invite && u.uid === uidGarde();
@@ -55,37 +54,55 @@ export async function retrouver(uid, avance = () => {}) {
   await rendreCles(uid); meme(); noterEtat({ oui: true, pret: true, vide: undefined, faits, le: Date.now() }); return revenus;
 }
 // À la connexion, avant d'entrer. Rend vrai si quelque chose est revenu : l'app doit alors se relire en entier.
-export async function aRetrouver(uid) { const e = lireEtat(); if (e.pret || e.oui === false) return false; if (!await (await S()).existe(uid).catch(() => false)) return false; noterEtat({ oui: true, pret: false }); return true; }
+export async function aRetrouver(uid) {
+  const e = lireEtat(); if (e.pret || e.oui === false) return false; const la = await S().then(s => s.etat(uid)).catch(() => null); if (la === 'non') noterEtat({ oui: false, su: true }); if (la !== 'oui') return false; noterEtat({ oui: true, pret: false }); return true;
+}
 
-// ---- La question, et le réglage ----
+// ---- L'information, et le réglage ----
+// Après un arrêt, ou pour un invité devenu compte : la personne relance elle-même.
 async function accepter() {
-  await session(); const u = quiSuisJe(); if (!compteSur(u)) throw clair('Connecte-toi d’abord.'); const s = await S(); bloque = false;
-  if (await s.existe(u.uid)) { noterEtat({ oui: true, pret: false }); await retrouver(u.uid); liens.compter(); } else { await s.ouvrir(u.uid); noterEtat({ oui: true, pret: true, faits: {}, retraits: [] }); }
+  await session(); const u = quiSuisJe(); if (!compteSur(u)) throw clair('Connecte-toi d’abord.'); const s = await S(), la = await s.etat(u.uid); bloque = false;
+  if (la === 'oui') { noterEtat({ oui: true, pret: false, su: false }); await retrouver(u.uid); liens.compter(); } else { if (la === 'non') await s.arreter(u.uid); await s.ouvrir(u.uid); noterEtat({ oui: true, pret: true, su: false, faits: {}, retraits: [] }); }
   await lancer(true, true);
 }
-async function arreter() { const uid = quiSuisJe().uid; noterEtat({ oui: false }); try { await (encours || Promise.resolve()).catch(() => {}); await (await S()).effacer(uid); await oublierCles(uid); } catch (e) { noterEtat({ oui: true }); throw e; } noterEtat({ oui: false, pret: false, faits: {}, retraits: [], le: null, cles: null }); }
-const bouton = (classe, id, texte, faire) => { const b = el('button', { type: 'button', class: classe, id, onclick: async () => { if (b.disabled) return; b.disabled = true; b.textContent = 'Un instant…'; try { await faire(); } catch (e) { dire(enClair(e)); } b.disabled = false; b.textContent = texte; } }, texte); return b; };
-const explique = () => [el('p', {}, 'Garde dans ton compte une copie de tes séjours, activités, timbres, affaires et réglages, avec ta taille, ton sexe et ton sport. Si tu supprimes l’app ou changes de téléphone, tu te reconnectes et tout revient.'), el('p', { class: 'note' }, 'Personne d’autre ne les voit dans l’app. Tes traces montrent où tu marches : elles ne sont pas chiffrées de bout en bout, donc le gestionnaire d’Upfar pourrait techniquement les lire. Tu peux tout arrêter et effacer dans « Mon compte ».')];
-function proposer() {
-  const d = $('sauvegarde'); noterEtat({ demande: Date.now() });
-  cadre(d, 'Ne perds rien', ...explique(), el('div', { class: 'rang pleins' }, bouton('principal', 'sauvegarde-oui', 'Sauvegarder', async () => { await accepter(); d.close(); dire('Tout est sauvegardé dans ton compte'); }), bouton('second', 'sauvegarde-non', 'Non merci', () => { noterEtat({ oui: false }); d.close(); }))); d.showModal();
+// Le refus est noté dans le compte : sans cela, une réinstallation relancerait la sauvegarde toute seule.
+const ARRET = { oui: false, su: true, pret: false, faits: {}, retraits: [], le: null, cles: null };
+async function arreter() { const uid = quiSuisJe().uid, { oui } = lireEtat(); noterEtat({ oui: false }); try { await (encours || Promise.resolve()).catch(() => {}); await (await S()).arreter(uid); await oublierCles(uid); } catch (e) { noterEtat({ oui }); throw e; } noterEtat(ARRET); $('info-sauvegarde').hidden = true; }
+// Les comptes d'avant l'apprennent une seule fois, dans la page, sans rien couvrir. Rien ne part avant que ce soit affiché. Rend faux si la page n'est pas visible pour l'instant.
+function informer() {
+  const b = $('info-sauvegarde'), fermer = () => { b.hidden = true; }; if (occupe() || document.hidden) return false;
+  b.replaceChildren(el('strong', {}, 'Tout est sauvegardé automatiquement'), el('p', {}, 'Tes séjours, activités et traces, timbres, affaires et réglages sont copiés dans ton compte, avec ta taille, ton sexe et ton sport. Si tu changes de téléphone, tout revient. Tu peux arrêter dans « Mon compte ».'), el('div', { class: 'rang pleins' }, el('button', { type: 'button', class: 'second', id: 'info-compris', onclick: fermer }, 'Compris'), el('button', { type: 'button', class: 'second', id: 'info-compte', onclick: () => { fermer(); ouvrirCompte(); } }, 'Mon compte')));
+  b.hidden = false; if (!b.checkVisibility()) { b.hidden = true; return false; } noterEtat({ info: true }); return true;
 }
+const bouton = (classe, id, texte, faire) => { const b = el('button', { type: 'button', class: classe, id, onclick: async () => { if (b.disabled) return; b.disabled = true; b.textContent = 'Un instant…'; try { await faire(); } catch (e) { dire(enClair(e)); } b.disabled = false; b.textContent = texte; } }, texte); return b; };
+const explique = () => [el('p', {}, 'Ton compte garde une copie de tes séjours, activités, timbres, affaires et réglages, avec ta taille, ton sexe et ton sport. Si tu supprimes l’app ou changes de téléphone, tu te reconnectes et tout revient.'), el('p', { class: 'note' }, 'Personne d’autre ne les voit dans l’app. Tes traces montrent où tu marches : elles ne sont pas chiffrées de bout en bout, donc le gestionnaire d’Upfar pourrait techniquement les lire. Tu peux tout arrêter et effacer dans « Mon compte ».')];
 // Dans « Mon compte ».
 export function blocSauvegarde() {
   const e = lireEtat(), b = el('div', { class: 'bloc', id: 'ma-sauvegarde' }), refaire = () => b.replaceWith(blocSauvegarde()), quand = q => new Date(q).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  b.append(el('h3', {}, 'Ma sauvegarde'), ...(e.oui ? [el('p', {}, dit || (!e.pret ? 'Je n’ai pas encore tout retrouvé. Je réessaie dès qu’il y a du réseau.' : e.le ? `Dernière sauvegarde : ${quand(e.le)}.` : 'La première sauvegarde part dès qu’il y a du réseau.')), e.lourds ? el('p', { class: 'note' }, 'Un séjour est trop lourd pour être sauvegardé. Télécharge-le dans Réglages, « Mes données ».') : null, el('p', { class: 'note' }, coffre ? 'Tes groupes reviennent aussi sur cet iPhone. Sur un autre téléphone, rouvre leur lien d’invitation.' : 'Après une réinstallation, rouvre le lien d’invitation de tes groupes.'),
+  const etat = el('p', { id: 'etat-sauvegarde', role: 'status' }), encore = bouton('second', 'sauver-maintenant', 'Réessayer', async () => { try { await lancer(true, true); } finally { lire(); } });
+  const lire = () => { const x = lireEtat(); if (x.oui === false) return refaire(); etat.textContent = dit || (x.oui && !x.pret ? 'Je n’ai pas encore tout retrouvé. Je réessaie dès qu’il y a du réseau.' : x.le ? `Dernière sauvegarde : ${quand(x.le)}.` : 'La première sauvegarde part dès qu’il y a du réseau.'); encore.hidden = !dit; };
+  if (e.oui !== false) { lire(); lancer(true).catch(() => {}).then(() => { if (b.isConnected) lire(); }); }
+  b.append(el('h3', {}, 'Ma sauvegarde'), ...(e.oui !== false ? [el('p', {}, 'Elle se fait toute seule.'), etat, encore, e.lourds ? el('p', { class: 'note' }, 'Un séjour est trop lourd pour être sauvegardé. Télécharge-le dans Réglages, « Mes données ».') : null, el('p', { class: 'note' }, coffre ? 'Tes groupes reviennent aussi sur cet iPhone. Sur un autre téléphone, rouvre leur lien d’invitation.' : 'Après une réinstallation, rouvre le lien d’invitation de tes groupes.'),
     pretOuvert ? el('p', { class: 'note', id: 'sauvegarde-prets' }, 'Tes messages et tes accords de prêt ne reviennent pas si tu supprimes l’app : ils sont chiffrés, et seul ce téléphone peut les lire.') : null,
-    bouton('second', 'sauver-maintenant', 'Sauvegarder maintenant', async () => { await lancer(true, true); refaire(); }), el('details', { class: 'plus' }, el('summary', {}, 'Arrêter la sauvegarde'), el('p', {}, 'La copie dans ton compte est effacée. Tout reste sur ce téléphone.'), bouton('danger', 'arreter-sauvegarde', 'Arrêter et effacer la copie', async () => { await arreter(); refaire(); dire('Sauvegarde effacée'); }))]
-    : [...explique(), bouton('second', 'activer-sauvegarde', 'Sauvegarder', async () => { await accepter(); refaire(); dire('Tout est sauvegardé dans ton compte'); })]).filter(Boolean)); return b;
+    el('details', { class: 'plus' }, el('summary', {}, 'Arrêter la sauvegarde'), ...explique(), el('p', {}, 'Si tu arrêtes, la copie dans ton compte est effacée. Tout reste sur ce téléphone.'), bouton('danger', 'arreter-sauvegarde', 'Arrêter et effacer la copie', async () => { await arreter(); refaire(); dire('Sauvegarde effacée'); }))]
+    : [el('p', {}, 'La sauvegarde est arrêtée.'), ...explique(), bouton('second', 'activer-sauvegarde', 'Reprendre la sauvegarde', async () => { await accepter(); refaire(); dire('Tout est sauvegardé dans ton compte'); })]).filter(Boolean)); return b;
 }
 
 // ---- Le tour de garde ----
-const occupe = () => !!document.querySelector('dialog[open]') || document.body.classList.contains('sur-terrain') || document.documentElement.classList.contains('ferme') || !!enCours();
+const occupe = () => !!document.querySelector('dialog[open]') || document.body.classList.contains('sur-terrain') || document.documentElement.classList.contains('ferme');
 async function tour(tout) {
-  await session(); const u = quiSuisJe(); if (!compteSur(u) || marche()) return; const e = lireEtat(); if (e.oui === false) return;
-  if (e.oui == null) { if (await aRetrouver(u.uid)) return tour(true); if (!occupe() && lireStock(localStorage, 'pm-tuto') && Date.now() - (e.demande || 0) > REDEMANDER && ((await lister()).length || (await lireApart()).length || lireStock(localStorage, 'pm-materiel'))) proposer(); return; }
-  if (!e.pret) { const n = await retrouver(u.uid); liens.compter(); if (n) dire('Tes données sont revenues', 'Actualiser', () => location.reload()); }
-  await garderCles(u.uid).catch(() => {}); await sauver(tout);
+  await session(); const u = quiSuisJe(); if (!compteSur(u) || marche()) return; const { uid } = u, s = await S(); let e = lireEtat();
+  // Un « non » d'avant cette version n'est connu que de ce téléphone : on le note dans le compte, sauf si un autre téléphone y garde une sauvegarde.
+  if (e.oui === false) { if (!e.su) { if (!await s.etat(uid)) await s.arreter(uid); if (uidGarde() === uid) noterEtat({ su: true }); } return; }
+  if (e.oui == null) {
+    // Une erreur s'arrête ici : on n'ouvre une sauvegarde neuve que si le serveur dit clairement qu'il n'y en a pas.
+    const la = await s.etat(uid); if (uidGarde() !== uid) return; if (la === 'non') { noterEtat({ oui: false, su: true }); return; }
+    if (la === 'oui') e = noterEtat({ oui: true, pret: false });
+    else { if (!e.info && !informer()) return bientot(); await s.ouvrir(uid, true); if (uidGarde() !== uid) return; e = noterEtat({ oui: true, pret: true, faits: {}, retraits: [] }); }
+    tout = true;
+  }
+  if (!e.pret) { const n = await retrouver(uid); liens.compter(); if (n) dire('Tes données sont revenues', 'Actualiser', () => location.reload()); }
+  await garderCles(uid).catch(() => {}); await sauver(tout);
 }
 // Un seul passage à la fois. `dur` : la personne attend la réponse, l'erreur lui est dite.
 async function lancer(tout = false, dur = false) {
@@ -94,13 +111,13 @@ async function lancer(tout = false, dur = false) {
   const p = encours = tour(tout).then(() => { dit = ''; }, async err => {
     if (err.code === 'permission-denied' || err.code === 'resource-exhausted') bloque = true;
     // Arrêtée depuis un autre téléphone : ici aussi, et on le dit.
-    if (err.code === 'permission-denied' && lireEtat().oui) { const uid = quiSuisJe()?.uid, la = uid && await S().then(s => s.existe(uid)).catch(() => null); if (la === false) { noterEtat({ oui: false, pret: false, faits: {}, retraits: [], cles: null }); await oublierCles(uid); err = clair('La sauvegarde a été arrêtée depuis un autre téléphone.'); } }
-    dit = lireEtat().oui ? enClair(err) : ''; if (dur) throw err;
+    if (err.code === 'permission-denied' && lireEtat().oui) { const uid = quiSuisJe()?.uid, s = await S().catch(() => null), la = uid && s ? await s.etat(uid).catch(() => 'oui') : 'oui'; if (la !== 'oui') { await s.arreter(uid).catch(() => {}); noterEtat(ARRET); await oublierCles(uid); err = clair('La sauvegarde a été arrêtée depuis un autre téléphone.'); } }
+    dit = lireEtat().oui !== false ? enClair(err) : ''; if (dur) throw err;
   }).finally(() => { if (encours === p) encours = null; }); return p;
 }
-const bientot = () => { if (dispo && uidGarde() && lireEtat().oui !== false) minuteur ??= setTimeout(() => { minuteur = null; if (marche()) return bientot(); lancer().catch(() => {}); }, ATTENTE); };
+export const bientot = () => { if (dispo && uidGarde() && lireEtat().oui !== false) minuteur ??= setTimeout(() => { minuteur = null; if (marche()) return bientot(); lancer().catch(() => {}); }, ATTENTE); };
 export function brancherSauvegarde(x) {
-  liens = x; surChangement(bientot); addEventListener('online', () => lireEtat().oui && lancer(true).catch(() => {}));
+  liens = x; surChangement(bientot); addEventListener('online', () => lireEtat().oui !== false && lancer(true).catch(() => {}));
   // L'app est quittée : ce qui attendait part tout de suite.
   document.addEventListener('visibilitychange', () => { if (document.hidden && minuteur && !marche()) lancer().catch(() => {}); });
 }

@@ -9,6 +9,7 @@ import { monPublic } from './public-vue.js';
 import { cacher, partage } from './partage.js';
 import { champPseudo } from './pseudo-vue.js';
 import { avecCorps, conseils, GENRES, niveauConseille, SPORTS, VIDE } from './profil.js';
+import { noterEtat } from './sauvegarde.js';
 import { enCours } from './sejour.js';
 import { adopter, lister, oublier, rendre } from './stock.js';
 import { ecrire, lireStock } from './stockage.js';
@@ -67,8 +68,8 @@ function monPseudo() {
 }
 // L'invité : ce qu'il a, ce qu'il risque de perdre, et comment le garder.
 function blocsInvite(marche) {
-  const garder = el('div', { class: 'bloc', id: 'garder-invite' }, el('h3', {}, 'Créer mon compte'), el('p', {}, 'Tu gardes tes séjours et tes groupes. Tu pourras sauvegarder tes données pour les retrouver sur un autre téléphone, et choisir ton pseudo.'), formulaire([champ('email', { type: 'email', autocomplete: 'email', inputmode: 'email', spellcheck: 'false', autocapitalize: 'none' }, 'Adresse e-mail'), champPasse(true, el('small', {}, '10 caractères au moins. Trois mots sans rapport font un bon mot de passe.'))], 'Créer mon compte', async f => {
-    const email = f.elements.email.value.trim(); if (!email) throw Object.assign(new Error('Il manque ton adresse e-mail.'), { clair: true }); const c = (await serveur()).compte; await accueillir(await c.garderInvite(email, f.elements.passe.value)); c.confirmer().catch(() => {}); montrerCompte(); $('moi').scrollTop = 0; dire('Compte créé, tout est gardé'); }));
+  const garder = el('div', { class: 'bloc', id: 'garder-invite' }, el('h3', {}, 'Créer mon compte'), el('p', {}, 'Tu gardes tes séjours et tes groupes. Tes séjours, activités, traces, affaires et réglages, avec ta taille, ton sexe et ton sport, seront sauvegardés automatiquement dans ton compte. Tu peux arrêter dans « Mon compte ».'), formulaire([champ('email', { type: 'email', autocomplete: 'email', inputmode: 'email', spellcheck: 'false', autocapitalize: 'none' }, 'Adresse e-mail'), champPasse(true, el('small', {}, '10 caractères au moins. Trois mots sans rapport font un bon mot de passe.'))], 'Créer mon compte', async f => {
+    const email = f.elements.email.value.trim(); if (!email) throw Object.assign(new Error('Il manque ton adresse e-mail.'), { clair: true }); const c = (await serveur()).compte; await accueillir(await c.garderInvite(email, f.elements.passe.value)); c.confirmer().catch(() => {}); noterEtat({ info: true }); montrerCompte(); $('moi').scrollTop = 0; dire('Compte créé, tout est gardé'); }));
   return [garder, marche ? null : el('details', { class: 'plus', id: 'quitter-invite' }, el('summary', {}, 'Quitter le mode invité'), el('p', {}, 'Tu sors de tes groupes, ceux que tu as créés s’arrêtent pour tout le monde, et ta position s’efface. Tes séjours restent sur ce téléphone.'), formulaire([], 'Quitter', async () => { depart = true; try { await (await serveur()).compte.supprimer(); } catch (e) { depart = false; throw e; } $('moi').close(); await sortirInvite('À bientôt. Tes séjours restent sur ce téléphone.'); }, 'danger'))];
 }
 function montrerCompte() {

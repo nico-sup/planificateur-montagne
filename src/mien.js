@@ -15,7 +15,7 @@ export const noterProfil = p => ecrire(localStorage, PROFIL, p ? JSON.stringify(
 export const pseudoGarde = () => { try { return lireStock(localStorage, PSEUDO); } catch { return null; } }, noterPseudo = p => ecrire(localStorage, PSEUDO, p || null);
 // Ma photo, telle que les autres la voient. Une image gardée ici s'affiche sans réseau.
 export const portraitGarde = () => { try { const x = lireStock(localStorage, PORTRAIT); return /^data:image\/jpeg;base64,/.test(x || '') ? x : null; } catch { return null; } }, noterPortrait = x => ecrire(localStorage, PORTRAIT, x || null);
-// Taille, sexe et sport ne vivent que sur ce téléphone, rangés avec les réglages de la personne. Ils ne partent jamais vers le serveur.
+// Taille, sexe et sport sont rangés avec les réglages de la personne. Ils ne partent que dans sa sauvegarde, qu'elle seule lit, jamais dans son profil.
 export const corpsGarde = () => json(CORPS), noterCorps = ({ taille, genre, sport }) => ecrire(localStorage, CORPS, JSON.stringify({ taille, genre, sport }));
 function partir(garder) {
   const uid = uidGarde(), a = {}; for (const k of cles(localStorage)) { if (APPAREIL.includes(k)) continue; if (garder && !JETES.includes(k)) a[k] = lireStock(localStorage, k); ecrire(localStorage, k, null); } for (const k of cles(sessionStorage)) ecrire(sessionStorage, k, null);

@@ -35,14 +35,15 @@ service cloud.firestore {
     }
 
     // ---- Sauvegarde du téléphone ----
-    // Séjours, activités, matériel et réglages d'une personne qui a dit oui. Elle seule les lit, les écrit et les efface : ni ami, ni abonné, ni modération.
+    // Séjours, activités, matériel et réglages d'une personne qui a un compte. `non` : elle l'a arrêtée, plus rien ne s'y écrit. Elle seule les lit, les écrit et les efface : ni ami, ni abonné, ni modération.
     match /sauvegardes/{uid} {
       allow get, delete: if moi() == uid;
-      allow create, update: if moi() == uid && request.auth.token.get('email', '') != '' && request.resource.data.keys().hasOnly(['le']) && request.resource.data.le == request.time;
+      allow create, update: if moi() == uid && request.auth.token.get('email', '') != '' && request.resource.data.keys().hasOnly(['le', 'non']) && request.resource.data.get('non', true) == true && request.resource.data.le == request.time;
       match /pieces/{k} {
+        function ouverte() { let r = /databases/$(base)/documents/sauvegardes/$(uid); return exists(r) && !get(r).data.get('non', false); }
         function bon(d) { return d.keys().hasOnly(['gz', 'sur', 'donnees', 'le']) && d.gz is bool && d.sur is number && d.sur >= 1 && d.sur <= 7 && d.donnees is bytes && d.donnees.size() <= 900000 && d.le == request.time; }
         allow get, list, delete: if moi() == uid;
-        allow create, update: if moi() == uid && exists(/databases/$(base)/documents/sauvegardes/$(uid)) && k.matches('(reglages|[sa][0-9]+([.][0-9]+)?)_[0-6]') && bon(request.resource.data);
+        allow create, update: if moi() == uid && ouverte() && k.matches('(reglages|[sa][0-9]+([.][0-9]+)?)_[0-6]') && bon(request.resource.data);
       }
     }
 

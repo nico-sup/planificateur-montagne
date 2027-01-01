@@ -1,4 +1,4 @@
-// Tout retrouver après avoir supprimé l'app : ce que le téléphone garde part aussi dans le compte, si la personne dit oui. Calculs et état seulement ; l'envoi est dans sauvegarde-serveur.js, l'écran dans sauvegarde-vue.js.
+// Tout retrouver après avoir supprimé l'app : ce que le téléphone garde part aussi dans le compte, sauf si la personne arrête. Calculs et état seulement ; l'envoi est dans sauvegarde-serveur.js, l'écran dans sauvegarde-vue.js.
 // Seul le compte lit sa sauvegarde (firestore.rules). Elle n'est pas chiffrée de bout en bout : ce que l'app promet de chiffrer (clés de groupe, messages et accords de prêt) n'y entre donc jamais, ni les clés payantes.
 import { ecrire, lireStock, suivre } from './stockage.js';
 const CLE = 'pm-sauve';
@@ -7,7 +7,7 @@ export const SUIVIS = ['materiel', 'materiel-activite', 'corps', 'carnet', 'cart
 const json = t => { try { return JSON.parse(t); } catch { return null; } }, objet = x => !!x && typeof x === 'object' && !Array.isArray(x), liste = t => { const l = json(t); return Array.isArray(l) ? l.filter(objet) : []; };
 
 // ---- L'état : accord, retour fait, ce qui est déjà parti, ce qui est à effacer ----
-// `oui` : true, false, ou absent si la question n'a pas été posée. `pret` : ce que le compte gardait est revenu ici ; avant cela, rien ne part, pour ne jamais écraser une sauvegarde pleine avec un téléphone vide.
+// `oui` : true, false, ou absent si elle n'a pas encore démarré. `su` : le refus est noté dans le compte. `info` : la personne a été prévenue. `pret` : ce que le compte gardait est revenu ici ; avant cela, rien ne part, pour ne jamais écraser une sauvegarde pleine avec un téléphone vide.
 const VIDE = { faits: {}, retraits: [] };
 export const lireEtat = () => { const x = json(lireStock(globalThis.localStorage, CLE)); return objet(x) ? { ...VIDE, ...x } : { ...VIDE }; };
 export const noterEtat = plus => { const x = { ...lireEtat(), ...plus }; ecrire(localStorage, CLE, JSON.stringify(x)); return x; };

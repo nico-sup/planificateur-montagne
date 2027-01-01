@@ -8,7 +8,7 @@ const refuse = (p, quoi) => assert.rejects(p, e => { assert.equal(e.code, 'permi
 const brut = async chemin => (await fetch(`http://${H}:8085/v1/projects/demo-altisente/databases/(default)/documents/${chemin}`, { headers: { authorization: 'Bearer owner' } })).json();
 after(() => Promise.all(ouverts.map(s => s.fermer().catch(() => {}))));
 test('aller et retour, gros séjour compris, et personne d’autre', async () => {
-  const [a, u] = await personne('Ada'), [b, w] = await personne('Ben'), S = a.sauvegarde; assert.equal(await S.existe(u), false); await refuse(S.envoyer(u, 's1', '{}'), 'rien avant l’accord'); await S.ouvrir(u); assert.equal(await S.existe(u), true);
+  const [a, u] = await personne('Ada'), [b, w] = await personne('Ben'), S = a.sauvegarde; assert.equal(await S.etat(u), null); await refuse(S.envoyer(u, 's1', '{}'), 'rien avant l’accord'); await S.ouvrir(u); assert.equal(await S.etat(u), 'oui');
   const gros = { id: 1, h: Array.from({ length: 260000 }, () => Math.random()) }, n = await S.envoyer(u, 's1', JSON.stringify(gros)); assert.ok(n > 1, `${n} parts`); await S.envoyer(u, 'a2', '{"id":2}'); await S.envoyer(u, 'reglages', '{"corps":"x"}');
   const l = await S.liste(u); assert.deepEqual([...l].sort(), [['a2', 1], ['reglages', 1], ['s1', n]]); assert.deepEqual(await S.lire(u, 's1', n), gros);
   assert.equal(await S.envoyer(u, 's1', '{"id":1}', n), 1); assert.equal((await S.liste(u)).get('s1'), 1, 'les parts en trop sont parties'); await S.retirer(u, 'a2'); assert.ok(!(await S.liste(u)).has('a2'));
@@ -17,6 +17,11 @@ test('aller et retour, gros séjour compris, et personne d’autre', async () =>
   const voir = async (chemin, o = {}) => (await fetch(`http://${H}:8085/v1/projects/demo-altisente/databases/(default)/documents/${chemin}`, { ...o, headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' } })).status;
   for (const c of [`sauvegardes/${u}`, `sauvegardes/${u}/pieces`, `sauvegardes/${u}/pieces/s1_0`]) assert.equal(await voir(c), 403, c); assert.equal(await voir(`sauvegardes/${u}/pieces/s1_0`, { method: 'DELETE' }), 403); assert.equal(await voir(`sauvegardes/${w}`), 404);
   await assert.rejects(b.sauvegarde.lire(u, 's1', 1), /même compte/);
+});
+test('arrêtée : vidée, le refus reste, et rien ne la rouvre sans geste', async () => {
+  const [a, u] = await personne('Dan'), S = a.sauvegarde; await S.ouvrir(u, true); await S.envoyer(u, 's1', '{}'); await assert.rejects(S.ouvrir(u, true), 'déjà ouverte');
+  await S.arreter(u); assert.equal(await S.etat(u), 'non'); assert.equal((await S.liste(u)).size, 0); await refuse(S.envoyer(u, 's1', '{}'), 'plus rien après un arrêt'); await assert.rejects(S.ouvrir(u, true)); assert.equal(await S.etat(u), 'non');
+  await S.ouvrir(u); assert.equal(await S.etat(u), 'oui'); await S.envoyer(u, 's1', '{}');
 });
 test('invité refusé ; compte effacé, sauvegarde effacée', async () => {
   const i = appareil(); await i.compte.entrerInvite({ prenom: 'Max' }); await refuse(i.sauvegarde.ouvrir((await i.compte.qui()).uid));

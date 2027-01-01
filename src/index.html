@@ -58,6 +58,7 @@
 </div>
 <main class="panneau" id="panneau">
   <div id="erreur" role="alert" hidden></div>
+  <div id="info-sauvegarde" class="avis" role="status" hidden></div>
   <div id="groupe-accueil" hidden></div>
   <div id="tete-creer">
     <div class="affiche"><i class="montagne" aria-hidden="true"></i><h1 id="titre-affiche">Reste là-haut.</h1><p id="sous-affiche">De col en col, loin de la foule</p></div>
@@ -197,7 +198,7 @@
     <li id="ligne-accueil"><button type="button" id="reglages-accueil" hidden><strong>Mettre sur l’écran d’accueil</strong><small>L’app s’ouvre comme les autres</small></button></li>
   </ul>
   <details class="plus" id="mes-donnees"><summary>Mes données</summary>
-    <p class="note">Tes séjours enregistrés et tes dernières recherches sont gardés sur cet appareil, et dans ton compte si tu as choisi la sauvegarde. Rien n’est revendu, et l’app ne mesure pas ce que tu fais.</p>
+    <p class="note">Tes séjours enregistrés et tes dernières recherches sont gardés sur cet appareil. Si tu as un compte, tes séjours y sont aussi sauvegardés. Tu peux arrêter cette sauvegarde dans « Mon compte ». Rien n’est revendu, et l’app ne mesure pas ce que tu fais.</p>
     <div class="rang pleins"><button type="button" class="second" id="exporter-donnees">Télécharger mes données</button><button type="button" class="second" id="reprendre-donnees">Reprendre mes données</button><input id="fichier-donnees" type="file" accept=".json,application/json" hidden><button type="button" class="second" id="effacer-donnees">Tout effacer de cet appareil</button></div>
     <div class="avis" id="confirmer-effacer" hidden><strong>Tout effacer ?</strong><p>Tes séjours, tes favoris, tes cartes hors réseau et tes réglages disparaissent de cet appareil. Tu ne pourras pas revenir en arrière.</p><p id="effacer-sejour" hidden><strong>Un séjour est en cours.</strong> Tu perdrais la trace, la carte et le guidage sur place.</p><p id="effacer-compte" hidden>Tu seras aussi déconnecté. Ton compte et ta sauvegarde restent : ils s’effacent dans « Mon compte ». Pour rouvrir un groupe, il te faudra son lien.</p><div class="rang"><button type="button" class="danger" id="effacer-oui">Oui, tout effacer</button><button type="button" class="second" id="effacer-non">Garder</button></div></div>
   </details>
@@ -221,7 +222,6 @@
 <dialog id="themes" class="feuille" aria-labelledby="t-themes"></dialog>
 <dialog id="dortoir" class="feuille" aria-labelledby="t-dortoir"></dialog>
 <dialog id="moi" class="feuille" aria-labelledby="t-moi"></dialog>
-<dialog id="sauvegarde" class="feuille" aria-labelledby="t-sauvegarde"></dialog>
 <dialog id="envoi" class="feuille" aria-labelledby="t-envoi"></dialog>
 <dialog id="avis" class="feuille" aria-labelledby="t-avis"></dialog>
 <dialog id="personne" class="feuille" aria-labelledby="t-personne"></dialog>

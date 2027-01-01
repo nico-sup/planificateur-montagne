@@ -6,7 +6,8 @@ import { ouvrirConditions, ouvrirConfidentialite } from './confidentialite-regla
 import { enClair, serveur } from './nuage.js';
 import { champPseudo } from './pseudo-vue.js';
 import { faiblesse, GENRES, SPORTS, VIDE } from './profil.js';
-import { aRetrouver, rapporter } from './sauvegarde-vue.js';
+import { noterEtat } from './sauvegarde.js';
+import { aRetrouver, bientot, rapporter } from './sauvegarde-vue.js';
 import { sansCompte } from './stock.js';
 import { ecrire, lireStock } from './stockage.js';
 import { choixThemes } from './themes-vue.js';
@@ -66,7 +67,7 @@ const ECRANS = {
     etape('sejours', 'Tes séjours, en général', [el('fieldset', { class: 'champ' }, el('legend', {}, 'Où aimes-tu dormir ?'), cartes('mode', [['refuge', 'En refuge', 'Sac léger, repas chaud, réservation à prévoir'], ['tente', 'Sous la tente', 'Au camping ou près d’un refuge, là où c’est permis'], ['mixte', 'Les deux', 'Selon ce que le parcours permet']], R.mode)), el('div', { class: 'champ' }, el('label', { for: 'combien' }, 'Vous partez à combien ?'), el('div', { class: 'pas' }, el('button', { type: 'button', 'aria-label': 'Une personne de moins', onclick: pas(-1) }, '−'), i, el('button', { type: 'button', 'aria-label': 'Une personne de plus', onclick: pas(1) }, '+')))], f => { R.mode = f.elements.mode.value; R.personnes = Math.min(20, Math.max(1, Math.round(+i.value) || 2)); }, 'sport');
   },
   theme: () => poser('theme', 'Choisis tes couleurs', [choixThemes(), el('p', { class: 'note' }, 'Regarde le décor changer. Tu pourras revenir dessus dans les réglages.'), formulaire([], 'Terminer', async () => {
-    const c = (await serveur()).compte, p = await c.ecrireProfil(R); await accueillir(await c.qui()); if (R.pseudo) noterPseudo(R.pseudo); noter(p, R); ecrire(localStorage, A_FINIR, null); session().catch(() => {}); await entrer(true);
+    const c = (await serveur()).compte, p = await c.ecrireProfil(R); await accueillir(await c.qui()); if (R.pseudo) noterPseudo(R.pseudo); noter(p, R); noterEtat({ info: true }); ecrire(localStorage, A_FINIR, null); session().catch(() => {}); await entrer(true);
   })], { retour: () => aller('sejours') }),
   compte() {
     const juge = el('small', { class: 'juge', 'aria-live': 'polite' }, '10 caractères au moins. Trois mots sans rapport font un bon mot de passe.');
@@ -75,7 +76,7 @@ const ECRANS = {
       const c = (await serveur()).compte; try { await c.inscrire(email, passe); } catch (e) { if (e.code === 'auth/email-already-in-use') throw Object.assign(new Error('Un compte existe déjà avec cette adresse.'), { clair: true, suite: el('button', { type: 'button', class: 'lien', onclick: () => aller('connecter') }, 'Me connecter') }); throw e; }
       ecrire(localStorage, A_FINIR, '1'); noterPseudo(null); c.confirmer().catch(() => {}); aller('prenom');
     }); f.addEventListener('input', ev => { if (ev.target.name === 'email') R.email = ev.target.value.trim(); if (ev.target.name !== 'passe') return; const x = faiblesse(ev.target.value, R.email, R.prenom); juge.textContent = x || 'Bon mot de passe.'; juge.classList.toggle('bon', !x); });
-    poser('compte', 'Crée ton compte', [f, el('p', { class: 'note' }, 'Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport ne sont visibles que par toi. Ton pseudo est visible par tes groupes. Séjours partagés et positions sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».'), accord()], { retour: () => aller('accueil') });
+    poser('compte', 'Crée ton compte', [f, el('p', { class: 'note', id: 'info-compte-neuf' }, 'Tes séjours, activités, traces, affaires et réglages, avec ta taille, ton sexe et ton sport, sont sauvegardés automatiquement dans ton compte. Tu peux arrêter dans « Mon compte ».'), el('p', { class: 'note' }, 'Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport ne sont visibles que par toi. Ton pseudo est visible par tes groupes. Séjours partagés et positions sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».'), accord()], { retour: () => aller('accueil') });
   },
   connecter() {
     const f = formulaire([champ('email', { type: 'email', autocomplete: 'username', inputmode: 'email', spellcheck: 'false', autocapitalize: 'none', value: R.email || null }, 'Adresse e-mail'), champPasse(), el('button', { type: 'button', class: 'lien', id: 'passe-oublie', onclick: () => { R.email = f.elements.email.value.trim(); aller('oublie'); } }, 'Mot de passe oublié')], 'Me connecter', async f => {
@@ -102,7 +103,7 @@ async function retour(uid) {
 }
 async function entrer(neuf) {
   const x = o; monter(1); if (neuf && !x.retour) tutoAVoir(); if (neuf) poser('bienvenue', `Bienvenue, ${R.prenom}`, [el('p', {}, 'Tout est réglé. En route.')], { t: 1 }); await attendre(calme() ? 300 : neuf ? 1700 : 750);
-  if (o !== x) return; fermer(); x.entrer(neuf ? { ...R } : null);
+  if (o !== x) return; fermer(); x.entrer(neuf ? { ...R } : null); bientot();
 }
 function fermer() { racine.classList.remove('ferme'); $('feuille-porte').replaceChildren(); ici = ''; o = null; scrollTo(0, 0); }
 // `retour` : ce qu'il y avait avant, quand la porte s'ouvre par-dessus un séjour en cours.
