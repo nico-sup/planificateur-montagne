@@ -12,7 +12,7 @@ test('un repos par semaine ne casse pas la série, deux de suite si', () => {
 test('l’année : un jour compte une fois, chaque activité compte pour son type', () => {
   const l = [a('2027-01-01', 'escalade', 90), a('2027-01-01', 'renfo', 15), a('2027-01-02', 'trail', 30, 5), a('2027-01-03', 'yoga', 5), a('2026-12-31', 'rando', 60, 4)], r = annee(l, 2027, '2027-01-03');
   assert.equal(r.n, 2); assert.equal(r.total, 3); assert.equal(r.serie, 2); assert.equal(r.fait, false); assert.equal(r.jours.length, 365); assert.deepEqual(r.types, { escalade: 1, renfo: 1, trail: 1 }); assert.equal(annee([], 2028, '2028-03-01').jours.length, 366); assert.equal(semaine(r).filter(x => x.fait).length, 2);
-  const p = lirePublic({ an: r.an, jours: r.jours, types: ecrireTypes(r.types), total: r.total }); assert.deepEqual(bilan(p, '2027-01-03'), r);
+  const p = lirePublic({ an: r.an, jours: r.jours, types: ecrireTypes(r.types), total: r.total }); { const { suite, ...sans } = r; assert.equal(suite.length, 3); assert.deepEqual(bilan(p, '2027-01-03'), sans); }
 });
 test('ce qui arrive bancal est ignoré', () => { assert.equal(lirePublic({ an: 2027, jours: '101', types: '', total: 1 }), null); assert.equal(lirePublic(null), null); assert.deepEqual(lirePublic({ an: 2027, jours: '0'.repeat(365), types: '<b>:3,yoga:2', total: 2 }).types, { yoga: 2 }); });
 test('les timbres de distance : une seule sortie, à pied, jamais la somme', () => {
@@ -41,3 +41,11 @@ test('changer le type : rien de mesuré ne bouge, le nom suit, les timbres aussi
   const r = annee([n], 2027, '2027-01-02'); assert.deepEqual(r.types, { skirando: 1 }); assert.equal(mesure(r, 'dehors'), 1);
 });
 test('ski de rando et raquettes se lancent sans itinéraire', () => { assert.ok(TYPES.skirando && TYPES.raquettes); assert.equal(retrouvee('1700000000000\nskirando\n\n\n', TYPES).type, 'skirando'); });
+import { ecrirePerso, lirePerso } from '../src/defi-perso.js';
+test('un défi créé : il compte ce qu’on a choisi, sur la période choisie', () => {
+  const b = (jour, type, min, km, dplus) => ({ x: { ...a(jour, type, min, km).x, dplus } }), l = [b('2027-01-30', 'trail', 60, 10.04, 200), b('2027-02-02', 'trail', 30, 5, 100), b('2027-02-03', 'rando', 90, 6, 400), b('2027-02-08', 'skirando', 120, 8, 900)], r = annee(l, 2027, '2027-02-09'), v = c => avecDefi(r, { choix: c, but: 50, an: 2027 }).v;
+  assert.equal(v('perso:km:an:trail'), 15); assert.equal(v('perso:km:mois:trail'), 5); assert.equal(v('perso:km:mois:rando+trail'), 11); assert.equal(v('perso:m:an:skirando'), 900); assert.equal(v('perso:h:an:tout'), 5); assert.equal(v('perso:fois:sem:tout'), 1);
+  for (const faux of ['perso:km:mois:yoga', 'perso:km:sem:alpi', 'perso:km:mois:trail+rando', 'perso:vitesse:an:tout', 'perso:km:mois:trail+trail', 'perso:km:mois:']) assert.equal(choixPropre(faux), 'jour', faux);
+  assert.equal(ecrirePerso({ u: 'm', d: 'sem', l: ['yoga'] }), 'perso:fois:sem:yoga'); assert.equal(ecrirePerso({ u: 'm', d: 'sem', l: ['trail', 'alpi'] }), 'perso:m:an:trail+alpi'); assert.deepEqual(lirePerso('perso:h:sem:tout'), { u: 'h', d: 'sem', l: [] });
+});
+test('le défi créé par un ami repart de zéro à la nouvelle période', () => { const r = avecDefi(annee([a('2027-02-02', 'trail', 30, 5)], 2027, '2027-02-03'), { choix: 'perso:km:sem:trail', but: 20, an: 2027 }), x = lirePublic({ ...r, types: ecrireTypes(r.types) }), vu = j => avecDefi(bilan(x, j), x); assert.equal(vu('2027-02-05').v, 5); assert.equal(vu('2027-02-08').v, 0); assert.equal(vu('2027-02-08').but, 20); });

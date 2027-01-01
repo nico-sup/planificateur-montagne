@@ -34,7 +34,7 @@ async function amis() {
 }
 const aFaire = async () => { const f = await F(), l = AFAIRE.lire(); return (await Promise.all(l.map(async r => { const [u, i] = r.split('/'), x = await f.lire(u, i); if (!x) AFAIRE.mettre(r, false); return x; }))).filter(Boolean); };
 async function charger(plus = false) {
-  const n = ++tour, cle = `${E.ou}|${E.ou === 'tous' ? E.type : ''}|${pseudoGarde()}`; if (!plus && cle === E.cle && Date.now() - E.quand < 12e4) return dessiner(); if (cle !== E.cle) { E.l = []; E.suite = null; } E.cle = cle; E.etat = 'attend'; dessiner();
+  const n = ++tour, cle = `${E.ou}|${E.ou === 'tous' ? E.type : ''}|${pseudoGarde()}`; if (!plus && cle === E.cle && Date.now() - E.quand < 12e4) { if (E.ou === 'amis') annoncer(E.l); return dessiner(); } if (cle !== E.cle) { E.l = []; E.suite = null; } E.cle = cle; E.etat = 'attend'; dessiner();
   try {
     await session(); let l, suite = null; if (E.ou === 'tous') { const r = await (await F()).tous(E.type, plus ? E.suite : null); suite = r.suite; l = r.l; } else l = await (E.ou === 'amis' ? amis() : aFaire());
     l = await habiller(l); if (n !== tour) return; if (plus) { const ids = new Set(E.l.map(x => x.id)); l = [...E.l, ...l.filter(x => !ids.has(x.id))]; } Object.assign(E, { l, suite, etat: '', quand: Date.now() }); if (E.ou === 'amis') annoncer(l);

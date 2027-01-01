@@ -19,9 +19,9 @@ export function series(jours, fin) {
 }
 // `l` : les activités du journal. `jours` : un chiffre par jour de l'année, 1 si l'on a bougé.
 export function annee(l, an = +aujourdhui().slice(0, 4), auj = aujourdhui()) {
-  const nbJours = joursDe(an), t = Array(nbJours).fill('0'), types = {}; let total = 0;
-  for (const { x } of l) { const d = iso(x.debut); if (+d.slice(0, 4) !== an || !compte(x)) continue; t[rang(d)] = '1'; total++; const k = sorteDe(x); types[k] = (types[k] || 0) + 1; }
-  return bilan({ an, jours: t.join(''), types, total }, auj);
+  const nbJours = joursDe(an), t = Array(nbJours).fill('0'), types = {}, suite = []; let total = 0;
+  for (const { x } of l) { const d = iso(x.debut); if (+d.slice(0, 4) !== an || !compte(x)) continue; t[rang(d)] = '1'; total++; const k = sorteDe(x); types[k] = (types[k] || 0) + 1; suite.push({ i: rang(d), k, km: x.km, m: x.dplus, s: x.duree }); }
+  return { ...bilan({ an, jours: t.join(''), types, total }, auj), suite }; // `suite` reste sur le téléphone
 }
 // Le même calcul sert pour un ami : lui n'envoie que ces quatre choses.
 export function bilan({ an, jours, types, total }, auj = aujourdhui()) {
@@ -32,7 +32,7 @@ export function bilan({ an, jours, types, total }, auj = aujourdhui()) {
 export const ecrireTypes = t => Object.entries(t).map(([k, n]) => `${k}:${n}`).join();
 export function lirePublic(x) {
   const an = Number(x?.an), total = Number(x?.total); if (!Number.isInteger(an) || an < 2020 || an > 2100 || typeof x.jours !== 'string' || !/^[01]+$/.test(x.jours) || x.jours.length !== joursDe(an) || !Number.isInteger(total)) return null;
-  return { an, jours: x.jours, total, choix: x.choix, but: Number(x.but) || null, types: Object.fromEntries(String(x.types || '').split(',').map(y => y.split(':')).filter(([k, n]) => NOMS[k] && +n > 0).map(([k, n]) => [k, +n])) };
+  return { an, jours: x.jours, total, choix: x.choix, but: Number(x.but) || null, ...(x.v >= 0 && Number.isInteger(x.debut) ? { v: x.v, debut: x.debut } : {}), types: Object.fromEntries(String(x.types || '').split(',').map(y => y.split(':')).filter(([k, n]) => NOMS[k] && +n > 0).map(([k, n]) => [k, +n])) };
 }
 // Les sept jours de la semaine en cours : lundi d'abord. null : hors de l'année.
 export function semaine(r) { const d = new Date(Date.UTC(r.an, 0, 1 + r.ici, 12)), lundi = r.ici - (d.getUTCDay() + 6) % 7; return [...Array(7)].map((_, k) => { const i = lundi + k; return { i, fait: r.jours[i] === '1', auj: i === r.ici, futur: i > r.ici }; }); }
@@ -56,7 +56,7 @@ export function datesCorrigees(cartes, dates, avant, apres) {
   return r;
 }
 // ---- Ce que la personne a choisi, et les timbres atteints ----
-// { depuis : jour où le défi a été lancé, choix, but, an, sport : le défi choisi et son objectif (src/choix-defi.js ; sans choix, une activité par jour), montre : visible sur le profil, dates : { timbre : jour } }. Un timbre gagné reste, même si l'activité est supprimée.
+// { depuis : jour où le défi a été lancé, choix, but, an, sport : le défi choisi et son objectif (src/choix-defi.js ; sans choix, une activité par jour), montre : visible sur le profil, autres : les défis suivants, mêmes champs (choix, but, an, sport), pour soi seul, dates : { timbre : jour } }. Un timbre gagné reste, même si l'activité est supprimée.
 const CLE = 'pm-defi';
 export const lireDefi = () => { try { const x = JSON.parse(lireStock(localStorage, CLE)); return x && typeof x === 'object' && !Array.isArray(x) ? { dates: {}, ...x } : { dates: {} }; } catch { return { dates: {} }; } };
 export const noterDefi = plus => { const x = { ...lireDefi(), ...plus }; ecrire(localStorage, CLE, JSON.stringify(x)); return x; };
