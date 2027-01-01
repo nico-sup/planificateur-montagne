@@ -4709,5 +4709,7 @@
   "En tout": "In all",
   "De toi": "From you",
   "Sentier balisé": "Waymarked path",
+  "L’app ne connaît pas la difficulté de cette via ferrata. Vérifie sa cotation avant de partir.": "The app doesn’t know how hard this via ferrata is. Check its grade before you go.",
+  "L’app ne connaît ni la difficulté ni l’état de la neige. Lis le bulletin d’avalanche avant de partir.": "The app knows neither the difficulty nor the snow conditions. Read the avalanche bulletin before you go.",
   "Ce tracé continue plus loin : la carte montre ce qui passe près d’ici, et la sortie préparée garde 16 km au plus. Tracé : © les contributeurs d’OpenStreetMap.": "This route goes on further: the map shows the part near here, and the outing you plan keeps 16 km at most. Route: © OpenStreetMap contributors."
 }
