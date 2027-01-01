@@ -1,8 +1,8 @@
 # Upfar privacy policy
 
-Version of 31 December 2026
+Version of 1 January 2027
 
-Upfar keeps as little data as possible. Your searches, trips and activities stay on your phone. What goes to our server is for your account and your groups, and the content of your groups is encrypted there. There are no ads, no analytics and no sale of data.
+Upfar keeps as little data as possible. Your searches, trips and activities stay on your phone, unless you choose to back them up in your account. What goes to our server is for your account and your groups, and the content of your groups is encrypted there. There are no ads, no analytics and no sale of data.
 
 ## Who is responsible
 
@@ -12,11 +12,11 @@ For any question about your data: nicowebdev.dev@gmail.com
 
 ## What stays on your phone
 
-- Your trips, routes, activities, gear, height, gender, how often you exercise, earned cards and settings.
+- Your trips, routes, activities, gear, height, gender, how often you exercise, earned stamps and settings. If you turn on the backup, a copy also goes to your account: see “Your backup”.
 - The camera image used to name the summits. It is neither saved nor sent.
 - What you choose on the SOS screen. You decide whether to call or send the text.
 
-You can erase this data in Settings, “My data”, or by deleting the app. On the website, it is kept in your browser. We do not use advertising cookies.
+You can erase this data in Settings, “My data”, or by deleting the app. Your backup copy is deleted in “My account”. On the website, it is kept in your browser. We do not use advertising cookies.
 
 ## What our server keeps
 
@@ -29,9 +29,21 @@ You can erase this data in Settings, “My data”, or by deleting the app. On t
 | Your live location and latest points (encrypted) | Show you to your group, and to your family and friends if you want | Your consent | See “Your location” |
 | IP address and device type at sign-in | Protect accounts against abuse | Legitimate interest: security | A few weeks for the IP address, according to Google |
 
-Email, password and first name are required for an account. Without an account, you can enter as a guest with a first name, which can be a nickname. Height, gender and exercise are never required and stay on your phone. If you gave them in an older version of the app, our server still keeps them: they go with your account, or whenever you ask.
+Email, password and first name are required for an account. Without an account, you can enter as a guest with a first name, which can be a nickname. Height, gender and exercise are never required. They stay on your phone, except in your backup if you turn it on. If you gave them in an older version of the app, our server still keeps them: they go with your account, or whenever you ask.
 
 A group ends the day after the last day of the trip. Without a date, it lasts for the length of the trip plus seven days. Its data is erased the next time the person who created it opens the app.
+
+## Your backup
+
+The app asks whether you want to keep a copy of your data in your account, so that you find everything again if you delete the app or change phone. Nothing is sent without your consent. Guests have no backup.
+
+This copy contains your saved trips, your activities with their GPS tracks, your stamps, gear, settings, height, gender and how often you exercise. Tracks show where you walk and may reveal where you live. No other user has access to them. This copy is not end-to-end encrypted: we technically have access to it.
+
+| Data | Why | Legal basis | Until when |
+| --- | --- | --- | --- |
+| Copy of your trips, activities, tracks, stamps, gear, settings, height, gender and exercise | Give them back to you after reinstalling | Your consent | Until you stop the backup or delete your account |
+
+You can stop the backup and delete the copy in “My account”, “My backup”. If you delete a trip or an activity in the app, its copy is deleted too, as soon as there is a network. The keys to your groups and loans are not included.
 
 ## Your username and visible profile
 
@@ -101,17 +113,18 @@ The content of a group is encrypted on your phone before it is sent. The key is 
 
 Anyone who receives the link can open what it shares: only send it to people you trust.
 
-Your first name, username, photo and favourite activities are not encrypted this way: we technically have access to them.
+Your first name, username, photo and favourite activities are not encrypted this way: we technically have access to them. This is also the case for your backup.
 
 ## Your location
 
 Upfar uses your location to place you on the route, warn you if you move away from it and record your activity, even with the screen off while you walk. The barometer and motion sensors, if your phone has them, measure your climb and notice when you stop. This is worked out on your phone.
 
-Your location leaves your phone in three cases only:
+Your location leaves your phone in four cases only:
 
 1. **You share it with your group.** It is sent encrypted, with your speed and your latest points: usually less than once a minute, and up to every 5 seconds while someone in the group is looking at the map. To adjust this, your phone also tells the group’s phones that your app is open on the map; the app does not display it. The same applies when you set off with a friend: you see each other until you tap “Finish”. Family and friends see it only if you agree and they have the follow link. They do not need an account.
 2. **You ask for routes near you or starting from your location.** Those coordinates go to the map services, which look for paths around them.
 3. **You send a message yourself** that contains it, for example from the SOS screen.
+4. **You turn on the backup.** The track of each finished activity is copied to your account.
 
 When you stop sharing, your point is erased from the server as soon as the network allows. If you choose to report your arrival, the last point stays visible until the group ends. Sharing also stops by itself 30 minutes after arrival or 16 hours after the start, if the app is still running.
 
@@ -119,7 +132,7 @@ You can withdraw permission at any time in your iPhone settings.
 
 ## Who receives data
 
-**Google (Firebase)** hosts accounts and groups on our behalf. Authentication is processed in the United States. Google states that it is certified under the EU-US Data Privacy Framework. The database (profiles, usernames, groups) is hosted in the European Union, in Google’s “eur3” location.
+**Google (Firebase)** hosts accounts and groups on our behalf. Authentication is processed in the United States. Google states that it is certified under the EU-US Data Privacy Framework. The database (profiles, usernames, groups, backups) is hosted in the European Union, in Google’s “eur3” location.
 
 **Apple** delivers notifications to your iPhone, if you turned them on. Apple receives your phone’s notification identifier and the text of the message, which contains nothing about you or your friends. The program that sends them runs at Google, in Belgium.
 
@@ -151,7 +164,7 @@ You can ask to access your data, correct it, erase it, receive a copy in a reusa
 
 - **Copy what your phone keeps**: Settings, “My data”, “Download my data”.
 - **Correct your profile**: “My account”.
-- **Delete your account**: “My account”, “Delete my account”. Your profile, your shared routes, the ratings you gave, your locations, your place in groups and the groups you created are erased, along with your trips on this phone. As a guest, leaving guest mode erases what the server keeps about you. Google can take up to 180 days to remove copies from its systems.
+- **Delete your account**: “My account”, “Delete my account”. Your profile, your backup, your shared routes, the ratings you gave, your locations, your place in groups and the groups you created are erased, along with your trips on this phone. As a guest, leaving guest mode erases what the server keeps about you. Google can take up to 180 days to remove copies from its systems.
 - **Anything else**: write to nicowebdev.dev@gmail.com. We answer within one month.
 
 If the answer does not suit you, you can [file a complaint with the CNIL](https://www.cnil.fr/plaintes), the French data protection authority, or with the authority in your country.

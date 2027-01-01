@@ -3,9 +3,10 @@
 import { accueillir, champ, champPasse, collerLien, formulaire, noter, relireProfil, segments, session } from './compte-vue.js';
 import { noterPseudo, pseudoGarde } from './mien.js';
 import { ouvrirConditions, ouvrirConfidentialite } from './confidentialite-reglage.js';
-import { serveur } from './nuage.js';
+import { enClair, serveur } from './nuage.js';
 import { champPseudo } from './pseudo-vue.js';
 import { faiblesse, GENRES, SPORTS, VIDE } from './profil.js';
+import { aRetrouver, rapporter } from './sauvegarde-vue.js';
 import { sansCompte } from './stock.js';
 import { ecrire, lireStock } from './stockage.js';
 import { choixThemes } from './themes-vue.js';
@@ -74,11 +75,11 @@ const ECRANS = {
       const c = (await serveur()).compte; try { await c.inscrire(email, passe); } catch (e) { if (e.code === 'auth/email-already-in-use') throw Object.assign(new Error('Un compte existe déjà avec cette adresse.'), { clair: true, suite: el('button', { type: 'button', class: 'lien', onclick: () => aller('connecter') }, 'Me connecter') }); throw e; }
       ecrire(localStorage, A_FINIR, '1'); noterPseudo(null); c.confirmer().catch(() => {}); aller('prenom');
     }); f.addEventListener('input', ev => { if (ev.target.name === 'email') R.email = ev.target.value.trim(); if (ev.target.name !== 'passe') return; const x = faiblesse(ev.target.value, R.email, R.prenom); juge.textContent = x || 'Bon mot de passe.'; juge.classList.toggle('bon', !x); });
-    poser('compte', 'Crée ton compte', [f, el('p', { class: 'note' }, 'Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport restent sur ce téléphone. Ton pseudo est visible par tes groupes. Séjours partagés et positions sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».'), accord()], { retour: () => aller('accueil') });
+    poser('compte', 'Crée ton compte', [f, el('p', { class: 'note' }, 'Ton compte est gardé chez Google (Firebase). Ta taille, ton sexe et ton sport ne sont visibles que par toi. Ton pseudo est visible par tes groupes. Séjours partagés et positions sont chiffrés. Tu effaces tout quand tu veux, dans « Mon compte ».'), accord()], { retour: () => aller('accueil') });
   },
   connecter() {
     const f = formulaire([champ('email', { type: 'email', autocomplete: 'username', inputmode: 'email', spellcheck: 'false', autocapitalize: 'none', value: R.email || null }, 'Adresse e-mail'), champPasse(), el('button', { type: 'button', class: 'lien', id: 'passe-oublie', onclick: () => { R.email = f.elements.email.value.trim(); aller('oublie'); } }, 'Mot de passe oublié')], 'Me connecter', async f => {
-      R.email = f.elements.email.value.trim(); const c = (await serveur()).compte; await c.connecter(R.email, f.elements.passe.value); if (await c.lireProfil()) { await accueillir(await c.qui()); session().catch(() => {}); await relireProfil(); ecrire(localStorage, A_FINIR, null); return entrer(false); }
+      R.email = f.elements.email.value.trim(); const c = (await serveur()).compte; await c.connecter(R.email, f.elements.passe.value); if (await c.lireProfil()) { await accueillir(await c.qui()); session().catch(() => {}); await relireProfil(); ecrire(localStorage, A_FINIR, null); const { uid } = await c.qui(); return await aRetrouver(uid) ? retour(uid) : entrer(false); }
       // Compte créé, mais profil jamais fini : on reprend les questions.
       ecrire(localStorage, A_FINIR, '1'); noterPseudo(await c.monPseudo().catch(() => null)); aller('prenom');
     }); poser('connecter', 'Te revoilà', [lireMot(), o.pourquoi ? el('p', {}, o.pourquoi) : null, f], { retour: () => aller('accueil'), t: .5 });
@@ -94,6 +95,11 @@ const accord = () => el('p', { class: 'note', id: 'accord-entree' }, 'Dès 15 an
 const lireMot = () => { const m = lireStock(sessionStorage, 'pm-mot'); ecrire(sessionStorage, 'pm-mot', null); return m ? el('p', { class: 'avis', role: 'status' }, m) : null; };
 const aller = nom => ECRANS[nom]();
 
+// L'app vient d'être réinstallée : ce que le compte gardait revient, puis la page se relit en entier.
+async function retour(uid) {
+  const x = o, etat = el('p', { role: 'status', class: 'note' }, 'Un instant…'); poser('retour', 'Je retrouve tes affaires', [el('p', {}, 'Tes séjours, tes activités, tes timbres et tes réglages reviennent. Garde l’app ouverte.'), etat], { t: .8 });
+  try { const n = await rapporter(uid, etat); if (o !== x) return; return n ? location.reload() : entrer(false); } catch (e) { if (o !== x) return; poser('retour', 'Tout n’est pas encore revenu', [el('p', { class: 'alerte', role: 'alert' }, enClair(e)), el('p', {}, 'Rien n’est perdu : ta sauvegarde est toujours dans ton compte.'), el('div', { class: 'pile serree' }, el('button', { type: 'button', class: 'principal', onclick: () => retour(uid) }, 'Réessayer'), el('button', { type: 'button', class: 'second', onclick: () => entrer(false) }, 'Entrer, et réessayer plus tard'))], { t: .8 }); }
+}
 async function entrer(neuf) {
   const x = o; monter(1); if (neuf && !x.retour) tutoAVoir(); if (neuf) poser('bienvenue', `Bienvenue, ${R.prenom}`, [el('p', {}, 'Tout est réglé. En route.')], { t: 1 }); await attendre(calme() ? 300 : neuf ? 1700 : 750);
   if (o !== x) return; fermer(); x.entrer(neuf ? { ...R } : null);

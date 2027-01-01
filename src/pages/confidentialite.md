@@ -1,8 +1,8 @@
 # Politique de confidentialité d’Upfar
 
-Version du 31 décembre 2026
+Version du 1er janvier 2027
 
-Upfar garde le moins de données possible. Tes recherches, tes séjours et tes activités restent sur ton téléphone. Ce qui part vers notre serveur sert à ton compte et à tes groupes, et le contenu de tes groupes y est chiffré. Il n’y a ni publicité, ni mesure d’audience, ni vente de données.
+Upfar garde le moins de données possible. Tes recherches, tes séjours et tes activités restent sur ton téléphone, sauf si tu choisis de les sauvegarder dans ton compte. Ce qui part vers notre serveur sert à ton compte et à tes groupes, et le contenu de tes groupes y est chiffré. Il n’y a ni publicité, ni mesure d’audience, ni vente de données.
 
 ## Qui est responsable
 
@@ -12,11 +12,11 @@ Pour toute question sur tes données : nicowebdev.dev@gmail.com
 
 ## Ce qui reste sur ton téléphone
 
-- Tes séjours, tes tracés, tes activités, ton matériel, ta taille, ton sexe, ta fréquence de sport, tes cartes gagnées et tes réglages.
+- Tes séjours, tes tracés, tes activités, ton matériel, ta taille, ton sexe, ta fréquence de sport, tes timbres gagnés et tes réglages. Si tu actives la sauvegarde, une copie va aussi dans ton compte : voir « Ta sauvegarde ».
 - L’image de la caméra, qui sert à nommer les sommets. Elle n’est ni enregistrée ni envoyée.
 - Ce que tu choisis dans l’écran SOS. Tu décides toi-même d’appeler ou d’envoyer le texte.
 
-Tu peux effacer ces données dans Réglages, « Mes données », ou en supprimant l’appli. Sur le site, elles sont gardées dans ton navigateur. Nous n’utilisons pas de cookie publicitaire.
+Tu peux effacer ces données dans Réglages, « Mes données », ou en supprimant l’appli. La copie de ta sauvegarde, elle, s’efface dans « Mon compte ». Sur le site, elles sont gardées dans ton navigateur. Nous n’utilisons pas de cookie publicitaire.
 
 ## Ce que notre serveur garde
 
@@ -29,9 +29,21 @@ Tu peux effacer ces données dans Réglages, « Mes données », ou en suppriman
 | Ta position en direct et tes derniers points (chiffrés) | Te montrer à ton groupe, et à tes proches si tu le veux | Ton accord | Voir « Ta position » |
 | Adresse IP et type d’appareil à la connexion | Protéger les comptes contre les abus | Intérêt légitime : la sécurité | Quelques semaines pour l’adresse IP, selon Google |
 
-L’e-mail, le mot de passe et le prénom sont nécessaires pour un compte. Sans compte, tu peux entrer en invité avec un prénom, qui peut être un surnom. La taille, le sexe et le sport ne sont jamais obligatoires et restent sur ton téléphone. Si tu les avais donnés dans une version plus ancienne de l’appli, notre serveur les garde encore : ils partent avec ton compte, ou sur simple demande.
+L’e-mail, le mot de passe et le prénom sont nécessaires pour un compte. Sans compte, tu peux entrer en invité avec un prénom, qui peut être un surnom. La taille, le sexe et le sport ne sont jamais obligatoires. Ils restent sur ton téléphone, sauf dans ta sauvegarde si tu l’actives. Si tu les avais donnés dans une version plus ancienne de l’appli, notre serveur les garde encore : ils partent avec ton compte, ou sur simple demande.
 
 Un groupe prend fin le lendemain du dernier jour du séjour. Sans date, il dure le nombre de jours du séjour plus sept jours. Ses données sont effacées à l’ouverture suivante de l’appli par la personne qui l’a créé.
+
+## Ta sauvegarde
+
+L’appli te demande si tu veux garder une copie de tes données dans ton compte, pour tout retrouver si tu supprimes l’appli ou changes de téléphone. Rien ne part sans ton accord. Un invité n’a pas de sauvegarde.
+
+Cette copie contient tes séjours enregistrés, tes activités avec leurs traces GPS, tes timbres, tes affaires, tes réglages, ta taille, ton sexe et ta fréquence de sport. Les traces montrent où tu marches et peuvent révéler où tu habites. Aucun autre utilisateur n’y a accès. Cette copie n’est pas chiffrée de bout en bout : nous y avons techniquement accès.
+
+| Donnée | Pourquoi | Base légale | Jusqu’à quand |
+| --- | --- | --- | --- |
+| Copie de tes séjours, activités, traces, timbres, affaires, réglages, taille, sexe et sport | Te les rendre après une réinstallation | Ton accord | Jusqu’à ce que tu arrêtes la sauvegarde ou effaces ton compte |
+
+Tu arrêtes la sauvegarde et effaces la copie dans « Mon compte », « Ma sauvegarde ». Si tu supprimes un séjour ou une activité dans l’appli, sa copie est effacée aussi, dès qu’il y a du réseau. Les clés de tes groupes et de tes prêts n’y sont pas.
 
 ## Ton pseudo et ton profil visible
 
@@ -101,17 +113,18 @@ Le contenu d’un groupe est chiffré sur ton téléphone avant de partir. La cl
 
 Toute personne qui reçoit le lien peut ouvrir ce qu’il partage : envoie-le seulement à des personnes de confiance.
 
-Ton prénom, ton pseudo, ta photo et tes activités préférées ne sont pas chiffrés de cette façon : nous y avons techniquement accès.
+Ton prénom, ton pseudo, ta photo et tes activités préférées ne sont pas chiffrés de cette façon : nous y avons techniquement accès. C’est aussi le cas de ta sauvegarde.
 
 ## Ta position
 
 Upfar utilise ta position pour te situer sur le tracé, te prévenir si tu t’en éloignes et enregistrer ton activité, même écran éteint pendant la marche. Le baromètre et les capteurs de mouvement, si ton téléphone en a, mesurent ta montée et repèrent tes arrêts. Ces calculs se font sur ton téléphone.
 
-Ta position quitte ton téléphone dans trois cas seulement :
+Ta position quitte ton téléphone dans quatre cas seulement :
 
 1. **Tu la partages avec ton groupe.** Elle part chiffrée, avec ta vitesse et tes derniers points : le plus souvent moins d’une fois par minute, et jusqu’à toutes les 5 secondes quand quelqu’un du groupe regarde la carte. Le groupe sait aussi, le temps de régler ces envois, que ton app est ouverte sur la carte ; elle ne l’affiche pas. C’est aussi le cas quand tu pars avec un ami : vous vous voyez jusqu’à « Terminer ». Tes proches la voient seulement si tu l’acceptes et qu’ils ont le lien de suivi. Ils n’ont pas besoin de compte.
 2. **Tu demandes des itinéraires près de toi ou depuis ta position.** Ces coordonnées partent vers les services de cartes, qui cherchent les sentiers autour.
 3. **Tu envoies toi-même un message** qui la contient, par exemple depuis l’écran SOS.
+4. **Tu actives la sauvegarde.** La trace de chaque activité terminée est copiée dans ton compte.
 
 Quand tu arrêtes le partage, ton point est effacé du serveur, dès que le réseau le permet. Si tu choisis de signaler ton arrivée, le dernier point reste visible jusqu’à la fin du groupe. Le partage s’arrête aussi de lui-même 30 minutes après l’arrivée ou 16 heures après le départ, si l’appli tourne encore.
 
@@ -119,7 +132,7 @@ Tu peux retirer l’autorisation à tout moment dans les réglages de ton iPhone
 
 ## À qui les données sont transmises
 
-**Google (Firebase)** héberge les comptes et les groupes pour notre compte. L’authentification est traitée aux États-Unis. Google déclare adhérer au cadre de protection des données entre l’Union européenne et les États-Unis. La base de données (profils, pseudos, groupes) est hébergée dans l’Union européenne, dans la zone « eur3 » de Google.
+**Google (Firebase)** héberge les comptes et les groupes pour notre compte. L’authentification est traitée aux États-Unis. Google déclare adhérer au cadre de protection des données entre l’Union européenne et les États-Unis. La base de données (profils, pseudos, groupes, sauvegardes) est hébergée dans l’Union européenne, dans la zone « eur3 » de Google.
 
 **Apple** remet les notifications à ton iPhone, si tu les as activées. Apple reçoit l’identifiant de notification de ton téléphone et le texte du message, qui ne contient aucune donnée sur toi ni sur tes amis. Le programme qui les envoie tourne chez Google, en Belgique.
 
@@ -151,7 +164,7 @@ Tu peux demander l’accès à tes données, leur correction, leur effacement, l
 
 - **Copier ce que garde ton téléphone** : Réglages, « Mes données », « Télécharger mes données ».
 - **Corriger ton profil** : « Mon compte ».
-- **Effacer ton compte** : « Mon compte », « Effacer mon compte ». Ton profil, tes itinéraires partagés, les notes que tu as données, tes positions, ta présence dans les groupes et les groupes que tu as créés sont effacés, ainsi que tes séjours sur ce téléphone. En invité, « Quitter le mode invité » efface ce que le serveur garde sur toi. Google peut mettre jusqu’à 180 jours à retirer les copies de ses systèmes.
+- **Effacer ton compte** : « Mon compte », « Effacer mon compte ». Ton profil, ta sauvegarde, tes itinéraires partagés, les notes que tu as données, tes positions, ta présence dans les groupes et les groupes que tu as créés sont effacés, ainsi que tes séjours sur ce téléphone. En invité, « Quitter le mode invité » efface ce que le serveur garde sur toi. Google peut mettre jusqu’à 180 jours à retirer les copies de ses systèmes.
 - **Tout le reste** : écris à nicowebdev.dev@gmail.com. Nous répondons sous un mois.
 
 Si la réponse ne te convient pas, tu peux [déposer une plainte auprès de la CNIL](https://www.cnil.fr/plaintes).

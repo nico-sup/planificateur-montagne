@@ -40,7 +40,7 @@ export function listerMateriel() {
     ...[blocPret()].filter(Boolean),
     ...(l.length ? [ajouter('Ajouter des affaires'), ...groupes.map(([r, x]) => el('section', { class: 'mes-affaires' }, el('h2', {}, r), el('ul', { class: 'activites' }, x.map(ligne))))]
       : [el('div', { class: 'vide' }, el('h2', {}, 'Rien pour l’instant'), el('p', {}, 'Note ce que tu as une seule fois, avec tes modèles si tu veux. Le sac de tes séjours te les propose et te dit ce qu’il te manque.'), ajouter('Ajouter mes affaires'))]),
-    el('p', { class: 'note' }, (pretVisible ? 'Cette liste reste sur ton téléphone, sauf le type des objets que tu choisis de prêter. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…' : 'Cette liste reste sur ton téléphone. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…')));
+    el('p', { class: 'note' }, (pretVisible ? 'Cette liste n’est visible que par toi, sauf le type des objets que tu choisis de prêter. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…' : 'Cette liste n’est visible que par toi. Dans un groupe, les autres voient seulement ce qui se partage : tente, réchaud, pharmacie…')));
 }
 // La page « Ajouter » a sa place dans l'historique : le retour du téléphone ramène à « Mes affaires ».
 function ouvrirAjout() { history.pushState({ vue: 'materiel' }, ''); listerAjout(); scrollTo(0, 0); $('fini-ajout').focus({ preventScroll: true }); }
