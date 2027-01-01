@@ -5,11 +5,13 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '17 3 4 * *'
+  push:
+    branches: [claude/carte-saison-calcul]
 permissions:
   contents: write
   pages: write
 concurrency:
-  group: circuits
+  group: circuits-saison
 jobs:
   extrait:
     runs-on: ubuntu-latest
@@ -55,6 +57,12 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: github.ref_name != 'master'
         with: { name: circuits-prets, path: circuits, retention-days: 3 }
+      - name: Sur une branche, pour les essais
+        if: github.ref_name != 'master'
+        run: |
+          rm -rf docs/circuits; cp -r circuits docs/circuits
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b claude/circuits-neige; git add circuits docs/circuits; git commit -qm "Circuits : données avec le ski de fond"; git push -q origin claude/circuits-neige
       - name: Mettre en ligne
         if: github.ref_name == 'master'
         env: { GH_TOKEN: '${{ github.token }}' }
