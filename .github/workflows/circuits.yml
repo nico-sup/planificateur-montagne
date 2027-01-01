@@ -5,11 +5,15 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '17 3 4 * *'
+  push:
+    branches: [claude/tous-les-traces]
+    paths: [.github/workflows/circuits.yml]
 permissions:
   contents: write
   pages: write
+  actions: read
 concurrency:
-  group: circuits
+  group: circuits-essai
 jobs:
   extrait:
     runs-on: ubuntu-latest
@@ -18,7 +22,7 @@ jobs:
       max-parallel: 2 # un serveur gratuit : peu de demandes à la fois
       fail-fast: false
       matrix:
-        lieu: [europe/france, europe/germany, europe/italy, europe/switzerland, europe/austria, europe/slovenia, europe/spain, europe/andorra, europe/norway, europe/slovakia, europe/poland, europe/romania, europe/bulgaria, europe/greece, europe/montenegro, europe/albania, europe/united-kingdom, africa/morocco, asia/nepal, asia/japan, europe/france/guadeloupe, europe/france/martinique, europe/france/guyane, europe/france/mayotte, europe/france/reunion]
+        lieu: [europe/france, europe/france/reunion, europe/slovakia, europe/slovenia, europe/poland, europe/albania]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -44,6 +48,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
+      - uses: actions/download-artifact@v5
+        with: { path: extraits, pattern: 'extrait-*', merge-multiple: true, run-id: 53070381366, github-token: '${{ github.token }}' }
       - uses: actions/download-artifact@v5
         with: { path: extraits, merge-multiple: true }
       - name: Petits fichiers, seulement si le résultat est crédible
