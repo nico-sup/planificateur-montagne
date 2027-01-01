@@ -1,54 +1,19 @@
-# Une fois par mois, relit les tracés d'OpenStreetMap pour tous les pays de l'app, et met à jour les fichiers du site.
-# Un résultat douteux (vide, coupé) ne remplace rien : la tâche échoue, GitHub envoie un e-mail, les anciens circuits restent.
 name: Circuits de la carte
 on:
-  workflow_dispatch:
-  schedule:
-    - cron: '17 3 4 * *'
   push:
     branches: [claude/tous-les-traces]
     paths: [.github/workflows/circuits.yml]
 permissions:
   contents: write
-  pages: write
   actions: read
-concurrency:
-  group: circuits-essai-4
 jobs:
   circuits:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 24 }
       - uses: actions/download-artifact@v5
-        with: { path: extraits, pattern: 'extrait-*', merge-multiple: true, run-id: 53070381366, github-token: '${{ github.token }}' }
-      - uses: actions/download-artifact@v5
-        with: { path: extraits, pattern: 'extrait-*', merge-multiple: true, run-id: 53086200450, github-token: '${{ github.token }}' }
-      - uses: actions/download-artifact@v5
-        with: { path: extraits, pattern: 'extrait-*', merge-multiple: true, run-id: 53078871300, github-token: '${{ github.token }}' }
-      - uses: actions/download-artifact@v5
-        continue-on-error: true
-        with: { path: extraits, merge-multiple: true }
-      - name: Petits fichiers, seulement si le résultat est crédible
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
-          # Deux pays voisins pris à un jour d'écart gardent deux versions d'un même objet : on garde la dernière.
-          mv extraits "$RUNNER_TEMP/e"; cd "$RUNNER_TEMP/e"; osmium merge *.pbf -o ../deux.osm.pbf; osmium time-filter ../deux.osm.pbf -o ../tout.osm.pbf; rm ../deux.osm.pbf; ls -lh ../tout.osm.pbf; rm *.pbf; cd "$GITHUB_WORKSPACE"
-          node --max-old-space-size=12000 scripts/circuits.mjs ranger "$RUNNER_TEMP/tout.osm.pbf" "$RUNNER_TEMP/e"; du -sh circuits; tar cz circuits | wc -c
-      - uses: actions/upload-artifact@v5
-        if: github.ref_name != 'master'
-        with: { name: circuits-prets, path: circuits, retention-days: 3 }
-      - name: Mettre en ligne
-        if: github.ref_name == 'master'
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          rm -rf docs/circuits; cp -r circuits docs/circuits
+        with: { path: neuf, pattern: 'circuits-prets', merge-multiple: true, run-id: 53092129520, github-token: '${{ github.token }}' }
+      - run: |
+          rm -rf circuits docs/circuits; mv neuf circuits; cp -r circuits docs/circuits
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add circuits docs/circuits; git diff --cached --quiet && exit 0
-          git commit -qm "Circuits de la carte : mise à jour d'OpenStreetMap"
-          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
-          git fetch -q && git diff --quiet HEAD @{u}
-          # Un envoi fait par une tâche ne relance pas le site tout seul : on le demande.
-          if [ "$GITHUB_REF_NAME" = master ]; then gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"; fi
+          git checkout -q -b claude/circuits-donnees; git add circuits docs/circuits; git commit -qm "Circuits : données provisoires"; git push -q origin claude/circuits-donnees
