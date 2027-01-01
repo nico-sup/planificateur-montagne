@@ -1,0 +1,6 @@
+/* Les calques de toutes les cartes. Sur « Carte », ils se rangent à droite de « Ma position ». */
+.legende-carte .rappel{margin:.15rem 0 0;font-weight:600}#liste-calques{display:grid;gap:.35rem}#liste-calques [hidden]{display:none}
+.avalanche.sur-massif{padding:0;border-radius:50%;box-shadow:0 0 0 2px #1c2b23,0 2px 7px #14201a66;cursor:pointer}.avalanche.sur-massif b{min-width:30px;height:30px;font-size:1rem}.loin .avalanche.sur-massif b{font-size:1rem}
+@media(max-width:959px){body[data-vue=carte] .calques:not(.jours-carte){left:10.9rem;right:0!important;padding-left:.2rem;gap:.35rem}body[data-vue=carte] .calques .calque{padding-inline:.8rem}body[data-vue=carte] .calques .picto{display:none}.carte-pleine[data-vue=carte] .calques{top:env(safe-area-inset-top)}}
+/* Petite carte de l'activité : légende courte, à gauche des deux colonnes de boutons. */
+@media(max-width:959px){body[data-vue=libre]:not(.carte-pleine) .legende-carte{right:8.1rem;padding:.35rem .5rem}body[data-vue=libre]:not(.carte-pleine) .legende-carte strong{display:none}}

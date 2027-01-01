@@ -2,7 +2,7 @@
 .barre-trace{display:none}body[data-vue=tracer] .barre-trace{position:absolute;z-index:560;top:.6rem;left:.75rem;right:.75rem;display:grid;gap:.45rem;justify-items:start;pointer-events:none}.barre-trace>*{pointer-events:auto}.carte-pleine .barre-trace{top:calc(.6rem + env(safe-area-inset-top))!important}
 .barre-trace .rang{display:flex;flex-wrap:wrap;gap:.45rem}.barre-trace .second{display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .9rem .35rem .7rem;box-shadow:0 2px 8px #14201a40;border-radius:var(--rp);color:var(--encre)}.barre-trace .second:disabled{opacity:1;color:var(--doux)}
 .resume-trace,#aide-trace{margin:0;background:var(--inv);color:var(--sur-inv);padding:.4rem .95rem;border-radius:var(--rp);font-weight:650;font-size:.95rem;font-variant-numeric:tabular-nums;pointer-events:none}
-body[data-vue=tracer] :is(.calques,.carte-haut,#ouvrir-passage,#nommer-sommets,#ouvrir-3d,#ma-position,.legende-carte){display:none!important}
+body[data-vue=tracer] :is(.calques,.carte-haut,#ouvrir-passage,#nommer-sommets,#ouvrir-3d,#ma-position){display:none!important}
 body[data-vue=tracer] .leaflet-container{cursor:crosshair}.pastille.long{width:auto;min-width:100%;padding-inline:.3rem;border-radius:99px;white-space:nowrap;font-size:.78rem}
 .points-trace li{gap:.25rem;padding-left:.6rem}.points-trace li b{margin-right:.4rem}.points-trace li b+span{line-height:1.25}.points-trace .rond:disabled{opacity:.3}
 #trace-ici,#sorties-pres,#mes-sorties,#ouvrir-tracer{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;justify-self:start}#ouvrir-tracer{justify-self:stretch;min-height:56px;font-size:1.05rem}#mes-sorties{justify-self:stretch}

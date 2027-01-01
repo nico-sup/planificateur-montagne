@@ -1,6 +1,6 @@
 :root{--etoile:#b86e00}[data-mode=sombre]{--etoile:#ffd95e}
 @media(max-width:959px){body[data-vue=carte] .panneau{margin-top:-20px;border-radius:22px 22px 0 0;box-shadow:0 -6px 20px #14201a1f;z-index:2;position:relative}}
-body:not([data-vue=carte]) #carte-moi,body[data-vue=carte] :is(.calques,.carte-haut,#nommer-sommets,#ouvrir-passage,#ouvrir-3d,#ma-position,.legende-carte){display:none!important}
+body:not([data-vue=carte]) #carte-moi,body[data-vue=carte] :is(.carte-haut,#nommer-sommets,#ouvrir-passage,#ouvrir-3d,#ma-position){display:none!important}
 #vue-carte{gap:.9rem}#vue-carte:not([hidden]),#avis .pile{display:grid}
 #parcours-choisi:empty,.un-ouvert>:not(#parcours-choisi){display:none!important}#parcours-choisi{display:grid;gap:.9rem;min-width:0}#parcours-choisi :is(h2,p,dl){margin:0;overflow-wrap:anywhere}#parcours-choisi .pratiques{justify-content:flex-start;margin:0}.texte-parcours{white-space:pre-line}
 .tete-parcours{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;align-items:start}.tete-parcours>div{display:grid;gap:.3rem}.tete-parcours h2{font-size:1.6rem;line-height:1.1}.auteur{display:flex;flex-wrap:wrap;gap:.2rem .8rem;align-items:center}

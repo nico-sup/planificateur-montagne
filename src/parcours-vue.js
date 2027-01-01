@@ -69,7 +69,7 @@ export function ecranParcours({ chercher, depart, refaire, abonner = () => null,
     liste.replaceChildren(...l.slice(0, montres).map(ligne));
   }
   const enHaut = () => { if (document.body.classList.contains('carte-pleine')) plein(false); $('panneau').scrollTop = 0; scrollTo(0, 0); };
-  function choisir(x, sorte) { avant ||= { c: carte.getCenter(), z: carte.getZoom() }; choisi = { x, sorte }; enHaut(); montrerChoisi(); carte.invalidateSize(); carte.fitBounds(x.lignes.flat().map(ll), { paddingTopLeft: [36, 36], paddingBottomRight: [70, 56], maxZoom: 15, animate: false }); dessiner(); }
+  function choisir(x, sorte) { avant ||= { c: carte.getCenter(), z: carte.getZoom() }; choisi = { x, sorte }; enHaut(); montrerChoisi(); carte.invalidateSize(); carte.fitBounds(x.lignes.flat().map(ll), { paddingTopLeft: [36, 36], paddingBottomRight: [70, 56 + $('legende').offsetHeight], maxZoom: 15, animate: false }); dessiner(); }
   // Fermer ramène la carte là où elle était.
   function fermerChoisi() { const o = avant; choisi = avant = null; montrerChoisi(); if (o && visible()) carte.setView(o.c, o.z, { animate: false }); dessiner(); }
   function montrerChoisi() {

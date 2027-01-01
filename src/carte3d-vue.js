@@ -11,9 +11,10 @@ import { $, el } from './ui.js';
 const ECART = 1.3, VIDE = { type: 'FeatureCollection', features: [] }, xy = p => [p.lng, p.lat], calme = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 // Pendant la 3D, la carte à plat ne télécharge ni ne calcule plus rien : pas de double dépense.
 let active = false; const G = L.GridLayer.prototype, { _update } = G; G._update = function (c) { if (!active) _update.call(this, c); };
-const PLANS = { parcouru: 1, moi: 2 }, rang = l => (PLANS[l.options.pane] || 0) * 1e9 + L.stamp(l);
+const PLANS = { avalanche: -1, parcouru: 1, moi: 2 }, rang = l => (PLANS[l.options.pane] || 0) * 1e9 + L.stamp(l);
 const cercle = l => { const c = l.getLatLng(), r = l.getRadius() / 111320, k = Math.cos(c.lat * Math.PI / 180); return Array.from({ length: 65 }, (_, i) => { const a = i / 32 * Math.PI; return [c.lng + r * Math.cos(a) / k, c.lat + r * Math.sin(a)]; }); };
-const lignes = l => { const p = l.getLatLngs(); return (Array.isArray(p[0]) ? p : [p]).filter(x => x.length > 1).map(x => x.map(xy)); };
+const lignes = l => { if (l instanceof L.Polygon) return anneaux(l); const p = l.getLatLngs(); return (Array.isArray(p[0]) ? p : [p]).filter(x => x.length > 1).map(x => x.map(xy)); };
+const cadre = b => { const x = L.latLngBounds(b); return [x.getWest(), x.getSouth(), x.getEast(), x.getNorth()]; }, anneaux = l => { const p = l.getLatLngs(); return (Array.isArray(p[0]) ? p : [p]).map(x => [...x, x[0]].map(xy)); };
 const touchable = l => l.options.interactive !== false && (l.listens('click') || !!l.getPopup?.());
 
 export async function poser(plat, { tourne, renoncer }) {
@@ -41,7 +42,7 @@ export async function poser(plat, { tourne, renoncer }) {
     const vus = new Set(); let relief = false;
     for (const c of l.sort((a, b) => (a.options.zIndex || 1) - (b.options.zIndex || 1))) {
       if (c instanceof CoucheRelief) { relief = true; continue; } const id = `i-${L.stamp(c)}`, u = c instanceof CouchePente ? 'pente://{z}/{x}/{y}' : c._url && `garde://${c._url}`; if (!u) continue; vus.add(id); if (images.has(id)) continue; images.add(id); const pente = u.startsWith('pente');
-      m.addSource(id, { type: 'raster', tiles: [u], tileSize: 256, minzoom: pente ? 10 : c.options.minZoom || 0, maxzoom: pente ? 12 : Math.min(17, c.options.maxNativeZoom || 17) }); m.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': c.options.opacity ?? 1 } }, pente || c.options.zIndex > 1 ? 'zones' : 'ombrage');
+      m.addSource(id, { type: 'raster', tiles: [u], tileSize: 256, minzoom: pente ? 10 : c.options.minZoom || 0, maxzoom: pente ? 12 : Math.min(17, c.options.maxNativeZoom || 17), ...(c.options.bounds ? { bounds: cadre(c.options.bounds) } : {}) }); m.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': c.options.opacity ?? 1 } }, pente || c.options.zIndex > 1 ? 'zones' : 'ombrage');
     }
     for (const id of images) if (!vus.has(id)) { m.removeLayer(id); m.removeSource(id); images.delete(id); } m.setPaintProperty('ombrage', 'hillshade-exaggeration', relief ? .45 : .3);
   }
@@ -59,6 +60,7 @@ export async function poser(plat, { tourne, renoncer }) {
     plat.eachLayer(l => { if (l instanceof L.GridLayer) g.push(l); else if (l instanceof L.Marker) marques.push(l); else if (l instanceof L.Circle) zones.push(l); else if (l instanceof L.CircleMarker) ronds.push(l); else if (l instanceof L.Polyline) traits.push(l); });
     fonds(g); const F = [], Z = [], R = [], forme = (geometry, properties) => ({ type: 'Feature', properties, geometry }), couleur = o => ({ c: o.color, o: o.stroke === false ? 0 : o.opacity ?? 1, l: o.weight ?? 3 });
     const trait = (o, l, pts) => { const t = o.dashArray ? String(o.dashArray).split(/[ ,]+/).map(v => Math.max(.01, v / (o.weight ?? 3))) : null, cle = t ? t.map(v => v.toFixed(2)).join() : ''; if (t && !tirets.has(cle)) { tirets.add(cle); m.addLayer({ id: `t-${cle}`, type: 'line', source: 'traits', filter: ['==', ['get', 't'], cle], layout: rond, paint: { 'line-color': ['get', 'c'], 'line-width': ['get', 'l'], 'line-opacity': ['get', 'o'], 'line-dasharray': t } }, 'ronds'); } F.push(forme({ type: 'LineString', coordinates: pts }, { ...couleur(o), t: cle, i: L.stamp(l), a: touchable(l) })); };
+    for (const l of traits.filter(x => x instanceof L.Polygon)) Z.push(forme({ type: 'Polygon', coordinates: anneaux(l) }, { c: l.options.fillColor || l.options.color, o: l.options.fillOpacity }));
     for (const l of traits.sort((a, b) => rang(a) - rang(b))) for (const p of lignes(l)) trait(l.options, l, p);
     for (const l of zones) { const p = cercle(l); if (l.options.fill) Z.push(forme({ type: 'Polygon', coordinates: [p] }, { c: l.options.fillColor || l.options.color, o: l.options.fillOpacity })); trait(l.options, l, p); }
     for (const l of ronds.sort((a, b) => rang(a) - rang(b))) { const o = l.options; R.push(forme({ type: 'Point', coordinates: xy(l.getLatLng()) }, { ...couleur(o), r: l.getRadius(), f: o.fillColor || o.color, fo: o.fill ? o.fillOpacity : 0, i: L.stamp(l), a: touchable(l) })); }
