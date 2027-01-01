@@ -63,12 +63,13 @@ export function morceau(lignes, p, m = 8000) { let l = null, k = 0, d = Infinity
 // Pour refaire le tracé soi-même : assez de points pour suivre le même chemin, pas plus que l'écran de tracé n'en accepte.
 // `exact` : le tracé même, entre deux points de suite. Rien là où il y a un trou.
 export function aRefaire(lignes, max) {
-  const points = jalons(lignes, max), l = lignes.flat().map(p => p.slice(0, 2).map(v => +v.toFixed(5))), trous = new Set(); let n = 0; for (const x of lignes) { if (n && distance(l[n - 1], l[n]) > 50) trous.add(n); n += x.length; }
+  const points = jalons(lignes, max), l = lignes.flat().map(p => p.slice(0, 2).map(v => +v.toFixed(5))), trous = new Set(); let n = 0; for (const x of lignes) { if (n && distance(l[n - 1], l[n]) > 30) trous.add(n); n += x.length; }
   const exact = {}; let i = l.findIndex(p => String(p) === String(points[0].coord)); for (let k = 1; k < points.length; k++) { let j = i + 1; while (j < l.length && String(l[j]) !== String(points[k].coord)) j++; if (j >= l.length) break; let perce = false; for (let q = i + 1; q <= j; q++) perce ||= trous.has(q); if (!perce) exact[`${points[k - 1].coord}|${points[k].coord}`] = coder(l.slice(i, j + 1)); i = j; }
   return { points, exact };
 }
-// Le chemin proposé par le serveur de tracés est-il le même, à 20 m près ? Il connaît alors le sol et la difficulté.
-export const memeChemin = (a, b, m = 20) => { const x = cumul(a).at(-1), y = cumul(b).at(-1); return Math.abs(x - y) < 60 + .1 * y && a.every(p => distanceLigne(p, b) < m) && b.every(p => distanceLigne(p, a) < m); };
+// Le chemin proposé `a` est-il le même que le tracé `b`, à 20 m près ? Il connaît alors le sol et la difficulté.
+// `souple`, pour un circuit d'OpenStreetMap : un petit trou y est parfois une ligne droite, le chemin proposé peut alors la contourner.
+export const memeChemin = (a, b, souple = false, m = 20) => { const x = cumul(a).at(-1), y = cumul(b).at(-1); return Math.abs(x - y) < 60 + (souple ? .4 : .1) * y && (souple || a.every(p => distanceLigne(p, b) < m)) && b.every(p => distanceLigne(p, a) < m); };
 export function jalons(lignes, max = 30) { const l = lignes.flat(), d = cumul(l), n = Math.min(max, Math.max(2, Math.round(d.at(-1) / 700) + 1)), out = []; let i = 0; for (let k = 0; k < n; k++) { const m = d.at(-1) * k / (n - 1); while (i < l.length - 1 && d[i] < m) i++; out.push({ coord: l[i].map(v => +v.toFixed(5)) }); } return out.filter((p, k) => !k || String(p.coord) !== String(out[k - 1].coord)); }
 // ---- Circuits connus ----
 // OpenStreetMap donne des tronçons, chacun dans son sens : on les met bout à bout. Ce qui est trop loin de la suite reste de côté.
