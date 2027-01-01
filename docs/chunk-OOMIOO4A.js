@@ -1,0 +1,1 @@
+var o=(e,t)=>{try{return e.getItem(t)}catch{return null}},l=()=>{},c=e=>{l=e},n=(e,t,r)=>{try{return r==null?e.removeItem(t):e.setItem(t,r),e===globalThis.localStorage&&l(t),!0}catch{return!1}};export{o as a,c as b,n as c};
