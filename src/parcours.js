@@ -1,5 +1,5 @@
 // Un itinéraire noté, puis partagé sur la carte si son auteur le veut : ce qui part, et ce qu'on accepte de lire. Calculs purs.
-// Visible par tous les comptes : pseudo, nom, texte, étoiles, tracé. Jamais : date, ville de départ, prénom, identifiant de compte, ni le début et la fin du tracé.
+// Visible par tous les comptes : pseudo, nom, texte, étoiles, tracé. Jamais : date, ville de départ, prénom, identifiant de compte, ni le début et la fin du tracé, sauf si l'auteur choisit de les montrer.
 import { cumul, distance, distanceLigne, presDe } from './geo.js';
 import { coder, lireTrace, simplifier } from './groupe.js';
 import { ACTIVITES } from './sac.js';
@@ -14,15 +14,16 @@ export function souciTexte(t) {
   return /(?:\+|\b0)\d(?:[ .-]?\d){7,}/.test(t) ? 'Retire le numéro de téléphone : tout le monde le verrait.' : null;
 }
 // ---- Départ et arrivée cachés ----
-// Un rond de 350 à 600 m, jamais centré sur le vrai point : sinon le milieu du trou dirait où l'on habite.
-// Le même rond ressert pour tous les parcours qui partent du même endroit : plusieurs ronds différents se recouperaient sur la maison.
-export function rondPour(p, ronds, hasard = Math.random) {
-  const deja = ronds.find(r => distance(r.c, p) < r.r - 100); if (deja) return deja; const r = 350 + hasard() * 250, d = hasard() * (r - 150), a = hasard() * 2 * Math.PI;
-  const x = { c: [p[0] + d * Math.cos(a) / (111320 * Math.cos(p[1] * Math.PI / 180)), p[1] + d * Math.sin(a) / 111320], r }; ronds.push(x); return x;
+// Un rond de la distance choisie, jamais centré sur le vrai point : sinon le milieu du trou dirait où l'on habite. Le vrai point reste à une demi-distance du bord au moins.
+// Le même rond ressert pour tous les parcours qui partent du même endroit avec la même distance : plusieurs ronds différents se recouperaient sur la maison.
+export const DISTANCES = [0, 100, 200, 500], DISTANCE = 200;
+export function rondPour(p, ronds, m = DISTANCE, hasard = Math.random) {
+  const deja = ronds.find(r => r.m === m && distance(r.c, p) < m * .6); if (deja) return deja; const d = hasard() * m / 2, a = hasard() * 2 * Math.PI;
+  const x = { c: [p[0] + d * Math.cos(a) / (111320 * Math.cos(p[1] * Math.PI / 180)), p[1] + d * Math.sin(a) / 111320], r: m, m }; ronds.push(x); return x;
 }
-// Tout ce qui passe dans un rond disparaît, même au milieu du parcours.
-export function cacherBouts(lignes, ronds, hasard) {
-  const p = lignes.flat(); if (p.length < 2) return []; const l = [rondPour(p[0], ronds, hasard), rondPour(p.at(-1), ronds, hasard)], out = [];
+// Tout ce qui passe dans un rond disparaît, même au milieu du parcours. Distance 0 : la personne a choisi de tout montrer.
+export function cacherBouts(lignes, ronds, m = DISTANCE, hasard) {
+  const p = lignes.flat(); if (p.length < 2) return []; if (!m) return lignes.filter(l => l.length > 1); const l = [rondPour(p[0], ronds, m, hasard), rondPour(p.at(-1), ronds, m, hasard)], out = [];
   for (const ligne of lignes) {
     let m = []; const finir = () => { if (m.length > 1) out.push(m); m = []; };
     // Des points tous les 25 m au plus : une longue ligne droite ne traverse pas un rond sans être vue.
@@ -38,13 +39,14 @@ export const casesDe = ([x, y]) => [carre(1, x, y), carre(5, x, y)];
 export function casesVues([a, b, c, d]) { for (const n of [1, 5]) { const l = new Set(); for (let x = Math.floor(a / n); x <= Math.floor(c / n); x++) for (let y = Math.floor(b / n); y <= Math.floor(d / n); y++) { l.add(carre(n, x * n, y * n)); if (l.size > 30) break; } if (l.size <= (n === 1 ? 9 : 30)) return [...l]; } return null; }
 // Les activités que la carte connaît : les mêmes que dans firestore.rules. L'app ne prépare pas de séjour à ski de fond, mais on peut en partager une trace.
 export const PARTAGEES = [...Object.keys(ACTIVITES), 'skifond'];
-// Ce qui part. Distance et montée sont celles de la sortie entière, les mêmes que dans l'activité : seul le tracé est coupé. `x` : { nom, activite, jours, dplus, lignes } ; `avis` : { note, tags, texte }.
+// Ce qui part. Distance et montée sont celles de la sortie entière, les mêmes que dans l'activité : seul le tracé est coupé. `x` : { nom, activite, jours, dplus, lignes } ; `avis` : { note, tags, texte, distance }.
 export function enParcours(x, avis, ronds, hasard) {
   const nom = String(x.nom || '').trim().slice(0, NOM_MAX), texte = String(avis.texte || '').trim().slice(0, TEXTE_MAX), non = souci => ({ souci }), s = souciTexte(`${nom}\n${texte}`);
   if (!nom) return non('Donne un nom à l’itinéraire.'); if (!noteValable(avis.note)) return non('Choisis de 1 à 5 étoiles.'); if (s) return non(s);
-  const vues = cacherBouts(x.lignes, ronds, hasard), km = longueur(x.lignes); if (longueur(vues) < 1) return non('Une fois le départ et l’arrivée cachés, il reste trop peu de tracé pour le partager.');
-  let trace = ''; for (const t of [8, 15, 30, 60, 120, 250]) { trace = vues.map(l => coder(simplifier(l, t))).join(' '); if (trace.length <= TRACE_MAX) break; } if (trace.length > TRACE_MAX) return non('Ce tracé est trop long pour la carte.');
-  const p = vues.flat(); return { parcours: { nom, texte, tags: tagsPropres(avis.tags), activite: PARTAGEES.includes(x.activite) ? x.activite : 'rando', jours: Math.max(1, Math.min(60, Math.round(x.jours || 1))), km: Math.max(1, Math.round(km)), dplus: Math.max(0, Math.round((x.dplus || 0) / 10) * 10), cases: casesDe(p[Math.floor(p.length / 2)]), trace } };
+  const cache = DISTANCES.includes(avis.distance) ? avis.distance : DISTANCE, vues = cacherBouts(x.lignes, ronds, cache, hasard), km = longueur(x.lignes); if (longueur(vues) < 1) return non('Une fois le départ et l’arrivée cachés, il reste trop peu de tracé pour le partager.');
+  // Ce qui se voit doit pouvoir se suivre : 2 m près, et moins fin seulement si le tracé est trop long.
+  let trace = ''; for (const t of [2, 4, 8, 15, 30, 60, 120, 250]) { trace = vues.map(l => coder(simplifier(l, t))).join(' '); if (trace.length <= TRACE_MAX) break; } if (trace.length > TRACE_MAX) return non('Ce tracé est trop long pour la carte.');
+  const p = vues.flat(); return { parcours: { cache, nom, texte, tags: tagsPropres(avis.tags), activite: PARTAGEES.includes(x.activite) ? x.activite : 'rando', jours: Math.max(1, Math.min(60, Math.round(x.jours || 1))), km: Math.max(1, Math.round(km)), dplus: Math.max(0, Math.round((x.dplus || 0) / 10) * 10), cases: casesDe(p[Math.floor(p.length / 2)]), trace } };
 }
 // Écrit par quelqu'un d'autre : une fiche bancale est ignorée.
 const borne = (x, a, b) => Number.isFinite(x) && x >= a && x <= b;
@@ -52,13 +54,21 @@ export function lireParcours(id, d) {
   try {
     if (typeof d?.nom !== 'string' || typeof d.pseudo !== 'string' || typeof d.trace !== 'string' || d.trace.length > TRACE_MAX || !PARTAGEES.includes(d.activite) || !borne(d.km, 0, 2000) || !borne(d.dplus, 0, 2e5) || !borne(d.jours, 1, 60) || !borne(d.nb, 1, 1e9) || !borne(d.total, d.nb, 5 * d.nb)) return null;
     const lignes = lireTrace(d.trace).filter(l => l.length > 1 && l.every(p => borne(p[0], -180, 180) && borne(p[1], -90, 90))); if (!lignes.length) return null;
-    return { id, pseudo: d.pseudo.slice(0, 30), nom: d.nom.slice(0, NOM_MAX), texte: String(d.texte || '').slice(0, TEXTE_MAX), tags: tagsPropres(d.tags), activite: d.activite, jours: d.jours, km: d.km, dplus: d.dplus, nb: d.nb, moyenne: d.total / d.nb, lignes };
+    return { id, pseudo: d.pseudo.slice(0, 30), nom: d.nom.slice(0, NOM_MAX), texte: String(d.texte || '').slice(0, TEXTE_MAX), tags: tagsPropres(d.tags), activite: d.activite, jours: d.jours, km: d.km, dplus: d.dplus, nb: d.nb, moyenne: d.total / d.nb, cache: DISTANCES.includes(d.cache) ? d.cache : null, lignes }; // null : partagé avant que l'auteur puisse choisir, donc caché
   } catch { return null; }
 }
 export const garderPour = (l, { activite = '', tag = '' }) => l.filter(x => (!activite || x.activite === activite) && (!tag || x.tags.includes(tag)));
 // D'un grand tracé, ce qu'on peut faire d'ici : au plus 8 km de chaque côté du point le plus proche.
 export function morceau(lignes, p, m = 8000) { let l = null, k = 0, d = Infinity; for (const x of lignes) x.forEach((q, i) => { const e = distance(p, q); if (e < d) { d = e; l = x; k = i; } }); const c = cumul(l), a = c.findIndex(v => v >= c[k] - m), b = c.findLastIndex(v => v <= c[k] + m); return l.slice(a, b + 1); }
 // Pour refaire le tracé soi-même : assez de points pour suivre le même chemin, pas plus que l'écran de tracé n'en accepte.
+// `exact` : le tracé même, entre deux points de suite. Rien là où il y a un trou.
+export function aRefaire(lignes, max) {
+  const points = jalons(lignes, max), l = lignes.flat().map(p => p.slice(0, 2).map(v => +v.toFixed(5))), trous = new Set(); let n = 0; for (const x of lignes) { if (n && distance(l[n - 1], l[n]) > 50) trous.add(n); n += x.length; }
+  const exact = {}; let i = l.findIndex(p => String(p) === String(points[0].coord)); for (let k = 1; k < points.length; k++) { let j = i + 1; while (j < l.length && String(l[j]) !== String(points[k].coord)) j++; if (j >= l.length) break; let perce = false; for (let q = i + 1; q <= j; q++) perce ||= trous.has(q); if (!perce) exact[`${points[k - 1].coord}|${points[k].coord}`] = coder(l.slice(i, j + 1)); i = j; }
+  return { points, exact };
+}
+// Le chemin proposé par le serveur de tracés est-il le même, à 20 m près ? Il connaît alors le sol et la difficulté.
+export const memeChemin = (a, b, m = 20) => { const x = cumul(a).at(-1), y = cumul(b).at(-1); return Math.abs(x - y) < 60 + .1 * y && a.every(p => distanceLigne(p, b) < m) && b.every(p => distanceLigne(p, a) < m); };
 export function jalons(lignes, max = 30) { const l = lignes.flat(), d = cumul(l), n = Math.min(max, Math.max(2, Math.round(d.at(-1) / 700) + 1)), out = []; let i = 0; for (let k = 0; k < n; k++) { const m = d.at(-1) * k / (n - 1); while (i < l.length - 1 && d[i] < m) i++; out.push({ coord: l[i].map(v => +v.toFixed(5)) }); } return out.filter((p, k) => !k || String(p.coord) !== String(out[k - 1].coord)); }
 // ---- Circuits connus ----
 // OpenStreetMap donne des tronçons, chacun dans son sens : on les met bout à bout. Ce qui est trop loin de la suite reste de côté.
@@ -77,8 +87,9 @@ export function parkingDe(parkings, lignes, partout) {
 }
 export const HIVER = ['skifond', 'skirando', 'raquettes'];
 export const saisonDe = d => (d.getMonth() === 11 || d.getMonth() < 3 || (d.getMonth() === 3 && d.getDate() <= 15) ? 'hiver' : 'ete');
+export const saisonDuType = t => (HIVER.includes(t) ? 'hiver' : 'ete'); // l'activité décide, pas la date de la sortie
 export const typeCircuit = c => c.genre || (c.course ? 'trail' : 'rando');
-export const deSaison = (c, saison, activite = '') => { const t = typeCircuit(c); return HIVER.includes(t) === (saison === 'hiver') && (!activite || t === activite || (activite === 'balade' && t === 'rando')); };
+export const deSaison = (c, saison, activite = '') => { const t = typeCircuit(c); return saisonDuType(t) === saison && (!activite || t === activite || (activite === 'balade' && t === 'rando')); };
 export const nomCircuit = c => (!c.nom ? { nom: GENRES[c.genre] || 'Sentier balisé', propre: false } : /\p{L}{3}/u.test(c.nom) ? { nom: c.nom, propre: true } : c.de && c.vers && c.de !== c.vers ? { nom: `${c.de} → ${c.vers}`, propre: true } : /\p{L}/u.test(c.nom) ? { nom: c.nom, propre: true } : { nom: `Sentier balisé n° ${c.nom}`, propre: false });
 // L'effort d'une journée : 100 m de montée comptent comme 1 km. Il ne dit rien des passages techniques.
 export const effort = (km, dplus, jours = 1) => { const e = (km + dplus / 100) / jours; return e < 12 ? 'Facile' : e < 20 ? 'Modéré' : e < 32 ? 'Soutenu' : 'Très soutenu'; };

@@ -10,7 +10,7 @@ import { estInvite, pseudoGarde } from './mien.js';
 import { gpsPossible, partagerTexte } from './natif.js';
 import { dispo, enClair, serveur } from './nuage.js';
 import { ACTIVITES } from './sac.js';
-import { jalons } from './parcours.js';
+import { aRefaire } from './parcours.js';
 import { majHautProfil } from './profil-vue.js';
 import { lirePseudo } from './pseudo.js';
 import { $, dire, el, km, nb, picto } from './ui.js';
@@ -80,7 +80,7 @@ async function sesItineraires(x) {
   const d = $('amis'); cadre(d, `@${x.de}`, el('p', { role: 'status' }, 'Un instant…')); if (!d.open) d.showModal(); let ferme = false; d.addEventListener('close', () => { ferme = true; }, { once: true });
   try {
     const s = await serveur(), sur = await s.amis.toujours(x.b, x.de), l = sur ? await s.parcours.de(x.de) : []; if (ferme) return;
-    cadre(d, `@${x.de}`, !sur ? el('p', {}, 'Cette personne a changé de pseudo. Demande-lui le nouveau, puis abonne-toi à nouveau.') : l.length ? el('ul', { class: 'cercle' }, l.map(p => el('li', { class: 'ami' }, el('div', {}, el('strong', { translate: 'no' }, p.nom), el('small', {}, `${ACTIVITES[p.activite].nom}, ${km(p.km)} km, ${nb(p.dplus)} m de montée`)), el('button', { type: 'button', class: 'second', onclick: () => { d.close(); liens.refaire(jalons(p.lignes), p.nom); } }, 'Préparer cette sortie')))) : el('p', {}, 'Aucun itinéraire partagé pour l’instant.'));
+    cadre(d, `@${x.de}`, !sur ? el('p', {}, 'Cette personne a changé de pseudo. Demande-lui le nouveau, puis abonne-toi à nouveau.') : l.length ? el('ul', { class: 'cercle' }, l.map(p => el('li', { class: 'ami' }, el('div', {}, el('strong', { translate: 'no' }, p.nom), el('small', {}, `${ACTIVITES[p.activite].nom}, ${km(p.km)} km, ${nb(p.dplus)} m de montée`)), el('button', { type: 'button', class: 'second', onclick: () => { d.close(); liens.refaire(aRefaire(p.lignes), p.nom); } }, 'Préparer cette sortie')))) : el('p', {}, 'Aucun itinéraire partagé pour l’instant.'));
   } catch (e) { if (!ferme) cadre(d, `@${x.de}`, el('p', { class: 'alerte' }, enClair(e))); }
 }
 // ---- Depuis un profil ou un itinéraire de la carte ----

@@ -1,11 +1,15 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { distance } from '../src/geo.js'; import { cacherBouts, casesDe, casesVues, enParcours, garderPour, jalons, lireParcours, longueur, souciTexte } from '../src/parcours.js';
+import { distance } from '../src/geo.js'; import { cacherBouts, DISTANCES, casesDe, casesVues, enParcours, garderPour, jalons, lireParcours, longueur, souciTexte } from '../src/parcours.js';
 const ligne = (n, x = 6.9, y = 45.9) => Array.from({ length: n }, (_, i) => [x + i * .002, y + Math.sin(i / 4) * .002]), M = [6.9, 45.9], boucle = [...ligne(40), ...ligne(40).map(([x, y]) => [x, y + .02]).reverse(), M], avis = { note: 4, tags: ['calme', 'inconnu'], texte: ' Belle crête ' };
 test('le départ et l’arrivée ne partent jamais, même au milieu d’un aller-retour', () => {
-  for (let k = 0; k < 60; k++) { const r = [], l = cacherBouts([[...boucle, ...boucle.slice(1)]], r); assert.ok(l.length && l.flat().every(p => distance(p, M) > 100)); assert.equal(r.length, 1, 'un seul rond pour une boucle'); assert.ok(distance(r[0].c, M) < r[0].r - 100); cacherBouts([boucle], r); assert.equal(r.length, 1, 'le même rond la fois suivante'); }
+  for (const m of DISTANCES.slice(1)) for (let k = 0; k < 60; k++) {
+    const r = [], l = cacherBouts([[...boucle, ...boucle.slice(1)]], r, m), loin = l.flat().map(p => distance(p, M)); assert.ok(l.length && Math.min(...loin) > m * .45 && Math.min(...loin) < m * 1.6, `${m} m`);
+    assert.equal(r.length, 1, 'un seul rond pour une boucle'); cacherBouts([boucle], r, m); assert.equal(r.length, 1, 'le même rond la fois suivante'); cacherBouts([boucle], r, m === 100 ? 200 : 100); assert.equal(r.length, 2, 'un autre rond pour une autre distance');
+  }
+  const r = []; assert.deepEqual(cacherBouts([boucle], r, 0), [boucle]); assert.equal(r.length, 0);
 });
 test('ce qui part et ce qui revient', () => {
-  const { parcours: p } = enParcours({ nom: 'Crête', activite: 'trail', jours: 1, dplus: 734, lignes: [boucle], date: '2026-12-30' }, avis, []); assert.deepEqual(Object.keys(p).sort(), ['activite', 'cases', 'dplus', 'jours', 'km', 'nom', 'tags', 'texte', 'trace']); assert.equal(p.dplus, 730); assert.deepEqual(p.tags, ['calme']); assert.equal(p.km, Math.round(longueur([boucle])), 'la distance de la sortie entière');
+  const { parcours: p } = enParcours({ nom: 'Crête', activite: 'trail', jours: 1, dplus: 734, lignes: [boucle], date: '2026-12-30' }, avis, []); assert.equal(p.cache, 200); assert.deepEqual(Object.keys(p).sort(), ['activite', 'cache', 'cases', 'dplus', 'jours', 'km', 'nom', 'tags', 'texte', 'trace']); assert.equal(p.dplus, 730); assert.deepEqual(p.tags, ['calme']); assert.equal(p.km, Math.round(longueur([boucle])), 'la distance de la sortie entière');
   const x = lireParcours('a', { ...p, pseudo: 'lea', total: 9, nb: 2 }); assert.equal(x.moyenne, 4.5); assert.equal(garderPour([x], { tag: 'calme', activite: 'trail' }).length, 1); assert.equal(garderPour([x], { tag: 'soleil' }).length, 0); const j = jalons(x.lignes); assert.ok(j.length > 5 && j.length <= 30);
   for (const m of [{ total: 11 }, { trace: '~~' }, { activite: 'moto' }, { km: 'x' }]) assert.equal(lireParcours('a', { ...p, pseudo: 'lea', total: 9, nb: 2, ...m }), null, JSON.stringify(m));
   assert.match(enParcours({ nom: 'x', lignes: [boucle] }, { note: 0 }, []).souci, /étoiles/); assert.match(enParcours({ nom: 'x', lignes: [ligne(5)] }, avis, []).souci, /trop peu/);
@@ -31,3 +35,11 @@ test('le parking proposé est proche du départ, ou de toute la boucle', async (
   const { parkingDe } = await import('../src/parcours.js'), l = [[[6, 45], [6.02, 45]]], A = [6.002, 45, 'Haut'], B = [6.019, 45.001], loin = [6.1, 45];
   assert.deepEqual(parkingDe([loin, B, A], l, false), { coord: [6.002, 45], nom: 'Haut', m: 150 }); assert.deepEqual(parkingDe([loin, B], l, true), { coord: [6.019, 45.001], nom: '', m: 100 }); assert.equal(parkingDe([loin], l, true), null); assert.equal(parkingDe([], l, true), null);
 });
+
+test('un tracé repris se suit exactement, sauf par-dessus un trou', async () => {
+  const { aRefaire, memeChemin } = await import('../src/parcours.js'), { decoder } = await import('../src/groupe.js'), { parcours: p } = enParcours({ nom: 'x', lignes: [boucle] }, { ...avis, distance: 0 }, []), l = lireParcours('a', { ...p, pseudo: 'lea', total: 4, nb: 1 }); assert.equal(l.cache, 0); assert.ok(distance(l.lignes[0][0], M) < 2, 'tracé complet');
+  const { points, exact } = aRefaire(l.lignes), m = points.slice(1).map((q, i) => decoder(exact[`${points[i].coord}|${q.coord}`])); assert.deepEqual(m.flatMap((x, i) => (i ? x.slice(1) : x)), l.lignes[0]); assert.ok(memeChemin(m[0], m[0])); assert.ok(!memeChemin(m[0], m[0].map(([x, y]) => [x, y + .001])));
+  const troue = aRefaire([ligne(20), ligne(20, 7.0)]); assert.ok(Object.keys(troue.exact).length < troue.points.length - 1);
+  assert.equal(lireParcours('a', { ...p, cache: undefined, pseudo: 'lea', total: 4, nb: 1 }).cache, null);
+});
+test('les itinéraires des utilisateurs suivent la saison de leur activité', async () => { const { PARTAGEES, saisonDuType } = await import('../src/parcours.js'); assert.deepEqual(PARTAGEES.filter(t => saisonDuType(t) === 'hiver').sort(), ['raquettes', 'skifond', 'skirando']); });
