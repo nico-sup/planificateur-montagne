@@ -43,7 +43,7 @@ This copy contains your saved trips, your activities with their GPS tracks, your
 | --- | --- | --- | --- |
 | Copy of your trips, activities, tracks, stamps, gear, settings, height, gender and exercise | Give them back to you after reinstalling | Your consent | Until you stop the backup or delete your account |
 
-You can stop the backup and delete the copy in “My account”, “My backup”. If you delete a trip or an activity in the app, its copy is deleted too, as soon as there is a network. The keys to your groups and loans are not included.
+You can stop the backup and delete the copy in “My account”, “My backup”. If you delete a trip or an activity in the app, its copy is deleted too, as soon as there is a network. The keys to your groups and loans are not included. On iPhone, if the backup is on, the keys to your groups are also kept in the phone’s secure keychain. They are never sent to us. The keychain keeps them even if you delete the app, so that your groups come back. They are removed when you stop the backup, delete your account or erase everything from this device in Settings.
 
 ## Your username and visible profile
 

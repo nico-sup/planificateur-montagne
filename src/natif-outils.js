@@ -66,3 +66,5 @@ export const inscrirePush = () => (attente ??= (async () => {
   finally { l.forEach(x => x.remove()); attente = null; }
 })());
 export const ecouterPush = (recu, touche) => { PushNotifications.addListener('pushNotificationReceived', n => recu(n.data?.quoi)); PushNotifications.addListener('pushNotificationActionPerformed', x => touche(x.notification.data?.quoi)); };
+// Le trousseau de l'iPhone (MoteurPlugin.swift). Rend ce qu'il garde vraiment après l'écriture.
+export const coffre = async (nom, valeur) => (await Moteur.coffre({ nom, ...(valeur == null ? {} : { valeur }) })).valeur || '';

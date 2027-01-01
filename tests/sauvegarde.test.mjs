@@ -20,3 +20,7 @@ test('le retour complète les listes, et ne remplace un réglage que sur un tél
   assert.equal(S.unirReglages(ici, la, true).theme, 'sombre'); assert.equal(JSON.parse(S.unirReglages(ici, la, true).materiel).length, 2);
 });
 test('une pièce lourde est coupée sans rien perdre', () => { const o = new Uint8Array(2e6).map((_, i) => i % 251), l = couper(o); assert.equal(l.length, 3); assert.deepEqual(Buffer.concat(l), Buffer.from(o)); assert.equal(couper(new Uint8Array(0)).length, 1); });
+test('clés des groupes : hors de la sauvegarde, réunies au retour, une clé abîmée est ignorée', () => {
+  const a = 'a'.repeat(22), b = 'b'.repeat(22), c = 'c'.repeat(22); m.clear(); m.set('pm-cles', JSON.stringify({ [a]: c })); assert.ok(!JSON.stringify(S.lireReglages()).includes(c));
+  assert.deepEqual(JSON.parse(S.unirCles(JSON.stringify({ [a]: c }), JSON.stringify({ [a]: b, [b]: b, x: 'y' }))), { [a]: c, [b]: b }); assert.equal(S.unirCles('', 'abîmé'), null);
+});

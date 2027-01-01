@@ -19,7 +19,7 @@ export const surChangement = f => { prevenir = f; };
 export const salir = cle => { sales.add(cle); prevenir(); };
 // Un retrait est toujours dit, jamais deviné : une base du téléphone qui ne répond pas ressemblerait à une liste vide, et viderait la sauvegarde.
 export const retirerCopie = cle => { sales.delete(cle); const e = lireEtat(); if (e.faits[cle] && !e.retraits.includes(cle)) { noterEtat({ retraits: [...e.retraits, cle] }); prevenir(); } };
-suivre(k => { if (SUIVIS.includes(k)) salir('reglages'); });
+suivre(k => { if (SUIVIS.includes(k)) salir('reglages'); if (k === 'pm-cles') prevenir(); });
 
 // Assez pour savoir si un contenu a changé, sans le garder en double.
 export function empreinte(t) { let a = 0x811c9dc5, b = 5381; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = (Math.imul(b, 33) + c) | 0; } return `${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}.${t.length.toString(36)}`; }
@@ -46,3 +46,8 @@ export function unirReglages(ici, la, vide) {
     if (k === 'cercle') { const a = json(ici[k]), b = json(la[k]); if (objet(a) && objet(b)) r[k] = JSON.stringify({ ...a, amisMax: Math.max(a.amisMax || 0, b.amisMax || 0), abonnesMax: Math.max(a.abonnesMax || 0, b.abonnesMax || 0), dates: { ...a.dates, ...b.dates } }); } }
   return r;
 }
+
+// ---- Les clés des groupes ----
+// Jamais dans le compte : le serveur pourrait alors lire les groupes. Elles restent dans le trousseau du téléphone (coffreTel, natif.js), qui survit à la suppression de l'app.
+export const lireCles = () => lireStock(localStorage, 'pm-cles') || '';
+export function unirCles(ici, la) { const bon = t => { const x = json(t); return objet(x) ? Object.fromEntries(Object.entries(x).filter(([id, c]) => /^[\w-]{22}$/.test(id) && /^[\w-]{22}$/.test(c))) : {}; }, r = { ...bon(la), ...bon(ici) }; return Object.keys(r).length ? JSON.stringify(r) : null; }

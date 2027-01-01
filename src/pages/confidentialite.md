@@ -43,7 +43,7 @@ Cette copie contient tes séjours enregistrés, tes activités avec leurs traces
 | --- | --- | --- | --- |
 | Copie de tes séjours, activités, traces, timbres, affaires, réglages, taille, sexe et sport | Te les rendre après une réinstallation | Ton accord | Jusqu’à ce que tu arrêtes la sauvegarde ou effaces ton compte |
 
-Tu arrêtes la sauvegarde et effaces la copie dans « Mon compte », « Ma sauvegarde ». Si tu supprimes un séjour ou une activité dans l’appli, sa copie est effacée aussi, dès qu’il y a du réseau. Les clés de tes groupes et de tes prêts n’y sont pas.
+Tu arrêtes la sauvegarde et effaces la copie dans « Mon compte », « Ma sauvegarde ». Si tu supprimes un séjour ou une activité dans l’appli, sa copie est effacée aussi, dès qu’il y a du réseau. Les clés de tes groupes et de tes prêts n’y sont pas. Sur iPhone, si la sauvegarde est active, les clés de tes groupes sont aussi gardées dans le trousseau sécurisé du téléphone. Elles ne nous sont jamais envoyées. Le trousseau les garde même si tu supprimes l’appli, pour que tes groupes reviennent. Elles en sont retirées quand tu arrêtes la sauvegarde, effaces ton compte ou choisis « Tout effacer de cet appareil ».
 
 ## Ton pseudo et ton profil visible
 

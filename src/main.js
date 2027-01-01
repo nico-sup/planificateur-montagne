@@ -53,7 +53,7 @@ import { couleurBarre, ouvrirThemes, vetir } from './themes-vue.js';
 import { demanderLangue, ouvrirLangue } from './langue-vue.js'; import { enFrancais } from './langue.js'; import { ouvrirConditions, ouvrirConfidentialite } from './confidentialite-reglage.js';
 import { installer, majInstaller } from './installer.js';
 import { ouvrirAide } from './aide.js';
-import { blocSauvegarde, brancherSauvegarde, veillerSauvegarde } from './sauvegarde-vue.js';
+import { blocSauvegarde, brancherSauvegarde, oublierCles, veillerSauvegarde } from './sauvegarde-vue.js';
 import { mesDonnees, reprendreDonnees, toutEffacer } from './donnees.js';
 import { brancherOptions, deplier, majOptions, ouvrirReglage } from './options.js';
 import { brancherCompte, dedans, monProfil, quitterCompte, verifierSession } from './compte-vue.js';
@@ -756,7 +756,7 @@ $('fichier-donnees').addEventListener('change', async ev => {
   compter(); vetir(); $('reglages').close(); dire([r.repris || !(r.deja || r.rates) ? `${s(r.repris)} repris` : '', r.deja ? `${s(r.deja)} déjà ici` : '', r.rates ? `${s(r.rates)} illisible${r.rates > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '));
 });
 $('effacer-donnees').addEventListener('click', () => { $('effacer-compte').hidden = !monProfil(); $('effacer-sejour').hidden = !sejourEnCours(); $('confirmer-effacer').hidden = false; $('effacer-non').focus(); }); $('effacer-non').addEventListener('click', () => { $('confirmer-effacer').hidden = true; });
-$('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = true; etat.course++; if (partage()) await Promise.race([cacher(), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}); oublierPartage(); arreterTerrain(); abandonner(); quitterDirect(); await quitterCompte(); await toutEffacer(); location.replace(location.pathname); });
+$('effacer-oui').addEventListener('click', async ev => { ev.target.disabled = true; etat.course++; if (partage()) await Promise.race([cacher(), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}); oublierPartage(); arreterTerrain(); abandonner(); quitterDirect(); await quitterCompte(); await oublierCles(); await toutEffacer(); location.replace(location.pathname); });
 $('form-reglages').addEventListener('submit', () => { const cle = $('cle').value.trim() || null, g = $('garder').checked; ecrire(sessionStorage, 'pm-cle', cle); ecrire(localStorage, 'pm-cle', g ? cle : null); ecrire(localStorage, 'pm-modele', $('modele').value); ecrire(localStorage, 'pm-ign', $('cle-ign').value.trim() || null); appliquer(); if (etat.vue === 'choix') montrerChoix(false); });
 $('effacer').addEventListener('click', () => { for (const s of [sessionStorage, localStorage]) for (const k of ['pm-cle', 'pm-ign']) ecrire(s, k, null); appliquer(); $('reglages').close(); });
 
@@ -766,7 +766,7 @@ $('reglages-accueil').addEventListener('click', () => { $('reglages').close(); i
 // ---- Compte et groupe ----
 const lireLienRecu = l => { if (l.type === 'suivre') { if (lienSuivi()?.id !== l.id || lienSuivi().cle !== l.cle) { location.hash = `suivre=${l.id}.${l.cle}`; return; } etat.course++; montrer('suivi', false); dessiner(null); suivreProches(l); } else { history.replaceState(history.state, '', location.pathname + location.search); ecrire(sessionStorage, 'pm-invitation', `#rejoindre=${l.id}.${l.code}.${l.cle}`); if (entre) rejoindre(l); } };
 brancherSauvegarde({ compter });
-brancherCompte({ sauvegarde: blocSauvegarde, releve: () => { relever(true); veillerDemandes(); veillerAppels(); }, ouvrir: lireLienRecu, regler: n => { if (etat.vue !== 'form') montrer('form'); ouvrirReglage('distance'); form.elements.activite.value = saison() === 'hiver' ? form.elements.activite.value : 'rando'; appliquerNiveau(Math.min(n, niveaux().length - 1)); form.dispatchEvent(new Event('input', { bubbles: true })); majNiveau(); dire(`Allure réglée sur ${niveaux()[Math.min(n, niveaux().length - 1)][0]}`); }, efface: () => { oublierPartage(); arreterTerrain(); quitterDirect(); },
+brancherCompte({ sauvegarde: blocSauvegarde, oublierCles, releve: () => { relever(true); veillerDemandes(); veillerAppels(); }, ouvrir: lireLienRecu, regler: n => { if (etat.vue !== 'form') montrer('form'); ouvrirReglage('distance'); form.elements.activite.value = saison() === 'hiver' ? form.elements.activite.value : 'rando'; appliquerNiveau(Math.min(n, niveaux().length - 1)); form.dispatchEvent(new Event('input', { bubbles: true })); majNiveau(); dire(`Allure réglée sur ${niveaux()[Math.min(n, niveaux().length - 1)][0]}`); }, efface: () => { oublierPartage(); arreterTerrain(); quitterDirect(); },
   // Par-dessus un séjour déjà ouvert : on entre pour faire quelque chose, puis on revient exactement là.
   porte: ({ pourquoi, ensuite, ecran }) => ouvrirPorte({ pourquoi, ecran, ensuite, retour: () => {}, allure: allureDe, entrer: r => { if (r) reglerSur(r); entre = true; ensuite?.(); } }) });
 brancherGroupe({ amis: id => choisirAmis({ id }), course: partirCourse, sauver: async s => { let x = s; if (etat.s?.id === s.id && etat.s !== s) { x = etat.s; for (const k of ['groupe', 'equipe']) if (s[k]) x[k] = s[k]; else delete x[k]; } await garder(x); compter(); if (etat.vue === 'fiche' && etat.s?.id === s.id) $('en-groupe')?.replaceChildren(picto('groupe', 20), s.groupe?.vote ? 'Voir le vote' : s.groupe ? 'Voir le groupe' : 'Partir en groupe'); },
