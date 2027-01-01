@@ -1,13 +1,14 @@
 // Le compte : la session, et la feuille « Mon compte » (profil, conseils, déconnexion). L'inscription et la connexion se font à la porte d'entrée (porte.js).
 import { effacerMiennes } from './journal.js';
 import { lireLien } from './groupe.js';
-import { corpsGarde, estInvite, jeter, noterCorps, noterInvite, noterProfil, noterPseudo, profilGarde, pseudoGarde, ranger, reprendre, uidGarde } from './mien.js';
+import { corpsGarde, estInvite, jeter, noterCorps, noterInvite, noterPortrait, noterProfil, noterPseudo, portraitGarde, profilGarde, pseudoGarde, ranger, reprendre, uidGarde } from './mien.js';
 import { quitterNotifs } from './notifs-vue.js';
 import { dispo, enClair, serveur } from './nuage.js';
 import { lesBloques } from './envoi-vue.js';
 import { monPublic } from './public-vue.js';
 import { cacher, partage } from './partage.js';
 import { champPseudo } from './pseudo-vue.js';
+import { en64 } from './public.js';
 import { avecCorps, conseils, GENRES, niveauConseille, SPORTS, VIDE } from './profil.js';
 import { enCours } from './sejour.js';
 import { adopter, lister, oublier, rendre } from './stock.js';
@@ -27,10 +28,12 @@ export async function accueillir(u) { moi = u; noterInvite(u.invite); if (repren
 function sortir(mot, tout = false) { depart = true; liens.efface(); if (tout) jeter(); else ranger(); ecrire(sessionStorage, 'pm-mot', mot); location.replace(location.pathname + location.search); }
 // L'invité n'a rien pour se reconnecter : ses séjours sont rendus au téléphone au lieu d'être rangés à un nom perdu.
 async function sortirInvite(mot) { depart = true; await rendre(uidGarde()); sortir(mot, true); }
+// Ma photo n'est plus sur ce téléphone (reconnexion, app réinstallée) : elle revient du compte, sans attendre que « Mon compte » soit ouvert.
+async function retrouverPortrait(s, uid) { if (portraitGarde()) return; const x = await s.compte.publicDe(uid); if (!x?.photo || depart || moi?.uid !== uid) return; noterPortrait(en64(x.photo)); document.dispatchEvent(new Event('portrait')); }
 // La session est relue chez Firebase au premier besoin. Fermée là-bas (compte effacé, mot de passe changé), elle se ferme ici, sauf pendant un séjour ou une activité.
 export const session = () => pret ??= serveur().then(s => new Promise(ok => { s.compte.suivre(async u => {
   if (depart) return; if (!u) { moi = null; if (profil && !enRoute() && estInvite()) await sortirInvite('Ton passage en invité est terminé. Tes séjours sont encore sur ce téléphone.'); else if (profil && !enRoute()) sortir('Ta connexion a expiré. Reconnecte-toi : tes séjours t’attendent.'); else ok(null); return; }
-  await accueillir(u); try { const p = await s.compte.lireProfil(); if (p) noter(p); s.compte.monPseudo().then(p => { if (!p) return; noterPseudo(p); liens.releve?.(); }).catch(() => {}); } catch { /* sans réseau : le profil gardé suffit */ } s.groupe.menage().catch(() => {}); ok(u);
+  await accueillir(u); try { const p = await s.compte.lireProfil(); if (p) noter(p); s.compte.monPseudo().then(p => { if (!p) return; noterPseudo(p); liens.releve?.(); return retrouverPortrait(s, u.uid); }).catch(() => {}); } catch { /* sans réseau : le profil gardé suffit */ } s.groupe.menage().catch(() => {}); ok(u);
 }); })).catch(e => { pret = null; throw e; });
 export const relireProfil = async () => { const p = await (await serveur()).compte.lireProfil(); if (p) noter(p); return p; };
 export const champ = (nom, attrs, titre, aide) => el('label', {}, titre, el('input', { name: nom, ...attrs }), aide ? el('small', {}, aide) : null);

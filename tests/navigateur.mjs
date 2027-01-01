@@ -506,6 +506,23 @@ const parcours = {
     await p.evaluate(() => localStorage.setItem('pm-langue', 'en')); await p.reload(); await p.waitForSelector('#vue-materiel:not([hidden]) .mes-affaires'); await p.waitForFunction(() => /My gear[\s\S]*items noted/.test(document.querySelector('#vue-materiel').innerText)); await p.setViewportSize({ width: 320, height: 700 }); await sain('anglais, 320 px'); await photo(p, '7-anglais'); await p.click('#ajouter-affaires'); await p.waitForSelector('#fini-ajout'); await sain('ajouter, anglais, 320 px'); await photo(p, '8-anglais-ajouter');
   },
   // Avec le serveur local : le profil répond pour moi dans le groupe, jusqu'à ce que je réponde moi-même.
+  // Ma photo reste dans la bulle du haut : après une reconnexion, sans réseau, et quand le serveur refuse une lecture. Contre le serveur local.
+  async bulle() {
+    const compte = async p => { await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); await p.click('#ouvrir-reglages'); await p.click('#ouvrir-moi'); }, a = await ouvrir({ ...devices['iPhone 14'], sans: true }), serie = Date.now().toString(36), image = '#rond-moi img', gardee = () => a.evaluate(() => localStorage['pm-portrait'] ?? null), LECTURE = /:batchGet/; a.setDefaultTimeout(12000);
+    await creerCompte(a, { nom: 'Nicolas', sport: 'Rarement', email: `b-${serie}@exemple.fr`, pseudo: `bulle.${serie}` }); await compte(a); await a.waitForSelector('#choisir-photo:enabled');
+    const o = await a.evaluate(async () => { const t = document.createElement('canvas'); t.width = t.height = 400; const g = t.getContext('2d'); g.fillStyle = '#c0562f'; g.fillRect(0, 0, 400, 400); return [...new Uint8Array(await (await new Promise(ok => t.toBlob(ok, 'image/jpeg', .9))).arrayBuffer())]; });
+    await a.setInputFiles('#photo-profil', { name: 'moi.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(o) }); await a.waitForSelector('#oter-photo'); await a.waitForSelector(image, { state: 'attached' }); const photo0 = await gardee(); assert.ok(photo0);
+    await a.evaluate(() => { window.avant = document.querySelector('#rond-moi img'); document.dispatchEvent(new Event('profil')); }); assert.ok(await a.evaluate(() => window.avant.isConnected), 'même image : pas redessinée');
+    // Comme après une reconnexion : plus rien sur le téléphone, tout est dans le compte.
+    await a.evaluate(() => { delete localStorage['pm-portrait']; delete localStorage['pm-pseudo']; }); await a.reload(); await a.waitForSelector(image, { state: 'attached' }); assert.equal(await gardee(), photo0);
+    // Lecture refusée : ni le téléphone ni le compte ne perdent la photo.
+    await a.route(LECTURE, async r => { if (/publics\//.test(r.request().postData() || '')) return r.fulfill({ status: 403, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '[{"error":{"code":403,"status":"PERMISSION_DENIED","message":"non"}}]' }); return r.continue(); });
+    await a.reload(); await compte(a); await a.waitForSelector('#mon-public >> text=Pas de réponse du serveur'); assert.equal(await gardee(), photo0); await a.unroute(LECTURE);
+    // Sans serveur du tout.
+    await a.route(/:(8085|9099)\//, r => r.abort()); await a.reload(); await a.waitForSelector(image, { state: 'attached' }); await a.waitForTimeout(1500); assert.ok(await a.locator(image).count()); await photo(a, '1-sans-reseau'); await a.unroute(/:(8085|9099)\//);
+    // Supprimée exprès : elle part pour de bon.
+    await a.reload(); await compte(a); await a.click('#oter-photo'); await a.waitForSelector('#oter-photo', { state: 'detached' }); assert.equal(await a.locator(image).count(), 0); await a.reload(); await a.waitForTimeout(1500); assert.equal(await a.locator(image).count(), 0);
+  },
   // Pseudo unique et profil visible, contre le serveur local (voir « groupe »).
   async pseudo() {
     const iph = devices['iPhone 14'], serie = Date.now().toString(36), sain = async (p, ou) => { await large(p, ou); assert.deepEqual(await p.evaluate(contraste), [], ou); assert.equal((await p.evaluate(maniable)).join(' ; '), '', ou); }, compte = async p => { await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); await p.click('#ouvrir-reglages'); await p.click('#ouvrir-moi'); }, voulu = `nico.${serie}`;
