@@ -85,7 +85,7 @@ Les rappels (une idée d’activité, ton défi) sont préparés par ton télép
 
 ## Les itinéraires partagés sur la carte
 
-Tes séjours et tes activités restent privés. Tu peux en noter un et, si tu coches « Partager sur la carte », le montrer à tous les utilisateurs. Ils voient alors ton pseudo, le nom que tu donnes, ta note, tes tags, ta description, la distance et la montée de la sortie entière, et le tracé. Le tracé est coupé à quelques centaines de mètres du départ et de l’arrivée. La date, ton prénom et ta ville n’y figurent pas. Ces itinéraires ne sont pas chiffrés.
+Tes séjours et tes activités restent privés. Tu peux en noter un et, si tu coches « Partager sur la carte », le montrer à tous les utilisateurs. Ils voient alors ton pseudo, le nom que tu donnes, ta note, tes tags, ta description, la distance et la montée de la sortie entière, et le tracé. Par défaut, l’appli cache le départ et l’arrivée, sur une distance que tu choisis : 100, 200 ou 500 mètres environ. Cette distance est affichée. Si tu choisis « Tracé complet », tout le monde voit le vrai départ et la vraie arrivée : ne le fais pas si tu pars de chez toi. La date, ton prénom et ta ville n’y figurent pas. Ces itinéraires ne sont pas chiffrés.
 
 Tu peux retirer ton itinéraire à tout moment. Une personne qui l’a déjà copié peut toutefois l’avoir gardé.
 

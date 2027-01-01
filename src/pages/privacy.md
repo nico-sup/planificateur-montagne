@@ -85,7 +85,7 @@ Reminders (an activity idea, your challenge) are prepared by your phone, using y
 
 ## Routes shared on the map
 
-Your trips and activities stay private. You can rate one and, if you tick “Share on the map”, show it to all users. They then see your username, the name you give it, your rating, your tags, your description, the distance and the ascent of the whole outing, and the track. The track is cut a few hundred metres from the start and the finish. The date, your first name and your town are not included. These routes are not encrypted.
+Your trips and activities stay private. You can rate one and, if you tick “Share on the map”, show it to all users. They then see your username, the name you give it, your rating, your tags, your description, the distance and the ascent of the whole outing, and the track. By default, the app hides the start and the finish over a distance you choose: about 100, 200 or 500 metres. This distance is displayed. If you choose “Full track”, everyone sees the real start and finish: do not do this if you set off from home. The date, your first name and your town are not included. These routes are not encrypted.
 
 You can remove your route at any time. Someone who has already copied it may still have kept it.
 

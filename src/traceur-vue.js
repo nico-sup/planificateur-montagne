@@ -4,8 +4,11 @@ import { ALLURES, allureSortie, CLE, criteresSortie, saufHiver } from './classiq
 import { carte, pastille, plein } from './carte.js';
 import { couleur } from './export.js';
 import { profil } from './fiche-vue.js';
-import { distance, heures } from './geo.js';
+import { cumul, distance, heures } from './geo.js';
 import { gpsPossible } from './natif.js';
+import { decoder } from './groupe.js';
+import { avecRelief } from './libre.js';
+import { memeChemin } from './parcours.js';
 import { nettoyer } from './planner.js';
 import { altitudesIGN, nommerDepart, relier } from './services.js';
 import { allerRetour, chiffrer, coller, deduire, deplacer, echanger, ferme, lirePoints, LOIN, Memoire, MODES, POINTS_MAX, reperesDe, retirer, role, rouvrir, segmentsDe, sortie } from './traceur.js';
@@ -15,7 +18,7 @@ const vide = () => ({ points: [], mode: MODES[lireStock(localStorage, CLE_MODE)]
 // `finir(sortie, traceur, id)` ouvre la fiche. `chercher(champ, liste, choisi)` branche la recherche de lieux. `ici()` donne la position. `voir()` affiche l'écran.
 export function ecranTrace({ finir, chercher, ici, voir, retour }) {
   let v = vide(), avant = [], panne = null, tourne = false, depart = null, cherche = null; const memoire = new Memoire(), calque = L.layerGroup(), reperes = L.layerGroup(), visible = () => document.body.dataset.vue === 'tracer';
-  try { const g = JSON.parse(lireStock(localStorage, BROUILLON)); if (g) v = { ...v, points: lirePoints(g.points), mode: MODES[g.mode] ? g.mode : v.mode, nom: String(g.nom || '').slice(0, 80), id: g.id || null, fini: !!g.fini }; } catch { /* brouillon illisible */ }
+  try { const g = JSON.parse(lireStock(localStorage, BROUILLON)); if (g) v = { ...v, points: lirePoints(g.points), mode: MODES[g.mode] ? g.mode : v.mode, nom: String(g.nom || '').slice(0, 80), id: g.id || null, fini: !!g.fini, exact: g.exact || null }; } catch { /* brouillon illisible */ }
   const garder = () => ecrire(localStorage, BROUILLON, v.points.length ? JSON.stringify(v) : null), criteres = (a = allureSortie()) => nettoyer({ ...criteresSortie({ nom: depart?.nom || 'Départ', coord: v.points[0]?.coord || [0, 0], pays: depart?.pays }, a, 1), forme: 'libre', kmMax: 100, ...(a === 'trail' && v.mode === 'route' ? { rythme: 9.5 } : {}) }); // on court plus vite sur une route que sur un sentier
   const suite = () => memoire.suite(v.points, v.mode), complet = s => v.points.length > 1 && s.every(Boolean) && s.some(x => x.coords.length > 1);
 
@@ -29,14 +32,22 @@ export function ecranTrace({ finir, chercher, ici, voir, retour }) {
   const faireRetour = () => { const l = allerRetour(v.points); if (l) poser(l); else dire(`Trop de points pour ajouter le retour : ${POINTS_MAX} au plus`); };
   function neuf() { avant = []; v = vide(); depart = null; panne = null; garder(); }
 
+  // Un tracé repris de la carte se suit tel quel. Si le serveur propose le même chemin, on garde le sien, qui connaît le sol et la difficulté. Sinon le tracé d'origine, au sol « non renseigné ».
+  let lent = false;
+  async function fidele(a, b, mode, l) {
+    const x = lent ? null : await Promise.race([relier(a.coord, b.coord, mode).catch(() => null), new Promise(ok => setTimeout(ok, 8000, null))]); if (x && memeChemin(x.coords, l)) return x; lent ||= !x; // serveur muet ou débordé : on n'attend pas à chaque morceau
+    const d = []; l.forEach((q, i) => { const p = l[i - 1], n = p ? Math.max(1, Math.ceil(distance(p, q) / 50)) : 1; for (let k = 1; k <= n; k++) d.push(p ? [0, 1].map(j => p[j] + (q[j] - p[j]) * k / n) : q); });
+    const coords = await altitudesIGN(d).catch(() => null) || (await avecRelief({ pts: d.map(p => [...p, null, 0, 0]) }))?.pts.map(p => p.slice(0, 3)); if (!coords) throw new Error('Pas de réseau pour lire le relief de ce tracé.'); return { coords, segments: [{ m: Math.round(cumul(coords).at(-1)) || 1, tags: {} }] };
+  }
+
   // ---- Relier : seulement les morceaux qui manquent, un à la fois ----
   async function calculer() {
     if (tourne) return; tourne = true;
     try {
       while (!panne) {
-        const { points, mode } = v, s = memoire.suite(points, mode), i = s.findIndex(x => !x); if (i < 0) break; const a = points[i], b = points[i + 1], x = deduire(points, s, i);
+        const { points, mode } = v, s = memoire.suite(points, mode), i = s.findIndex(x => !x); if (i < 0) break; const a = points[i], b = points[i + 1], exact = v.exact?.[`${a.coord}|${b.coord}`], x = exact ? null : deduire(points, s, i);
         if (x) { memoire.garder(a, b, mode, x); continue; } dessiner();
-        try { memoire.garder(a, b, mode, await relier(a.coord, b.coord, mode)); } catch (e) { const l = v.points, k = l.findIndex((p, j) => j && l[j - 1].coord === a.coord && p.coord === b.coord); if (k > 0 && v.mode === mode) panne = { i: k - 1, texte: /réseau|network|fetch/i.test(`${e.service || ''} ${e.message}`) ? 'Pas de réseau pour relier ces points.' : e.message }; }
+        try { memoire.garder(a, b, mode, exact ? await fidele(a, b, mode, decoder(exact)) : await relier(a.coord, b.coord, mode)); } catch (e) { const l = v.points, k = l.findIndex((p, j) => j && l[j - 1].coord === a.coord && p.coord === b.coord); if (k > 0 && v.mode === mode) panne = { i: k - 1, texte: /réseau|network|fetch/i.test(`${e.service || ''} ${e.message}`) ? 'Pas de réseau pour relier ces points.' : e.message }; }
       }
     } finally { tourne = false; dessiner(); }
     nommerLeDepart();
@@ -108,7 +119,7 @@ export function ecranTrace({ finir, chercher, ici, voir, retour }) {
     // Deux points posés vite ne doivent pas zoomer. Une sortie finie laisse la place à une nouvelle ; un tracé en route se retrouve.
     entrer(neuve = true, centre = null) { carte.doubleClickZoom.disable(); if (neuve && v.fini) neuf(); if (!v.points.length && centre) carte.setView(ll(centre), 14, { animate: false }); carte.invalidateSize(); dessiner(); if (v.points.length) cadrer(); calculer(); },
     // Un itinéraire de la carte à refaire : ses points deviennent un nouveau tracé, à ajuster.
-    charger(points, nom) { const l = v.fini ? [] : v.points; neuf(); if (l.length) { avant = [l]; dire('Ton tracé en cours est remplacé', 'Annuler', annuler); } v = { ...vide(), points: lirePoints(points), mode: 'chemin', nom: String(nom || '').slice(0, 80) }; garder(); voir(); },
+    charger({ points, exact }, nom) { lent = false; const l = v.fini ? [] : v.points; neuf(); if (l.length) { avant = [l]; dire('Ton tracé en cours est remplacé', 'Annuler', annuler); } v = { ...vide(), points: lirePoints(points), exact, mode: 'chemin', nom: String(nom || '').slice(0, 80) }; garder(); voir(); },
     modifier(s) { avant = []; panne = null; v = { ...vide(), points: lirePoints(s.traceur.points), mode: s.traceur.mode, nom: s.traceur.nom || '', id: s.id, fini: true }; depart = { c: String(v.points[0]?.coord), nom: s.nom, pays: s.pays }; try { rouvrir(s, memoire); } catch { /* recalculé */ } garder(); voir(); }, enRoute: () => !v.fini && v.points.length > 0, quitter: () => { carte.doubleClickZoom.enable(); calque.remove(); reperes.remove(); },
   };
 }
