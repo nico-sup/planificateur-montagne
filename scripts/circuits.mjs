@@ -1,7 +1,7 @@
 // Prépare les circuits connus à l'avance : l'app lit de petits fichiers sur le site, sans attendre un serveur public saturé.
 // Appelé par .github/workflows/circuits.yml, une fois par mois. S'arrête sans rien changer si le résultat est douteux. Entrées : extraits d'OpenStreetMap filtrés par osmium.
 import { execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { createInterface } from 'node:readline';
-import { caseDe, casesAutour, PAS, plier } from '../src/circuits.js'; import { cumul, distance } from '../src/geo.js'; import { coder, simplifier } from '../src/groupe.js'; import { MASSIFS } from '../src/massifs.js'; import { enchainer } from '../src/parcours.js';
+import { caseDe, casesAutour, PAS, plier } from '../src/circuits.js'; import { cumul, distance } from '../src/geo.js'; import { coder, lireTrace, simplifier } from '../src/groupe.js'; import { MASSIFS } from '../src/massifs.js'; import { diteBoucle, enchainer, estBoucle } from '../src/parcours.js';
 const clair = s => s.replace(/%([0-9a-f]+)%/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)));
 // Une ligne OPL : une lettre et un numéro, puis des champs repérés par leur première lettre.
 export function lireOpl(ligne) {
@@ -61,10 +61,12 @@ export function verser(tas, { circuits, grands = [], lieux }, tout, bloc = null)
   const la = (x, y, k = caseDe(x, y)) => { if (!tout.has(k) || (bloc && k.split('_').map(n => Math.floor(n / 12)).join('_') !== bloc)) return null; return (tas[k] ||= { c: [], g: [], l: [] }); };
   for (const c of circuits) la(c[8], c[9])?.c.push(c); for (const [k, g] of grands) la(0, 0, k)?.g.push(g); for (const l of lieux) la(l[2], l[3])?.l.push(l);
 }
+// Les grands tracés qui font une boucle, d'après tous leurs morceaux : l'app, elle, n'en lit que les environs.
+export function tours(tas) { const g = new Map(); for (const c of Object.values(tas)) for (const x of c.g) (g.get(x[0]) || g.set(x[0], { nom: x[1], de: x[6], vers: x[7], l: [] }).get(x[0])).l.push(...lireTrace(x[8])); return [...g].filter(([, c]) => estBoucle(c.l, diteBoucle(c))).map(([id]) => id).sort((a, b) => a - b); }
 export function ranger(tas, { coeur, tout }, le) {
   // Toujours le même ordre : un fichier qui n'a pas changé garde son empreinte, et personne ne le retélécharge. Empreinte vide : rien ici, et c'est normal.
   const fichiers = {}, tuiles = {}; for (const k of [...tout].sort()) { const c = tas[k]; if (!c) { tuiles[k] = ''; continue; } for (const x of [c.c, c.g]) x.sort((a, b) => a[0] - b[0]); c.l = [...new Map(c.l.map(l => [l.join(), l])).entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]); fichiers[k] = JSON.stringify(c); tuiles[k] = createHash('sha1').update(fichiers[k]).digest('hex').slice(0, 8); }
-  return { index: { le, grands: new Set(Object.values(tas).flatMap(c => c.g.map(x => x[0]))).size, nb: Object.values(tas).reduce((t, c) => t + c.c.length, 0), bords: [...tout].filter(k => !coeur.has(k)).sort(), tuiles }, fichiers };
+  return { index: { le, tours: tours(tas), grands: new Set(Object.values(tas).flatMap(c => c.g.map(x => x[0]))).size, nb: Object.values(tas).reduce((t, c) => t + c.c.length, 0), bords: [...tout].filter(k => !coeur.has(k)).sort(), tuiles }, fichiers };
 }
 // Le résultat remplace l'ancien seulement s'il est crédible : ni vide, ni coupé, ni amputé d'un pays.
 const TEMOINS = [[6.07, 45.09, 'Alpe d’Huez'], [6.87, 45.92, 'Chamonix'], [0, 42.74, 'Gavarnie'], [2.35, 48.85, 'Paris'], [11.76, 46.56, 'Val Gardena'], [-3.36, 36.96, 'Sierra Nevada'], [8.8, 61.5, 'Jotunheimen'], [20.2, 49.14, 'Tatras'], [24.7, 45.6, 'Făgăraș'], [23.45, 42.2, 'Rila'], [-5.1, 56.7, 'Lochaber'], [137.6, 36.2, 'Alpes japonaises']];

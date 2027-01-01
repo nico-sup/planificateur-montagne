@@ -385,8 +385,8 @@ async function lireCase(k) {
 }
 // Tout ce qui est connu dans le rayon, du plus proche au plus loin : les départs, et les grands tracés qui y passent. Un tracé à cheval sur plusieurs cases compte une fois.
 async function circuitsPrets(coord, km) {
-  const lues = await Promise.all(casesAutour(coord, km).map(lireCase)), m = (x, y) => distance(coord, [x, y]) / 1000, grands = new Map(); for (const g of lues.flatMap(x => x.g || [])) grands.get(g[0])?.push(g) ?? grands.set(g[0], [g]);
-  const l = [...lues.flatMap(x => x.c).filter(c => m(c[8], c[9]) <= km).map(c => deplier(c, lireTrace)), ...[...grands.values()].map(g => reunirGrand(g, coord, km, lireTrace)).filter(Boolean)].map(x => [m(...x.depart), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return { circuits: l, reste: 0, le: (await lireSommaire()).le };
+  const lues = await Promise.all(casesAutour(coord, km).map(lireCase)), { le, tours = [] } = await lireSommaire(), m = (x, y) => distance(coord, [x, y]) / 1000, grands = new Map(); for (const g of lues.flatMap(x => x.g || [])) grands.get(g[0])?.push(g) ?? grands.set(g[0], [g]);
+  const l = [...lues.flatMap(x => x.c).filter(c => m(c[8], c[9]) <= km).map(c => deplier(c, lireTrace)), ...[...grands.values()].map(g => reunirGrand(g, coord, km, lireTrace)).filter(Boolean).map(g => Object.assign(g, { boucle: tours.includes(g.id) }))].map(x => [m(...x.depart), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return { circuits: l, reste: 0, le };
 }
 // Les noms (cols, sommets, lacs, refuges) autour d'un point, pour nommer une boucle.
 export async function nomsPres(coord, km = 8) { try { return (await Promise.all(casesAutour(coord, km).map(lireCase))).flatMap(x => x.l); } catch { return []; } }

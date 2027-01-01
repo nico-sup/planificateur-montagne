@@ -1,6 +1,6 @@
 // Un itinéraire noté, puis partagé sur la carte si son auteur le veut : ce qui part, et ce qu'on accepte de lire. Calculs purs.
 // Visible par tous les comptes : pseudo, nom, texte, étoiles, tracé. Jamais : date, ville de départ, prénom, identifiant de compte, ni le début et la fin du tracé.
-import { cumul, distance } from './geo.js';
+import { cumul, distance, distanceLigne } from './geo.js';
 import { coder, lireTrace, simplifier } from './groupe.js';
 import { ACTIVITES } from './sac.js';
 export const TAGS = [['beaute', 'Beau parcours'], ['spots', 'Beaux spots'], ['soleil', 'Au soleil'], ['ombre', 'À l’ombre'], ['technique', 'Technique'], ['court', 'Court'], ['doux', 'Peu de montée'], ['calme', 'Peu de monde'], ['refuges', 'Beaux refuges'], ['haut', 'En altitude']]; // les mêmes que « Trier »
@@ -70,3 +70,23 @@ export const GENRES = { ferrata: 'Via ferrata', skirando: 'Ski de rando', raquet
 export const nomCircuit = c => (!c.nom ? { nom: GENRES[c.genre] || 'Sentier balisé', propre: false } : /\p{L}{3}/u.test(c.nom) ? { nom: c.nom, propre: true } : c.de && c.vers && c.de !== c.vers ? { nom: `${c.de} → ${c.vers}`, propre: true } : /\p{L}/u.test(c.nom) ? { nom: c.nom, propre: true } : { nom: `Sentier balisé n° ${c.nom}`, propre: false });
 // L'effort d'une journée : 100 m de montée comptent comme 1 km. Il ne dit rien des passages techniques.
 export const effort = (km, dplus, jours = 1) => { const e = (km + dplus / 100) / jours; return e < 12 ? 'Facile' : e < 20 ? 'Modéré' : e < 32 ? 'Soutenu' : 'Très soutenu'; };
+// Une boucle : plus de la moitié du tracé fait le tour de quelque chose. On le dessine sur une petite grille et on regarde ce qu'il enferme : l'ordre des tronçons, un départ à côté de l'arrivée ou une queue jusqu'au parking n'y changent rien, et un aller-retour n'enferme rien. `dite` : son nom annonce une boucle, on lui pardonne alors un plus grand trou.
+export function estBoucle(lignes, dite = false) {
+  const pts = lignes.flat(); if (pts.length < 3) return false; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const ky = 111320, kx = ky * Math.cos((y0 + y1) / 2 * Math.PI / 180), cote = Math.max((x1 - x0) * kx, (y1 - y0) * ky), pas = Math.max(20, cote / 120), W = Math.ceil((x1 - x0) * kx / pas) + 4, H = Math.ceil((y1 - y0) * ky / pas) + 4, g = new Uint8Array(W * H); // 0 libre, 1 tracé, 2 dehors, 3 dedans
+  const c = ([x, y]) => [Math.round((x - x0) * kx / pas) + 1, Math.round((y - y0) * ky / pas) + 1], tirer = (p, q) => { const [a, b] = c(p), [d, e] = c(q), n = Math.max(Math.abs(d - a), Math.abs(e - b), 1); for (let i = 0; i <= n; i++) g[Math.round(b + (e - b) * i / n) * W + Math.round(a + (d - a) * i / n)] = 1; };
+  for (const l of lignes) for (let i = 1; i < l.length; i++) tirer(l[i - 1], l[i]);
+  // Deux bouts voisins se rejoignent : le départ et l'arrivée sont souvent de part et d'autre d'une place ou d'un parking.
+  const bouts = lignes.flatMap(l => [l[0], l.at(-1)]), ecart = dite ? Math.min(1500, Math.max(300, cote * .4)) : Math.min(300, Math.max(100, cote * .06)); if (bouts.length < 400) bouts.forEach((p, i) => { let m = ecart, q = null; bouts.forEach((r, j) => { const d = i === j ? Infinity : Math.hypot((p[0] - r[0]) * kx, (p[1] - r[1]) * ky); if (d < m) { m = d; q = r; } }); if (q) tirer(p, q); });
+  const remplir = (k, v) => { const f = [k]; let n = 0; g[k] = v; while (f.length) { const i = f.pop(), x = i % W; n++; for (const j of [x && i - 1, x < W - 1 && i + 1, i - W, i + W]) if (j !== false && j >= 0 && j < g.length && !g[j]) { g[j] = v; f.push(j); } } return n; };
+  const total = g.reduce((t, v) => t + v, 0), autour = new Set(); remplir(0, 2);
+  for (let k = 0; k < g.length; k++) if (!g[k]) { const avant = g.slice(), n = remplir(k, 3); if (n < 6) continue; for (let i = 0; i < g.length; i++) if (g[i] === 3 && avant[i] === 0) for (const a of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) if (g[i + a] === 1) autour.add(i + a); }
+  if (autour.size <= total * (dite ? .3 : .5)) return false; if (dite || autour.size > total * .8) return true;
+  // Une boucle au milieu d'un aller simple n'en fait pas une boucle : deux bouts libres, loin l'un de l'autre. Un seul bout libre, c'est la queue jusqu'au parking.
+  const libres = []; lignes.forEach((l, i) => { for (const m of [l, [...l].reverse()]) { const c = cumul(m), reste = m.filter((_, k) => c[k] > 300); if (!(reste.length > 1 && distanceLigne(m[0], reste) < 60) && !lignes.some((o, j) => j !== i && distanceLigne(m[0], o) < 60)) libres.push(m[0]); } });
+  return !libres.some(p => libres.some(q => distance(p, q) > 300));
+}
+export const diteBoucle = c => (!c.de || !c.vers || c.de === c.vers) && /(^|[^\p{L}])(boucle|loop|circular|anello|rundweg|rundwanderweg|rundtur)([^\p{L}]|$)|(?<!la )tour (du |de |des |d.)/iu.test(c.nom || '');
+// Calculé une fois, et seulement pour les circuits montrés. Un grand tracé n'est lu qu'en partie : la réponse vient avec les fichiers du site.
+const vues = new WeakMap();
+export function enBoucle(c) { if (c.grand) return !!c.boucle; if (!vues.has(c)) vues.set(c, estBoucle(c.lignes, diteBoucle(c))); return vues.get(c); }
