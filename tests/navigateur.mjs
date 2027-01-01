@@ -208,6 +208,24 @@ const parcours = {
     await p.reload(); await p.waitForSelector('#vue-form:not([hidden])'); await p.waitForTimeout(500); assert.equal(await p.locator('#tuto[open]').count(), 0, 'tuto montré deux fois');
     await p.click('#ouvrir-reglages'); await photo(p, 'reglages'); assert.ok(await p.isVisible('#reglages-aide')); await p.click('#reglages-tuto'); await p.waitForSelector('#tuto[open]'); assert.equal(await ou(), '1 sur 10'); await p.click('#tuto-passer'); assert.equal(await p.locator('dialog[open]').count(), 0);
   },
+  // Rien ne sort de l'écran ni de sa boîte, en texte normal et agrandi, dans les deux langues. Le panneau cache ce qui dépasse : on mesure chaque élément.
+  async deborde() {
+    const scan = ()=>{const L=[];const nom=e=>`${e.tagName.toLowerCase()}${e.id?'#'+e.id:''}.${String(e.className?.baseVal??e.className).trim().replace(/\s+/g,'.').slice(0,40)}[${e.name||''}] "${(e.textContent||'').trim().slice(0,28)}"`;
+ const defile=e=>{for(let p=e.parentElement;p;p=p.parentElement){const o=getComputedStyle(p).overflowX;if((o==='auto'||o==='scroll')&&p.id!=='panneau'&&p.tagName!=='DIALOG')return true;}return false;};
+ for(const e of document.querySelectorAll('button,a,input,select,textarea,label,span,strong,small,p,h1,h2,h3,output,summary,legend,li,dd,dt')){if(!e.checkVisibility({opacityProperty:true,visibilityProperty:true})||e.closest('#carte,.cache,.affiche')||defile(e))continue;const r=e.getBoundingClientRect();if(!r.width||r.bottom<-5000)continue;
+  if(r.right>innerWidth+1||r.left<-1){L.push(`ECRAN ${Math.round(r.left)}..${Math.round(r.right)} ${nom(e)}`);continue;}
+  const c=e.closest('button,.contenu,.segments,.pas,.carton,.option');if(c&&c!==e){const k=c.getBoundingClientRect();if(r.right>k.right+1||r.left<k.left-1)L.push(`BOITE +${Math.round(Math.max(r.right-k.right,k.left-r.left))} ${nom(e)} dans ${nom(c).slice(0,50)}`);}
+  if(/BUTTON|SELECT/.test(e.tagName)&&e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflow!=='hidden')L.push(`TEXTE ${e.scrollWidth}>${e.clientWidth} ${nom(e)}`);}
+ return [...new Set(L)].slice(0,14);};
+    const fautes = []; await Promise.all([['fr', 1], ['en', 1], ['fr', 1.5], ['en', 1.5]].map(async ([lg, g]) => {
+      const p = await ouvrir({ ...devices['iPhone 14'], viewport: { width: 393, height: 852 } }), voir = async ou => { await p.waitForTimeout(250); for (const x of await p.evaluate(scan)) fautes.push(`${lg} x${g} ${ou} : ${x}`); };
+      await p.evaluate(l => { localStorage['pm-langue'] = l; }, lg); await p.addInitScript(g => { const f = () => document.documentElement?.style.setProperty('--gros', g); f(); document.addEventListener('DOMContentLoaded', f); }, g); await p.reload(); await p.waitForSelector('#vue-form:not([hidden])');
+      for (const k of await p.locator('.option').evaluateAll(l => l.map(x => x.dataset.groupe))) { await p.evaluate(k => { for (const x of document.querySelectorAll('.option')) x.open = x.dataset.groupe === k; for (const q of ['[name=denivele][value=true]', '[name=forme][value=traversee]', '[name=mode][value=mixte]']) document.querySelector(`.option[data-groupe="${k}"] ${q}`)?.click(); }, k); await voir(k); }
+      await p.evaluate(() => { for (const q of ['[name=denivele][value=false]', '[name=forme][value=boucle]', '[name=mode][value=refuge]']) document.querySelector(q).click(); }); await p.fill('[name=zone]', 'Le Hameau'); await jours(p, 3); await chercher(p); await voir('choix'); await p.locator('.proposition .principal').first().click(); await p.waitForSelector('#vue-fiche h1');
+      for (let i = 0; i < 8; i++) { await p.evaluate(i => document.querySelector(`#o${i}`).click(), i); await voir(`rubrique ${i}`); }
+      await p.click('#ouvrir-demarrer'); await p.waitForSelector('#partir'); await voir('départ'); await p.click('#partir'); await p.waitForSelector('#chrono'); await voir('marche'); if (g > 1) await photo(p, `marche-${lg}`);
+    })); assert.deepEqual([...new Set(fautes)], []);
+  },
   // Le menu : deux onglets de chaque côté, « Démarrer » pile au milieu, « Profil » en haut. Le groupe en cours s'ouvre depuis l'accueil.
   async menu() {
     for (const langue of ['fr', 'en']) {
