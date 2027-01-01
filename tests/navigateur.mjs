@@ -76,6 +76,7 @@ async function ouvrir(opts) {
     if (quota && /open-meteo/.test(u)) return r.fulfill({ status: 429, headers: cors, body: '{}' });
     const x = repondre(u, q.postData() || ''); return x ? r.fulfill({ headers: { ...cors, 'content-type': x.type }, body: x.corps }) : r.abort(); });
   if (!process.env.CIRCUITS) await p.route(/\/circuits\//, r => r.fulfill({ status: 404, body: '' })); // les vrais circuits n'entrent pas dans le monde simulé
+  if (quoi === 'partage') await p.addLocatorHandler(p.locator('#sauvegarde-non'), b => b.click()); // la proposition de sauvegarde arrive au milieu de l'essai
   await p.goto(url); return p;
 }
 const net = async (p, ou) => { const t = await p.evaluate(() => (document.body.innerText + [...document.querySelectorAll('[aria-label],[title]')].map(e => `${e.getAttribute('aria-label') || ''} ${e.getAttribute('title') || ''}`).join('\n')).match(/.{0,40}(\[object |undefined|NaN|Infinity|__NOM__).{0,40}/)?.[0]); assert.equal(t, undefined, `texte technique visible, ${ou}`); };
