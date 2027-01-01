@@ -11,7 +11,7 @@ addEventListener('error', e => { vu.erreurs.push(`${e.message} ${e.filename || '
 addEventListener('securitypolicyviolation', e => { vu.erreurs.push(`règle de sécurité : ${e.violatedDirective} ${e.blockedURI}`); });
 // Images de carte reçues ou ratées.
 addEventListener('error', e => { if (e.target.tagName === 'IMG') { vu.cartes.ratees++; vu.cartes.exemple ||= e.target.src; } }, true); // « load » s'arrête au document, il n'atteint jamais la fenêtre.
-document.addEventListener('load', e => { if (e.target.tagName === 'IMG' && /opentopomap|geopf|geo\.admin/.test(e.target.src)) vu.cartes.recues++; }, true);
+document.addEventListener('load', e => { if (e.target.tagName === 'IMG' && e.target.classList.contains('leaflet-tile')) vu.cartes.recues++; }, true);
 // Ce que le téléphone affiche vraiment, pas ce que l'app croit avoir envoyé.
 const releverAlertes = async () => { const { notifications } = await LocalNotifications.getDeliveredNotifications(); for (const n of notifications) if (/éloignes/.test(n.title || '') && !vu.alertes.length) { vu.alertes.push({ h: new Date().toISOString().slice(11, 19), cache: document.hidden, titre: n.title, texte: n.body }); await ecrire(); } };
 const attendre = ms => new Promise(ok => setTimeout(ok, ms));

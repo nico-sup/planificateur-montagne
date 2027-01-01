@@ -3,10 +3,10 @@ import { garder, idsGardes, lister, vider } from './stock.js';
 import { lireCarnet } from './collection.js';
 import { garderApart, lireApart, saine } from './journal.js';
 import { ecrire, lireStock } from './stockage.js';
-const SECRETS = ['pm-cle', 'pm-ign', 'pm-cles', 'pm-partage', 'pm-partage-fin', 'pm-gens', 'pm-invitation', 'pm-range', 'pm-moi', 'pm-masques'];
+const SECRETS = ['pm-cle', 'pm-ign', 'pm-cles', 'pm-partage', 'pm-partage-fin', 'pm-gens', 'pm-invitation', 'pm-range', 'pm-moi', 'pm-masques', 'pm-sauve'];
 const cles = s => { try { return Object.keys(s).filter(k => k.startsWith('pm-')); } catch { return []; } };
 export async function mesDonnees() {
-  const reglages = Object.fromEntries(cles(localStorage).filter(k => !SECRETS.includes(k)).map(k => { const v = lireStock(localStorage, k); try { return [k.slice(3), JSON.parse(v)]; } catch { return [k.slice(3), v]; } }));
+  const reglages = Object.fromEntries(cles(localStorage).filter(k => !SECRETS.includes(k) && k !== 'pm-notifs-tel').map(k => { const v = lireStock(localStorage, k); try { return [k.slice(3), JSON.parse(v)]; } catch { return [k.slice(3), v]; } })); if (reglages.activite?.groupe) delete reglages.activite.groupe; // la clé de la course à plusieurs
   return JSON.stringify({ fait: new Date().toISOString(), reglages, sejours: (await lister()).map(({ groupe, compte, ...s }) => ({ ...s, ...(groupe ? { groupe: { nom: groupe.nom } } : {}) })), activites: (await lireApart()).map(({ compte, ...a }) => a) }, null, 1);
 }
 // Reprendre un fichier « mes données », par exemple dans une nouvelle installation. Rien de ce qui est déjà ici n'est remplacé ; le groupe et le compte ne suivent pas.

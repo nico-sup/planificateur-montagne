@@ -8,7 +8,7 @@ test('suivi : on compte le chemin marché, jamais un saut en voiture ni un écar
   assert.deepEqual(unir([[0, 2], [5, 6]], 1, 5.5), [[0, 6]]);
 });
 test('GPX : sans horaires il ne prouve rien, importé deux fois il compte une fois', () => {
-  const c = t.etapes[0].coords, T = Date.parse('2026-08-01T09:00:00Z'), pts = c.map((p, i) => ({ c: p, z: p[2], t: T + i * 6e4 })); assert.deepEqual(lireExploits([pts.map(({ t: _, ...x }) => x)], t), { cols: [], dates: [] });
+  const c = t.etapes[0].coords, T = Date.parse('2026-08-01T11:00:00'), pts = c.map((p, i) => ({ c: p, z: p[2], t: T + i * 6e4 })); assert.deepEqual(lireExploits([pts.map(({ t: _, ...x }) => x)], t), { cols: [], dates: [] });
   const faux = { ...t, cols: [{ id: 9, nom: 'Col', alt: 2000, coord: c[c.length >> 1], jour: 1, km: 1 }] }, x = lireExploits([pts], faux); assert.equal(x.cols.length, 1); assert.ok(x.tard); const f = { km: 12, dplus: 900, max: 2500, suivi: 1, jours: [1], debut: T, ...x }, a = neuf({ fait: { [t.nom]: f } }), b = neuf({ id: 2, fait: { [t.nom]: f } }); assert.equal(collection(exploits([a, b])).total.km, 12); assert.ok(ids([a]).includes('col1') && ids([a]).includes('alt2')); assert.deepEqual(ids([neuf({ fait: { [t.nom]: { ...f, debut: null } } })]), []);
 });
 test('ligne changée en route : ce qui est marché reste acquis', () => { const m = { jours: { 0: [[0, 5]] }, dates: { 0: '2026-08-01' } }, n = garderAcquis(m, t, 0); assert.deepEqual(n.jours, {}); assert.ok(Math.abs(n.acquis[0].km - 5) < .01); assert.deepEqual(m.jours, { 0: [[0, 5]] }); });

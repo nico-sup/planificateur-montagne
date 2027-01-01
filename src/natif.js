@@ -19,6 +19,8 @@ export const partagerFichier = async (nom, contenu, type) => (await outils()).pa
 // Une seule écoute du téléphone pour tous ceux qui en ont besoin (guidage, activité du jour, urgence) : ils voient les mêmes points, et la batterie ne paie qu'une fois.
 // `tout` : veut chaque mesure, même en retard ; les autres n'ont que la dernière. `depuis` : l'heure à partir de laquelle rattraper ce que le téléphone a gardé sans la page. `fond: false` : n'a besoin de rien écran éteint, il rattrapera.
 export const moteur = natif && !!globalThis.Capacitor?.isPluginAvailable?.('Moteur'); // le moteur Kotlin : il mesure, garde et envoie même page endormie
+// Ce que le téléphone garde même si l'app est supprimée. iPhone seulement : Android efface tout avec l'app, et un navigateur n'a rien de tel.
+export const coffreTel = moteur && pont === 'ios' ? async (nom, valeur) => (await outils()).coffre(nom, valeur) : null;
 const ecoutes = new Set(); let source = null, derniere = null, refus = null, entendu = 0, veille = null;
 export function suivreGps(recu, rate, muet = () => {}, { tout = false, depuis = null, fond = true } = {}) {
   const x = { recu, rate, muet, tout, fond, attend: null }; if (moteur && depuis != null) { x.attend = []; mesuresDepuis(depuis).catch(() => []).then(l => { const m = [...l, ...x.attend]; x.attend = null; if (ecoutes.has(x)) livrer(x, m); }); } ecoutes.add(x); direFond(); if (refus) { source?.(); source = refus = null; } // permission redonnée entre-temps : on redemande

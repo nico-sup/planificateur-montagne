@@ -34,7 +34,11 @@ const cesser = (a, arrive) => { if (partagee(a)) clore(arrive).then(su => su || 
 const APRES = 30 * 6e4; // arrivé depuis une demi-heure sans avoir terminé : le partage s'arrête tout seul
 // L'heure de la dernière mesure comptée : le téléphone rend tout ce qui vient après, même mesuré page fermée.
 const vuJusqua = a => (a.la ? a.debut + a.la.s * 1000 : a.debut);
+// Une activité restée sur le téléphone sans avoir pu reprendre n'est jamais écrasée par la suivante : elle est rangée d'abord.
+const gardee = () => { try { const a = JSON.parse(lireStock(localStorage, CLE)); return a?.debut && Array.isArray(a.pts) ? a : null; } catch { return null; } };
+function mettreDeCote(neuve) { const a = gardee(); if (a && a.debut !== neuve.debut && a.pts.length) liens.deposer(a, terminer(a)).catch(console.error); }
 function lancer(a, t) {
+  if (!vif) mettreDeCote(a);
   vif = { a, t, neufs: 0, garde: 0 }; sauver(); ecran();
   activiteMoteur(a, t);
   vif.arret = suivreGps(pos => {
@@ -65,10 +69,12 @@ async function finir(arrive) {
 }
 // Au démarrage : le téléphone avait fermé l'app, l'activité reprend. Oubliée depuis plus de douze heures, elle est rangée telle quelle.
 export async function reprendre() {
-  if (vif) return vif.a; let a = null; try { a = JSON.parse(lireStock(localStorage, CLE)); } catch { /* illisible */ } if (!a?.debut || !Array.isArray(a.pts)) { rienEnCours(); return null; }
-  const r = await liens.lire(a); if (!r) return null;
+  if (vif) return vif.a; const a = gardee(); if (!a) { rienEnCours(); return null; }
+  // Son séjour est introuvable : la sortie continue comme activité libre, pour pouvoir la terminer et la garder.
+  let r = await liens.lire(a).catch(() => null); if (!r) { cesser(a, false); Object.assign(a, { libre: true, sejour: null, i: -1, j: 0, type: TYPES[a.type] ? a.type : 'rando' }); r = { s: null, t: null }; }
   if (moteur) for (const m of await mesuresDepuis(vuJusqua(a)).catch(() => [])) avancer(a, r.t, { p: [m.coords.longitude, m.coords.latitude], precision: m.coords.accuracy, alt: m.coords.altitude, quand: m.timestamp, baro: m.baro });
-  if (oubliee(a)) { if (await liens.deposer(a, terminer(a))) { cesser(a, false); ecrire(localStorage, CLE, null); activiteMoteur(null); setTimeout(() => dire(a.libre ? 'Ton activité n’était pas terminée : je l’ai enregistrée jusqu’à ton dernier mouvement' : `Ton jour ${a.j + 1} n’était pas terminé : je l’ai enregistré jusqu’à ton dernier mouvement`), 600); } return null; }
+  if (vif) return vif.a; // une autre a été lancée pendant ce temps : celle-ci est déjà rangée
+  if (oubliee(a)) { if (await liens.deposer(a, terminer(a)) && !vif) { cesser(a, false); ecrire(localStorage, CLE, null); activiteMoteur(null); setTimeout(() => dire(a.libre ? 'Ton activité n’était pas terminée : je l’ai enregistrée jusqu’à ton dernier mouvement' : `Ton jour ${a.j + 1} n’était pas terminé : je l’ai enregistré jusqu’à ton dernier mouvement`), 600); } return null; }
   lancer(a, r.t); return a;
 }
 // Une journée change de ligne en route : la suite se place sur la nouvelle trace.

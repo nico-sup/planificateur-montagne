@@ -1,4 +1,5 @@
 // La météo des 7 jours à l'écran : quel jour partir, et quoi faire chaque jour si le temps se gâte.
+import { aujourdhui } from './sejour.js';
 import { ajouterNuit, dureeSejour, etapeDuJour, nuitsEnPlus, retirerNuit } from './calendrier.js';
 import { souligner } from './carte.js';
 import { ageHeures, dateDe, departs, fiabiliteJour, heure, indexDe, JOURS, jugerSejour, lirePrevisions, maintenant, VERDICTS } from './meteo.js';
@@ -47,7 +48,7 @@ export function meteoSejour({ t, c, sauver, versCarte, changerDate, redessiner, 
   }
   async function charger(force = false) {
     if (encours) return; if (!force && t.meteo && ageHeures(t.meteo) < 1) { montrer(); change?.(); return; } encours = true; montrer();
-    try { const j = c.date ? Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(c.date)) / 864e5) : 0, premier = j > 0 ? Math.max(0, etapeDuJour(t, j)) : 0; t.meteo = await lirePrevisions(t.etapes, premier); erreur = ''; sauver(); } catch (e) { erreur = e.message; }
+    try { const j = c.date ? Math.round((Date.parse(aujourdhui()) - Date.parse(c.date)) / 864e5) : 0, premier = j > 0 ? Math.max(0, etapeDuJour(t, j)) : 0; t.meteo = await lirePrevisions(t.etapes, premier); erreur = ''; sauver(); } catch (e) { erreur = e.message; }
     encours = false; montrer(); change?.();
   }
   // Pour la fiche de chaque journée : seulement si les dates choisies tombent dans la prévision, et si elle est fraîche.
