@@ -23,7 +23,11 @@
   <main class="feuille-porte" id="feuille-porte" aria-labelledby="t-porte"></main>
 </div>
 <header class="haut">
+  <div class="gauche">
   <button type="button" class="rond" id="retour" aria-label="Retour" hidden></button>
+  <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="rond-moi" id="rond-moi" aria-hidden="true"></span><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b><b id="compte-pret" aria-hidden="true" hidden></b></button>
+  <button type="button" class="rond repere" id="ouvrir-feed" aria-label="Feed : les activités de tes amis"><span class="court">Feed</span><b id="nombre-feed" aria-hidden="true" hidden></b></button>
+  </div>
   <a class="marque" href="./" id="accueil" aria-label="__NOM__, accueil">__SYMBOLE__</a>
   <nav class="pages" id="barre" aria-label="Pages">
   <button type="button" class="rond repere" id="ouvrir-creer" aria-current="page"><span class="court">Créer</span></button>
@@ -32,9 +36,10 @@
   <button type="button" class="rond repere" id="ouvrir-sejours"><span class="court">Séjours</span><b id="compte" hidden></b></button>
   <button type="button" class="rond repere" id="ouvrir-groupes" aria-label="Mes groupes" hidden><span class="court">Groupes</span><b id="nombre-groupes" aria-hidden="true" hidden></b></button>
   </nav>
-  <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="rond-moi" id="rond-moi" aria-hidden="true"></span><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b><b id="compte-pret" aria-hidden="true" hidden></b></button>
+  <div class="droite">
   <button type="button" class="rond repere" id="ouvrir-reglages" aria-label="Réglages"><span class="court">Réglages</span></button>
   <button type="button" class="sos" id="ouvrir-urgence" aria-label="Urgence : appeler les secours">SOS</button>
+  </div>
 </header>
 <div class="cadre-carte" role="region" aria-label="Carte">
   <div id="carte" aria-label="Carte"></div>
@@ -169,6 +174,7 @@
   <section id="vue-choix" class="vue" hidden><header class="titre"><h1 id="t-choix"></h1><p class="note" id="s-choix"></p></header><div id="liste"></div></section>
   <article id="vue-fiche" class="vue" hidden></article>
   <section id="vue-carte" class="vue" hidden></section>
+  <section id="vue-feed" class="vue" hidden></section>
   <section id="vue-suivi" class="vue" hidden></section>
   <section id="vue-demarrer" class="vue" hidden></section>
   <section id="vue-libre" class="vue" hidden></section>
