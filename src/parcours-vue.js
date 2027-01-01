@@ -33,15 +33,15 @@ export function ecranParcours({ chercher, depart, refaire, abonner = () => null,
   // Changer de saison change les activités proposées. Rien n'est redemandé : les fichiers du secteur contiennent les deux.
   const activites = el('div', { class: 'puces choix', id: 'activites-carte', role: 'group', 'aria-label': 'Activité' }), majSaison = () => { filtre.activite = ''; activites.replaceChildren(...choix('activite', [['', 'Toutes'], ...SAISONS[saison].map(k => [k, NOMS[k]])])); activites.querySelectorAll('input').forEach(i => i.value && i.parentNode.classList.add(i.value)); };
   const mettreSaison = k => { saison = k; choisirSaison(k); montres = 20; saisons.querySelector(`[value=${k}]`).checked = true; majSaison(); }, versSaison = k => { mettreSaison(k); if (autour && avecBoucles()) tracerBoucles(); dessiner(); };
-  // Rien cette saison, mais quelque chose l'autre : un geste suffit.
+  // Rien cette saison, mais quelque chose l'autre : un geste suffit. À la place de la liste vide, pour que rien ne bouge au-dessus.
   const ailleurs = el('div', { id: 'autre-saison', hidden: true });
   const saisons = el('div', { class: 'segments', id: 'saison-carte', role: 'group', 'aria-label': 'Saison' }, [['hiver', 'Hiver'], ['ete', 'Été']].map(([k, t]) => el('label', {}, el('input', { type: 'radio', name: 'carte-saison', value: k, checked: k === saison, onchange: () => versSaison(k) }), el('span', {}, picto(k === 'hiver' ? 'neige' : 'soleil', 18), t))));
   const avecBoucles = () => saison === 'ete' || filtre.sorte === 'boucles'; majSaison();
   const maj = el('p', { class: 'note', id: 'maj-circuits', hidden: true });
   // Les points de couleur des choix servent de légende à la carte.
-  $('vue-carte').append(fiche, el('h1', { class: 'hors-vue' }, 'Itinéraires'), el('div', { class: 'recherche' }, champ, sugg), saisons, activites, panne, etat, ailleurs, astuce, enlever, sansCompte, rayon, el('div', { class: 'segments sortes', role: 'group', 'aria-label': 'Afficher' }, choix('sorte', [['', 'Tout'], ['partages', 'Utilisateurs'], ['connus', 'Connus'], ['boucles', 'Boucles']])),
+  $('vue-carte').append(fiche, el('h1', { class: 'hors-vue' }, 'Itinéraires'), el('div', { class: 'recherche' }, champ, sugg), saisons, activites, panne, etat, astuce, enlever, sansCompte, rayon, el('div', { class: 'segments sortes', role: 'group', 'aria-label': 'Afficher' }, choix('sorte', [['', 'Tout'], ['partages', 'Utilisateurs'], ['connus', 'Connus'], ['boucles', 'Boucles']])),
     el('details', { class: 'plus', id: 'filtres-carte' }, el('summary', {}, el('span', {}, 'Filtrer'), actifs), el('fieldset', {}, el('legend', {}, 'Tag'), el('div', { class: 'puces choix' }, choix('tag', [['', 'Tous'], ...TAGS])))),
-    liste, suite, maj, el('p', { class: 'note' }, 'Tes séjours restent privés, sauf ceux que tu partages.'));
+    ailleurs, liste, suite, maj, el('p', { class: 'note' }, 'Tes séjours restent privés, sauf ceux que tu partages.'));
   chercher(champ, sugg, x => { champ.value = ''; champ.blur(); finAutour(); carte.setView(ll(x.coord), 13, { animate: false }); });
   memePlace(activites, Object.values(SAISONS).map(l => [['', 'Toutes'], ...l.map(k => [k, NOMS[k]])]), 'comme-activites');
   // Le début du tracé. Pour un partagé, c'est le premier point après la coupe : jamais le vrai départ.
