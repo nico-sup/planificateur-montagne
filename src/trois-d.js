@@ -8,7 +8,7 @@ const endroit = () => (corps.classList.contains('sur-terrain') || ['libre', 'sui
 const choix = () => (lireStock(localStorage, CLE) || '').split(',').filter(Boolean);
 let ouverte = null, cours = null, panne = false, voulue = false; // `panne` : pas de 3D possible pour l'instant, on ne réessaie pas tout seul
 const bouton = el('button', { type: 'button', class: 'rond trois-d', id: 'carte-3d', 'aria-pressed': 'false', 'aria-label': 'Carte en 3D', onclick: () => { const e = endroit(); if (!e || cours) return; panne = false; const oui = !ouverte; ecrire(localStorage, CLE, [...choix().filter(x => x !== e), ...(oui ? [e] : [])].join()); maj(oui); } }, '3D');
-const nord = el('button', { type: 'button', class: 'rond', id: 'nord-3d', 'aria-label': 'Remettre le nord en haut', hidden: true, onclick: () => ouverte?.nord() }, el('span', { class: 'aiguille', 'aria-hidden': 'true' }, 'N'));
+const nord = el('button', { type: 'button', class: 'rond', id: 'nord-3d', 'aria-label': 'Remettre le nord en haut', hidden: true, onclick: () => ouverte?.nord() }, el('span', { class: 'boussole', 'aria-hidden': 'true' }, 'N'));
 $('ouvrir-3d').after(nord, bouton);
 function montrer() { bouton.hidden = !endroit(); bouton.textContent = ouverte ? '2D' : '3D'; bouton.setAttribute('aria-pressed', String(!!ouverte)); if (!ouverte) nord.hidden = true; }
 function fermer() { ouverte?.fermer(); ouverte = null; }

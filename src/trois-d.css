@@ -4,6 +4,6 @@
 .repere-3d{width:0;height:0}.repere-3d>*{position:absolute;cursor:pointer}body[data-vue=tracer] #copie-3d .maplibregl-canvas-container{cursor:crosshair}
 /* Un seul bouton à la fois : la grande vue pour un séjour, la 3D sur place partout ailleurs. */
 body:is(.sur-terrain,:not([data-vue=choix],[data-vue=fiche])) #ouvrir-3d,#carte-3d[hidden],#nord-3d[hidden]{display:none!important}#carte-3d[aria-busy=true]{opacity:.6}#carte-3d[aria-pressed=true]{background:var(--p);color:var(--sur-p)}
-#nord-3d .aiguille{display:grid;justify-items:center;font-size:1.05rem;font-weight:800;line-height:1;color:var(--rouge)}#nord-3d .aiguille::before{content:"";border:6px solid transparent;border-bottom:8px solid var(--rouge);border-top:0}
+#nord-3d .boussole{display:grid;justify-items:center;font-size:1.05rem;font-weight:800;line-height:1;color:var(--rouge)}#nord-3d .boussole::before{content:"";border:6px solid transparent;border-bottom:8px solid var(--rouge);border-top:0}
 /* Petite carte de l'activité en cours : les boutons sur deux colonnes, sinon le premier sort par le haut. */
 @media(max-width:959px){body[data-vue=libre]:not(.carte-pleine) .outils-carte{grid-template-columns:auto auto;direction:rtl}}

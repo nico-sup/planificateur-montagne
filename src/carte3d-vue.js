@@ -19,7 +19,7 @@ const touchable = l => l.options.interactive !== false && (l.listens('click') ||
 export async function poser(plat, { tourne, renoncer }) {
   await feuille3d(); const boite = el('div', { id: 'copie-3d' }), teintes = relief3d(), rampe = [0, 800, 1500, 2000, 2500, 3000, 3500, 4500].flatMap((z, i) => [z, teintes.rampe[i]]), grand = matchMedia('(min-width:960px)');
   // Sur un téléphone, le panneau du guidage couvre le bas : les deux cartes s'accordent sur le milieu de ce qui reste visible.
-  const couvert = () => (grand.matches ? 0 : Math.min(plat.getSize().y - 140, Math.max(0, ...['terrain', 'portion'].map(k => $(k).offsetHeight)))), vue = () => { const h = couvert(), { x, y } = plat.getSize(); return { center: xy(plat.containerPointToLatLng([x / 2, (y - h) / 2])), zoom: plat.getZoom() - ECART, padding: { top: 0, left: 0, right: 0, bottom: h } }; };
+  const couvert = () => (grand.matches ? 0 : Math.max(0, Math.min(plat.getSize().y - 140, Math.max(...['terrain', 'portion'].map(k => $(k).offsetHeight))))), vue = () => { const h = couvert(), { x, y } = plat.getSize(); return { center: xy(plat.containerPointToLatLng([x / 2, (y - h) / 2])), zoom: plat.getZoom() - ECART, padding: { top: 0, left: 0, right: 0, bottom: h } }; };
   plat.getContainer().append(boite); let m; const rond = { 'line-cap': 'round', 'line-join': 'round' };
   try {
     const { padding, ...la } = vue(); m = new M.Map({ container: boite, ...la, pitch: 55, maxPitch: 75, minZoom: 3, maxZoom: 17, attributionControl: false, fadeDuration: 0, pixelRatio: Math.min(2, devicePixelRatio || 1),
