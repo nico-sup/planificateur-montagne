@@ -82,7 +82,7 @@
       </div>
       <div class="champ"><span class="titre-idees" id="t-idees">Pas encore d’idée ?</span><div class="puces" id="idees" role="group" aria-labelledby="t-idees"></div></div>
       <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando, course, via ferrata</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes, ski de rando</small></span></label></fieldset>
-      <div class="avis hiver"><strong>Lis le bulletin d’avalanche le matin même</strong><p>Il ne change pas le tracé. L’app écarte déjà les pentes de 30° et plus, les câbles, les via ferrata et les glaciers.</p></div>
+      <div class="meme-place"><div class="avis" data-pour="hiver"><strong>Lis le bulletin d’avalanche le matin même</strong><p>Il ne change pas le tracé. L’app écarte déjà les pentes de 30° et plus, les câbles, les via ferrata et les glaciers.</p></div><div class="avis" data-pour="ete"><strong>Regarde la météo le matin même</strong><p>L’été, l’orage arrive souvent l’après-midi. Pars tôt, et repère où t’abriter en route.</p></div></div>
       <section class="options" id="ton-trajet" aria-labelledby="t-ton-trajet"><div class="titre-options"><h2 id="t-ton-trajet">Ton trajet</h2><p class="note">Déjà réglé pour toi. Touche une ligne pour changer.</p></div>
       <details class="option" data-groupe="activite"><summary><span><strong>Activité</strong><small></small></span></summary><div class="contenu">
       <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites"></div><p class="note" id="limite" hidden></p></fieldset>
@@ -100,7 +100,7 @@
         <label>Vitesse de marche<select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option><option value="7">Rando course</option><option value="8.5">Course rapide</option></select></label>
       </div></details>
       <details class="option" data-groupe="refuges"><summary><span><strong>Où dormir</strong><small></small></span></summary><div class="contenu">
-      <fieldset class="champ"><legend>Où veux-tu dormir ?</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label class="ete"><input type="radio" name="mode" value="tente"><span>Tente</span></label><label><input type="radio" name="mode" value="mixte"><span>Les deux</span></label></div></fieldset>
+      <fieldset class="champ"><legend>Où veux-tu dormir ?</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label><input type="radio" name="mode" value="tente" id="mode-tente"><span>Tente</span></label><label><input type="radio" name="mode" value="mixte"><span>Les deux</span></label></div></fieldset>
         <div class="champ" id="champ-nuits"><div class="titre-champ"><span id="t-nuits">Nuit par nuit <small>facultatif</small></span></div><ol class="nuits-choisies" id="liste-nuits" aria-labelledby="t-nuits"></ol><input type="hidden" name="nuits"><p class="note" id="note-nuits"></p></div>
       </div></details>
       </section>

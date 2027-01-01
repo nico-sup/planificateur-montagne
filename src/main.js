@@ -29,7 +29,7 @@ import { listerAutres } from './autres-vue.js';
 import { changerNuits, completsDe, nomPerime, nuitsApres, remplacer, signaler } from './complet.js';
 import { ditChange, listerComplets } from './complet-vue.js';
 import { appuiFerme } from './fiche-carte.js';
-import { allerVoir, quitterLieu, carte, cadrer, fermerPortion, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerDoutes, montrerNotes, montrerPassages, plein, proposerPassage, surPassage, surTrace, jourSeul, montrerMoi, montrerParcouru } from './carte.js';
+import { allerVoir, fermerCalques, quitterLieu, carte, cadrer, fermerPortion, choisirFond, cleIgn, curseur, dessiner, fondPays, montrerDoutes, montrerNotes, montrerPassages, plein, proposerPassage, surPassage, surTrace, jourSeul, montrerMoi, montrerParcouru } from './carte.js';
 import { afficherFiche, alertes, caractere, enBref, envoyerGpx, hautProp, profil } from './fiche-vue.js';
 import { ficheBase } from './fiche.js';
 import { distance, duree, heures } from './geo.js';
@@ -39,6 +39,7 @@ import { aCommencer, aujourdhui, commencer, enCours as sejourEnCours, guidait, g
 import { ouvrirUrgence, urgenceEnCours } from './urgence-vue.js';
 import { NOM } from './nom.js';
 import { saisonDe } from './saison.js';
+import { memePlace } from './meme-place.js';
 import { imagesSejour } from './apercu-vue.js';
 import { designer, nomPays } from './surprise.js';
 import { ecranSurprise, encours, noterEncours, vueNotreChoix } from './surprise-vue.js';
@@ -169,7 +170,7 @@ function marquer() { const v = etat.vue === 'form'; for (const [champ, point, r]
   $('valider-point').hidden = !(v && (form.elements.zone.value || form.elements.arrivee.value || form.elements.passages.value)); majPassages(); dortoir.maj(); majSorties(); }
 // Un lieu écrit : ses sorties d'un jour sont à un appui, sans remplir le reste.
 function majSorties() { const nom = form.elements.zone.value.trim(), b = $('sorties-ici'), vu = nom.length > 2 && !/^-?\d/.test(nom) ? nom : ''; if (b.dataset.nom === vu) return; b.dataset.nom = vu; b.hidden = !vu; b.replaceChildren(...(vu ? [boutonSorties(vu, () => { let p = null; try { p = JSON.parse(form.elements.point.value); } catch { /* texte libre */ } sortiesIci(p?.nom === nom && p.coord ? p : { nom }); })] : [])); }
-carte.on('click', ev => { $('fonds').hidden = true; quitterLieu(); if (fermerPortion()) return; if (etat.vue === 'choix' || etat.vue === 'fiche') return appuiFerme() ? null : nommerPoint(ev.latlng.wrap()).then(proposerPassage); if (etat.vue !== 'form') return; if (pointe === 'nuit') return nommerPoint(ev.latlng.wrap()).then(l => { if (pointe === 'nuit') dortoir.touche(l); }); if (pointe === 'passage') return nommerPoint(ev.latlng.wrap()).then(ajouterPassage); const fin = pointe === 'arrivee'; form.elements[pointe].value = `${ev.latlng.lat.toFixed(4)}, ${ev.latlng.wrap().lng.toFixed(4)}`; form.elements[fin ? 'pointArrivee' : 'point'].value = ''; if (fin) enTraversee(); brouillon(); pointer('passage', `${fin ? 'Arrivée choisie' : 'Départ choisi'}. Touche où tu veux passer`); });
+carte.on('click', ev => { fermerCalques(); quitterLieu(); if (fermerPortion()) return; if (etat.vue === 'choix' || etat.vue === 'fiche') return appuiFerme() ? null : nommerPoint(ev.latlng.wrap()).then(proposerPassage); if (etat.vue !== 'form') return; if (pointe === 'nuit') return nommerPoint(ev.latlng.wrap()).then(l => { if (pointe === 'nuit') dortoir.touche(l); }); if (pointe === 'passage') return nommerPoint(ev.latlng.wrap()).then(ajouterPassage); const fin = pointe === 'arrivee'; form.elements[pointe].value = `${ev.latlng.lat.toFixed(4)}, ${ev.latlng.wrap().lng.toFixed(4)}`; form.elements[fin ? 'pointArrivee' : 'point'].value = ''; if (fin) enTraversee(); brouillon(); pointer('passage', `${fin ? 'Arrivée choisie' : 'Départ choisi'}. Touche où tu veux passer`); });
 $('sur-carte').addEventListener('click', () => { pointer('zone'); plein(true); }); $('arrivee-carte').addEventListener('click', () => { pointer('arrivee'); plein(true); }); $('passage-sur-carte').addEventListener('click', () => { deplier($('passage-form')); pointer('passage'); plein(true); }); $('ouvrir-passage').addEventListener('click', () => { plein(true); $('passage-carte').focus(); }); $('viser').addEventListener('change', ev => pointer(ev.target.value)); $('valider-point').addEventListener('click', () => { plein(false); if (pointe === 'nuit') pointer('passage'); });
 
 // ---- Nuits choisies : le refuge de chaque soir ----
@@ -207,10 +208,12 @@ const NIVEAUX = { balade: [['Très facile', 3, 8, 250, '3.2'], ['Facile', 5, 12,
 const IDEES = { ete: ['Valgrisenche', 'Maljasset', 'Ceillac', 'Bonneval-sur-Arc'], hiver: ['Névache', 'Les Contamines-Montjoie', 'Saint-Véran', 'Autrans'] };
 const activite = () => form.elements.activite?.value, niveaux = () => NIVEAUX[activite()] || NIVEAUX[saison()];
 const saison = () => (form.elements.saison.value === 'hiver' ? 'hiver' : 'ete');
+memePlace($('activites'), ['ete', 'hiver'].map(s => Object.entries(ACTIVITES).filter(([, a]) => a.saison === s).map(([k, a]) => [k, a.nom])));
 function habiller() {
   const s = saison(); document.body.dataset.saison = s; couleurBarre();
   if (ACTIVITES[activite()]?.saison !== s) $('activites').replaceChildren(...Object.entries(ACTIVITES).filter(([, a]) => a.saison === s).map(([k, a], i) => el('label', {}, el('input', { type: 'radio', name: 'activite', value: k, checked: !i }), el('span', {}, a.nom))));
   $('champ-technique').hidden = !TECHNIQUE[activite()] || activite() === 'ferrata'; if ($('champ-technique').hidden) form.elements.technique.value = 'false'; direTechnique();
+  $('mode-tente').disabled = s === 'hiver';
   $('limite').textContent = LIMITES[activite()] || ''; $('limite').hidden = !LIMITES[activite()];
   $('niveaux').replaceChildren(...niveaux().map(([n, a, b], i) => el('label', {}, el('input', { type: 'radio', name: 'niveau', value: i }), el('span', {}, n, el('small', {}, `${a} à ${b} km`)))));
   $('idees').replaceChildren(...(gpsPossible() ? [el('button', { type: 'button', id: 'pres-de-moi', onclick: presDeMoi }, picto('position', 18), 'Près de moi')] : []), ...IDEES[s].map(z => el('button', { type: 'button', onclick: () => { form.elements.zone.value = z; form.elements.point.value = ''; marquer(); brouillon(); } }, z)));

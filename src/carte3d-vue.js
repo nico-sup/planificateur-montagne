@@ -2,7 +2,7 @@
 // Aucun écran n'a donc à connaître la 3D. Chargé seulement à la première ouverture.
 import * as M from 'maplibre-gl';
 import L from 'leaflet';
-import { CouchePente } from './calques.js';
+import { CouchePente, PENTES_ETE } from './calques.js';
 import { feuille3d, sourceRelief, vuRelief } from './carte3d.js';
 import { CoucheRelief } from './couche-relief.js';
 import { relief3d } from './themes.js';
@@ -41,7 +41,7 @@ export async function poser(plat, { tourne, renoncer }) {
   function fonds(l) {
     const vus = new Set(); let relief = false;
     for (const c of l.sort((a, b) => (a.options.zIndex || 1) - (b.options.zIndex || 1))) {
-      if (c instanceof CoucheRelief) { relief = true; continue; } const id = `i-${L.stamp(c)}`, u = c instanceof CouchePente ? 'pente://{z}/{x}/{y}' : c._url && `garde://${c._url}`; if (!u) continue; vus.add(id); if (images.has(id)) continue; images.add(id); const pente = u.startsWith('pente');
+      if (c instanceof CoucheRelief) { relief = true; continue; } const id = `i-${L.stamp(c)}`, u = c instanceof CouchePente ? `pente://{z}/{x}/{y}${c.options.echelle === PENTES_ETE ? '/ete' : ''}` : c._url && `garde://${c._url}`; if (!u) continue; vus.add(id); if (images.has(id)) continue; images.add(id); const pente = u.startsWith('pente');
       m.addSource(id, { type: 'raster', tiles: [u], tileSize: 256, minzoom: pente ? 10 : c.options.minZoom || 0, maxzoom: pente ? 12 : Math.min(17, c.options.maxNativeZoom || 17), ...(c.options.bounds ? { bounds: cadre(c.options.bounds) } : {}) }); m.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': c.options.opacity ?? 1 } }, pente || c.options.zIndex > 1 ? 'zones' : 'ombrage');
     }
     for (const id of images) if (!vus.has(id)) { m.removeLayer(id); m.removeSource(id); images.delete(id); } m.setPaintProperty('ombrage', 'hillshade-exaggeration', relief ? .45 : .3);
