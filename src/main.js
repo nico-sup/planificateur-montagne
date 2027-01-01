@@ -89,7 +89,7 @@ import { blocGens, brancherEnsemble, ditPartis, jourLance, partis, veiller } fro
 import { ecranTrace } from './traceur-vue.js';
 import { abonner, amiDe, etatAmi, brancherAmis, choisirAmis, listerAmis, retirerAppels, veillerAppels, veillerDemandes } from './amis-vue.js';
 import { aRefaire } from './parcours.js';
-import { boutonPublier, brancherFeed, listerFeed, proposerPublier } from './feed-page.js';
+import { boutonPublier, brancherFeed, veillerFeed, listerFeed, proposerPublier } from './feed-page.js';
 import { boutonAvis, brancherAvis, ouvrirAvis, proposerAvis } from './avis-vue.js';
 import { ecranParcours } from './parcours-vue.js';
 import './trois-d.js';
@@ -109,7 +109,7 @@ let entre = dedans();
 // « Créer » garde un seul haut de page pour ses trois écrans : seul le contenu dessous change, en glissant du côté de l'onglet touché.
 const TETE = ['form', 'surprise', 'entrainement'], CREER = [...TETE, 'tracer', 'massifs', 'attente'], partie = v => (CREER.includes(v) ? 'creer' : ['choix', 'fiche'].includes(v) ? etat.dans || '' : v);
 function majTete(vue, avant) {
-  $('tete-creer').hidden = !TETE.includes(vue); $('raccourcis').hidden = !TETE.includes(vue); $('modes').hidden = vue === 'entrainement'; if (!TETE.includes(vue)) return; if (vue !== 'entrainement') etat.mode = vue;
+  $('tete-creer').hidden = !TETE.includes(vue); $('raccourcis').hidden = !TETE.includes(vue); $('modes').hidden = vue === 'entrainement'; if (!TETE.includes(vue)) return; if (vue === 'form') veillerFeed(); if (vue !== 'entrainement') etat.mode = vue;
   for (const [id, oui] of [['vers-sejour', vue !== 'entrainement'], ['ouvrir-entrainement', vue === 'entrainement'], ['fermer-surprise', vue !== 'surprise'], ['ouvrir-surprise', vue === 'surprise']]) $(id).setAttribute('aria-pressed', String(oui));
   if (!TETE.includes(avant) || avant === vue) return;
   for (const x of [$(`vue-${vue}`), ...(avant === 'entrainement' ? [$('modes')] : [])]) { x.classList.remove('glisse'); x.style.setProperty('--de', TETE.indexOf(vue) > TETE.indexOf(avant) ? '1' : '-1'); void x.offsetWidth; x.classList.add('glisse'); }
@@ -303,7 +303,7 @@ function maPosition(faire) {
 }
 const chercheur = pres => (champ, sugg, choisi) => { const b = barre(champ, sugg, {}, choisi, pres, null, () => true); champ.addEventListener('input', () => b.proposer()); champ.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.defaultPrevented) sugg.querySelector('li[role=option]')?.click(); }); };
 const traceur = ecranTrace({ chercher: chercheur(() => vue()), ici: maPosition, voir: () => { montrer('tracer'); dessiner(null); traceur.entrer(false); }, finir: ouvrirTrace });
-const entrainement = ecranEntrainement({ chercher: chercheur(() => null), sorties: x => sortiesIci(x), tracer: allerTracer, enregistrees: () => allerRange('sorties'), pres: gpsPossible() ? () => maPosition(coord => sortiesIci({ nom: 'Ma position', coord })) : null });
+const entrainement = ecranEntrainement({ chercher: chercheur(() => null), sorties: x => sortiesIci(x), tracer: allerTracer, enregistrees: () => allerRange('sorties'), pres: gpsPossible() ? () => maPosition(coord => sortiesIci({ nom: 'Ma position', coord })) : null, demarrer: type => { if (enMarche()) return allerActivite(); retenirType(type); ecrire(localStorage, 'pm-depart', 'libre'); allerDemarrer(); }, carte: type => { itineraires.choisirActivite(type); $('ouvrir-carte').click(); } });
 // ---- « Carte » : itinéraires partagés et circuits connus ----
 const refaireParcours = (trace, nom) => { etat.course++; montrer('tracer'); dessiner(null); traceur.charger(trace, nom); };
 const itineraires = ecranParcours({ chercher: chercheur(() => null), refaire: refaireParcours, abonner: pseudo => (dispo ? abonner(pseudo) : null), profil: dispo ? ouvrirProfilDe : null,
@@ -829,7 +829,7 @@ brancherPorte(() => sos());
 const lancer = () => demarrer().finally(() => { const x = urgenceEnCours(); if (x) sos(x); setTimeout(verifierSession, 4000); setTimeout(veillerSauvegarde, 7000); setTimeout(verifierPret, 4500); setTimeout(verifierModeration, 6000); setTimeout(veiller, 1500); setTimeout(notifier, 2000); });
 // Une invitation s'affiche d'elle-même ; une demande ouvre « Mes amis », sauf en pleine activité, où l'on propose seulement.
 const notifier = () => { const page = () => allerRange('amis'); tenirNotifs(); ecouterNotifs(() => {}, quoi => { if (quoi === 'invite') return veillerAppels(); const ou = quoi === 'bravo' ? () => allerRange('defi') : page; if (enMarche() || urgenceEnCours() || etat.vue === 'attente') dire(quoi === 'bravo' ? 'Un ami t’encourage' : 'Du nouveau dans tes amis', 'Voir', ou); else ou(); });
-  brancherRappels({ activites: async () => rassembler(await lister(), await lireApart()), enRoute: enMarche, toucher: x => { if (enMarche() || urgenceEnCours() || etat.vue === 'attente') return; if (x.sorte === 'defi') return allerRange('defi'); if (TYPES[x.type]) retenirType(x.type); ecrire(localStorage, 'pm-depart', 'libre'); allerDemarrer(); } }); tenirRappels(); };
+  brancherRappels({ activites: async () => rassembler(await lister(), await lireApart()), enRoute: enMarche, toucher: x => { if (enMarche() || urgenceEnCours() || etat.vue === 'attente') return; if (x.sorte === 'defi') return allerRange('defi'); if (TYPES[x.type]) retenirType(x.type); ecrire(localStorage, 'pm-depart', 'libre'); allerDemarrer(); } }); tenirRappels(); veillerFeed(); };
 await demanderLangue(); // la toute première question, avant le compte et le tuto
 {
   // Le formulaire est prêt avant tout : un lien de proche peut arriver alors que la porte est encore fermée.

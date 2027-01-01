@@ -5,8 +5,8 @@ import { mesLiens } from './amis-vue.js';
 import { choixBouts, distanceDe, garderBouts, habitude, ronds } from './avis-vue.js';
 import { cadre, formulaire, ouvrirCompte, quiSuisJe, session } from './compte-vue.js';
 import { NOMS, pictoDe } from './defi.js';
-import { enPost, MOT_MAX, NOM_MAX, PHOTO_MAX, PHOTOS_MAX, souciCommentaire, VULGAIRE } from './feed.js';
-import { pageFeed } from './feed-vue.js';
+import { enPost, moment, MOT_MAX, NOM_MAX, PHOTO_MAX, PHOTOS_MAX, souciCommentaire, VULGAIRE } from './feed.js';
+import { pageFeed, vignette } from './feed-vue.js';
 import { direMotif } from './moderation-vue.js';
 import { estInvite, portraitGarde, pseudoGarde } from './mien.js';
 import { dispo, enClair, serveur } from './nuage.js';
@@ -37,22 +37,35 @@ async function charger(plus = false) {
   const n = ++tour, cle = `${E.ou}|${E.ou === 'tous' ? E.type : ''}|${pseudoGarde()}`; if (!plus && cle === E.cle && Date.now() - E.quand < 12e4) return dessiner(); if (cle !== E.cle) { E.l = []; E.suite = null; } E.cle = cle; E.etat = 'attend'; dessiner();
   try {
     await session(); let l, suite = null; if (E.ou === 'tous') { const r = await (await F()).tous(E.type, plus ? E.suite : null); suite = r.suite; l = r.l; } else l = await (E.ou === 'amis' ? amis() : aFaire());
-    l = await habiller(l); if (n !== tour) return; if (plus) { const ids = new Set(E.l.map(x => x.id)); l = [...E.l, ...l.filter(x => !ids.has(x.id))]; } Object.assign(E, { l, suite, etat: '', quand: Date.now() });
+    l = await habiller(l); if (n !== tour) return; if (plus) { const ids = new Set(E.l.map(x => x.id)); l = [...E.l, ...l.filter(x => !ids.has(x.id))]; } Object.assign(E, { l, suite, etat: '', quand: Date.now() }); if (E.ou === 'amis') annoncer(l);
   } catch (e) { if (n !== tour) return; E.etat = enClair(e); perime(); }
   dessiner();
 }
 function dessiner() {
   if (!page()) return; const v = $('vue-feed'), glisse = v.querySelector('.types-feed')?.scrollLeft || 0;
-  v.replaceChildren(...pageFeed(E.l, { ...E, suite: E.suite && (() => charger(true)), changer: k => { E.ou = k; charger(); }, filtrer: k => { E.type = k; if (E.ou === 'tous') charger(); else dessiner(); }, publier: () => avecCompte(choisirActivite) && choisirActivite(), inviter: () => liens.amis(), reprendre: () => { perime(); charger(); }, faire: { ...gestes, ...(E.ou === 'afaire' ? { preparer: x => liens.refaire(x.lignes, x.nom) } : {}) } })); const t = v.querySelector('.types-feed'); if (t) t.scrollLeft = glisse;
+  v.replaceChildren(...pageFeed(E.l, { ...E, suite: E.suite && (() => charger(true)), changer: k => { if (k === 'afaire' || E.ou === 'afaire') E.type = ''; E.ou = k; charger(); }, filtrer: k => { E.type = k; if (E.ou === 'tous') charger(); else dessiner(); }, publier: () => avecCompte(choisirActivite) && choisirActivite(), inviter: () => liens.amis(), reprendre: () => { perime(); charger(); }, faire: { ...gestes, ...(E.ou === 'afaire' ? { preparer: x => liens.refaire(x.lignes, x.nom) } : {}) } })); const t = v.querySelector('.types-feed'); if (t) t.scrollLeft = glisse;
 }
 export function listerFeed() { if (!pret()) { Object.assign(E, { l: [], etat: '', suite: null, cle: '' }); return dessiner(); } charger(); }
+// ---- Du nouveau ? ----
+// Lu à l'accueil, au plus toutes les dix minutes, et gardé pour la page : l'ouvrir ensuite ne redemande rien.
+const VU = 'pm-feed-vu'; let neufs = [], veille = 0;
+function annoncer(l) { neufs = l.filter(x => !x.moi).sort((a, b) => b.le - a.le); if (page() && E.ou === 'amis' && neufs[0]) ecrire(localStorage, VU, String(Math.max(neufs[0].le, +lireStock(localStorage, VU) || 0))); montrerNeufs(); }
+function montrerNeufs() {
+  const vu = +lireStock(localStorage, VU) || 0, n = pret() ? neufs.filter(x => x.le > vu).length : 0, x = pret() ? neufs[0] : null, p = $('nombre-feed'), c = $('accueil-feed');
+  p.hidden = !n; p.textContent = n > 9 ? '9+' : n; $('ouvrir-feed').setAttribute('aria-label', n ? `Feed : les activités de tes amis, ${n} à voir` : 'Feed : les activités de tes amis');
+  c.hidden = !dispo; c.replaceChildren(el('i', {}, vignette(x)), el('span', {}, ...(x ? [el('small', n ? { class: 'neuf' } : {}, n ? 'Nouveau dans le feed' : 'Dernière sortie des amis'), el('strong', { translate: 'no' }, x.nom), el('small', {}, el('span', { translate: 'no' }, `@${x.pseudo}`), ' · ', el('span', {}, moment(x.le)))] : [el('strong', {}, 'Le feed'), el('small', {}, 'Les sorties de tes amis')])), picto('retour', 20));
+}
+export async function veillerFeed() {
+  if (!dispo) return; montrerNeufs(); if (!pret() || navigator.onLine === false || Date.now() - veille < 6e5) return; veille = Date.now();
+  try { await session(); const l = await habiller(await amis()); annoncer(l); if (!page() && E.ou === 'amis') Object.assign(E, { l, suite: null, etat: '', quand: Date.now(), cle: `amis||${pseudoGarde()}` }); } catch { veille = Date.now() - 54e4; }
+}
 // ---- Les gestes ----
 const gestes = {
   personne: x => ouvrirProfil(x.uid),
   photo: async (x, f) => { if (!photos.has(f)) { const o = await (await F()).photo(x.uid, x.id, f); if (!o) return null; if (photos.size > 30) photos.delete(photos.keys().next().value); photos.set(f, en64(o)); } return photos.get(f); },
   // Déjà fait depuis un autre téléphone : le serveur refuse le second, et c'est bien le résultat voulu.
   bravo: async (x, oui) => { try { await (await F()).bravo(x.uid, x.id, oui); BRAVOS.mettre(x.id, oui, 500); return true; } catch (e) { const l = await (await F()).lire(x.uid, x.id).catch(() => null); if (e.code === 'permission-denied' && l) { BRAVOS.mettre(x.id, oui, 500); x.nbB = l.nbB + (oui ? -1 : 1); perime(); return true; } dire(enClair(e)); return false; } },
-  garder: (x, oui) => { AFAIRE.mettre(ref(x), oui, 100); dire(oui ? 'Rangée dans « À faire »' : 'Retirée de « À faire »'); if (E.ou === 'afaire' && !oui) { E.l = E.l.filter(y => y.id !== x.id); dessiner(); } return true; },
+  garder: (x, oui) => { AFAIRE.mettre(ref(x), oui, 100); dire(oui ? 'Rangée dans « À faire »' : 'Retirée de « À faire »'); if (E.ou === 'afaire' && !oui) { E.l = E.l.filter(y => y.id !== x.id); if (!E.l.some(y => y.type === E.type)) E.type = ''; dessiner(); } return true; },
   commenter: x => commentaires(x), menu: x => menu(x),
 };
 const ouvrir = (titre, ...x) => { const d = D(); cadre(d, titre, ...x); if (!d.open) d.showModal(); d.scrollTop = 0; };
@@ -122,4 +135,4 @@ export async function ouvrirPublier(a, post = null) {
 export const boutonPublier = a => (dispo && (a.x.salle || morceaux(a.x).length) ? b('second', a.x.feed ? 'Modifier la publication' : 'Publier dans le feed', () => ouvrirPublier(a), { id: 'publier-activite' }) : null);
 // Juste après « Terminer » : le bon moment pour les photos.
 export const proposerPublier = a => (dispo && !a.x.feed && (a.x.salle || morceaux(a.x).length) ? el('section', { class: 'carton', id: 'proposer-feed' }, el('h2', {}, 'Montre ta sortie'), el('p', { class: 'note' }, 'Ajoute tes photos et un mot. Rien ne part tant que tu n’as pas publié.'), b('principal', 'Publier dans le feed', () => ouvrirPublier(a), { id: 'publier-activite' })) : null);
-export function brancherFeed(x) { liens = x; $('ouvrir-feed').hidden = !dispo; $('ouvrir-feed').addEventListener('click', () => liens.page()); D().addEventListener('click', ev => { if (ev.target === D()) D().close(); }); }
+export function brancherFeed(x) { liens = x; $('ouvrir-feed').hidden = !dispo; for (const k of ['ouvrir-feed', 'accueil-feed']) $(k).addEventListener('click', () => liens.page()); montrerNeufs(); document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.vue === 'form') veillerFeed(); }); D().addEventListener('click', ev => { if (ev.target === D()) D().close(); }); }

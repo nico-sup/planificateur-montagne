@@ -26,7 +26,7 @@
   <div class="gauche">
   <button type="button" class="rond" id="retour" aria-label="Retour" hidden></button>
   <button type="button" class="rond repere" id="ouvrir-profil" aria-label="Profil : mes activités, mon matériel et mes timbres"><span class="rond-moi" id="rond-moi" aria-hidden="true"></span><span class="court">Profil</span><b id="nombre-cartes" aria-hidden="true" hidden></b><b id="compte-pret" aria-hidden="true" hidden></b></button>
-  <button type="button" class="rond repere" id="ouvrir-feed" aria-label="Feed : les activités de tes amis"><span class="court">Feed</span></button>
+  <button type="button" class="rond repere" id="ouvrir-feed" aria-label="Feed : les activités de tes amis"><span class="court">Feed</span><b id="nombre-feed" aria-hidden="true" hidden></b></button>
   </div>
   <a class="marque" href="./" id="accueil" aria-label="__NOM__, accueil">__SYMBOLE__</a>
   <nav class="pages" id="barre" aria-label="Pages">
@@ -73,6 +73,7 @@
     </div>
   </div>
   <section id="vue-form" class="vue">
+    <button type="button" class="accueil-feed" id="accueil-feed" hidden></button>
     <form id="criteres" novalidate>
       <button type="button" class="second reprendre-recherche" id="reprendre-recherche" hidden><span></span></button>
       <div class="champ ou"><label for="zone">Où veux-tu partir ?</label><div class="recherche"><input id="zone" name="zone" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" placeholder="Chamonix, un refuge, un col" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list"><button type="button" class="rond" id="sur-carte" aria-label="Choisir sur la carte"></button><ul id="suggestions" class="suggestions" role="listbox" aria-label="Lieux proposés" hidden></ul></div><div id="sorties-ici" hidden></div><p class="alerte" id="zone-manque" role="alert" hidden></p><input type="hidden" name="point"></div>

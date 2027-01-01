@@ -31,3 +31,5 @@
 #amis fieldset:has(.puces){border:0;padding:0;margin:0;min-width:0;display:grid;gap:.6rem}#amis fieldset:has(.puces) legend{padding:0;margin-bottom:.6rem;font:800 1.2rem/1.2 var(--affiche)}
 @media(max-width:389px){.liste-defi>li{grid-template-columns:auto minmax(0,1fr)}.liste-defi>li>.second{grid-column:1/-1}}
 .heure-rappel{display:flex;align-items:center;justify-content:space-between;gap:1rem;font-weight:700;margin:.4rem 0 1rem}.heure-rappel input{width:auto;min-height:44px}#mes-rappels small{display:block;color:var(--doux)}
+/* « Entraînement » : toutes les activités d'un coup d'œil, trois par rangée. */
+#vue-entrainement .types-sortie{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}#vue-entrainement .types-sortie button{justify-items:center;align-content:center;gap:.25rem;min-height:70px;padding:.45rem .2rem;text-align:center;font-size:min(.92rem,3.75vw);line-height:1.15;overflow-wrap:anywhere}#vue-entrainement>[hidden]{display:none}

@@ -167,6 +167,8 @@ export function ecranParcours({ chercher, depart, refaire, abonner = () => null,
       calque.addTo(carte); calqueP.addTo(carte); carte.invalidateSize(); { let o = null; try { o = JSON.parse(lireStock(localStorage, OU)); } catch { /* première fois */ } if (Number.isFinite(o?.c?.lat) && Number.isFinite(o.c.lng) && Number.isFinite(o.z)) carte.setView(o.c, o.z, { animate: false }); else { const c = await depart(); if (!visible()) return; carte.setView(ll(c), 12, { animate: false }); } }
       if (autour && !autour.la) { vuMoi = true; montrerMoi(autour.p); } montrerChoisi(); charger();
     },
+    // Ouvrir la carte sur une activité : sa saison, puis elle seule.
+    choisirActivite(k) { mettreSaison(saisonDuType(k)); choisi = avant = null; const i = activites.querySelector(`input[value=${k}]`); if (i) { i.checked = true; filtre.activite = k; } },
     // Je viens de partager ou de retirer : la carte se relit, et s'ouvre sur ce que je viens de partager.
     oublier: (ligne, activite) => { vus.clear(); choisi = avant = null; if (ligne) { finAutour(); mettreSaison(saisonDuType(activite)); } if (ligne) { const [lng, lat] = ligne[Math.floor(ligne.length / 2)]; ecrire(localStorage, OU, JSON.stringify({ c: { lat, lng }, z: 12 })); } }, quitter: () => { clearTimeout(attente); finMoi(); if (vuMoi) { vuMoi = false; montrerMoi(null); } calque.remove(); calqueP.clearLayers(); calqueP.remove(); toile.remove(); },
   };

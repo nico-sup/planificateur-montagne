@@ -5131,7 +5131,6 @@
   "La publication n’est pas passée. Attends une minute, puis réessaie.": "The post didn’t go through. Wait a minute, then try again.",
   "Ton commentaire n’est pas passé. Attends quelques secondes, puis réessaie.": "Your comment didn’t go through. Wait a few seconds, then try again.",
   "Rejouer le tracé de {0}": "Replay the track of {0}",
-  "Photo {0} sur {1}, voir en grand": "Photo {0} of {1}, view larger",
   "Photo pas chargée. Touche pour réessayer.": "Photo not loaded. Tap to try again.",
   "Précédent": "Previous",
   "Bravos reçus : {0}": "Cheers received: {0}",
@@ -5180,5 +5179,16 @@
   "la tour Eiffel": "the Eiffel Tower",
   "l’Everest": "Everest",
   "dehors": "outdoors",
-  "Message non envoyé, à cause de vulgarité ou de méchanceté. Il a été supprimé.": "Message not sent because of vulgar or hurtful language. It has been deleted."
+  "Message non envoyé, à cause de vulgarité ou de méchanceté. Il a été supprimé.": "Message not sent because of vulgar or hurtful language. It has been deleted.",
+  "Photo {0} sur {1}": "Photo {0} of {1}",
+  "Feed : les activités de tes amis, {0} à voir": "Feed: your friends’ activities, {0} to see",
+  "Nouveau dans le feed": "New in the feed",
+  "Dernière sortie des amis": "Latest from your friends",
+  "Le feed": "The feed",
+  "Les sorties de tes amis": "Your friends’ outings",
+  "Que veux-tu faire ?": "What do you want to do?",
+  "La carte s’ouvre sur cette activité.": "The map opens on this activity.",
+  "Pars tout de suite": "Go right now",
+  "L’app compte ton temps. Le GPS reste éteint.": "The app tracks your time. GPS stays off.",
+  "Sans itinéraire : l’app enregistre ta trace, ta distance et ta montée.": "No route needed: the app records your track, distance and ascent."
 }
