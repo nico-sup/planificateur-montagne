@@ -747,7 +747,7 @@ function appliquer() {
 }
 $('ouvrir-reglages').addEventListener('click', () => $('reglages').showModal()); $('fermer-reglages').append(picto('fermer')); $('fermer-reglages').addEventListener('click', () => $('reglages').close()); $('reglages').addEventListener('close', () => { $('confirmer-effacer').hidden = true; }); $('reglages').addEventListener('click', ev => { if (ev.target === $('reglages')) $('reglages').close(); });
 $('ouvrir-aide').hidden = lireStock(localStorage, 'pm-aide') === '1'; $('ouvrir-aide').addEventListener('click', ouvrirAide); brancherTuto(); $('reglages-tuto').addEventListener('click', () => { $('reglages').close(); proposerTuto(true); }); $('reglages-aide').addEventListener('click', () => { $('reglages').close(); ouvrirAide(); }); $('aide').addEventListener('click', ev => { if (ev.target === $('aide')) $('aide').close(); });
-$('exporter-donnees').addEventListener('click', async () => telecharger(`mes_donnees_${new Date().toISOString().slice(0, 10)}.json`, await mesDonnees(), 'application/json'));
+$('exporter-donnees').addEventListener('click', async () => telecharger(`mes_donnees_${aujourdhui()}.json`, await mesDonnees(), 'application/json'));
 $('reprendre-donnees').addEventListener('click', () => $('fichier-donnees').click());
 $('fichier-donnees').addEventListener('change', async ev => {
   const f = ev.target.files[0]; if (!f) return; let r = null; try { r = await reprendreDonnees(await f.text()); } catch { /* fichier illisible */ } ev.target.value = '';

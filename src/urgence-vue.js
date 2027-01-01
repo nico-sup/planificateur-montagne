@@ -1,4 +1,5 @@
 // Le bouton rouge. Rien ne passe avant l'appel : il est à l'écran dès l'ouverture, les questions ne servent qu'à savoir quoi dire.
+import { aujourdhui } from './sejour.js';
 import { dernierePosition, ecouterPosition, noterPosition } from './derniere.js';
 import { etapeDuJour } from './calendrier.js';
 import { gpsPossible, natif, partagerTexte, partageTexte, PLATEFORME, suivreGps } from './natif.js';
@@ -17,7 +18,7 @@ const garder = () => ecrire(localStorage, CLE, v ? JSON.stringify({ cas: v.cas, 
 export const urgenceEnCours = () => { try { const x = JSON.parse(lireStock(localStorage, CLE)); return x && Date.now() - x.quand < REPRISE ? x : null; } catch { return null; } };
 export function fermerUrgence() { if (!v) return; v.arret?.(); v.sourd?.(); clearInterval(v.tic); clearTimeout(v.attente); v = null; garder(); }
 export function ouvrirUrgence({ t = null, c = {} } = {}, avant = null) {
-  const d = $('urgence'); fermerUrgence(); const j0 = t && c.date ? Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(c.date)) / 864e5) : -1, j = j0 >= 0 ? etapeDuJour(t, j0) : -1;
+  const d = $('urgence'); fermerUrgence(); const j0 = t && c.date ? Math.round((Date.parse(aujourdhui()) - Date.parse(c.date)) / 864e5) : -1, j = j0 >= 0 ? etapeDuJour(t, j0) : -1;
   v = { t, c, cas: null, combien: null, repond: null, ciel: null, ...avant, choisi: avant?.pays || null, repere: avant?.repere || null, ou: dernierePosition(), etat: 'cherche', jour: j >= 0 ? j : 0, anglais: anglais() }; v.choisi ||= null; const moi = v;
   v.sourd = ecouterPosition(f => { if (v !== moi) return; const premier = !v.ou || Date.now() - v.ou.quand > FRAIS; v.ou = f; v.etat = 'trouve'; altitude(moi); majTexte(); if (premier) majPosition(); });
   suivre(moi);
