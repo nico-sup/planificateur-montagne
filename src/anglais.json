@@ -4936,5 +4936,10 @@
   "Vélo": "Cycling",
   "Natation": "Swimming",
   "Cinéma": "Cinema",
-  "{0} {1} d’ici fin décembre": "{0} {1} by the end of December"
+  "{0} {1} d’ici fin décembre": "{0} {1} by the end of December",
+  "Changer d’activité": "Change activity",
+  "Qu’est-ce que tu as fait ? Ta trace, ta distance et ton temps ne changent pas.": "What did you do? Your track, distance and time do not change.",
+  "Activité changée : {0}": "Activity changed: {0}",
+  "Ton itinéraire partagé sur la carte garde l’ancienne activité. Pour la corriger, retire-le de la carte avec « Modifier mon avis », puis partage-le à nouveau.": "Your route shared on the map keeps the old activity. To correct it, remove it from the map with “Edit my review”, then share it again.",
+  "Sans itinéraire, l’app ne te prévient d’aucun danger. Lis le bulletin d’avalanche avant de partir, et prends DVA, pelle et sonde.": "Without a route, the app does not warn you of any danger. Read the avalanche bulletin before you go, and take a transceiver, shovel and probe."
 }

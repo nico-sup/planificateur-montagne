@@ -73,12 +73,13 @@ import { brancherPublic, ouvrirProfil, ouvrirProfilDe } from './public-vue.js';
 import { hautProfil, majHautProfil } from './profil-vue.js';
 import { morceaux } from './activite.js';
 import { abandonner, blocActivite, blocLibre, blocSalle, brancherActivite, changerTrace, demarrer as demarrerJour, ajouterGroupe, demarrerLibre, enMarche, guidee, noterGensLibre, reprendre } from './activite-vue.js';
-import { aRecaler, avecRelief, bilanLibre, bilansLibres } from './libre.js';
+import { aRecaler, avecRelief, bilanLibre, bilansLibres, corrigerType, TYPES } from './libre.js';
+import { demanderType } from './type-vue.js';
 import { jourDuCalendrier, tracePrevue } from './depart.js';
 import { montrerDepart } from './depart-vue.js';
 import { poserChoix } from './vote.js';
 import { brancherDefi, carte as carteDefi, listerDefi, motDeFin, synchroniser } from './defi-page.js';
-import { activiteNeuve, brancherCollection, listerCollection, majCollection, profilOuvert } from './collection-vue.js';
+import { activiteNeuve, brancherCollection, corrigerTimbres, listerCollection, majCollection, profilOuvert } from './collection-vue.js';
 import { dispo } from './nuage.js';
 import { cacher, oublierPartage, partage } from './partage.js';
 import { groupeDe, partagerAvec } from './ensemble.js';
@@ -719,10 +720,17 @@ async function listerActivites() { const l = rassembler(await lister(), await li
 async function voirActivite(id, historique = true) {
   const course = ++etat.course, tout = rassembler(await lister(), await lireApart()), a = tout.find(y => y.id === id); if (course !== etat.course) return; if (!a) { montrer('activites', false); dessiner(null); return listerActivites(); }
   const s = a.sejour == null ? null : await lireSejour(a.sejour), i = s ? s.props.findIndex(t => t.nom === a.nom) : -1, l = morceaux(a.x); if (course !== etat.course) return; etat.activite = id; montrer('activite', historique); if (a.x.salle) document.body.dataset.salle = '';
-  montrerActivite(a, { gagne: voirActivite.finie === id ? motDeFin(a, tout) : null, toutes: () => allerRange('activites'), voirSejour: i >= 0 ? () => ouvrir(s.id, i) : null, supprimer: () => supprimerActivite(a), ...(l.length && !a.x.monAvis && voirActivite.finie === id ? { proposer: proposerAvis(n => noterActivite(a, n), () => { voirActivite.finie = null; voirActivite(id, false); }) } : { avis: l.length ? boutonAvis(a.x.monAvis, () => noterActivite(a), 'noter-activite') : null }) });
+  montrerActivite(a, { gagne: voirActivite.finie === id ? motDeFin(a, tout) : null, toutes: () => allerRange('activites'), changer: a.x.libre ? () => changerType(a) : null, voirSejour: i >= 0 ? () => ouvrir(s.id, i) : null, supprimer: () => supprimerActivite(a), ...(l.length && !a.x.monAvis && voirActivite.finie === id ? { proposer: proposerAvis(n => noterActivite(a, n), () => { voirActivite.finie = null; voirActivite(id, false); }) } : { avis: l.length ? boutonAvis(a.x.monAvis, () => noterActivite(a), 'noter-activite') : null }) });
   dessiner(i >= 0 ? s.props[i] : null, contexte()); montrerParcouru(l); if (l.length) cadrer({ etapes: l.map(coords => ({ coords })) });
   // La montée d'une activité libre s'affine avec le relief : une seule fois, quand le réseau le permet.
   if (!aRecaler(a.x)) return; const x = await avecRelief(a.x); if (!x || !(await lireApart()).some(y => y.id === id) || !await garderApart({ ...a, x })) return; compter(); if (etat.vue === 'activite' && etat.activite === id) voirActivite(id, false);
+}
+// Trompé de type au départ. Profil, timbres, défi et sauvegarde se recalculent tous depuis le journal. L'itinéraire déjà partagé, lui, ne peut pas changer de type.
+function changerType(a) {
+  demanderType(a.x.type, async type => {
+    const avant = rassembler(await lister(), await lireApart()), ici = avant.find(y => y.id === a.id); if (!ici) return; const neuf = corrigerType(ici, type);
+    if (!await garderApart(neuf)) return dire('Pas encore enregistrée. Réessaie.'); corrigerTimbres(avant, avant.map(y => (y.id === a.id ? neuf : y))); await compter(); if (etat.vue === 'activite' && etat.activite === a.id) await voirActivite(a.id, false); dire(`Activité changée : ${TYPES[type][0]}`);
+  }, { note: a.x.monAvis?.parcours ? 'Ton itinéraire partagé sur la carte garde l’ancienne activité. Pour la corriger, retire-le de la carte avec « Modifier mon avis », puis partage-le à nouveau.' : null });
 }
 async function supprimerActivite(a) {
   const s = a.present ? await sejourDe(a) : null, avant = s?.activites; if (s) { const l = (avant?.[a.nom] || []).filter(x => x.id !== a.id), { [a.nom]: _, ...x } = avant || {}; s.activites = l.length ? { ...x, [a.nom]: l } : x; await garder(s); } if (a.x.libre) plierLibre(bilanLibre(a)); await retirerActivite(a.id); compter(); allerRange('activites');

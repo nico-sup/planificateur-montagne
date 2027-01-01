@@ -1,7 +1,7 @@
 // La page « Collection », la carte en grand, et l'annonce d'une carte gagnée. Les calculs sont dans collection.js.
-import { collection, exploits, gagnees, lireCarnet, NIVEAUX, SERIES } from './collection.js';
+import { CARTES, collection, exploits, gagnees, lireCarnet, NIVEAUX, SERIES } from './collection.js';
 import { lireCercle } from './amis.js';
-import { exploitsDefi, lireDefi, noterDefi } from './defi.js';
+import { datesCorrigees, exploitsDefi, lireDefi, noterDefi } from './defi.js';
 import { dessin } from './collection-dessin.js';
 import { nomPays } from './surprise.js';
 import { $, dire, ecrire, el, jourFr, km, lireStock, nb, picto } from './ui.js';
@@ -36,6 +36,8 @@ function majPastille(x) { ecrire(localStorage, PASTILLE, JSON.stringify(x)); con
 export const activiteNeuve = () => { const x = lirePastille(); majPastille({ ...x, a: x.a + 1 }); };
 export const profilOuvert = () => majPastille({ a: 0, t: neuvesVues });
 function direNeuves(n) { neuvesVues = n; const x = lirePastille(); majPastille({ ...x, t: ['activites', 'materiel', 'amis', 'collection'].includes(document.body.dataset.vue) ? n : Math.min(x.t, n) }); for (const b of document.querySelectorAll('.nombre-neuf:not(.nombre-amis,.nombre-pret)')) b.replaceWith(pastilleCartes()); }
+// Une activité a changé de type : ses timbres suivent, avant le nouveau calcul.
+export function corrigerTimbres(avant, apres) { noterDefi({ dates: datesCorrigees(CARTES.filter(q => q.serie === 'premieres'), lireDefi().dates, avant, apres) }); }
 // Appelé après chaque enregistrement : la pastille suit, et une carte gagnée s'annonce, jamais par-dessus le guidage ni un bouton « Annuler ».
 // `activites` : tout le journal, pour les premières distances et le défi. Un timbre atteint est daté une fois pour toutes.
 export function majCollection(sejours, libres = [], activites = []) {
