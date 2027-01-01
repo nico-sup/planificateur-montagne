@@ -228,6 +228,7 @@ __attribute__((swift_name("Moteur")))
 - (void)couper __attribute__((swift_name("couper()")));
 - (NSString *)etatPartage __attribute__((swift_name("etatPartage()")));
 - (void)finActivite __attribute__((swift_name("finActivite()")));
+- (NSString *)gardee __attribute__((swift_name("gardee()")));
 - (void)guiderTrace:(NSString *)trace jour:(int32_t)jour textes:(NSString *)textes __attribute__((swift_name("guider(trace:jour:textes:)")));
 - (void)hauteurM:(double)m neuf:(BOOL)neuf __attribute__((swift_name("hauteur(m:neuf:)")));
 - (void)immobileOui:(BOOL)oui __attribute__((swift_name("immobile(oui:)")));
