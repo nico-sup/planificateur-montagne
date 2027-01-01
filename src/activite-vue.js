@@ -4,7 +4,7 @@ import { montrerParcouru } from './carte.js';
 import { couleur, nomFichier, telecharger } from './export.js';
 import { cumul } from './geo.js';
 import { lireApart, retirer } from './journal.js';
-import { allure, TYPES } from './libre.js';
+import { allure, sansGps, TYPES } from './libre.js';
 import { NOM } from './nom.js';
 import { activiteMoteur, gardeeMoteur, gpsPossible, mesuresDepuis, moteur, natif, notifierIci, pauseMoteur, rattraperGps, rienEnCours, silenceGps, suivreGps } from './natif.js';
 import { courirAvec } from './ensemble.js';
@@ -39,7 +39,7 @@ const gardee = () => { try { const a = JSON.parse(lireStock(localStorage, CLE));
 // Son séjour est introuvable : la sortie continue comme activité libre, pour pouvoir la terminer et la garder. Puis tout ce que le téléphone a mesuré sans la page.
 async function completer(a) {
   let r = await liens.lire(a).catch(() => null); if (!r) { cesser(a, false); Object.assign(a, { libre: true, sejour: null, i: -1, j: 0, type: TYPES[a.type] ? a.type : 'rando' }); r = { s: null, t: null }; }
-  if (moteur) for (const m of await mesuresDepuis(vuJusqua(a)).catch(() => [])) avancer(a, r.t, { p: [m.coords.longitude, m.coords.latitude], precision: m.coords.accuracy, alt: m.coords.altitude, quand: m.timestamp, baro: m.baro });
+  if (moteur && !a.salle) for (const m of await mesuresDepuis(vuJusqua(a)).catch(() => [])) avancer(a, r.t, { p: [m.coords.longitude, m.coords.latitude], precision: m.coords.accuracy, alt: m.coords.altitude, quand: m.timestamp, baro: m.baro });
   return r;
 }
 async function mettreDeCote(a) { await completer(a); if (a.pts.length) await liens.deposer(a, terminer(a)); }
@@ -49,20 +49,23 @@ function lancer(a, t) {
   const avant = vif ? null : gardee(), ancienne = avant && avant.debut !== a.debut ? avant : null;
   vif = { a, t, neufs: 0, garde: 0 }; sauver(); ecran();
   // Le moteur efface l'ancienne en commençant la neuve : on lit d'abord ce qu'il en gardait.
-  if (ancienne) Promise.race([mettreDeCote(ancienne).catch(console.error), new Promise(ok => setTimeout(ok, 4000))]).then(() => { if (vif?.a === a) activiteMoteur(a, vif.t); }); else activiteMoteur(a, t);
+  if (ancienne) Promise.race([mettreDeCote(ancienne).catch(console.error), new Promise(ok => setTimeout(ok, 4000))]).then(() => { if (vif?.a === a) activiteMoteur(a.salle ? null : a, vif.t); }); else if (!a.salle) activiteMoteur(a, t);
+  if (!a.salle) ecouter(a);
+  vif.tic = setInterval(() => { if (document.visibilityState === 'visible') tic(); }, 1000); pastille(); maj();
+}
+function ecouter(a) {
   vif.arret = suivreGps(pos => {
     if (!vif) return; const c = pos.coords, { a: x, t: tr } = vif; if (!vif.refus) vif.souci = null; const bouge = avancer(x, tr, { p: [c.longitude, c.latitude], precision: c.accuracy, alt: c.altitude ?? null, quand: heureDe(pos), baro: pos.baro }); nourrir(pos, x); if (x.arriveeA && Date.now() - x.arriveeA > APRES) cesser(x, true); if (pos.retard) { if (bouge) vif.neufs++; return; } if (!bouge) return maj();
     if (++vif.neufs >= 10 || Date.now() - vif.garde > 3e4) sauver();
     if (tr && !x.arrivee && auBout(x, tr)) { x.arrivee = true; x.arriveeA = Date.now(); sauver(); notifierIci('Tu es arrivé', `Fin du jour ${x.j + 1}. Pense à terminer ton activité.`); dire('Tu es arrivé : pense à terminer ton activité'); }
     maj();
   }, e => { if (vif && (e.code === 1 || !vif.a.la)) { vif.souci = e.code === 1 ? 'Position bloquée : le temps tourne, mais les kilomètres ne comptent pas. Autorise-la dans les réglages.' : 'Je cherche encore ta position.'; maj(); } }, undefined, { tout: true, depuis: vuJusqua(a), fond: !a.libre });
-  vif.tic = setInterval(() => { if (document.visibilityState === 'visible') tic(); }, 1000); pastille(); maj();
 }
 // `ensemble` : montrer ma position au groupe, jusqu'à la fin de cette activité.
 export function demarrer(s, i, j, ensemble = false) { if (vif || !gpsPossible()) return; const t = s.props[i], a = creer({ sejour: s.id, i, nom: t.nom, j, type: liens.type(s) }); liens.partir?.(s, i); if (ensemble) liens.partager(s, a); lancer(a, t); liens.change?.(); dire(ensemble ? `Jour ${j + 1} lancé avec le groupe` : `Jour ${j + 1} lancé. Bonne marche`); }
 // Partir sans itinéraire : seul le type d'activité est connu.
 // `g` : le groupe { id, fin } quand on part à plusieurs. Ma position lui est montrée jusqu'à « Terminer ».
-export function demarrerLibre(type, g = null) { if (vif || !gpsPossible()) return; const nom = TYPES[type][0], a = creer({ sejour: null, i: -1, nom, j: 0, type, libre: true }); if (g) { a.groupe = g; courirAvec(g, a); } lancer(a, null); liens.change?.(); dire(`${nom} : c’est parti`); }
+export function demarrerLibre(type, g = null) { const salle = sansGps(type); if (vif || !(salle || gpsPossible())) return; const nom = TYPES[type][0], a = creer({ sejour: null, i: -1, nom, j: 0, type, libre: true, salle }); if (g) { a.groupe = g; courirAvec(g, a); } lancer(a, null); liens.change?.(); dire(`${nom} : c’est parti`); }
 // L'activité tourne déjà : quelqu'un la rejoint, ou je rejoins la sienne.
 export function ajouterGroupe(g) { if (!vif?.a.libre || vif.a.groupe) return; vif.a.groupe = g; courirAvec(g, vif.a); tenir(true); sauver(); }
 // Qui a couru avec moi, pour les timbres de groupe.
@@ -72,9 +75,9 @@ export const guidee = () => { if (vif?.a.libre) vif.a.guide = true; };
 function lacher() { if (!vif) return; vif.arret?.(); clearInterval(vif.tic); vif = null; activiteMoteur(null); tenir(false); liens.change?.(); ecran(); montrerParcouru(null); pastille(); maj(); }
 // Tout est effacé du téléphone : l'activité aussi.
 export function abandonner() { lacher(); ecrire(localStorage, CLE, null); }
-async function finir(arrive) {
-  await rattraperGps(); if (!vif) return; const { a } = vif, x = terminer(a); sauver(); let ok = false; try { ok = await liens.deposer(a, x); } catch (e) { console.error(e); } if (!ok) { if (vif) { vif.refus = true; vif.souci = 'Pas encore enregistrée. Rien n’est perdu : réessaie, ou ferme l’app et rouvre-la, puis termine.'; maj(); } return; }
-  cesser(a, arrive); abandonner(); liens.finie(a, x); dire(`${a.libre ? 'Activité enregistrée' : `J${a.j + 1} enregistré`} : ${km(x.km)} km en ${temps(x.duree)}${x.recale ? '. Fin comptée à ton dernier mouvement' : ''}`);
+async function finir(arrive, duree = null) {
+  if (!vif?.a.salle) await rattraperGps(); if (!vif) return; const { a } = vif, x = terminer(a, undefined, duree); sauver(); let ok = false; try { ok = await liens.deposer(a, x); } catch (e) { console.error(e); } if (!ok) { if (vif) { vif.refus = true; vif.souci = 'Pas encore enregistrée. Rien n’est perdu : réessaie, ou ferme l’app et rouvre-la, puis termine.'; maj(); } return; }
+  cesser(a, arrive); abandonner(); liens.finie(a, x); dire(a.salle ? `Activité enregistrée : ${temps(x.duree)}` : `${a.libre ? 'Activité enregistrée' : `J${a.j + 1} enregistré`} : ${km(x.km)} km en ${temps(x.duree)}${x.recale ? '. Fin comptée à ton dernier mouvement' : ''}`);
 }
 // Au démarrage : le téléphone avait fermé l'app, l'activité reprend. Oubliée depuis plus de douze heures, elle est rangée telle quelle.
 export async function reprendre() {
@@ -90,9 +93,12 @@ export function changerTrace(sejour, avant, t) { if (vif?.a.sejour === sejour &&
 // ---- Pendant la marche ----
 const tuile = (nom, d) => el('div', {}, el('dt', {}, nom), d), heureDans = h => new Date(Date.now() + h * 36e5).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
 // Pause et Terminer, avec sa confirmation.
+const LONGUE = 4 * 3600; // une séance sans GPS plus longue a sans doute été oubliée
 function commandes(question) {
-  let demande = false; const rang = el('div', { class: 'rang' });
-  const boutons = () => { const x = enPause(vif.a); rang.replaceChildren(...(demande ? [el('span', { class: 'question' }, question), partagee(vif.a) ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'dire-arrivee', checked: !!vif.a.arrivee }), el('span', {}, 'Dire au groupe que je suis à l’arrivée', el('small', {}, 'Sinon, ton point s’efface de leur carte'))) : null, el('button', { type: 'button', class: 'principal', id: 'oui-terminer', onclick: async ev => { ev.currentTarget.disabled = true; await finir($('dire-arrivee')?.checked); if (vif) { demande = false; boutons(); } } }, 'Oui, terminer'), el('button', { type: 'button', class: 'second', onclick: () => { demande = false; boutons(); } }, 'Continuer')] : [el('button', { type: 'button', class: 'principal', id: 'pause-activite', onclick: () => { (x ? continuer : pauser)(vif.a); pauseMoteur(!x, vif.a.pauses.at(-1)[x ? 1 : 0]); sauver(); ecran(); boutons(); maj(); } }, x ? 'Reprendre' : 'Pause'), el('button', { type: 'button', class: 'second', id: 'fin-activite', onclick: () => { demande = true; boutons(); $('oui-terminer').focus(); } }, 'Terminer')]).filter(Boolean)); };
+  let demande = false, minutes = null; const rang = el('div', { class: 'rang' });
+  // Sans GPS, seule la personne sait si elle a oublié d'arrêter : la durée se corrige avant d'enregistrer.
+  const duree = () => { const oubli = secondes(vif.a) > LONGUE; minutes = oubli ? 60 : Math.max(1, Math.round(secondes(vif.a) / 60)); const dit = el('output', { id: 'duree-salle', ...(oubli ? { 'data-change': '1' } : {}) }, temps(minutes * 60)), pas = n => () => { minutes = Math.min(720, Math.max(1, n > 0 ? Math.floor(minutes / 5) * 5 + 5 : Math.ceil(minutes / 5) * 5 - 5)); dit.textContent = temps(minutes * 60); dit.dataset.change = '1'; }; return el('div', { class: 'regler-duree', role: 'group', 'aria-label': 'Durée' }, el('button', { type: 'button', class: 'second', 'aria-label': 'Cinq minutes de moins', onclick: pas(-5) }, '−'), dit, el('button', { type: 'button', class: 'second', 'aria-label': 'Cinq minutes de plus', onclick: pas(5) }, '+')); };
+  const boutons = () => { const x = enPause(vif.a); rang.replaceChildren(...(demande ? [el('span', { class: 'question' }, question), vif.a.salle ? duree() : null, partagee(vif.a) ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'dire-arrivee', checked: !!vif.a.arrivee }), el('span', {}, 'Dire au groupe que je suis à l’arrivée', el('small', {}, 'Sinon, ton point s’efface de leur carte'))) : null, el('button', { type: 'button', class: 'principal', id: 'oui-terminer', onclick: async ev => { ev.currentTarget.disabled = true; await finir($('dire-arrivee')?.checked, $('duree-salle')?.dataset.change ? minutes * 60 : null); if (vif) { demande = false; boutons(); } } }, 'Oui, terminer'), el('button', { type: 'button', class: 'second', onclick: () => { demande = false; boutons(); } }, 'Continuer')] : [el('button', { type: 'button', class: 'principal', id: 'pause-activite', onclick: () => { (x ? continuer : pauser)(vif.a); if (!vif.a.salle) pauseMoteur(!x, vif.a.pauses.at(-1)[x ? 1 : 0]); sauver(); ecran(); boutons(); maj(); } }, x ? 'Reprendre' : 'Pause'), el('button', { type: 'button', class: 'second', id: 'fin-activite', onclick: () => { demande = true; boutons(); $('oui-terminer').focus(); } }, 'Terminer')]).filter(Boolean)); };
   return { rang, boutons };
 }
 const allume = () => (ecranPossible() ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'ecran-allume', checked: ecranVoulu(), onchange: ev => { ecrire(localStorage, CLE_ECRAN, ev.target.checked ? '1' : null); ecran(); } }), el('span', {}, 'Garder l’écran allumé', el('small', {}, 'Use plus de batterie'))) : null);
@@ -128,6 +134,14 @@ export function blocActivite(s, i, prevu) {
   vue = { boite, dessiner, battre }; dessiner();
   return { boite, situer(x) { situe = x; if (vif || prevu != null || touche || x.ecart > 5000 || x.j === j) return; j = x.j; mode = ''; dessiner(); }, fermer() { if (vue?.boite === boite) vue = null; montrerParcouru(null); if (vif) dire('Ton activité continue. Carte fermée, rien ne te prévient si tu quittes la trace'); pastille(); } };
 }
+// Sans GPS : le temps en grand, et rien d'autre. Il tourne même app fermée, puisqu'on retient seulement l'heure du départ.
+export function blocSalle() {
+  const { a } = vif, moi = vif, h = { temps: el('strong', { class: 'grand-chrono', id: 'chrono' }), etat: el('p', { class: 'note' }), souci: el('p', { class: 'alerte', hidden: true }), ...commandes('Terminer et enregistrer ?') };
+  const boite = el('section', { class: 'activite en-cours salle', id: 'activite', 'aria-label': 'Activité en cours' }, el('div', { class: 'tete-salle' }, picto(TYPES[a.type][1], 44), el('h1', {}, a.nom)), h.temps, h.etat, h.souci, h.rang, el('p', { class: 'note' }, 'Pas de GPS, donc pas de batterie perdue. Tu peux verrouiller ton téléphone ou fermer l’app : le temps continue.'));
+  const battre = () => { if (vif !== moi) return; const s = secondes(a), long = s > LONGUE; h.temps.textContent = chrono(s); h.etat.textContent = enPause(a) ? 'En pause' : 'En cours'; h.souci.hidden = !(long || vif.souci); h.souci.textContent = vif.souci || (long ? 'Ton activité tourne depuis longtemps. Si tu as oublié de l’arrêter, touche « Terminer » : je propose 1 h, et tu corriges.' : ''); };
+  h.boutons(); vue = { boite, dessiner: battre, battre }; battre();
+  return { boite, fermer() { if (vue?.boite === boite) vue = null; } };
+}
 // L'écran d'une activité libre : pas d'étape ni de profil, seulement ce qui est mesuré. `ici(p)` suit la position sur la carte.
 export function blocLibre(ici) {
   const { a } = vif, moi = vif, dd = () => el('dd', {}), h = { temps: el('dd', { class: 'chrono', id: 'chrono' }), etat: el('span', { class: 'note' }), km: el('strong', { class: 'reste', 'data-k': 'km' }), dplus: dd(), mouv: dd(), allure: dd(), souci: el('p', { class: 'alerte', hidden: true }), ou: el('p', { class: 'note', role: 'status' }), ...commandes('Terminer et enregistrer ?') };
@@ -147,7 +161,7 @@ export function blocLibre(ici) {
 // Carte fermée, l'activité reste visible en bas de l'écran, et un appui y ramène.
 let bouton = null;
 function pastille() { $('ouvrir-demarrer').querySelector('.court').textContent = vif ? 'En cours' : 'Démarrer'; for (const b of document.querySelectorAll('[data-lancer]')) b.lastChild.textContent = vif ? 'Voir mon activité' : b.dataset.lancer; if (!vif) { bouton?.remove(); bouton = null; return; } if (!bouton) document.body.append(bouton = el('button', { type: 'button', id: 'pastille-activite', onclick: () => vif && liens.ouvrir(vif.a) })); direPastille(); }
-function direPastille() { if (!bouton || !vif) return; const { a } = vif; bouton.replaceChildren(picto('position', 18), el('span', {}, `${a.libre ? a.nom : `J${a.j + 1}`}${enPause(a) ? ' en pause' : ''}`), el('strong', {}, chrono(secondes(a))), el('span', {}, `${km(a.km)} km`)); }
+function direPastille() { if (!bouton || !vif) return; const { a } = vif; bouton.replaceChildren(picto('position', 18), el('span', {}, `${a.libre ? a.nom : `J${a.j + 1}`}${enPause(a) ? ' en pause' : ''}`), el('strong', {}, chrono(secondes(a))), a.salle ? '' : el('span', {}, `${km(a.km)} km`)); }
 // Écran éteint, on ne dessine rien : redessiner la carte à chaque pas finirait par faire fermer la page par le téléphone. Tout se redessine au retour.
 const MUET = 'Ton téléphone ne donne plus ta position. Je la redemande. Si ça dure, vérifie les réglages de localisation.';
 const tic = () => { if (vif && !enPause(vif.a) && vif.a.la && !vif.souci && silenceGps() > 24e4) { vif.souci = MUET; maj(); } vue?.battre(); direPastille(); }, maj = () => { if (document.visibilityState === 'hidden') return; vue?.dessiner(); direPastille(); };

@@ -13,6 +13,7 @@ import { ecrirePrises, lirePrises } from './sac.js';
 import { ecrirePlus, lireAi, lirePlus } from './sac-groupe.js';
 import { ouvrirEnvois } from './envoi-serveur.js';
 import { ouvrirAmis } from './amis-serveur.js';
+import { ouvrirDefi } from './defi-serveur.js';
 import { ouvrirNotifs } from './notifs-serveur.js';
 import { ouvrirParcours } from './parcours-serveur.js';
 import { ouvrirSauvegarde } from './sauvegarde-serveur.js';
@@ -76,7 +77,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   // Une fois par personne. Signaler deux fois ne change rien : la première suffit, et on ne le dit pas comme une erreur.
   const signalerProfil = async (vise, motif) => { if (!MOTIFS.some(([k]) => k === motif)) throw clair('Choisis un motif.'); const chemin = `profilsSignales/${moi()}_${vise}`; try { await ecrireSimple(chemin, { par: moi(), vise, motif }, 'le'); } catch (e) { if (e.code !== 'permission-denied' || !(await lireSimple(chemin)).exists()) throw e; } };
   // Rendu avec le compte : quelqu'un d'autre pourra le prendre. Un serveur sans ces règles n'a rien à rendre.
-  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await notifs.vider(boite).catch(refuse); await amities.vider(boite).catch(refuse); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
+  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await notifs.vider(boite).catch(refuse); await defis.vider(boite).catch(refuse); await amities.vider(boite).catch(refuse); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
   const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified, invite: u.isAnonymous } : null);
   const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
   const compte = {
@@ -112,7 +113,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   // Illisible ou bancale : la position est ignorée, elle ne casse pas la carte des autres.
   const lirePosition = async (id, d) => { try { const b = d.data({ serverTimestamps: 'estimate' }), x = await lireBoite(id, lieuDe.position(id, d.id), b.corps), recu = date(b.recu); if (!positionSaine(x)) return null; return { uid: d.id, prenom: x.prenom, p: [x.lon, x.lat], alt: x.alt, precision: x.precision, quand: Math.min(x.quand, recu), recu, jour: x.jour, km: x.km, hors: !!x.hors, proches: b.proches, fil: x.fil, etat: x.etat, lance: x.lance ?? null, jourLance: x.jourLance ?? null, v: x.v ?? null, regarde: x.regarde ?? 0 }; } catch { return null; } };
   const lireMembre = async (id, d) => { try { const x = await lireBoite(id, lieuDe.membre(id, d.id), d.data().corps); return { uid: d.id, prenom: String(x.prenom || '?').slice(0, 30), rythme: x.rythme >= 2 && x.rythme <= 12 ? x.rythme : 4, sac: ecrirePrises(lirePrises(x.sac)), ai: lireAi(x.ai), plus: ecrirePlus(lirePlus(x.plus)), vote: lireVoix(x.vote), chemins: lireChoix(x.chemins) }; } catch { return { uid: d.id, prenom: 'Inconnu', rythme: NaN, vote: null }; } };
-  const lireGroupe = async d => { const b = d.data(), x = await lireBoite(d.id, lieuDe.groupe(d.id), b.corps); return { id: d.id, nom: String(x.nom), chef: b.chef, proches: b.proches, debut: x.debut, fin: date(b.fin), jours: x.jours, trace: x.trace, vote: lireVote(x.vote), libre: ['rando', 'trail', 'ferrata', 'alpi'].includes(x.libre) ? x.libre : null }; };
+  const lireGroupe = async d => { const b = d.data(), x = await lireBoite(d.id, lieuDe.groupe(d.id), b.corps); return { id: d.id, nom: String(x.nom), chef: b.chef, proches: b.proches, debut: x.debut, fin: date(b.fin), jours: x.jours, trace: x.trace, vote: lireVote(x.vote), libre: ['rando', 'trail', 'skifond', 'ferrata', 'alpi'].includes(x.libre) ? x.libre : null }; };
   const fiche = async (id, uid, p, code) => ({ corps: await boite(id, lieuDe.membre(id, uid), { prenom: p.prenom, rythme: rythmeConseille(sport() ?? p.sport) || 4 }), code, depuis: serverTimestamp() });
   // Un séjour trop lourd part sans ses à-côtés, que chaque téléphone sait retrouver.
   const alleger = s => { const { refuges, ...x } = s, { planB, autour, photos, risques, ...t } = s.props[0]; if (t.duo) t.duo = allegerDuo(t.duo); return { ...x, props: [t] }; }, TROP = 'Ce séjour est trop long pour être partagé.';
@@ -200,10 +201,11 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const { envois, naitre, vider, outils } = ouvrirEnvois({ db, moi, lireSimple, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), nom: c => `${RACINE}/${c}`, v, empaqueter, deballer, alleger, cles: clesEnvois });
   const carte = ouvrirParcours({ attendre: () => auth.authStateReady(), db, moi, monPseudo });
   const amities = ouvrirAmis({ db, moi, lireSimple, pseudoDe, outils });
+  const defis = ouvrirDefi({ db, moi, lireSimple, outils });
   const notifs = ouvrirNotifs({ db, maBoite: outils.maBoite });
   // Pièces lues d'un coup, dans l'ordre demandé. null : elle n'existe pas.
   const lirePlusieurs = async (chemins, delai) => { const r = await insister(`${ORIGINE.base}/v1/${RACINE}:batchGet`, { documents: chemins.map(c => `${RACINE}/${c}`) }, delai), m = new Map(r.filter(x => x.found).map(x => [x.found.name, Object.fromEntries(Object.entries(x.found.fields).map(([k, y]) => [k, lu(y)]))])); return chemins.map(c => m.get(`${RACINE}/${c}`) || null); };
   const sauvegarde = ouvrirSauvegarde({ moi, lireSimple, lirePlusieurs, emballer, deballer, v, nom: c => `${RACINE}/${c}`, commit: (writes, delai) => insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes }, delai), interroger: (chemin, structuredQuery) => insister(`${ORIGINE.base}/v1/${RACINE}/${chemin}:runQuery`, { structuredQuery }, 6e4) });
   const { annonce, fil, ...reste } = pret;
-  return { sauvegarde, moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout(amities.amis), suivre: amities.suivre, suivreDemandes: amities.suivreDemandes }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  return { sauvegarde, defi: presserTout(defis.defi), moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout(amities.amis), suivre: amities.suivre, suivreDemandes: amities.suivreDemandes }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

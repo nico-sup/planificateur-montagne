@@ -53,7 +53,8 @@ export const etatMoteur = () => Moteur.etat();
 export const fondMoteur = oui => Moteur.fond({ oui });
 // L'itinéraire voyage en texte, une étape par barre : le moteur y place chaque mesure comme le fait activite.js.
 const enTexte = t => (t ? t.etapes.map(e => e.coords.map(([x, y, z]) => `${x},${y},${z ?? ''}`).join(' ')).join('|') : '');
-export const activiteMoteur = (a, t) => (a ? Moteur.activite({ debut: a.debut, type: a.type, libre: !!a.libre, j: a.j, pauses: a.pauses.map(([x, y]) => `${x},${y ?? 0}`).join(' '), trace: enTexte(t), arrivee: t ? [dit('Tu es arrivé'), dit(`Fin du jour ${a.j + 1}. Pense à terminer ton activité.`)].join('\n') : '' }) : Moteur.finActivite());
+export const activiteMoteur = (a, t) => (a ? Moteur.activite({ debut: a.debut, type: a.type === 'skifond' ? 'skirando' : a.type, // les vitesses du ski, que le moteur ne connaît que sous ce nom
+  libre: !!a.libre, j: a.j, pauses: a.pauses.map(([x, y]) => `${x},${y ?? 0}`).join(' '), trace: enTexte(t), arrivee: t ? [dit('Tu es arrivé'), dit(`Fin du jour ${a.j + 1}. Pense à terminer ton activité.`)].join('\n') : '' }) : Moteur.finActivite());
 export const guiderMoteur = (t, jour, textes) => Moteur.guider({ trace: enTexte(t), jour: jour ?? -1, textes: textes || '' }), arreterMoteur = () => Moteur.arreter({ jeton: 0 });
 export const pauseMoteur = (oui, quand) => Moteur.pause({ oui, quand }), partagerMoteur = x => Moteur.partager(x), couperMoteur = () => Moteur.couper(), regarderMoteur = oui => Moteur.regarder({ oui }), vusMoteur = jusqua => Moteur.vus({ jusqua });
 export const ecouterPartage = f => Moteur.addListener('partage', x => { const e = JSON.parse(x.etat); if (e) f(e); });

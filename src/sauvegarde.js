@@ -3,7 +3,7 @@
 import { ecrire, lireStock, suivre } from './stockage.js';
 const CLE = 'pm-sauve';
 // Les réglages et les listes du petit stockage qui font partie de « tout ». Tout le reste est propre au téléphone, secret, ou déjà chez le serveur.
-export const SUIVIS = ['materiel', 'materiel-activite', 'corps', 'carnet', 'cartes-vues', 'cercle', 'public', 'criteres', 'calques', 'carte-rayon', 'carte-vraie', 'theme', 'univers', 'mode', 'aide', 'tuto', 'vise', 'surprise', 'type-libre', 'allure-sortie', 'depart', 'trace', 'trace-mode', 'sejour', 'sejour-fini', 'ouverts', 'ronds', 'parcours-masques', 'profil-neuf'].map(k => `pm-${k}`);
+export const SUIVIS = ['materiel', 'materiel-activite', 'corps', 'carnet', 'cartes-vues', 'cercle', 'public', 'criteres', 'calques', 'carte-rayon', 'carte-vraie', 'theme', 'univers', 'mode', 'aide', 'tuto', 'vise', 'surprise', 'type-libre', 'allure-sortie', 'depart', 'trace', 'trace-mode', 'sejour', 'sejour-fini', 'ouverts', 'ronds', 'parcours-masques', 'profil-neuf', 'defi'].map(k => `pm-${k}`);
 const json = t => { try { return JSON.parse(t); } catch { return null; } }, objet = x => !!x && typeof x === 'object' && !Array.isArray(x), liste = t => { const l = json(t); return Array.isArray(l) ? l.filter(objet) : []; };
 
 // ---- L'état : accord, retour fait, ce qui est déjà parti, ce qui est à effacer ----
@@ -37,12 +37,13 @@ export const propre = cle => sales.delete(cle);
 
 // ---- Le retour ----
 // Un téléphone vide reprend tous les réglages. Sur un téléphone qui a déjà servi, rien n'est remplacé : les listes se complètent, et un réglage manquant revient.
-const LISTES = ['materiel', 'carnet', 'cartes-vues', 'cercle'];
+const LISTES = ['materiel', 'carnet', 'cartes-vues', 'cercle', 'defi'];
 export function unirReglages(ici, la, vide) {
   const r = {}; for (const k of SUIVIS.map(x => x.slice(3))) { if (typeof la[k] !== 'string') continue; if (ici[k] == null || (vide && !LISTES.includes(k))) { r[k] = la[k]; continue; }
     if (k === 'materiel') { const l = liste(ici[k]), ids = new Set(l.map(x => x.id)); r[k] = JSON.stringify([...l, ...liste(la[k]).filter(x => !ids.has(x.id))]); }
     if (k === 'carnet') { const l = liste(ici[k]), cles = new Set(l.map(x => x.cle)); r[k] = JSON.stringify([...l, ...liste(la[k]).filter(x => !cles.has(x.cle))]); }
     if (k === 'cartes-vues') { const a = json(ici[k]), b = json(la[k]); if (Array.isArray(a) && Array.isArray(b)) r[k] = JSON.stringify([...new Set([...a, ...b])]); }
+    if (k === 'defi') { const a = json(ici[k]), b = json(la[k]); if (objet(a) && objet(b)) r[k] = JSON.stringify({ ...b, ...a, dates: { ...a.dates, ...b.dates } }); }
     if (k === 'cercle') { const a = json(ici[k]), b = json(la[k]); if (objet(a) && objet(b)) r[k] = JSON.stringify({ ...a, amisMax: Math.max(a.amisMax || 0, b.amisMax || 0), abonnesMax: Math.max(a.abonnesMax || 0, b.abonnesMax || 0), dates: { ...a.dates, ...b.dates } }); } }
   return r;
 }

@@ -159,6 +159,15 @@ service cloud.firestore {
           && sceau(request.resource.data.cles, 0) && sceau(request.resource.data.cles, 1) && sceau(request.resource.data.cles, 2) && sceau(request.resource.data.cles, 3) && sceau(request.resource.data.cles, 4);
         allow delete: if moi() != '' && maBoite() in [b, par];
       }
+      // « Bravo » : un ami encourage l'autre, une fois par demi-journée. Aucun texte.
+      match /bravos/{par} {
+        function ami(x, y) { return get(/databases/$(base)/documents/boites/$(x)/liens/$(y)).data.type == 'ami'; }
+        function bon() { return maBoite() == par && ami(b, par) && ami(par, b) && request.resource.data.keys().hasOnly(['le']) && request.resource.data.le == request.time; }
+        allow list: if moi() != '' && maBoite() == b && request.query.limit <= 50;
+        allow create: if moi() != '' && bon();
+        allow update: if moi() != '' && bon() && request.time > resource.data.le + duration.value(12, 'h');
+        allow delete: if moi() != '' && maBoite() in [b, par];
+      }
       match /bloques/{par} {
         allow get, list, delete: if moi() != '' && maBoite() == b;
         allow create, update: if moi() != '' && maBoite() == b && request.resource.data.keys().hasOnly(['de', 'le']) && request.resource.data.de is string && request.resource.data.de.size() <= 30 && request.resource.data.le == request.time;
@@ -194,6 +203,15 @@ service cloud.firestore {
         && request.resource.data.activites.hasOnly(['rando', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando'])
         && (request.resource.data.photo == null || (request.resource.data.photo is bytes && request.resource.data.photo.size() <= 40000));
       allow delete: if moi() == uid || modo();
+      // Le défi de l'année, si la personne a choisi de le montrer : des jours, des nombres et des types. Mêmes lecteurs que le profil.
+      match /defi/annee {
+        allow get: if moi() != '' && (moi() == uid || ouvert() || admis());
+        allow create, update: if moi() == uid && exists(identite()) && request.resource.data.keys().hasOnly(['an', 'jours', 'types', 'total'])
+          && request.resource.data.an is int && request.resource.data.an >= 2026 && request.resource.data.an <= 2100 && request.resource.data.jours is string && request.resource.data.jours.matches('[01]{365,366}')
+          && request.resource.data.total is int && request.resource.data.total >= 0 && request.resource.data.total < 10000
+          && request.resource.data.types is string && request.resource.data.types.matches('((rando|trail|skifond|ferrata|alpi|escalade|renfo|muscu|yoga|autre|raquettes|skirando):[0-9]{1,4},?){0,12}');
+        allow delete: if moi() == uid;
+      }
     }
     match /exclus/{uid} {
       allow get: if moi() == uid || modo();
