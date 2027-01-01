@@ -44,3 +44,10 @@ test('le ski de fond est rangé à part : une ancienne version de l’app ne le 
   const r = ranger({ '24_180': { c: [c(2, 'skifond'), c(1, '')], g: [], l: [] } }, { coeur: new Set(['24_180']), tout: new Set(['24_180']) }, '2027-01-01'), t = JSON.parse(r.fichiers['24_180']);
   assert.deepEqual([t.c.map(x => x[0]), t.f.map(x => x[0]), r.index.nb], [[1], [2], 2]);
 });
+
+test('parkings : seulement ceux qui servent à un tracé, jamais un parking privé, un seul par endroit', async () => {
+  const { lire, ranger, verser } = await import('../scripts/circuits.mjs'), w = (id, t, ...p) => `w${id} v0 dV T${t} N${p.map(([x, y], i) => `n${id}${i}x${x}y${y}`).join()}`, P = (id, t, x, y) => `n${id} v0 dV Tamenity=parking${t} x${x} y${y}`;
+  const opl = [P(1, '', 6.1005, 45.1005), P(2, ',access=private', 6.1101, 45.1001), P(3, '', 6.2, 45.3), P(4, ',name=Les%20%Pins', 6.1009, 45.1007), w(5, 'amenity=parking', [6.139, 45.101], [6.141, 45.101], [6.14, 45.103]), w(6, '', [6.1, 45.1], [6.14, 45.1]), 'r9 v0 dV Tname=Sentier,route=hiking Mw6@'];
+  const l = await lire((async function* () { yield* opl; })()), tout = new Set(['24_180']), tas = {}; verser(tas, l, tout);
+  assert.deepEqual(JSON.parse(ranger(tas, { coeur: tout, tout }, '2027-01-01').fichiers['24_180']).p, [[6.1009, 45.1007, 'Les Pins'], [6.14, 45.1017]]);
+});
