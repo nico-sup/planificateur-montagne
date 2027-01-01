@@ -1,6 +1,6 @@
 # Upfar terms of use
 
-Version of 30 December 2026
+Version of 1 January 2027
 
 Upfar helps you plan and follow outings in the mountains. The app gives information, never a guarantee that a route is safe: the decision to set off, carry on or turn back is yours.
 
@@ -58,6 +58,8 @@ The invitation link opens the group’s content: share it only with people you t
 You keep your rights over what you create. You only allow us to host it and pass it on to the people you choose, for as long as the service needs.
 
 **Routes shared on the map.** Sharing is your choice, route by route. You then allow Upfar to show it to all users, who can use it for their own outings, until you remove it. Only share a permitted route, with no address, no data about another person, no insults and no advertising. These routes come from users and are not checked: a good rating does not mean a route is safe. Anyone can report one. A person reads each report and can remove the route. The author sees the reason in the app and can contest it by email.
+
+**Feed.** Posting an activity, photos or a comment is your choice. You then allow Upfar to show them to the people who can see your profile, until you remove them. Only post photos that belong to you, with the consent of the people in them, and never a child’s without their parents’ consent. Not allowed: insults, threats, hate, harassment, nudity, violence, advertising, and private information about another person. You are responsible for what you post. Anyone can report or block. A person reads each report and can remove the content; the author of a post sees the reason in the app, and anyone can contest by email. A posted track is not checked and does not mean a route is safe.
 
 ## 7. Lending gear between users
 

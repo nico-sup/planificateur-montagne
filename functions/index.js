@@ -4,9 +4,9 @@ import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { logger } from 'firebase-functions/logger';
-import { onDocumentWritten } from 'firebase-functions/firestore';
+import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/firestore';
 import { APPLE, envoyer } from './apple.js';
-import { appelVers, bravoVers, lienVers, message, noterEnvoi } from './quoi.js';
+import { appelVers, bravoVers, commentaireVers, lienVers, message, noterEnvoi } from './quoi.js';
 initializeApp(); const db = getFirestore(), JOUR = 864e5;
 const CLE = defineSecret('APNS_CLE'), CLE_ID = defineString('APNS_CLE_ID'), EQUIPE = defineString('APPLE_EQUIPE');
 // À côté de la base (eur3). Trois à la fois au plus : une erreur ou un abus ne peut pas faire grimper la facture.
@@ -26,3 +26,8 @@ export const lien = onDocumentWritten({ ...reglages, document: 'boites/{b}/liens
 });
 export const appel = onDocumentWritten({ ...reglages, document: 'boites/{b}/appels/{par}' }, e => prevenir(appelVers(e.params.b, e.params.par, e.data.before.data(), e.data.after.data(), Date.now())));
 export const bravo = onDocumentWritten({ ...reglages, document: 'boites/{b}/bravos/{par}' }, e => prevenir(bravoVers(e.params.b, e.params.par, e.data.before.data(), e.data.after.data())));
+// Le texte du commentaire n'est ni lu, ni envoyé.
+export const commentaire = onDocumentCreated({ ...reglages, document: 'publics/{uid}/posts/{id}/commentaires/{c}' }, async e => {
+  const { uid } = e.params, par = e.data?.data().par; if (!par || par === uid) return; const [a, de] = await Promise.all([uid, par].map(async u => (await db.doc(`identites/${u}`).get()).data()?.boite));
+  await prevenir(commentaireVers(uid, par, a, de));
+});

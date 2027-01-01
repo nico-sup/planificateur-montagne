@@ -180,7 +180,7 @@ service cloud.firestore {
       allow get, list, delete: if moi() != '' && resource.data.boite == maBoite();
       allow create, update: if moi() != '' && jeton.matches('[0-9a-f]{64,200}') && request.resource.data.keys().hasOnly(['boite', 'langue', 'choix', 'le'])
         && request.resource.data.boite == maBoite() && request.resource.data.langue in ['fr', 'en'] && request.resource.data.le == request.time
-        && request.resource.data.choix is list && request.resource.data.choix.size() > 0 && request.resource.data.choix.size() <= 4 && request.resource.data.choix.hasOnly(['demande', 'accepte', 'invite', 'bravo']);
+        && request.resource.data.choix is list && request.resource.data.choix.size() > 0 && request.resource.data.choix.size() <= 5 && request.resource.data.choix.hasOnly(['demande', 'accepte', 'invite', 'bravo', 'commentaire']);
     }
     // Ce qui a déjà sonné depuis un jour. Écrit par le programme d'envoi seulement ; il part avec le compte.
     match /avertis/{b} { allow delete: if moi() != '' && maBoite() == b; }
@@ -216,6 +216,93 @@ service cloud.firestore {
           && (!('but' in request.resource.data) || (request.resource.data.but is int && request.resource.data.but >= 1 && request.resource.data.but <= 400));
         allow delete: if moi() == uid;
       }
+      // ---- Feed : une activité publiée, ses photos, ses « Bravo » et ses commentaires ----
+      // Profil privé : les amis et les abonnés acceptés, pas une simple demande. Profil public : tout compte. Une personne bloquée : rien.
+      function bloquee() { return exists(/databases/$(base)/documents/boites/$(sienne())/bloques/$(maBoite())); }
+      function proche() {
+        return exists(identite()) && !bloquee() && exists(lien(sienne(), maBoite())) && (get(lien(sienne(), maBoite())).data.type == 'suit'
+          || (get(lien(sienne(), maBoite())).data.type == 'ami' && exists(lien(maBoite(), sienne())) && get(lien(maBoite(), sienne())).data.type == 'ami'));
+      }
+      function lecteur() { return moi() != '' && (moi() == uid || proche() || ouvert()); }
+      // Ce que j'ai laissé chez les autres, pour que tout parte avec mon compte. Pour moi seul.
+      match /gestes/{k} {
+        allow get, list, delete: if moi() == uid;
+        allow create, update: if moi() == uid && request.resource.data.keys().hasOnly(['a', 'post', 'c']) && court(request.resource.data.a, 128) && court(request.resource.data.post, 30) && request.resource.data.c is string && request.resource.data.c.size() <= 30;
+      }
+      // Une publication retirée par la modération : son auteur en lit le motif.
+      match /retraits/{id} {
+        allow get, list, delete: if moi() == uid;
+        allow create, update: if modo() && exclusion(request.resource.data, ['danger', 'prive', 'insulte', 'pub', 'autre']);
+      }
+      match /posts/{id} {
+        function post() { return /databases/$(base)/documents/publics/$(uid)/posts/$(id); }
+        function com(c) { return /databases/$(base)/documents/publics/$(uid)/posts/$(id)/commentaires/$(c); }
+        function monBravo() { return /databases/$(base)/documents/publics/$(uid)/posts/$(id)/bravos/$(moi()); }
+        function photos(l) { return l is list && l.size() <= 5 && l.join(',').matches('([a-z0-9]{8}(,[a-z0-9]{8}){0,4})?'); }
+        function bon(d) {
+          return d.keys().hasOnly(['type', 'nom', 'texte', 'tags', 'km', 'dplus', 'duree', 'ciel', 'trace', 'relief', 'cache', 'photos', 'muet', 'nbB', 'nbC', 'dernier', 'le'])
+            && d.type in ['rando', 'balade', 'trail', 'ferrata', 'alpi', 'raquettes', 'skirando', 'skifond', 'escalade', 'renfo', 'muscu', 'yoga', 'autre']
+            && court(d.nom, 80) && d.texte is string && d.texte.size() <= 300 && d.tags is list && d.tags.size() <= 10
+            && d.tags.hasOnly(['beaute', 'spots', 'soleil', 'ombre', 'technique', 'court', 'doux', 'calme', 'refuges', 'haut'])
+            && d.km is number && d.km >= 0 && d.km <= 2000 && (d.dplus == null || (d.dplus is int && d.dplus >= 0 && d.dplus <= 200000)) && d.duree is int && d.duree >= 0 && d.duree <= 5184000
+            && d.ciel in ['matin', 'jour', 'soir', 'nuit'] && d.trace is string && d.trace.size() <= 12000 && d.relief is string && d.relief.size() <= 400
+            && d.cache in [0, 100, 200, 500] && d.muet is bool && photos(d.photos);
+        }
+        function avant() { return resource.data; }
+        function apres() { return request.resource.data; }
+        function touche() { return apres().diff(avant()).affectedKeys(); }
+        // Un nombre ne bouge qu'avec le « Bravo » ou le commentaire qu'il compte : personne ne peut le gonfler.
+        function compteB() { return touche().hasOnly(['nbB']) && ((!exists(monBravo()) && existsAfter(monBravo()) && apres().nbB == avant().nbB + 1) || (exists(monBravo()) && !existsAfter(monBravo()) && apres().nbB == avant().nbB - 1)); }
+        function compteC() { return touche().hasOnly(['nbC', 'dernier']) && apres().dernier is string && apres().dernier.matches('[A-Za-z0-9_-]{22}')
+          && ((!exists(com(apres().dernier)) && existsAfter(com(apres().dernier)) && apres().nbC == avant().nbC + 1) || (exists(com(apres().dernier)) && !existsAfter(com(apres().dernier)) && apres().nbC == avant().nbC - 1)); }
+        allow get: if lecteur() || modo();
+        allow list: if lecteur() && request.query.limit <= 10;
+        allow create: if moi() == uid && exists(identite()) && id.matches('[A-Za-z0-9_-]{22}') && bon(apres()) && apres().nbB == 0 && apres().nbC == 0 && apres().dernier == '' && apres().le == request.time
+          && !exists(/databases/$(base)/documents/exclus/$(uid)) && !exists(/databases/$(base)/documents/publics/$(uid)/retraits/$(id)) && getAfter(/databases/$(base)/documents/envois/$(uid)).data.dernier == request.time;
+        allow update: if moi() != '' && ((moi() == uid && touche().hasOnly(['nom', 'texte', 'tags', 'trace', 'relief', 'cache', 'photos', 'muet']) && bon(apres())) || compteB() || compteC());
+        allow delete: if moi() == uid || modo();
+        // Une photo n'est lue qu'avec son nom, par qui peut lire la publication. Aucune adresse ouverte.
+        match /photos/{f} {
+          allow get: if lecteur() || modo();
+          allow create: if moi() == uid && request.resource.data.keys().hasOnly(['o']) && request.resource.data.o is bytes && request.resource.data.o.size() <= 260000 && f in getAfter(post()).data.photos;
+          allow delete: if moi() == uid || modo();
+        }
+        match /bravos/{par} {
+          allow list: if (moi() == uid || modo()) && request.query.limit <= 200;
+          allow create: if moi() == par && moi() != uid && lecteur() && exists(identite()) && request.resource.data.keys().hasOnly(['le']) && request.resource.data.le == request.time && getAfter(post()).data.nbB == get(post()).data.nbB + 1;
+          allow delete: if moi() == uid || modo() || (moi() == par && (!exists(post()) || getAfter(post()).data.nbB == get(post()).data.nbB - 1));
+        }
+        match /commentaires/{c} {
+          allow get: if lecteur() || modo();
+          allow list: if (lecteur() || modo()) && request.query.limit <= 50;
+          allow create: if lecteur() && exists(identite()) && request.resource.data.keys().hasOnly(['par', 'texte', 'le']) && request.resource.data.par == moi() && court(request.resource.data.texte, 300) && request.resource.data.le == request.time
+            && get(post()).data.muet == false && getAfter(post()).data.dernier == c && getAfter(post()).data.nbC == get(post()).data.nbC + 1 && getAfter(/databases/$(base)/documents/rythmes/$(moi())).data.dernier == request.time;
+          allow delete: if moi() == uid || modo() || (resource.data.par == moi() && (!exists(post()) || (getAfter(post()).data.dernier == c && getAfter(post()).data.nbC == get(post()).data.nbC - 1)));
+        }
+      }
+    }
+    // Les dernières publications des profils publics : où les trouver, rien d'autre. Chacune se lit ensuite avec ses propres droits.
+    match /feedPublic/{id} {
+      allow list: if moi() != '' && request.query.limit <= 20;
+      allow create: if moi() != '' && request.resource.data.keys().hasOnly(['uid', 'tri', 'le']) && request.resource.data.uid == moi() && request.resource.data.le == request.time && exists(vitrine(maBoite()))
+        && existsAfter(/databases/$(base)/documents/publics/$(moi())/posts/$(id)) && request.resource.data.tri.matches('[a-z]{1,10}_[0-9]{13}')
+        && request.resource.data.tri.split('_')[0] == getAfter(/databases/$(base)/documents/publics/$(moi())/posts/$(id)).data.type && int(request.resource.data.tri.split('_')[1]) < request.time.toMillis() + 600000;
+      allow delete: if moi() != '' && (resource == null || resource.data.uid == moi() || modo());
+    }
+    // Un commentaire toutes les dix secondes au plus.
+    match /rythmes/{uid} {
+      allow create: if moi() == uid && request.resource.data.keys().hasOnly(['dernier']) && request.resource.data.dernier == request.time;
+      allow update: if moi() == uid && request.resource.data.keys().hasOnly(['dernier']) && request.resource.data.dernier == request.time && request.time > resource.data.dernier + duration.value(10, 's');
+      allow delete: if moi() == uid && !existsAfter(identite());
+    }
+    // `c` vide : la publication ; sinon, un de ses commentaires.
+    match /postsSignales/{k} {
+      allow get: if moi() != '' && k.split('_')[0] == moi();
+      allow list, delete: if modo();
+      allow create: if moi() != '' && request.resource.data.keys().hasOnly(['par', 'a', 'post', 'c', 'motif', 'le']) && request.resource.data.par == moi() && court(request.resource.data.a, 128) && court(request.resource.data.post, 30) && request.resource.data.c is string
+        && k == moi() + '_' + request.resource.data.post + '_' + request.resource.data.c && exists(/databases/$(base)/documents/publics/$(request.resource.data.a)/posts/$(request.resource.data.post))
+        && (request.resource.data.c == '' || exists(/databases/$(base)/documents/publics/$(request.resource.data.a)/posts/$(request.resource.data.post)/commentaires/$(request.resource.data.c)))
+        && request.resource.data.motif in ['danger', 'prive', 'insulte', 'pub', 'autre'] && request.resource.data.le == request.time;
     }
     match /exclus/{uid} {
       allow get: if moi() == uid || modo();

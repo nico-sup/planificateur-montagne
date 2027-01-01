@@ -410,3 +410,7 @@ Ne jamais lire un texte français dans la page pour décider de quelque chose : 
 ## Le nom
 
 L'app s'appelle « Upfar » (avant : « Altisente »). Le nom est dans `src/nom.js`, `ios/App/App/Info.plist`, `strings.xml` et `capacitor.config.json` ; `tests/nom.test.mjs` vérifie qu'ils sont d'accord. L'identifiant `io.github.nicosup.altisente` et le projet Firebase ne changent pas.
+
+## Le feed
+
+`src/feed.js` (calculs), `src/feed-serveur.js` (Firestore), `src/feed-page.js` (page et feuilles), `src/feed-vue.js` (cartes, carrousel). Une activité n'y entre que si son auteur la publie. Tout est rangé sous `publics/{uid}/posts` : les lecteurs sont ceux du profil (amis et abonnés acceptés, ou tout compte si le profil est public). `feedPublic` ne contient que des repères vers les publications des profils publics. Les photos (5 au plus, 260 ko au plus) sont dans Firestore, sans adresse ouverte. Essais : `tests/feed.test.mjs`, `node tests/feed-emulateur.mjs` et `feed` dans le navigateur (émulateurs). Avant l'app : `firestore.rules`, puis la fonction `commentaire` de `functions/`.

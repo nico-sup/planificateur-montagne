@@ -10,8 +10,8 @@ export const COTE = 320, POIDS = 40000;
 export const pratiquesPropres = l => PRATIQUES.map(([k]) => k).filter(k => Array.isArray(l) && l.includes(k));
 export const nomPratique = k => PRATIQUES.find(([x]) => x === k)?.[1] || '';
 // Un vrai JPEG, et rien d'autre dedans : ni lieu, ni date, ni modèle de téléphone. On le vérifie à l'envoi et à la réception.
-export function jpegNu(o) {
-  if (!(o instanceof Uint8Array) || o.length < 100 || o.length > POIDS || o[0] !== 0xff || o[1] !== 0xd8) return false;
+export function jpegNu(o, max = POIDS) {
+  if (!(o instanceof Uint8Array) || o.length < 100 || o.length > max || o[0] !== 0xff || o[1] !== 0xd8) return false;
   for (let i = 2; i + 4 <= o.length;) { if (o[i] !== 0xff) return false; const m = o[i + 1]; if (m === 0xda) return true; if ((m >= 0xe1 && m <= 0xef) || m === 0xfe) return false; i += 2 + (o[i + 2] << 8 | o[i + 3]); }
   return false;
 }
