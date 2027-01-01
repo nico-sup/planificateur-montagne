@@ -19,10 +19,13 @@ const FONDS = {
 // Les mêmes morceaux que la carte à plat : préparés, déjà vus, ou téléchargés une seule fois pour les deux.
 for (const f of Object.values(FONDS)) if (f.tuiles) f.tuiles = `garde://${f.tuiles}`;
 M.addProtocol('garde', async ({ url }, stop) => ({ data: await (await image(url.slice(8), { prepare: true, arret: stop.signal })).arrayBuffer() }));
+// Ce que le relief a donné : `bon` morceaux reçus, `rate` morceaux introuvables.
+export const vuRelief = { bon: 0, rate: 0 };
+export const sourceRelief = () => ({ type: 'raster-dem', tiles: ['relief://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 256, maxzoom: 12 });
 // Le relief vient du même cache que le calcul : les zones déjà cherchées s'ouvrent sans réseau.
 M.addProtocol('relief', async ({ url }, stop) => {
   const u = URL_RELIEF(...url.slice(9).split('/')); let c = null, r = null; try { c = await caches.open('relief-v1'); r = await c.match(u); } catch { /* sans cache */ }
-  if (!r) { r = await fetch(u, { signal: stop.signal }); if (!r.ok) throw new Error(`relief ${r.status}`); c?.put(u, r.clone()).catch(() => {}); } return { data: await r.arrayBuffer() };
+  if (!r) { try { r = await fetch(u, { signal: stop.signal }); if (!r.ok) throw new Error(`relief ${r.status}`); } catch (e) { if (!stop.signal.aborted) vuRelief.rate++; throw e; } c?.put(u, r.clone()).catch(() => {}); } vuRelief.bon++; return { data: await r.arrayBuffer() };
 });
 M.addProtocol('pente', async ({ url }) => {
   const [z, x, y] = url.slice(8).split('/').map(Number), h = await tuile(z, x, y), t = document.createElement('canvas'); t.width = t.height = 256; const k = t.getContext('2d'), im = k.createImageData(256, 256); peindrePente(h, z, y, im.data); k.putImageData(im, 0, 0);
@@ -31,8 +34,9 @@ M.addProtocol('pente', async ({ url }) => {
 const ligne = (coords, p) => ({ type: 'Feature', properties: p, geometry: { type: 'LineString', coordinates: coords.map(c => c.slice(0, 2)) } }), fc = features => ({ type: 'FeatureCollection', features });
 let carte = null, geste = 'orienter', arret = null;
 export function fermer3d() { arret?.(); carte?.remove(); carte = null; $('relief3d')?.remove(); document.body.classList.remove('avec-3d'); }
+export const feuille3d = async () => { if (!document.querySelector('link[href="3d.css"]')) await new Promise((ok, non) => { const l = el('link', { rel: 'stylesheet', href: '3d.css' }); l.onload = ok; l.onerror = () => { l.remove(); non(new Error('fetch 3d.css')); }; document.head.append(l); }); };
 export async function ouvrir3d(t, { planB = false, jour = null, fermer = fermer3d } = {}) {
-  if (!document.querySelector('link[href="3d.css"]')) await new Promise((ok, non) => { const l = el('link', { rel: 'stylesheet', href: '3d.css' }); l.onload = ok; l.onerror = () => { l.remove(); non(new Error('fetch 3d.css')); }; document.head.append(l); });
+  await feuille3d();
   fermer3d(); const fonds = Object.entries(FONDS).filter(([, f]) => !f.pays || f.pays.includes(t.pays)), boite = el('div', { class: 'carte-3d' }), bandeau = el('p', { class: 'info-3d', role: 'status' });
   const puce = (texte, actif, faire, attrs = {}) => { const b = el('button', { type: 'button', class: 'calque', 'aria-pressed': String(actif), ...attrs, onclick: () => faire(b) }, texte); return b; }, presser = (l, b) => l.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   const total = jour == null ? null : jour, cadre = j => { const l = (j == null ? t.etapes : [t.etapes[j]]).flatMap(e => e.coords), b = l.reduce((a, c) => a.extend(c.slice(0, 2)), new M.LngLatBounds(l[0].slice(0, 2), l[0].slice(0, 2))); carte.fitBounds(b, { padding: { top: 120, bottom: 170, left: 40, right: 40 }, pitch: 62, bearing: carte.getBearing(), duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 900, maxZoom: 14.5 }); };

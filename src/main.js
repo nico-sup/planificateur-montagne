@@ -87,6 +87,7 @@ import { ecranTrace } from './traceur-vue.js';
 import { abonner, amiDe, etatAmi, brancherAmis, choisirAmis, listerAmis, retirerAppels, veillerAppels, veillerDemandes } from './amis-vue.js';
 import { boutonAvis, brancherAvis, ouvrirAvis, proposerAvis } from './avis-vue.js';
 import { ecranParcours } from './parcours-vue.js';
+import './trois-d.js';
 import { ecranEntrainement } from './entrainement-vue.js';
 import { $, dire, ecrire, el, jourFr, km, lireStock, nb, pc, picto } from './ui.js';
 import L from 'leaflet';

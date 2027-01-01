@@ -3,7 +3,7 @@
 import { ecrire, lireStock, suivre } from './stockage.js';
 const CLE = 'pm-sauve';
 // Les réglages et les listes du petit stockage qui font partie de « tout ». Tout le reste est propre au téléphone, secret, ou déjà chez le serveur.
-export const SUIVIS = ['materiel', 'materiel-activite', 'corps', 'carnet', 'cartes-vues', 'cercle', 'public', 'criteres', 'calques', 'carte-rayon', 'carte-vraie', 'theme', 'univers', 'mode', 'aide', 'tuto', 'vise', 'surprise', 'type-libre', 'allure-sortie', 'depart', 'trace', 'trace-mode', 'sejour', 'sejour-fini', 'ouverts', 'ronds', 'parcours-masques', 'profil-neuf', 'defi', 'gouts'].map(k => `pm-${k}`);
+export const SUIVIS = ['materiel', 'materiel-activite', 'corps', 'carnet', 'cartes-vues', 'cercle', 'public', 'criteres', 'calques', 'carte-rayon', 'carte-vraie', 'carte-3d', 'theme', 'univers', 'mode', 'aide', 'tuto', 'vise', 'surprise', 'type-libre', 'allure-sortie', 'depart', 'trace', 'trace-mode', 'sejour', 'sejour-fini', 'ouverts', 'ronds', 'parcours-masques', 'profil-neuf', 'defi', 'gouts'].map(k => `pm-${k}`);
 const json = t => { try { return JSON.parse(t); } catch { return null; } }, objet = x => !!x && typeof x === 'object' && !Array.isArray(x), liste = t => { const l = json(t); return Array.isArray(l) ? l.filter(objet) : []; };
 
 // ---- L'état : accord, retour fait, ce qui est déjà parti, ce qui est à effacer ----
