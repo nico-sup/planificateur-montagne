@@ -4,7 +4,7 @@ import { mesAmis } from './amis-vue.js';
 import { profilPublic } from './amis.js';
 import { avecDefi, butConseille, mesure, proposer, regler } from './choix-defi.js';
 import { monProfil } from './compte-vue.js';
-import { annee, aujourdhui, bilan, compte, lireDefi, noterDefi } from './defi.js';
+import { annee, aujourdhui, bilan, compte, ecrireTypes, lireDefi, noterDefi } from './defi.js';
 import { carteDefi, demanderSeance, imageDefi, montrerChoix, montrerDefi, montrerReglage, motDuJour } from './defi-vue.js';
 import { telecharger } from './export.js';
 import { dit } from './langue.js';
@@ -25,7 +25,7 @@ const lireBravos = () => { try { return JSON.parse(lireStock(localStorage, BRAVO
 
 // ---- Ce qui part sur le profil ----
 // La signature porte le pseudo : un autre compte sur ce téléphone renvoie tout.
-const signer = r => `${pseudoGarde()}|${r.an}|${r.total}|${r.jours}|${r.choix}|${r.but}`; let envoi = Promise.resolve();
+const signer = r => `${pseudoGarde()}|${r.an}|${ecrireTypes(r.types)}|${r.jours}|${r.choix}|${r.but}`; let envoi = Promise.resolve();
 export function synchroniser(l) {
   if (lireGouts()?.attend) envoyerGouts();
   const e = lireDefi(); if (!e.depuis || !e.montre || !pret()) return envoi; const r = mienne(l), s = signer(r); if (lireStock(localStorage, ENVOYE) === s) return envoi;

@@ -14,7 +14,7 @@ import { $, ecrire, el, jourFr, km, lireStock, nb, picto } from './ui.js';
 const AUTRES = 4, CLE = 'pm-depart';
 const quandPart = (s, ec) => { const d = s.criteres.date, j = aujourdhui(); return ec?.id === s.id ? 'Séjour en cours' : d && d > j ? `Départ prévu le ${jourFr(d, false)}` : d === j ? 'C’est aujourd’hui' : null; };
 const nomDe = s => `${s.nom}${s.versNom ? ` vers ${s.versNom}` : ''}`;
-const PRUDENCE = { ferrata: 'Sans itinéraire, l’app ne connaît ni la difficulté ni l’état de la voie. Renseigne-toi avant de partir, auprès d’un guide ou de l’office de tourisme.', alpi: 'Sans itinéraire, l’app ne te prévient d’aucun danger. Renseigne-toi sur les conditions du jour, auprès d’un guide ou d’un refuge.' };
+const NEIGE = 'Sans itinéraire, l’app ne te prévient d’aucun danger. Lis le bulletin d’avalanche avant de partir, et prends DVA, pelle et sonde.', PRUDENCE = { skirando: NEIGE, raquettes: NEIGE, ferrata: 'Sans itinéraire, l’app ne connaît ni la difficulté ni l’état de la voie. Renseigne-toi avant de partir, auprès d’un guide ou de l’office de tourisme.', alpi: 'Sans itinéraire, l’app ne te prévient d’aucun danger. Renseigne-toi sur les conditions du jour, auprès d’un guide ou d’un refuge.' };
 // Partir sans itinéraire : on dit ce que l'on fait, et c'est tout.
 function sansItineraire(lancer, inviter) {
   let type = dernierType(); const avis = el('p', { class: 'avis', role: 'status', hidden: true }), go = el('button', { type: 'button', class: 'principal lancer', id: 'partir-libre', onclick: () => { go.disabled = true; retenirType(type); lancer(type); } }, picto('depart', 26), el('span', {}));
