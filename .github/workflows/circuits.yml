@@ -22,7 +22,7 @@ jobs:
       max-parallel: 2 # un serveur gratuit : peu de demandes à la fois
       fail-fast: false
       matrix:
-        lieu: [europe/france, europe/france/reunion, europe/slovakia, europe/slovenia, europe/poland, europe/albania]
+        lieu: [europe/france, europe/slovenia]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -32,8 +32,8 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
           n=${LIEU//\//-}; mkdir sortie; echo "NOM=$n" >> "$GITHUB_ENV"
-          # Le serveur principal, puis un second miroir public d'OpenStreetMap (France), sans insister.
-          prendre() { curl -fsSL --retry 2 --retry-delay 60 --retry-all-errors --connect-timeout 30 -A "Upfar-circuits" -o "$RUNNER_TEMP/x.pbf" "$1"; }
+          # Le serveur principal, puis un second miroir public d'OpenStreetMap (France), sans insister. Trop lent : on abandonne, la relance prendra une autre machine.
+          prendre() { curl -fsSL --retry 2 --retry-delay 60 --retry-all-errors --connect-timeout 30 -A "Upfar-circuits" --speed-limit 2000000 --speed-time 120 -o "$RUNNER_TEMP/x.pbf" "$1"; }
           prendre "https://download.geofabrik.de/$LIEU-latest.osm.pbf" || prendre "https://download.openstreetmap.fr/extracts/$LIEU-latest.osm.pbf"; ls -lh "$RUNNER_TEMP/x.pbf"
           osmium tags-filter "$RUNNER_TEMP/x.pbf" r/route=hiking,foot,running,walking,snowshoe,via_ferrata r/piste:type=skitour,hike,snowshoe w/highway=via_ferrata w/piste:type=skitour,hike,snowshoe n/natural=peak,volcano,saddle n/mountain_pass=yes w/natural=water nw/tourism=alpine_hut,wilderness_hut n/place=village,hamlet -o "sortie/$n.pbf"
           rm "$RUNNER_TEMP/x.pbf"; osmium tags-filter "sortie/$n.pbf" n/place=village,hamlet -R -f opl,add_metadata=false -o "$RUNNER_TEMP/v.opl"; node scripts/circuits.mjs cases "$RUNNER_TEMP/v.opl" "sortie/cases-$n.json"
@@ -50,6 +50,8 @@ jobs:
         with: { node-version: 24 }
       - uses: actions/download-artifact@v5
         with: { path: extraits, pattern: 'extrait-*', merge-multiple: true, run-id: 53070381366, github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v5
+        with: { path: extraits, pattern: 'extrait-*', merge-multiple: true, run-id: 53078871300, github-token: '${{ github.token }}' }
       - uses: actions/download-artifact@v5
         with: { path: extraits, merge-multiple: true }
       - name: Petits fichiers, seulement si le résultat est crédible
