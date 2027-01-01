@@ -31,7 +31,7 @@ jobs:
           # Le serveur principal, puis un second miroir public d'OpenStreetMap (France), sans insister. Trop lent : on abandonne, la relance prendra une autre machine.
           prendre() { curl -fsSL --retry 2 --retry-delay 60 --retry-all-errors --connect-timeout 30 -A "Upfar-circuits" --speed-limit 2000000 --speed-time 120 -o "$RUNNER_TEMP/x.pbf" "$1"; }
           prendre "https://download.geofabrik.de/$LIEU-latest.osm.pbf" || prendre "https://download.openstreetmap.fr/extracts/$LIEU-latest.osm.pbf"; ls -lh "$RUNNER_TEMP/x.pbf"
-          osmium tags-filter "$RUNNER_TEMP/x.pbf" r/route=hiking,foot,running,walking,snowshoe,via_ferrata r/piste:type=skitour,hike,snowshoe w/highway=via_ferrata w/piste:type=skitour,hike,snowshoe n/natural=peak,volcano,saddle n/mountain_pass=yes w/natural=water nw/tourism=alpine_hut,wilderness_hut n/place=village,hamlet -o "sortie/$n.pbf"
+          osmium tags-filter "$RUNNER_TEMP/x.pbf" r/route=hiking,foot,running,walking,snowshoe,via_ferrata r/piste:type=skitour,nordic,hike,snowshoe w/highway=via_ferrata w/piste:type=skitour,nordic,hike,snowshoe n/natural=peak,volcano,saddle n/mountain_pass=yes w/natural=water nw/tourism=alpine_hut,wilderness_hut n/place=village,hamlet -o "sortie/$n.pbf"
           rm "$RUNNER_TEMP/x.pbf"; osmium tags-filter "sortie/$n.pbf" n/place=village,hamlet -R -f opl,add_metadata=false -o "$RUNNER_TEMP/v.opl"; node scripts/circuits.mjs cases "$RUNNER_TEMP/v.opl" "sortie/cases-$n.json"
           ls -lh sortie
       - uses: actions/upload-artifact@v5

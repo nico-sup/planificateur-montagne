@@ -13,8 +13,8 @@ export function lireOpl(ligne) {
   return x;
 }
 const GENRES = t => (/^(peak|volcano)$/.test(t.natural) ? 'sommet' : t.natural === 'saddle' || t.mountain_pass === 'yes' ? 'col' : t.natural === 'water' ? 'lac' : /^(alpine_hut|wilderness_hut)$/.test(t.tourism) ? 'refuge' : /^(village|hamlet)$/.test(t.place) ? 'village' : null);
-// Ce que l'app sait montrer : à pied, en via ferrata, à ski de randonnée, en raquettes. Le vélo et le ski de piste restent dehors.
-const genreDe = t => (t.highway === 'via_ferrata' || t.route === 'via_ferrata' ? 'ferrata' : /skitour/.test(t['piste:type']) ? 'skirando' : /^(hike|snowshoe)$/.test(t['piste:type']) || t.route === 'snowshoe' ? 'raquettes' : /^(hiking|foot|running|walking)$/.test(t.route) ? '' : null);
+// Ce que l'app sait montrer : à pied, en via ferrata, à ski de randonnée, en raquettes, à ski de fond. Le vélo et le ski de piste restent dehors.
+const genreDe = t => (t.highway === 'via_ferrata' || t.route === 'via_ferrata' ? 'ferrata' : /skitour/.test(t['piste:type']) ? 'skirando' : /nordic/.test(t['piste:type']) ? 'skifond' : /^(hike|snowshoe)$/.test(t['piste:type']) || t.route === 'snowshoe' ? 'raquettes' : /^(hiking|foot|running|walking)$/.test(t.route) ? '' : null);
 const tailleDe = lignes => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const l of lignes) for (const [x, y] of l) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return Math.max((d - b) * 111, (c - a) * 111 * Math.cos(b * Math.PI / 180)); }, long = lignes => lignes.reduce((s, l) => s + cumul(l).at(-1), 0), net = s => String(s).slice(0, 120);
 // Des centaines de tronçons mis bout à bout par leurs extrémités communes, sans tout comparer.
 export function chaines(lignes) {
@@ -27,6 +27,12 @@ export function chaines(lignes) {
 export function decouper(lignes) {
   const out = {}; for (const l of lignes) { let m = [l[0]], k = caseDe(...l[0]); for (let i = 1; i < l.length; i++) { const n = caseDe(...l[i]); m.push(l[i]); if (n !== k) { (out[k] ||= []).push(m); m = [l[i - 1], l[i]]; k = n; } } if (m.length > 1) (out[k] ||= []).push(m); } return out;
 }
+// Les pistes de ski de fond sans nom : celles qui se touchent forment un seul domaine. Un très grand réseau est partagé par case.
+export function domaines(voies) {
+  const chef = voies.map((_, i) => i), tete = i => { while (chef[i] !== i) i = chef[i] = chef[chef[i]]; return i; }, vu = new Map(); voies.forEach((v, i) => { for (const p of v.pts) { const k = p.join(); if (vu.has(k)) chef[tete(i)] = tete(vu.get(k)); else vu.set(k, i); } });
+  const par = (l, cle) => { const m = new Map(); l.forEach(v => { const k = cle(v); (m.get(k) || m.set(k, []).get(k)).push(v); }); return [...m.values()]; }, rang = new Map(voies.map((v, i) => [v, i]));
+  return par(voies, v => tete(rang.get(v))).flatMap(l => (tailleDe(l.map(v => v.pts)) > 25 ? par(l, v => caseDe(...v.pts[0])) : [l])).map(l => ({ id: Math.min(...l.map(v => v.id)), genre: 'skifond', nom: '', tags: {}, pts: l.map(v => v.pts) }));
+}
 export async function lire(lignes) {
   const voies = new Map(), relations = [], lieux = [], seules = [];
   for await (const l of lignes) { if (!l) continue; const x = lireOpl(l); if (x.type === 'r') { if (genreDe(x.tags) != null) relations.push(x); continue; } if (x.type === 'w' && x.pts?.length > 1) { voies.set(x.id, x.pts); if (genreDe(x.tags)) seules.push(x); }
@@ -37,6 +43,7 @@ export async function lire(lignes) {
     circuits.push(plier({ id, nom: t.name || t.ref ? net(t.name || t.ref) : null, ref: t.ref || null, km: parseFloat(String(t.distance || '').replace(',', '.')) || +(total / 1000).toFixed(1), gestion: t.operator || null, course: t.route === 'running', de: t.from || null, vers: t.to || null, depart: suite[0], trace: lignes.map(coder).join(' '), genre }));
   };
   for (const { id, tags: t, membres = [] } of relations) {
+    t.name ||= t['piste:name'];
     const m = membres.filter(m => m.type === 'w' && !/^(alternat|excursion|approach|connection)/.test(m.role)), la = m.filter(x => voies.has(x.id)), genre = genreDe(t); if (!(t.name || t.ref) || !la.length) continue; if (genre) for (const x of la) dedans.add(x.id);
     const brut = la.map(x => voies.get(x.id)), taille = tailleDe(brut); if (taille < .3) continue;
     if (taille <= 25) { if (la.length === m.length) ajouter(id, t, genre, brut.map(l => simplifier(l, 6)), 1000); continue; } // incomplet : pas de demi-tracé
@@ -45,8 +52,8 @@ export async function lire(lignes) {
     for (const [k, l] of Object.entries(decouper(lignes))) grands.push([k, [id, net(t.name || t.ref), t.ref || null, km, t.operator || null, genre, t.from || null, t.to || null, l.map(coder).join(' ')]]);
   }
   // Via ferrata et ski de randonnée dessinés sans relation : les voisins du même nom forment un seul tracé. Sans nom, seule une via ferrata compte.
-  const tas = []; for (const x of seules) { if (dedans.has(x.id)) continue; const genre = genreDe(x.tags), nom = x.tags.name || ''; if (!nom && genre !== 'ferrata') continue; const pres = t => t.genre === genre && t.nom === nom && t.bouts.some(a => [x.pts[0], x.pts.at(-1)].some(b => distance(a, b) < 400)), l = tas.filter(pres), t = l[0] || { id: x.id, genre, nom, tags: x.tags, bouts: [], pts: [] }; if (!l.length) tas.push(t); for (const u of l.slice(1)) { t.bouts.push(...u.bouts); t.pts.push(...u.pts); tas.splice(tas.indexOf(u), 1); } t.bouts.push(x.pts[0], x.pts.at(-1)); t.pts.push(x.pts); }
-  for (const t of tas) ajouter(-t.id, { ...t.tags, name: t.nom, ref: null }, t.genre, t.pts.map(l => simplifier(l, 4)), t.genre === 'ferrata' ? 60 : 1000);
+  const tas = [], rangs = new Map(), fond = []; for (const x of seules) { if (dedans.has(x.id)) continue; const genre = genreDe(x.tags), nom = x.tags['piste:name'] || (genre === 'skifond' && x.tags.highway ? '' : x.tags.name) || ''; if (!nom && genre === 'skifond') fond.push(x); if (!nom && genre !== 'ferrata') continue; const cle = `${genre}|${nom}`, pareils = rangs.get(cle) || rangs.set(cle, []).get(cle), pres = t => t.bouts.some(a => [x.pts[0], x.pts.at(-1)].some(b => distance(a, b) < 400)), l = pareils.filter(pres), t = l[0] || { id: x.id, genre, nom, tags: x.tags, bouts: [], pts: [] }; if (!l.length) pareils.push(t); for (const u of l.slice(1)) { t.bouts.push(...u.bouts); t.pts.push(...u.pts); pareils.splice(pareils.indexOf(u), 1); } t.bouts.push(x.pts[0], x.pts.at(-1)); t.pts.push(x.pts); }
+  tas.push(...[...rangs.values()].flat(), ...domaines(fond)); for (const t of tas) ajouter(-t.id, { ...t.tags, name: t.nom, ref: null }, t.genre, t.pts.map(l => simplifier(l, 4)), t.genre === 'ferrata' ? 60 : t.nom ? 1000 : 2000);
   return { circuits, grands, lieux };
 }
 // Les cases à préparer : tous les villages des pays de l'app, et les alentours de chacun de ses massifs. Une case de plus tout autour, marquée « bord » : elle complète, sans prétendre être entière.

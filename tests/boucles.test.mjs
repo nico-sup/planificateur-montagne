@@ -31,3 +31,10 @@ test('une boucle connue est reconnue d’après son tracé, un aller simple ou u
   assert.equal(diteBoucle({ nom: 'Boucle du lac' }), true); assert.equal(diteBoucle({ nom: 'Boucle du lac', de: 'A', vers: 'B' }), false); assert.equal(diteBoucle({ nom: 'Sentier de la Tour de Crest' }), false);
   assert.equal(enBoucle({ grand: true, boucle: true }), true); assert.equal(enBoucle({ lignes: [rond] }), true);
 });
+
+test('pistes de ski de fond : avec ou sans nom, un réseau sans nom compte une fois', async () => {
+  const { lire } = await import('../scripts/circuits.mjs'), w = (id, t, ...p) => `w${id} v0 dV T${t} N${p.map(([x, y], i) => `n${id}${i}x${x}y${y}`).join()}`;
+  const opl = [w(1, 'piste:type=nordic', [6.1, 45.1], [6.12, 45.1]), w(2, 'piste:type=nordic', [6.12, 45.1], [6.12, 45.12]), w(3, 'piste:type=nordic', [6.5, 45.1], [6.501, 45.1]), w(4, 'highway=track,name=Chemin%20%du%20%bois,piste:type=nordic', [6.12, 45.12], [6.14, 45.12]), w(5, 'piste:name=La%20%Verte,piste:type=nordic', [6.2, 45.1], [6.23, 45.1]), w(6, 'piste:type=downhill,name=Noire', [6.2, 45.1], [6.23, 45.1]), w(7, 'piste:type=nordic', [6.3, 45.1], [6.33, 45.1]), 'r9 v0 dV Tpiste:name=Grande%20%boucle,piste:type=nordic,route=piste Mw7@'];
+  const { circuits } = await lire((async function* () { yield* opl; })()), l = circuits.map(c => [c[0], c[1], c[11]]).sort((a, b) => a[0] - b[0]);
+  assert.deepEqual(l, [[-5, 'La Verte', 'skifond'], [-1, null, 'skifond'], [9, 'Grande boucle', 'skifond']]);
+});
