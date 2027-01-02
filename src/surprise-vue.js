@@ -28,6 +28,8 @@ export function ecranSurprise({ niveaux, carte, lire, niveau, ouvrir, tracer, er
     const g = lireGarde(), c = lire(), poser = (x, v) => { if ([...x.options].some(o => o.value === v)) x.value = v; };
     f.periode.replaceChildren(...periodes().map(p => el('option', { value: p.v }, p.nom)));
     f.dure.value = g.dure ? 'oui' : ''; poser(f.periode, g.periode); maj(); if (f.activite && g.activite) for (const x of f.activite) x.checked = x.value === g.activite; if (!f.activite.value) f.activite[0].checked = true; maj(); poser(f.pays, g.pays); f.jours.value = g.jours || c.jours; f.personnes.value = g.personnes || c.personnes; f.mode.value = g.mode || c.mode; f.forme.value = g.forme || 'libre'; f.kmTotal.value = g.kmTotal ?? ''; maj(); f.niveau[g.niveau ?? niveau()].checked = true;
+    // Un réglage changé reste visible.
+    $('plus-surprise').open = f.forme.value !== 'libre' || !!f.kmTotal.value || f.mode.value !== DEFAUT.mode;
   }
   const montrer = () => { ouvrir('surprise'); preparer(); }, ouvrirListe = () => { ouvrir('massifs'); lister(); };
   const chercherMassifs = (g, vus = g.vus || []) => proposerMassifs({ pays: g.pays, periode: g.periode, jours: g.jours, doux: g.niveau === 0, activite: g.activite, dure: g.dure, vus });
@@ -55,8 +57,8 @@ export function ecranSurprise({ niveaux, carte, lire, niveau, ouvrir, tracer, er
   choix.addEventListener('change', ev => { if (/^(periode|activite|dure)$/.test(ev.target.name)) maj(); garder(lireChoix()); });
   for (const b of choix.querySelectorAll('[data-pas]')) b.addEventListener('click', () => { const i = b.parentElement.querySelector('input'); const c = lireChoix(), [, a, z] = niveauxDe(c.activite)[c.niveau]; i.value = Math.min(+i.max, Math.max(+i.min, (+i.value || (i.name === 'kmTotal' ? Math.round((a + z) * .4 * c.jours / 5) * 5 : 0)) + +b.dataset.pas)); garder(lireChoix()); });
   choix.addEventListener('submit', ev => { ev.preventDefault(); const c = lireChoix(); garder({ ...c, vus: [] }); if (chercherMassifs(c, []).liste.length) ouvrirListe(); else erreur(new Error(pourquoiRien(c))); });
-  // Tout par défaut, sans rien dire : l'accueil repart de zéro. Rend de quoi revenir.
-  const remettre = () => { const g = lireStock(localStorage, CLE); ecrire(localStorage, CLE, null); return () => ecrire(localStorage, CLE, g); };
+  // L'accueil repart de zéro, sauf les habitudes : activité, pays, période, gens, nuits et niveau. Rend de quoi revenir.
+  const remettre = () => { const g = lireStock(localStorage, CLE), { activite, pays, periode, personnes, mode, niveau: n, dure } = lireGarde(); ecrire(localStorage, CLE, null); if (activite) garder({ activite, pays: dure ? undefined : pays, periode, personnes, mode, niveau: n }); return () => ecrire(localStorage, CLE, g); };
   $('vider-surprise').prepend(picto('vider', 22)); $('vider-surprise').addEventListener('click', () => {
     const avant = lireChoix(), { jours, personnes, mode } = DEFAUT; f.dure.value = ''; garder({ activite: undefined, dure: undefined, pays: undefined, periode: undefined, jours, personnes, mode, forme: 'libre', kmTotal: '', niveau: 1 }); f.activite[0].checked = true; preparer(); f.periode.selectedIndex = 0; maj(); f.activite[0].checked = true; maj(); f.pays.selectedIndex = 0;
     dire('Choix réinitialisés', 'Annuler', () => { garder(avant); preparer(); });

@@ -13,4 +13,4 @@ export function poserActivites(boite, avis, s, choisie, { passer, carte }) {
       ...Object.entries(SANS_SEJOUR).map(([k, [nom, dit]]) => plus(k, nom, () => { avis.replaceChildren(el('span', {}, dit), ...(k === 'skifond' ? [el('button', { type: 'button', class: 'second', onclick: () => carte(k) }, picto('carte', 20), el('span', {}, 'Voir sur la carte'))] : [])); avis.hidden = false; avis.scrollIntoView({ block: 'nearest' }); })));
   }
 }
-export const ditSaison = (s, k) => `${ACTIVITES[k].nom} : séjour d’${s === 'hiver' ? 'hiver' : 'été'}`;
+export const ditSaison = (s, k) => (s === 'hiver' ? `${ACTIVITES[k].nom} : séjour d’hiver` : `${ACTIVITES[k].nom} : séjour d’été`);

@@ -5253,10 +5253,10 @@
   "Oui, supprimer": "Yes, delete",
   "{0} km et {1} seront effacés pour de bon.": "{0} km and {1} will be erased for good.",
   "{0} seront effacés pour de bon.": "{0} will be erased for good.",
-  "{0} : séjour d’hiver": "{0}: winter trip",
-  "{0} : séjour d’été": "{0}: summer trip",
   "Ski de fond : l’app ne trace pas de séjour, car elle ne sait pas si les pistes damées sont ouvertes ni si elles relient des hébergements. Les pistes connues sont sur la carte.": "Cross-country skiing: the app does not plan trips, because it cannot tell whether groomed tracks are open or whether they link places to stay. Known tracks are on the map.",
   "Escalade : l’app ne connaît pas assez bien les voies ni leur cotation. Elle préfère ne rien te proposer. Choisis ta voie dans un topo récent, ou avec un guide.": "Climbing: the app does not know routes and their grades well enough. It would rather suggest nothing. Choose your route from a recent guidebook, or with a guide.",
   "Le tracé évite les pentes de 30° et plus, comme en raquettes. L’app ne sait pas si le chemin est tassé, enneigé ou verglacé, et elle ne tient pas compte du bulletin d’avalanche du jour. Compte plus de temps.": "The route avoids slopes of 30° and steeper, as for snowshoeing. The app cannot tell whether the path is packed, snowy or icy, and does not use the day’s avalanche bulletin. Allow more time.",
-  "Crampons légers pour chaussures de trail": "Light crampons for trail shoes"
+  "Crampons légers pour chaussures de trail": "Light crampons for trail shoes",
+  "{0} : séjour d’hiver": "{0}: winter trip",
+  "{0} : séjour d’été": "{0}: summer trip"
 }

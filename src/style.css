@@ -9,15 +9,15 @@ h1,h2,h3,.marque span,.action .principal{font-family:var(--affiche)}h1,h2,h3{fon
 h1{font-size:2.4rem}h2{font-size:1.6rem}h3{font-size:1.32rem}
 p{margin:0;max-width:65ch}ul,ol{margin:0;padding-left:1.15rem}li{margin:.25rem 0}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:0;background:none;border-radius:var(--r);min-height:48px;padding:.6rem 1.15rem;font-weight:650;touch-action:manipulation}
+button{cursor:pointer;border:0;background:none;border-radius:var(--r);min-height:44px;padding:.55rem 1.1rem;font-weight:650;touch-action:manipulation}
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:3px solid var(--foyer);outline-offset:2px}
 .picto{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
 .principal{background:var(--act);color:var(--sur-act)}.principal:hover:enabled{background:var(--act2)}
 .second{background:var(--papier);box-shadow:inset 0 0 0 1.5px var(--bord)}.second:hover:enabled{background:var(--teinte)}
-a.principal,a.second{display:inline-grid;place-items:center;text-align:center;text-decoration:none;border-radius:var(--r);min-height:48px;padding:.6rem 1.15rem;font-weight:650}a.principal{color:var(--sur-act)}a.second{color:var(--encre)}
+a.principal,a.second{display:inline-grid;place-items:center;text-align:center;text-decoration:none;border-radius:var(--r);min-height:44px;padding:.55rem 1.1rem;font-weight:650}a.principal{color:var(--sur-act)}a.second{color:var(--encre)}
 .lien{padding:0;min-height:0;border-radius:4px;text-decoration:underline;color:var(--p);display:inline;text-align:left}
-.rond{width:48px;min-height:48px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--papier)}.rond:hover{background:var(--teinte)}
+.rond{width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--papier)}.rond:hover{background:var(--teinte)}
 .haut{position:sticky;top:0;z-index:30;height:var(--h);padding:env(safe-area-inset-top) .6rem 0 .9rem;display:flex;align-items:center;gap:.4rem;background:var(--papier);border-bottom:1px solid var(--trait)}
 .haut .rond{width:44px;min-height:44px}#retour{margin-left:-.5rem}
 .marque{display:flex;align-items:center;gap:.6rem;font-weight:800;font-size:1.08rem;letter-spacing:-.02em;margin-right:auto;color:inherit;text-decoration:none;min-width:0}.marque img{flex:none}
@@ -329,7 +329,7 @@ body[data-vue=libre] :is(#pastille-activite,.carte-haut){display:none!important}
 @media(max-width:959px){.haut .pages #ouvrir-demarrer{min-width:52px;justify-content:flex-end;padding-bottom:.42rem;overflow:visible}#ouvrir-demarrer i{margin-top:-24px}#ouvrir-demarrer:hover{background:none}}
 @media(min-width:960px){.haut .repere#ouvrir-demarrer{flex-direction:row;gap:.5rem;padding:.2rem 1.1rem .2rem .8rem;margin-inline:.5rem;border-radius:var(--rp);background:var(--a);color:var(--sur-a)}#ouvrir-demarrer i{width:auto;height:auto;box-shadow:none;background:none!important;color:inherit!important}#ouvrir-demarrer .court{font-size:1rem;font-weight:750}}
 .depart{display:grid;gap:1rem;padding:1.2rem;background:var(--papier);border-radius:var(--rc);box-shadow:var(--cadre)}.depart-quand{justify-self:start;padding:.2rem .8rem;border-radius:var(--rp);background:var(--teinte);color:var(--p2);font-weight:700;font-size:.92rem}.depart-ou{font-weight:650}.choix-jour button{min-width:56px}.choix-jour [aria-pressed=true]{background:var(--p);color:var(--sur-p)}
-.lancer{display:flex;align-items:center;justify-content:center;gap:.6rem;min-height:72px;font-size:1.25rem;font-weight:800;background:var(--a);color:var(--sur-a)}.lancer:hover:enabled{background:var(--a);filter:brightness(1.06)}.lancer .picto,#lancer-jour .picto,#lancer-encours .picto,.sejours .principal .picto{fill:currentColor}
+.lancer{display:flex;align-items:center;justify-content:center;gap:.6rem;min-height:64px;font-size:1.25rem;font-weight:800;background:var(--a);color:var(--sur-a)}.lancer:hover:enabled{background:var(--a);filter:brightness(1.06)}.lancer .picto,#lancer-jour .picto,#lancer-encours .picto,.sejours .principal .picto{fill:currentColor}
 .depart .niv{justify-self:start}.depart>.lien{justify-self:center;min-height:44px}.depart-autres{list-style:none;padding:0;display:grid;gap:.6rem;margin-top:-.8rem}.depart-autres li{margin:0}.depart-autres button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:.8rem;text-align:left;padding:.8rem 1rem;background:var(--papier);border-radius:var(--r);box-shadow:var(--cadre)}.depart-autres span{display:grid;min-width:0;overflow-wrap:anywhere;line-height:1.3}.depart-autres small{color:var(--doux);font-weight:450}.depart-autres .picto{rotate:180deg;color:var(--doux)}
 #lancer-jour,#lancer-encours{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:62px;font-size:1.15rem;font-weight:800;background:var(--a);color:var(--sur-a)}#lancer-jour:hover,#lancer-encours:hover{background:var(--a);filter:brightness(1.06)}#reprendre,.sejours .rang button{display:inline-flex;align-items:center;justify-content:center;gap:.4rem}
 .sejours details{grid-column:1/-1}.sejours summary{min-height:44px;font-weight:600;color:var(--doux);font-size:.95rem}
