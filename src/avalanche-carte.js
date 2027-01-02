@@ -9,7 +9,10 @@ export const CADRES_BULLETIN = { fr: [-1.8, 41.3, 9.6, 46.5], ch: [5.9, 45.8, 10
 const HEURE = 36e5, ll = ([x, y]) => [y, x], CADRES = { fr: L.latLngBounds([42.2, 5.4], [46.5, 7.8]).extend([42, -1.8]).extend([41.3, 9.6]), ch: L.latLngBounds([45.8, 5.9], [47.85, 10.5]) };
 const lire = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(25000) }); if (!r.ok) throw new Error(`erreur ${r.status}`); return r.json(); };
 const LIRE = {
-  async fr(jour) { const { default: zones } = await import('./massifs-avalanche.json'); let b = null; try { b = lireFrance(await lire(SERVICES.fr(jour)), zones); } catch { /* massifs gris */ } return { panne: !b, l: zones.map(z => ({ ...z, source: 'fr', bulletins: (b || []).filter(x => x.id === z.id) })) }; },
+  async fr(jour) { const { default: zones } = await import('./massifs-avalanche.json'); let b = null;
+    // Celui du lendemain sort dans l'après-midi et prend le relais le soir, quand celui du jour s'arrête.
+    const soir = new Date().getHours() >= 15 ? [new Date(Date.parse(`${jour}T12:00:00Z`) + 864e5).toISOString().slice(0, 10)] : [];
+    await Promise.all([jour, ...soir].map(async j => { try { const l = lireFrance(await lire(SERVICES.fr(j)), zones); b = [...(b || []), ...l]; } catch { /* massifs gris, ou pas encore publié */ } })); return { panne: !b, l: zones.map(z => ({ ...z, source: 'fr', bulletins: (b || []).filter(x => x.id === z.id) })) }; },
   async ch() { const l = lireSuisse(await lire(SERVICES.ch)); return { panne: !l.length, l: l.map(({ b, ...z }) => ({ ...z, source: 'ch', bulletins: [b] })) }; },
 };
 // Tous les niveaux valables maintenant, avec leur altitude.
