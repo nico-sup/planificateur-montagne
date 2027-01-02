@@ -35,5 +35,5 @@ body:not([data-vue=carte]) #carte-moi,body[data-vue=carte] :is(.carte-haut,#nomm
 
 /* Après une recherche, la carte prend presque tout l'écran. */
 @media(max-width:959px){body.carte-grande[data-vue=carte]:not(.carte-pleine) .cadre-carte{height:66dvh}}
-#bulletin-carte[hidden]{display:none}#bulletin-carte summary{display:flex;align-items:center;gap:.5rem;min-height:48px}.bulletin{display:grid;gap:.8rem}.bulletin>div{display:grid;gap:.25rem;justify-items:start;line-height:1.35}.bulletin :is(p,ul){margin:0}.bulletin-trace{display:grid;gap:.5rem;padding:.9rem 1rem;border-radius:var(--r);background:var(--papier);box-shadow:inset 0 0 0 1.5px var(--trait)}.bulletin-trace h3{margin:0;font-size:1.05rem}
+#bulletin-carte summary{display:flex;align-items:center;gap:.5rem;min-height:48px}.bulletin{display:grid;gap:.8rem}.bulletin>div{display:grid;gap:.25rem;justify-items:start;line-height:1.35}.bulletin :is(p,ul){margin:0}.bulletin-trace{display:grid;gap:.5rem;padding:.9rem 1rem;border-radius:var(--r);background:var(--papier);box-shadow:inset 0 0 0 1.5px var(--trait)}.bulletin-trace h3{margin:0;font-size:1.05rem}
 #massifs-avant{display:inline-flex;align-items:center;gap:.4rem;margin-bottom:.8rem}
