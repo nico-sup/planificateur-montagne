@@ -3,8 +3,8 @@ import { cadre } from './compte-vue.js';
 import { avecGps, butDepart, butMax, ecrirePerso, lirePerso, sansPresse, unitePerso } from './defi-perso.js';
 import { TYPES } from './libre.js';
 import { $, el, picto } from './ui.js';
-export function montrerCreation(x, { retour, suite }) {
-  const d = $('amis'), c = () => ecrirePerso(x), nombre = el('input', { type: 'number', id: 'but-defi', inputmode: 'numeric', min: 1, 'aria-label': 'Mon objectif' }), dit = el('span', {}), types = el('div', { class: 'types-libre', role: 'group', 'aria-label': 'Quelles activités ?' });
+export function montrerCreation(x, { retour, suite, titre = 'Créer mon défi', objectif = 'Mon objectif' }) {
+  const d = $('amis'), c = () => ecrirePerso(x), nombre = el('input', { type: 'number', id: 'but-defi', inputmode: 'numeric', min: 1, 'aria-label': objectif }), dit = el('span', {}), types = el('div', { class: 'types-libre', role: 'group', 'aria-label': 'Quelles activités ?' });
   const note = el('p', { class: 'note', id: 'note-prudence' }, 'Ski de rando, via ferrata, alpinisme : sur l’année seulement, pour n’y aller que si les conditions sont bonnes.');
   const groupe = (nom, l, k) => el('div', { class: 'segments boutons', role: 'group', 'aria-label': nom }, l.map(([v, t]) => el('button', { type: 'button', 'data-v': v, onclick: () => { x[k] = v; x.but = null; maj(); } }, t)));
   const compter = groupe('Je compte', [['fois', 'Activités'], ['km', 'Km'], ['m', 'Montée'], ['h', 'Heures']], 'u'), quand = groupe('Sur quelle durée ?', [['sem', 'Par semaine'], ['mois', 'Par mois'], ['an', 'Cette année']], 'd');
@@ -18,6 +18,6 @@ export function montrerCreation(x, { retour, suite }) {
     for (const [g, k] of [[compter, 'u'], [quand, 'd']]) for (const b of g.children) { b.setAttribute('aria-pressed', String(b.dataset.v === x[k])); b.disabled = k === 'u' ? ['km', 'm'].includes(b.dataset.v) && !avecGps(x.l) : b.dataset.v !== 'an' && sansPresse(x.l); }
   }
   maj(); const bloc = (t, ...l) => el('section', { class: 'choix-defi' }, el('h3', {}, t), ...l), bouton = (s, t, nom) => el('button', { type: 'button', class: 'second', 'aria-label': nom, onclick: pas(s) }, t);
-  cadre(d, 'Créer mon défi', bloc('Quelles activités ?', types), bloc('Je compte', compter), bloc('Sur quelle durée ?', quand, note), bloc('Mon objectif', el('div', { class: 'regler-duree but-libre' }, bouton(-1, '−', 'Moins'), el('label', {}, nombre, dit), bouton(1, '+', 'Plus'))),
-    el('p', { class: 'note' }, 'Blessé, malade ou mauvais temps : repose-toi. Tu peux changer ton objectif quand tu veux.'), ...suite(() => ({ c: c(), but: borner(x.but) })), el('button', { type: 'button', class: 'lien', id: 'autre-defi', onclick: retour }, 'Voir les autres défis')); d.scrollTop = 0;
+  cadre(d, titre, bloc('Quelles activités ?', types), bloc('Je compte', compter), bloc('Sur quelle durée ?', quand, note), bloc(objectif, el('div', { class: 'regler-duree but-libre' }, bouton(-1, '−', 'Moins'), el('label', {}, nombre, dit), bouton(1, '+', 'Plus'))),
+    el('p', { class: 'note' }, 'Blessé, malade ou mauvais temps : repose-toi. Tu peux changer ton objectif quand tu veux.'), ...suite(() => ({ c: c(), but: borner(x.but) })), retour ? el('button', { type: 'button', class: 'lien', id: 'autre-defi', onclick: retour }, 'Voir les autres défis') : null); d.scrollTop = 0;
 }

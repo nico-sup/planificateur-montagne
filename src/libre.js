@@ -14,12 +14,13 @@ export function allure(km, s, type) { if (!(s > 120) || !(km > .05)) return null
 
 // Sans trace prévue, l'altitude vient du téléphone. Tenue par son baromètre, elle est gardée telle quelle. Sur un sentier, celle du relief est plus régulière ; sur une paroi, quelques mètres d'écart la fausseraient : on garde celle du téléphone.
 const PAROI = ['ferrata', 'alpi'];
-export const aRecaler = x => !!x.libre && !x.relief && !x.baro && x.pts.length > 1 && (!PAROI.includes(x.type) || x.pts.filter(p => p[2] != null).length < x.pts.length / 2);
+// Une trace ajoutée après coup garde les altitudes de son fichier, s'il en a.
+export const aRecaler = x => !!x.libre && !x.relief && !x.baro && !(x.dit && x.max != null) && x.pts.length > 1 && (!PAROI.includes(x.type) || x.pts.filter(p => p[2] != null).length < x.pts.length / 2);
 // La même activité, avec les altitudes de `alt(lon, lat)`. null si une seule manque : un dénivelé à moitié corrigé serait faux.
 export function recaler(x, alt) {
-  let ref = null, plus = 0, moins = 0, max = -Infinity; const pts = [];
-  for (const p of x.pts) { const z = alt(p[0], p[1]); if (!Number.isFinite(z)) return null; if (p[4] === REPRISE || ref == null) ref = z; else if (Math.abs(z - ref) >= 10) { if (z > ref) plus += z - ref; else moins += ref - z; ref = z; } max = Math.max(max, z); pts.push([p[0], p[1], Math.round(z), p[3], p[4]]); }
-  return { ...x, pts, dplus: Math.round(plus), dmoins: Math.round(moins), max: Math.round(max), relief: true };
+  let ref = null, plus = 0, moins = 0, max = -Infinity, i = 0; const pts = [], etapes = x.etapes?.map(e => ({ ...e, dplus: 0, dmoins: 0 }));
+  for (const p of x.pts) { const e = etapes?.findLast(y => y.de <= i), a = plus, b = moins; i++; const z = alt(p[0], p[1]); if (!Number.isFinite(z)) return null; if (p[4] === REPRISE || ref == null) ref = z; else if (Math.abs(z - ref) >= 10) { if (z > ref) plus += z - ref; else moins += ref - z; ref = z; } if (e) { e.dplus += Math.round(plus - a); e.dmoins += Math.round(moins - b); } max = Math.max(max, z); pts.push([p[0], p[1], Math.round(z), p[3], p[4]]); }
+  return { ...x, ...(etapes ? { etapes } : {}), pts, dplus: Math.round(plus), dmoins: Math.round(moins), max: Math.round(max), relief: true };
 }
 // Seulement les tuiles sous la trace, et les voisines quand elle passe au bord.
 export async function avecRelief(x, lire = tuile) {
@@ -31,6 +32,6 @@ export async function avecRelief(x, lire = tuile) {
 // `guide` : un séjour était suivi en même temps, ses kilomètres y sont déjà comptés.
 export function bilanLibre({ id, nom, x }) {
   if (!x.libre || x.salle || !(x.km > .5) || !x.pts.length) return null; const p = x.pts[x.pts.length >> 1], date = new Date(x.debut).toLocaleDateString('sv-SE');
-  return { cle: `libre|${id}`, sejour: id, nom, date, dates: [date], km: x.guide ? 0 : x.km, dplus: x.guide ? 0 : x.dplus, max: x.max || 0, cols: [], colsJour: 0, nuits: [], activite: x.type, pays: null, massif: x.guide ? null : massifDe({ etapes: [{ coords: [p] }] }), saisons: Math.abs(p[1]) >= 23 ? [saison(date, p[1])] : [], equipe: x.equipe?.length > 1 ? [...x.equipe].sort() : [], aube: null, tard: false, demitour: false, debut: x.debut, source: 'gps' };
+  return { cle: `libre|${id}`, sejour: id, nom, date, dates: x.etapes ? [...new Set(x.etapes.map(e => new Date(e.debut).toLocaleDateString('sv-SE')))] : [date], km: x.guide ? 0 : x.km, dplus: x.guide ? 0 : x.dplus, max: x.max || 0, cols: [], colsJour: 0, nuits: [], activite: x.type, pays: null, massif: x.guide ? null : massifDe({ etapes: [{ coords: [p] }] }), saisons: Math.abs(p[1]) >= 23 ? [saison(date, p[1])] : [], equipe: x.equipe?.length > 1 ? [...x.equipe].sort() : [], aube: null, tard: false, demitour: false, debut: x.debut, source: 'gps' };
 }
 export const bilansLibres = l => l.map(bilanLibre).filter(Boolean);

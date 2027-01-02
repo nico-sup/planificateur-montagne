@@ -49,3 +49,8 @@ test('un défi créé : il compte ce qu’on a choisi, sur la période choisie',
   assert.equal(ecrirePerso({ u: 'm', d: 'sem', l: ['yoga'] }), 'perso:fois:sem:yoga'); assert.equal(ecrirePerso({ u: 'm', d: 'sem', l: ['trail', 'alpi'] }), 'perso:m:an:trail+alpi'); assert.deepEqual(lirePerso('perso:h:sem:tout'), { u: 'h', d: 'sem', l: [] });
 });
 test('le défi créé par un ami repart de zéro à la nouvelle période', () => { const r = avecDefi(annee([a('2027-02-02', 'trail', 30, 5)], 2027, '2027-02-03'), { choix: 'perso:km:sem:trail', but: 20, an: 2027 }), x = lirePublic({ ...r, types: ecrireTypes(r.types) }), vu = j => avecDefi(bilan(x, j), x); assert.equal(vu('2027-02-05').v, 5); assert.equal(vu('2027-02-08').v, 0); assert.equal(vu('2027-02-08').but, 20); });
+test('défi commun : chacun ajoute sa part, une période finie repart de zéro', async () => {
+  const { bilanCommun, maPart } = await import('../src/communs.js'), { annee } = await import('../src/defi.js'), t = d => new Date(`${d}T09:00:00`).getTime(), x = (d, km) => ({ x: { debut: t(d), duree: 3600, km, dplus: 100, type: 'trail' } });
+  const r = annee([x('2027-02-02', 10), x('2027-01-20', 50)], 2027, '2027-02-03'), c = { id: 'i', choix: 'perso:km:mois:trail', but: 100, membres: [{ b: 'moi', de: 'a', an: 2027, debut: 0, v: 999 }, { b: 'z', de: 'b', an: 2027, debut: 31, v: 20.5 }, { b: 'y', de: 'c', an: 2027, debut: 0, v: 80 }] };
+  assert.deepEqual(maPart(r, c.choix), { an: 2027, debut: 31, v: 10 }); const b = bilanCommun(c, r, 'moi'); assert.equal(b.v, 30.5); assert.deepEqual(b.membres.map(m => m.v), [20.5, 10, 0]);
+});

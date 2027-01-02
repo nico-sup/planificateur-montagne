@@ -1,0 +1,19 @@
+// Défis communs, contre l'émulateur Firebase (comme tests/serveur.mjs) : node tests/communs-emulateur.mjs
+import test, { after } from 'node:test'; import assert from 'node:assert/strict';
+import { ouvrirServeur } from '../src/serveur.js'; import { trousseau } from '../src/coffre.js';
+const H = '127.0.0.1', serie = Date.now().toString(36), ouverts = [], base = `http://${H}:8085/v1/projects/demo-altisente/databases/(default)/documents`, PASSE = 'marmotte-agile-47', P = n => `${n}_${serie}`, part = v => ({ an: 2027, debut: 0, v }), choix = 'perso:km:mois:rando+trail';
+const personne = async nom => { const s = ouvrirServeur({ apiKey: 'demo', projectId: 'demo-altisente' }, { essai: H, nom: `${nom}-${Math.random()}`, cles: trousseau(null) }); ouverts.push(s); await s.compte.inscrire(`${nom}-${serie}@exemple.fr`, PASSE, { prenom: nom }); await s.compte.choisirPseudo(P(nom)); s.uid = (await s.compte.qui()).uid; return s; };
+const direct = async (nom, methode, chemin, corps) => { const j = (await (await fetch(`http://${H}:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: `${nom}-${serie}@exemple.fr`, password: PASSE, returnSecureToken: true }) })).json()).idToken; return (await fetch(`${base}/${chemin}`, { method: methode, headers: { authorization: `Bearer ${j}`, 'content-type': 'application/json' }, ...(corps ? { body: JSON.stringify(corps) } : {}) })).status; };
+after(() => Promise.all(ouverts.map(s => s.fermer().catch(() => {}))));
+test('créer, inviter un ami, rejoindre, avancer, quitter ; les autres ne voient rien', async () => {
+  const [lea, tom, eva] = await Promise.all(['lea', 'tom', 'eva'].map(personne)); await lea.amis.demander(P('tom'), 'ami'); await tom.amis.demander(P('lea'), 'ami'); const [b] = (await lea.amis.liste()).amis;
+  const id = await lea.communs.creer(choix, 200, part(12.5)); assert.equal(await lea.communs.inviter(id, b.b), true); assert.equal(await lea.communs.inviter(id, b.b), false, 'déjà invité');
+  const boiteEva = (await (await fetch(`${base}/identites/${eva.uid}`, { headers: { authorization: 'Bearer owner' } })).json()).fields.boite.stringValue; assert.equal(await lea.communs.inviter(id, boiteEva), false, 'pas amie');
+  // Dehors : ni lire, ni s'inscrire. Et personne n'écrit la part d'un autre, ni ne change l'objectif.
+  for (const c of [`communs/${id}`, `communs/${id}/membres/${lea.uid}`, 'communs']) assert.equal(await direct('eva', 'GET', c), 403, c); await assert.rejects(eva.communs.rejoindre(id, part(1)), /permission/i); assert.equal(await direct('tom', 'PATCH', `communs/${id}/membres/${lea.uid}?updateMask.fieldPaths=v`, { fields: { v: { integerValue: '9000' } } }), 403); assert.equal(await direct('lea', 'PATCH', `communs/${id}?updateMask.fieldPaths=but`, { fields: { but: { integerValue: '1' } } }), 403);
+  let x = await tom.communs.liste(); assert.equal(x.l.length, 0); assert.deepEqual([x.invites[0].id, x.invites[0].de, x.invites[0].choix, x.invites[0].but, x.invites[0].membres[0].v], [id, P('lea'), choix, 200, 12.5]);
+  await tom.communs.rejoindre(id, part(8)); await lea.communs.noter(id, part(20)); x = await tom.communs.liste(); assert.equal(x.invites.length, 0); assert.deepEqual(x.l[0].membres.map(m => m.v).sort((a, c) => a - c), [8, 20]);
+  await tom.communs.quitter(id); assert.equal((await tom.communs.liste()).l.length, 0); assert.equal(await direct('tom', 'GET', `communs/${id}`), 403, 'parti'); assert.equal((await lea.communs.liste()).l[0].membres.length, 1);
+  assert.equal(await lea.communs.inviter(id, b.b), true, 'réinvité'); await tom.communs.refuser(id); assert.equal((await tom.communs.liste()).invites.length, 0);
+  await lea.compte.supprimer(PASSE); assert.match(await (await fetch(`${base}/communs/${id}/membres/${lea.uid}`, { headers: { authorization: 'Bearer owner' } })).text(), /NOT_FOUND/, 'compte effacé');
+});

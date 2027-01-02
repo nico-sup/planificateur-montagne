@@ -8,6 +8,8 @@ export const pictoDe = k => TYPES[k]?.[1] || 'chrono';
 const iso = t => new Date(t).toLocaleDateString('sv-SE'), rang = d => Math.round((Date.parse(`${d}T12:00:00Z`) - Date.parse(`${d.slice(0, 4)}-01-01T12:00:00Z`)) / 864e5);
 export const jourDuRang = (an, i) => new Date(Date.UTC(an, 0, 1 + i, 12)).toISOString().slice(0, 10), joursDe = an => rang(`${an}-12-31`) + 1;
 export const aujourdhui = () => iso(Date.now());
+// Un séjour ajouté d'un bloc compte jour par jour.
+export const parJour = l => l.flatMap(a => (a.x.etapes ? a.x.etapes.map(e => ({ ...a, x: { ...a.x, ...e, etapes: undefined } })) : [a]));
 export const compte = x => x.duree >= ASSEZ || x.km >= 1;
 const sorteDe = x => { const k = x.type || x.sorte; return NOMS[k] ? k : 'rando'; };
 
@@ -20,7 +22,7 @@ export function series(jours, fin) {
 // `l` : les activités du journal. `jours` : un chiffre par jour de l'année, 1 si l'on a bougé.
 export function annee(l, an = +aujourdhui().slice(0, 4), auj = aujourdhui()) {
   const nbJours = joursDe(an), t = Array(nbJours).fill('0'), types = {}, suite = []; let total = 0;
-  for (const { x } of l) { const d = iso(x.debut); if (+d.slice(0, 4) !== an || !compte(x)) continue; t[rang(d)] = '1'; total++; const k = sorteDe(x); types[k] = (types[k] || 0) + 1; suite.push({ i: rang(d), k, km: x.km, m: x.dplus, s: x.duree }); }
+  for (const { x } of parJour(l)) { const d = iso(x.debut); if (+d.slice(0, 4) !== an || !compte(x)) continue; t[rang(d)] = '1'; total++; const k = sorteDe(x); types[k] = (types[k] || 0) + 1; suite.push({ i: rang(d), k, km: x.km, m: x.dplus, s: x.duree }); }
   return { ...bilan({ an, jours: t.join(''), types, total }, auj), suite }; // `suite` reste sur le téléphone
 }
 // Le même calcul sert pour un ami : lui n'envoie que ces quatre choses.
@@ -41,7 +43,7 @@ export function semaine(r) { const d = new Date(Date.UTC(r.an, 0, 1 + r.ici, 12)
 // À l'arrondi affiché : 4,96 km s'écrit « 5 km », la montre et l'app ne se contredisent pas.
 const A_PIED = ['rando', 'trail', 'alpi', 'raquettes'], rond = v => Math.round(v * 10) / 10;
 export function exploitsDefi(l) {
-  const sortes = new Set(); let uneFois = 0, an = '', jours = new Set(), parAn = 0; const suite = [...l].sort((a, b) => a.x.debut - b.x.debut).map(({ x }) => {
+  const sortes = new Set(); let uneFois = 0, an = '', jours = new Set(), parAn = 0; const suite = parJour(l).sort((a, b) => a.x.debut - b.x.debut).map(({ x }) => {
     const d = iso(x.debut), k = sorteDe(x); if (A_PIED.includes(k)) uneFois = Math.max(uneFois, rond(x.km)); if (compte(x)) { sortes.add(k); if (d.slice(0, 4) !== an) { an = d.slice(0, 4); jours = new Set(); } jours.add(d); parAn = Math.max(parAn, jours.size); }
     return { date: d, uneFois, sortes: new Set(sortes), parAn };
   });
