@@ -1,10 +1,18 @@
 // Ce qu'on met dans le sac, selon l'activité. Une seule source pour la fiche, le PDF et les tests.
 export const ACTIVITES = {
-  rando: { nom: 'Rando', long: 'Randonnée', saison: 'ete' }, balade: { nom: 'Balade', long: 'Balade', saison: 'ete' }, trail: { nom: 'Rando course', long: 'Rando course', saison: 'ete' },
+  rando: { nom: 'Rando', long: 'Randonnée', saison: 'ete' }, balade: { nom: 'Balade', long: 'Balade', saison: 'ete' }, trail: { nom: 'Trail', long: 'Trail', saison: 'ete', hiver: true },
   ferrata: { nom: 'Via ferrata', long: 'Rando et via ferrata', saison: 'ete' }, alpi: { nom: 'Alpinisme', long: 'Alpinisme', saison: 'ete' },
   raquettes: { nom: 'Raquettes', long: 'Raquettes', saison: 'hiver' }, skirando: { nom: 'Ski de rando', long: 'Ski de randonnée', saison: 'hiver' },
 };
-export const activiteDe = c => (ACTIVITES[c.activite] && ACTIVITES[c.activite].saison === (c.saison === 'hiver' ? 'hiver' : 'ete') ? c.activite : c.saison === 'hiver' ? 'raquettes' : 'rando');
+// Le trail se fait aussi l'hiver. Les activités propres à la saison passent devant.
+export const enSaison = (k, s) => !!ACTIVITES[k] && (ACTIVITES[k].saison === s || (s === 'hiver' && !!ACTIVITES[k].hiver));
+export const activitesDe = s => Object.keys(ACTIVITES).filter(k => enSaison(k, s)).sort((a, b) => (ACTIVITES[b].saison === s) - (ACTIVITES[a].saison === s));
+export const activiteDe = c => { const s = c.saison === 'hiver' ? 'hiver' : 'ete'; return enSaison(c.activite, s) ? c.activite : s === 'hiver' ? 'raquettes' : 'rando'; };
+// Ce que l'app ne sait pas proposer en séjour, dit tel quel plutôt que de tracer au hasard.
+export const SANS_SEJOUR = {
+  skifond: ['Ski de fond', 'Ski de fond : l’app ne trace pas de séjour, car elle ne sait pas si les pistes damées sont ouvertes ni si elles relient des hébergements. Les pistes connues sont sur la carte.'],
+  escalade: ['Escalade', 'Escalade : l’app ne connaît pas assez bien les voies ni leur cotation. Elle préfère ne rien te proposer. Choisis ta voie dans un topo récent, ou avec un guide.'],
+};
 // Ce que chaque activité accepte sur le chemin. Tout le reste garde les réglages de la rando.
 const RANDO = { sac: 3, eviterCables: true, eviterFerrata: true, ferrataDure: false, eviterGlacier: true, technique: false };
 export const REGLAGES = { rando: RANDO, trail: RANDO, balade: { ...RANDO, sac: 2 }, raquettes: { ...RANDO, sac: 2 }, skirando: { ...RANDO, sac: 2 }, ferrata: { ...RANDO, eviterCables: false, eviterFerrata: false }, alpi: { ...RANDO, sac: 5, eviterCables: false, eviterFerrata: true, eviterGlacier: false } };
@@ -25,8 +33,10 @@ export const ALERTES_T5 = { rando: `Itinéraire très difficile, pour personnes 
 export const viseDe = c => { const a = activiteDe(c); return a === 'alpi' ? { de: c.technique && c.sac >= 5 ? 5 : 4, a: 5 } : !c.technique || c.sac < 4 || !/^(rando|trail)$/.test(a) ? null : c.sac >= 5 ? { de: 5, a: 5 } : { de: a === 'trail' ? 3 : 4, a: 4 }; };
 // L'alerte du séjour, ou null si rien de difficile n'a été demandé.
 export const alerteDe = c => (c.technique ? (c.sac >= 5 && ALERTES_T5[activiteDe(c)]) || ALERTES[activiteDe(c)] || null : c.ferrataDure ? ALERTES.ferrata : null);
-export const limiteDe = c => alerteDe(c) || LIMITES[activiteDe(c)];
+export const limiteDe = c => alerteDe(c) || limiteSaison(activiteDe(c), c.saison);
+export const limiteSaison = (a, s) => (s === 'hiver' && a === 'trail' ? LIMITES.trailHiver : LIMITES[a]);
 export const LIMITES = {
+  trailHiver: 'Le tracé évite les pentes de 30° et plus, comme en raquettes. L’app ne sait pas si le chemin est tassé, enneigé ou verglacé, et elle ne tient pas compte du bulletin d’avalanche du jour. Compte plus de temps.',
   ferrata: 'Une via ferrata n’entre dans le tracé que si elle est reliée aux sentiers et cotée facile. Vérifie qu’elle est ouverte.',
   alpi: 'Le tracé reste sur les sentiers connus de la carte. Il ne valide ni une course, ni l’état d’un glacier : prépare-la avec un topo, et avec un guide si tu n’es pas autonome.',
   skirando: 'Le tracé évite les pentes de 30° et plus, comme en raquettes. Ce n’est pas un topo de descente, et il ne tient pas compte du bulletin d’avalanche du jour.',
@@ -61,6 +71,7 @@ function objets(activite, x) {
   if (neige) {
     cat = 'Neige et avalanche'; o('dva', ['DVA, porté et testé chaque matin'], S); o('pelle', [['Pelle et sonde, une par personne', 950]], F); o('forme', ['Une personne formée au secours en avalanche dans le groupe'], S);
     if (activite === 'skirando') { o('skis', ['Skis, bâtons et fixations de randonnée'], S); o('chaus', ['Chaussures de ski de rando'], S); o('peaux', [['Peaux et couteaux, colle vérifiée', 750]], F); o('casque', [['Casque', 350]], F); o('ki', [['Kit de réparation : vis, fil de fer, colliers, multi-outil', 350]], { ...F, pour: 6 }); }
+    else if (trail) { o('cramp', [['Crampons légers pour chaussures de trail', 400]], F); o('batons', ['Bâtons à grandes rondelles'], S); }
     else { o('raq', ['Raquettes avec cales de montée'], S); o('batons', ['Bâtons à grandes rondelles'], S); o('cramp', [['Crampons légers', 400]], F); }
   }
   if (alpi) {

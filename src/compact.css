@@ -1,0 +1,12 @@
+/* Toute l'app un peu plus compacte, d'un seul endroit : la taille de base, que tous les textes et espaces suivent. Chargé en dernier.
+   Rien ne descend sous 44 px pour le doigt, et SOS comme les boutons d'une activité en cours gardent leur taille. */
+html{font-size:calc(94%*var(--gros,1))}
+/* Sous 16 px, l'iPhone agrandit la page dès qu'on touche un champ. */
+input:not([type=radio],[type=checkbox],[type=range]),select,textarea{font-size:max(16px,1rem)}
+/* Les petits mots de la barre du bas restent lisibles. */
+@media(max-width:959px){.pages .repere .court{font-size:max(11.5px,min(.75rem,3.2vw))}}
+.types-libre button{min-height:72px}.option>summary{min-height:48px}
+/* Pendant une activité, on lit en marchant : les chiffres gardent leur taille. */
+.activite.en-cours .chiffres.trois dd{font-size:1.6rem}.activite.en-cours .reste{font-size:max(1em,2.2rem)}
+/* « Propose-moi » : l'essentiel d'abord, le reste à un appui. */
+.plus-surprise{border:0}.plus-surprise>summary{min-height:44px;color:var(--p2)}.plus-surprise>*+*{margin-top:1rem}
