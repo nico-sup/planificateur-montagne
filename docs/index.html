@@ -13,8 +13,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="app.webmanifest">
-<script src="avant.js?v=6e908c0065"></script>
-<link rel="modulepreload" href="chunk-GX2T6ENM.js"><link rel="modulepreload" href="chunk-MMIEWECY.js"><link rel="modulepreload" href="chunk-7FUQAMWC.js"><link rel="modulepreload" href="chunk-XMZLWHYV.js"><link rel="modulepreload" href="chunk-B5I56XXV.js"><link rel="modulepreload" href="chunk-IIM5KDKB.js"><link rel="modulepreload" href="chunk-PQQRL5VM.js"><link rel="modulepreload" href="chunk-D2PGSXAT.js"><link rel="modulepreload" href="chunk-IP6SYNQ4.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-OIPTKHLY.js"><link rel="modulepreload" href="chunk-DR3VGGHZ.js"><link rel="modulepreload" href="chunk-I5GGQDOZ.js"><link rel="modulepreload" href="chunk-UW5LJUR2.js"><link rel="modulepreload" href="chunk-FTXEEVJM.js"><link rel="modulepreload" href="chunk-KSVK4WPV.js"><link rel="modulepreload" href="chunk-UMZXNI3Q.js"><link rel="stylesheet" href="app.css?v=6e908c0065">
+<script src="avant.js?v=9dfcc1fe2e"></script>
+<link rel="modulepreload" href="chunk-3REP77LC.js"><link rel="modulepreload" href="chunk-EFQRT4XL.js"><link rel="modulepreload" href="chunk-HG762LPV.js"><link rel="modulepreload" href="chunk-XMZLWHYV.js"><link rel="modulepreload" href="chunk-UPFFCBZ4.js"><link rel="modulepreload" href="chunk-PV5P6AAB.js"><link rel="modulepreload" href="chunk-FPVS5SV2.js"><link rel="modulepreload" href="chunk-X7KHISLX.js"><link rel="modulepreload" href="chunk-HN5IH7KE.js"><link rel="modulepreload" href="chunk-SQE76S5B.js"><link rel="modulepreload" href="chunk-FKSC4P5O.js"><link rel="modulepreload" href="chunk-XVTYOYDZ.js"><link rel="modulepreload" href="chunk-QEKSDDXA.js"><link rel="modulepreload" href="chunk-UW5LJUR2.js"><link rel="modulepreload" href="chunk-FTXEEVJM.js"><link rel="modulepreload" href="chunk-44RG7PMR.js"><link rel="modulepreload" href="chunk-Z6Z7ZXS5.js"><link rel="stylesheet" href="app.css?v=9dfcc1fe2e">
 </head>
 <body data-vue="form" data-saison="ete">
 <div id="porte">
@@ -82,11 +82,11 @@
         <div class="champ"><label for="personnes">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
       </div>
       <div class="champ"><span class="titre-idees" id="t-idees">Pas encore d’idée ?</span><div class="puces" id="idees" role="group" aria-labelledby="t-idees"></div></div>
-      <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando, course, via ferrata</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes, ski de rando</small></span></label></fieldset>
+      <fieldset class="saisons"><legend class="cache">Saison</legend><label><input type="radio" name="saison" value="ete"><span id="s-ete"><strong>Été</strong><small>Rando, course, via ferrata</small></span></label><label><input type="radio" name="saison" value="hiver"><span id="s-hiver"><strong>Hiver</strong><small>Raquettes, ski, trail</small></span></label></fieldset>
       <div class="meme-place"><div class="avis" data-pour="hiver"><strong>Lis le bulletin d’avalanche le matin même</strong><p>Il ne change pas le tracé. L’app écarte déjà les pentes de 30° et plus, les câbles, les via ferrata et les glaciers.</p></div><div class="avis" data-pour="ete"><strong>Regarde la météo le matin même</strong><p>L’été, l’orage arrive souvent l’après-midi. Pars tôt, et repère où t’abriter en route.</p></div></div>
       <section class="options" id="ton-trajet" aria-labelledby="t-ton-trajet"><div class="titre-options"><h2 id="t-ton-trajet">Ton trajet</h2><p class="note">Déjà réglé pour toi. Touche une ligne pour changer.</p></div>
       <details class="option" data-groupe="activite"><summary><span><strong>Activité</strong><small></small></span></summary><div class="contenu">
-      <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites"></div><p class="note" id="limite" hidden></p></fieldset>
+      <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites"></div><p class="avis sans-sejour" id="sans-sejour" role="status" hidden></p><p class="note" id="limite" hidden></p></fieldset>
       </div></details>
       <details class="option" data-groupe="distance"><summary><span><strong>Niveau et distance</strong><small></small></span></summary><div class="contenu">
       <fieldset class="champ"><legend>Ton niveau</legend><div class="niveaux" id="niveaux"></div><p id="km-note" class="note" aria-live="polite"></p></fieldset>
@@ -98,7 +98,7 @@
         <div class="segments"><label><input type="radio" name="denivele" value="false"><span>Peu importe</span></label><label><input type="radio" name="denivele" value="true"><span>Choisir</span></label></div>
         <div id="dplus-reglage" hidden><div class="fourchette" id="fourchette-dplus"><i class="rail"></i><input type="range" name="dplusMin" min="0" max="3000" step="50" aria-label="Montée minimum par jour"><input type="range" name="dplusMax" min="0" max="3000" step="50" aria-label="Montée maximum par jour"></div>
         <div class="graduations" aria-hidden="true"><span>0</span><span>750</span><span>1 500</span><span>2 250</span><span>3 000 m</span></div></div></div>
-        <label>Vitesse de marche<select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option><option value="7">Rando course</option><option value="8.5">Course rapide</option></select></label>
+        <label>Vitesse de marche<select name="rythme"><option value="3.2">Tranquille</option><option value="4">Bon marcheur</option><option value="4.8">Rapide</option><option value="5.5">Très rapide</option><option value="7">Trail</option><option value="8.5">Course rapide</option></select></label>
       </div></details>
       <details class="option" data-groupe="refuges"><summary><span><strong>Où dormir</strong><small></small></span></summary><div class="contenu">
       <fieldset class="champ"><legend>Où veux-tu dormir ?</legend><div class="segments"><label><input type="radio" name="mode" value="refuge"><span>Refuge</span></label><label><input type="radio" name="mode" value="tente" id="mode-tente"><span>Tente</span></label><label><input type="radio" name="mode" value="mixte"><span>Les deux</span></label></div></fieldset>
@@ -146,18 +146,20 @@
   <section id="vue-surprise" class="vue" hidden>
     <header class="titre"><h2>L’app choisit pour toi</h2><p class="note">Un pays, des jours : elle compare les massifs, t’en propose deux ou trois, puis trace le séjour.</p></header>
     <form id="form-surprise" novalidate>
-      <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites-surprise"></div><p class="note" id="limite-surprise" hidden></p></fieldset>
+      <fieldset class="champ"><legend>Pour quoi faire ?</legend><div class="puces choix" id="activites-surprise"></div><p class="avis sans-sejour" id="sans-sejour-surprise" role="status" hidden></p><p class="note" id="limite-surprise" hidden></p></fieldset>
       <fieldset class="champ" id="dure-surprise" hidden><legend>Quelle difficulté ?</legend><div class="segments"><label><input type="radio" name="dure" value="" checked><span id="dure-non">Classique</span></label><label><input type="radio" name="dure" value="oui"><span id="dure-oui">Technique</span></label></div><p class="avis" id="alerte-surprise" hidden></p></fieldset>
       <label>Dans quel pays ?<select name="pays"></select></label>
       <label>Quand ?<select name="periode"></select></label>
-      <fieldset class="champ" id="forme-surprise"><legend>Boucle ou traversée ?</legend><div class="segments"><label><input type="radio" name="forme" value="libre" checked><span>Peu importe</span></label><label><input type="radio" name="forme" value="boucle"><span>Boucle</span></label><label><input type="radio" name="forme" value="traversee"><span>Traversée</span></label></div><p class="note">Boucle : retour au départ. Traversée : arrivée ailleurs, l’app cherche comment revenir.</p></fieldset>
       <div class="duo">
         <div class="champ"><label for="jours-surprise">Jours</label><div class="pas"><button type="button" data-pas="-1" aria-label="Un jour de moins">−</button><input id="jours-surprise" name="jours" type="number" inputmode="numeric" min="1" max="21"><button type="button" data-pas="1" aria-label="Un jour de plus">+</button></div></div>
         <div class="champ"><label for="personnes-surprise">Personnes</label><div class="pas"><button type="button" data-pas="-1" aria-label="Une personne de moins">−</button><input id="personnes-surprise" name="personnes" type="number" inputmode="numeric" min="1" max="20"><button type="button" data-pas="1" aria-label="Une personne de plus">+</button></div></div>
       </div>
       <fieldset class="champ"><legend>Ton niveau</legend><div class="niveaux" id="niveaux-surprise"></div></fieldset>
+      <details class="plus plus-surprise" id="plus-surprise"><summary>Plus de choix</summary>
+      <fieldset class="champ" id="forme-surprise"><legend>Boucle ou traversée ?</legend><div class="segments"><label><input type="radio" name="forme" value="libre" checked><span>Peu importe</span></label><label><input type="radio" name="forme" value="boucle"><span>Boucle</span></label><label><input type="radio" name="forme" value="traversee"><span>Traversée</span></label></div><p class="note">Boucle : retour au départ. Traversée : arrivée ailleurs, l’app cherche comment revenir.</p></fieldset>
       <div class="champ"><label for="km-surprise">Km souhaités pour tout le séjour <small>facultatif</small></label><div class="pas"><button type="button" data-pas="-5" aria-label="5 km de moins">−</button><input id="km-surprise" name="kmTotal" type="number" inputmode="numeric" min="3" max="600" placeholder="Au choix"><button type="button" data-pas="5" aria-label="5 km de plus">+</button></div></div>
       <fieldset class="champ"><legend>Où veux-tu dormir ?</legend><div class="segments"><label><input type="radio" name="mode" value="refuge" checked><span>Refuge</span></label><label id="tente-surprise"><input type="radio" name="mode" value="tente"><span>Tente</span></label><label><input type="radio" name="mode" value="mixte"><span>Les deux</span></label></div></fieldset>
+      </details>
       <button type="button" class="vider" id="vider-surprise">Réinitialiser</button>
       <div class="action"><button type="submit" class="principal" id="surprendre">Voir les massifs</button></div>
     </form>
@@ -186,6 +188,7 @@
   <article id="vue-activite" class="vue" hidden></article>
   <section id="vue-groupes" class="vue" hidden></section>
   <section id="vue-defi" class="vue" hidden></section>
+  <section id="vue-ajout" class="vue" hidden></section>
   <section id="vue-collection" class="vue" hidden></section>
 </main>
 <div id="toast" role="status" hidden></div>
@@ -242,6 +245,6 @@
 <dialog id="amis" class="feuille" aria-labelledby="t-amis"></dialog>
 <dialog id="groupe" class="feuille" aria-labelledby="t-groupe"></dialog>
 <dialog id="installer" class="feuille" aria-labelledby="t-installer"></dialog>
-<script src="app.js?v=6e908c0065" type="module"></script>
+<script src="app.js?v=9dfcc1fe2e" type="module"></script>
 </body>
 </html>
