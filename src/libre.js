@@ -4,7 +4,7 @@ import { massifDe, saison } from './collection.js';
 import { monde, Relief, tuile, Z } from './relief.js';
 import { ecrire, lireStock } from './stockage.js';
 // `true` : sans GPS. En salle ou sur un mur, la position ne dit rien et viderait la batterie : seul le temps compte.
-export const TYPES = { rando: ['Randonnée', 'sommet'], trail: ['Course à pied', 'course'], skirando: ['Ski de rando', 'ski'], skifond: ['Ski de fond', 'neige'], raquettes: ['Raquettes', 'raquette'], ferrata: ['Via ferrata', 'paroi'], alpi: ['Alpinisme', 'haut'], escalade: ['Escalade', 'escalade', true], renfo: ['Renforcement', 'renfo', true], muscu: ['Musculation', 'muscu', true], yoga: ['Yoga, étirements', 'yoga', true], autre: ['Autre sport', 'chrono', true] };
+export const TYPES = { rando: ['Randonnée', 'marche'], trail: ['Course à pied', 'course'], skirando: ['Ski de rando', 'ski'], skifond: ['Ski de fond', 'skifond'], raquettes: ['Raquettes', 'raquette'], ferrata: ['Via ferrata', 'mousqueton'], alpi: ['Alpinisme', 'haut'], escalade: ['Escalade', 'escalade', true], renfo: ['Renforcement', 'renfo', true], muscu: ['Musculation', 'muscu', true], yoga: ['Yoga, étirements', 'yoga', true], autre: ['Autre sport', 'chrono', true] };
 // Le type corrigé après coup. Ce qui a été mesuré reste ; le nom ne suit que s'il était celui du type.
 export const corrigerType = (a, type) => ({ ...a, nom: a.nom === TYPES[a.x.type]?.[0] ? TYPES[type][0] : a.nom, x: { ...a.x, type } });
 export const sansGps = k => !!TYPES[k]?.[2];

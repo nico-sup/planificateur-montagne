@@ -384,19 +384,24 @@ async function lireCase(k) {
   const h = (await lireSommaire()).tuiles[k]; if (!h) return { c: [], l: [] }; const cle = `case|${k}|${h}`; if (!casesLues.has(cle)) { const p = memoZone(cle).then(x => x || preparer(`${k}.json?h=${h}`, 20000).then(x => { memoZone(cle, x); return x; })); casesLues.set(cle, p); p.catch(() => casesLues.delete(cle)); } return casesLues.get(cle);
 }
 // Tout ce qui est connu dans le rayon, du plus proche au plus loin : les départs, et les grands tracés qui y passent. Un tracé à cheval sur plusieurs cases compte une fois.
-async function circuitsPrets(coord, km) {
-  const lues = await Promise.all(casesAutour(coord, km).map(lireCase)), { le, tours = [] } = await lireSommaire(), m = (x, y) => distance(coord, [x, y]) / 1000, grands = new Map(); for (const g of lues.flatMap(x => x.g || [])) grands.get(g[0])?.push(g) ?? grands.set(g[0], [g]);
-  const l = [...lues.flatMap(x => [...x.c, ...(x.f || [])]).filter(c => m(c[8], c[9]) <= km).map(c => deplier(c, lireTrace)), ...[...grands.values()].map(g => reunirGrand(g, coord, km, lireTrace)).filter(Boolean).map(g => Object.assign(g, { boucle: tours.includes(g.id) }))].map(x => [m(...x.depart), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return { circuits: l, reste: 0, le, parkings: lues.flatMap(x => x.p || []).filter(p => m(p[0], p[1]) <= km) };
+// `recu` donne ce qui est déjà lu, sans attendre le dernier fichier. Un fichier qui ne vient pas n'efface pas les autres : `rates` les compte.
+async function circuitsPrets(coord, km, recu = null) {
+  const { le, tours = [] } = await lireSommaire(), m = (x, y) => distance(coord, [x, y]) / 1000, lues = []; let rates = 0, dit = Date.now(), fini = false;
+  const assembler = tout => {
+    const grands = new Map(); if (tout) for (const g of lues.flatMap(x => x.g || [])) grands.get(g[0])?.push(g) ?? grands.set(g[0], [g]);
+    const l = [...lues.flatMap(x => [...x.c, ...(x.f || [])]).filter(c => m(c[8], c[9]) <= km).map(c => deplier(c, lireTrace)), ...[...grands.values()].map(g => reunirGrand(g, coord, km, lireTrace)).filter(Boolean).map(g => Object.assign(g, { boucle: tours.includes(g.id) }))].map(x => [m(...x.depart), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return { circuits: l, reste: 0, le, rates, parkings: lues.flatMap(x => x.p || []).filter(p => m(p[0], p[1]) <= km) };
+  };
+  await Promise.all(casesAutour(coord, km).map(k => lireCase(k).catch(() => lireCase(k)).then(x => { lues.push(x); if (recu && !fini && Date.now() - dit > 300) { dit = Date.now(); recu(assembler(false)); } }, () => { rates++; }))); fini = true;
+  if (!lues.length) throw new Error('injoignable'); return assembler(true);
 }
 // Les noms (cols, sommets, lacs, refuges) autour d'un point, pour nommer une boucle.
 export async function nomsPres(coord, km = 8) { try { return (await Promise.all(casesAutour(coord, km).map(lireCase))).flatMap(x => x.l); } catch { return []; } }
 // `large` : la carte montre trop grand pour le serveur public, seuls les fichiers préparés comptent.
-export async function circuitsPres(coord, km, page = 0, large = false) {
-  const k = caseDe(...coord), s = await lireSommaire().catch(() => null), pret = s && k in s.tuiles && !s.bords?.includes(k);
-  if (pret) try { return await circuitsPrets(coord, km); } catch { /* site injoignable : on tente le serveur public */ }
-  if (large) return s ? circuitsPrets(coord, km).catch(() => ({ circuits: [], reste: 0 })) : { circuits: [], reste: 0 };
-  // Au bord de ce qui est préparé, une partie vaut mieux que rien quand le serveur public ne répond pas.
-  try { return await circuitsPublics(coord, km, page); } catch (e) { const r = s && !pret && await circuitsPrets(coord, km).catch(() => null); if (r?.circuits.length) return r; throw e; }
+// Les fichiers préparés d'abord, partout : eux seuls connaissent l'hiver. Au bord de ce qui est préparé, le serveur public complète, sans faire attendre ce qu'on a déjà. `recu(r, sur)` : `sur` quand les fichiers préparés sont tous lus.
+export async function circuitsPres(coord, km, page = 0, large = false, recu = () => {}) {
+  const k = caseDe(...coord), s = await lireSommaire().catch(() => null), pret = s && k in s.tuiles && !s.bords?.includes(k), r = s && !page ? await circuitsPrets(coord, km, x => recu(x, false)).catch(() => null) : null;
+  if (r && (pret || large)) return r; if (large) return { circuits: [], reste: 0 }; if (r) recu(r, true);
+  try { const p = await circuitsPublics(coord, km, page); if (!r) return p; const ids = new Set(r.circuits.map(c => c.id)); return { ...r, circuits: [...r.circuits, ...p.circuits.filter(c => !ids.has(c.id))], reste: p.reste }; } catch (e) { if (r?.circuits.length) return r; throw e; }
 }
 // De petites boucles tracées par l'app depuis un point, une demande à la fois. `recu` les donne dès qu'elles arrivent ; `encore()` dit si elles sont toujours attendues.
 export async function bouclesPres(coord, recu, encore) {

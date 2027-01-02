@@ -1,0 +1,6 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { jugerAvalanche, massifsTraverses } from '../src/risques.js';
+// Le bulletin d'un tracé : chaque massif traversé garde son propre niveau, et un bulletin périmé ne compte plus.
+const zones = JSON.parse(readFileSync(new URL('../src/massifs-avalanche.json', import.meta.url), 'utf8')), t = Date.parse('2027-01-02T11:00:00Z'), b = (id, n, a) => ({ id, nom: id, de: t - 36e5, a, publie: t - 72e5, niveaux: [{ n, bas: null, haut: null, moment: null }], problemes: [] });
+test('un tracé près de Chamonix est dans le massif du Mont-Blanc', () => { const r = massifsTraverses([[6.87, 45.92], [6.88, 45.93]], zones); assert.deepEqual(r.massifs.map(m => m.id), ['FR-03']); assert.equal(r.dehors, 0); });
+test('bulletin périmé ou absent : niveau inconnu, jamais zéro', () => { const m = [{ id: 'FR-03', nom: 'Mont-Blanc' }]; assert.equal(jugerAvalanche({ massifs: m, bulletins: [b('FR-03', 3, t + 36e5)] }, null, t).actuel.n, 3); assert.equal(jugerAvalanche({ massifs: m, bulletins: [b('FR-03', 3, t - 1)] }, null, t).actuel, null); assert.equal(jugerAvalanche({ massifs: m, bulletins: [] }, null, t).actuel, null); });

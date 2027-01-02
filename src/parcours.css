@@ -24,7 +24,7 @@ body:not([data-vue=carte]) #carte-moi,body[data-vue=carte] :is(.carte-haut,#nomm
 #rayon-carte{border:0;margin:0;padding:0;min-width:0}#maj-circuits[hidden],#rayon-carte[hidden],#suite-carte[hidden],#panne-carte[hidden]{display:none}#rayon-carte legend{padding:0 0 .4rem;font-weight:650}#panne-carte{display:grid;gap:.6rem}#panne-carte p{margin:0}#panne-carte button{justify-self:start}
 #carte-compte[hidden]{display:none}#carte-compte{display:grid;gap:.6rem;justify-items:start}#carte-compte p{margin:0}
 /* Une couleur par activité, trois au plus par saison. Les choix d'activité servent de légende. */
-.skifond,.trail{--connu:#0f766e}.skirando,.ferrata{--connu:#be185d}
+.skifond,.trail{--connu:#0f766e}.skirando{--connu:#be185d}.ferrata{--connu:#334155}
 :is(#activites-carte,.comme-activites){margin:0}:is(#activites-carte,.comme-activites) :is(.skifond,.skirando,.raquettes,.rando,.trail,.ferrata) span::before{content:"";width:12px;height:12px;flex:none;margin-right:.45rem;border-radius:50%;background:var(--connu,#6b3fa0);box-shadow:0 0 0 2px #fff}:is(#activites-carte,.comme-activites) span{display:flex;align-items:center}#saison-carte span{display:flex;align-items:center;justify-content:center;gap:.45rem}
 .point-recherche{display:block;color:#16211b;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 4px #14201a88)}.point-recherche path{fill:#ffd95e;stroke:#16211b}
 .pastille.parking-carte{width:24px;height:24px;border-radius:6px;background:#3d4a52;color:#fff;border:1.5px solid #fff;font:700 .85rem/1 system-ui,sans-serif;display:grid;place-items:center;box-shadow:0 1px 4px #14201a66}
@@ -32,3 +32,8 @@ body:not([data-vue=carte]) #carte-moi,body[data-vue=carte] :is(.carte-haut,#nomm
 :is(#avis,#feed) .distance-cachee{border:0;margin:0;padding:0;min-width:0}:is(#avis,#feed) .distance-cachee legend{padding:0 0 .4rem;font-weight:650}:is(#avis,#feed) .distance-cachee .segments span{white-space:nowrap}:is(#avis,#feed) .distance-cachee .interrupteur-avis{margin-bottom:.8rem}:is(#avis,#feed) .distance-cachee:not(:has([value=cache]:checked)) .segments{display:none}
 .apercu-partage{display:block;width:100%;max-height:190px;border-radius:var(--r);background:var(--trait)}.apercu-partage path{fill:none;stroke-linecap:round;stroke-linejoin:round}.apercu-partage .cache{stroke:var(--doux);stroke-width:2.5;stroke-dasharray:1 5}.apercu-partage .bord{stroke:#16211b;stroke-width:6}.apercu-partage .vu{stroke:#ffd95e;stroke-width:3}.apercu-partage .bout{fill:var(--doux)}
 #autre-saison{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .9rem}#autre-saison[hidden]{display:none}#autre-saison p{margin:0}
+
+/* Après une recherche, la carte prend presque tout l'écran. */
+@media(max-width:959px){body.carte-grande[data-vue=carte]:not(.carte-pleine) .cadre-carte{height:66dvh}}
+#bulletin-carte summary{display:flex;align-items:center;gap:.5rem;min-height:48px}.bulletin{display:grid;gap:.8rem}.bulletin>div{display:grid;gap:.25rem;justify-items:start;line-height:1.35}.bulletin :is(p,ul){margin:0}.bulletin-trace{display:grid;gap:.5rem;padding:.9rem 1rem;border-radius:var(--r);background:var(--papier);box-shadow:inset 0 0 0 1.5px var(--trait)}.bulletin-trace h3{margin:0;font-size:1.05rem}
+#massifs-avant{display:inline-flex;align-items:center;gap:.4rem;margin-bottom:.8rem}
