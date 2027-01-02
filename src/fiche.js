@@ -18,7 +18,7 @@ export function ficheBase(t, c) {
   const nuits = t.etapes.length - 1, tente = c.mode !== 'refuge', refuge = c.mode !== 'tente';
   const haut = t.bilan.max > 2500, limite = limiteDe(c);
   return {
-    resume: `${t.etapes.length} jour${t.etapes.length > 1 ? 's' : ''}${{ raquettes: ' en raquettes,', skirando: ' à ski,', trail: ' en rando course,' }[activiteDe(c)] || ''} ${t.classique === 'main' && t.bilan.repeteKm / Math.max(.1, t.bilan.km) > .8 ? 'en aller-retour' : t.bilan.estBoucle ? 'en boucle' : 'en traversée'}, entre ${t.bilan.min} et ${t.bilan.max} m.`,
+    resume: `${t.etapes.length} jour${t.etapes.length > 1 ? 's' : ''}${{ raquettes: ' en raquettes,', skirando: ' à ski,', trail: ' en trail,' }[activiteDe(c)] || ''} ${t.classique === 'main' && t.bilan.repeteKm / Math.max(.1, t.bilan.km) > .8 ? 'en aller-retour' : t.bilan.estBoucle ? 'en boucle' : 'en traversée'}, entre ${t.bilan.min} et ${t.bilan.max} m.`,
     etapes: t.etapes.map((e, i) => ({ terrain: decrireTerrain(e), pause: '', repli: repli(t, i) })),
     materiel: sac(activiteDe(c), contexteSac(t, c)),
     budget: [

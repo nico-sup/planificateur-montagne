@@ -19,7 +19,8 @@ import { nomFichier, telecharger } from './export.js';
 import { vuePortion } from './doutes-vue.js';
 import { decouper, traits } from './sections.js';
 import { lirePoint, preparer } from './recherche.js';
-import { ACTIVITES, activiteDe, alerteDe, LIMITES, REGLAGES, TECHNIQUE } from './sac.js';
+import { ACTIVITES, activiteDe, activitesDe, alerteDe, enSaison, limiteSaison, REGLAGES, TECHNIQUE } from './sac.js';
+import { ditSaison, listeActivites, poserActivites } from './activites-vue.js';
 import { aVerifier, vitesse } from './tente.js';
 import { allure, arriveesPossibles, cadre, chercherLocal, chercherSansIA, controler, DEFAUT, ecarterInterdits, ECART_DPLUS, ECART_KM, journee, nettoyer, nommerLignes, rayon } from './planner.js';
 import { concevoir, configurer, conso, Conversation, expliquer, MODELES, pret, rediger } from './ai.js';
@@ -206,20 +207,22 @@ $('vider').addEventListener('click', () => { vider(); $('panneau').scrollTop = 0
 
 // ---- Formulaire ----
 // Nom, km minimum et maximum par jour, montée, rythme : un point de départ, que les curseurs affinent.
-const NIVEAUX = { balade: [['Très facile', 3, 8, 250, '3.2'], ['Facile', 5, 12, 450, '3.2'], ['Soutenue', 7, 16, 650, '4']], trail: [['Découverte', 11, 24, 1000, '5.5'], ['Sportif', 16, 34, 1700, '7'], ['Très sportif', 22, 47, 2500, '8.5']], ete: [['Tranquille', 6, 14, 700, '3.2'], ['Sportif', 10, 21, 1000, '4'], ['Très sportif', 13, 28, 1500, '5.5']], hiver: [['Tranquille', 4, 9, 400, '3.2'], ['Sportif', 6, 14, 700, '4'], ['Très sportif', 9, 20, 1000, '5.5']] };
+const NIVEAUX = { balade: [['Très facile', 3, 8, 250, '3.2'], ['Facile', 5, 12, 450, '3.2'], ['Soutenue', 7, 16, 650, '4']], trail: [['Découverte', 11, 24, 1000, '5.5'], ['Sportif', 16, 34, 1700, '7'], ['Très sportif', 22, 47, 2500, '8.5']], trailHiver: [['Découverte', 7, 15, 600, '5.5'], ['Sportif', 10, 22, 1000, '7'], ['Très sportif', 15, 31, 1500, '8.5']], ete: [['Tranquille', 6, 14, 700, '3.2'], ['Sportif', 10, 21, 1000, '4'], ['Très sportif', 13, 28, 1500, '5.5']], hiver: [['Tranquille', 4, 9, 400, '3.2'], ['Sportif', 6, 14, 700, '4'], ['Très sportif', 9, 20, 1000, '5.5']] };
 const IDEES = { ete: ['Valgrisenche', 'Maljasset', 'Ceillac', 'Bonneval-sur-Arc'], hiver: ['Névache', 'Les Contamines-Montjoie', 'Saint-Véran', 'Autrans'] };
-const activite = () => form.elements.activite?.value, niveaux = () => NIVEAUX[activite()] || NIVEAUX[saison()];
+const activite = () => form.elements.activite?.value, niveauxDe = (a, s) => (s === 'hiver' && NIVEAUX[`${a}Hiver`]) || NIVEAUX[a] || NIVEAUX[s], niveaux = () => niveauxDe(activite(), saison());
 const saison = () => (form.elements.saison.value === 'hiver' ? 'hiver' : 'ete');
-memePlace($('activites'), ['ete', 'hiver'].map(s => Object.entries(ACTIVITES).filter(([, a]) => a.saison === s).map(([k, a]) => [k, a.nom])));
+memePlace($('activites'), ['ete', 'hiver'].map(listeActivites));
 function habiller() {
   const s = saison(); document.body.dataset.saison = s; couleurBarre();
-  if (ACTIVITES[activite()]?.saison !== s) $('activites').replaceChildren(...Object.entries(ACTIVITES).filter(([, a]) => a.saison === s).map(([k, a], i) => el('label', {}, el('input', { type: 'radio', name: 'activite', value: k, checked: !i }), el('span', {}, a.nom))));
-  $('champ-technique').hidden = !TECHNIQUE[activite()] || activite() === 'ferrata'; if ($('champ-technique').hidden) form.elements.technique.value = 'false'; direTechnique();
+  poserActivites($('activites'), $('sans-sejour'), s, enSaison(activite(), s) ? activite() : activitesDe(s)[0], { passer: passerA, carte: k => { itineraires.choisirActivite(k); $('ouvrir-carte').click(); } });
+  $('champ-technique').hidden = s === 'hiver' || !TECHNIQUE[activite()] || activite() === 'ferrata'; if ($('champ-technique').hidden) form.elements.technique.value = 'false'; direTechnique();
   $('mode-tente').disabled = s === 'hiver';
-  $('limite').textContent = LIMITES[activite()] || ''; $('limite').hidden = !LIMITES[activite()];
+  $('limite').textContent = limiteSaison(activite(), s) || ''; $('limite').hidden = !limiteSaison(activite(), s);
   $('niveaux').replaceChildren(...niveaux().map(([n, a, b], i) => el('label', {}, el('input', { type: 'radio', name: 'niveau', value: i }), el('span', {}, n, el('small', {}, `${a} à ${b} km`)))));
   $('idees').replaceChildren(...(gpsPossible() ? [el('button', { type: 'button', id: 'pres-de-moi', onclick: presDeMoi }, picto('position', 18), 'Près de moi')] : []), ...IDEES[s].map(z => el('button', { type: 'button', onclick: () => { form.elements.zone.value = z; form.elements.point.value = ''; marquer(); brouillon(); } }, z)));
 }
+// Une activité de l'autre saison : la saison change avec elle.
+function passerA(s, k) { const cocher = x => { x.checked = true; x.dispatchEvent(new Event('input', { bubbles: true })); }; cocher(form.querySelector(`[name=saison][value=${s}]`)); const x = form.querySelector(`[name=activite][value=${k}]`); cocher(x); x.focus({ preventScroll: true }); dire(ditSaison(s, k)); }
 // La position ne sert qu'à remplir le départ : elle reste sur l'appareil, sauf pour demander les sentiers du secteur.
 function presDeMoi() {
   const b = $('pres-de-moi'); b.disabled = true; let fini = false, arret = () => {}; const finir = t => { if (fini) return; fini = true; setTimeout(() => arret(), 0); b.disabled = false; if (t) dire(t); };
@@ -264,7 +267,7 @@ function majDplus(qui) {
 }
 glisser(ligneKm, kmMin, kmMax, ECART_KM); glisser($('fourchette-dplus'), dplusMin, dplusMax, ECART_DPLUS);
 // Le nom du niveau et de l'activité, puis ce que vaudraient les lignes sans rien changer.
-const nomNiveau = c => (NIVEAUX[c.activite] || NIVEAUX[c.saison]).find(([, a, b, , r]) => a === c.kmMin && b === c.kmMax && +r === +c.rythme)?.[0] || (c.kmTotal ? [...form.elements.niveau].map((x, i) => x.checked && niveaux()[i][0]).find(Boolean) : undefined), avecNoms = c => ({ ...c, nomActivite: ACTIVITES[c.activite]?.nom, nomNiveau: nomNiveau(c) });
+const nomNiveau = c => niveauxDe(c.activite, c.saison).find(([, a, b, , r]) => a === c.kmMin && b === c.kmMax && +r === +c.rythme)?.[0] || (c.kmTotal ? [...form.elements.niveau].map((x, i) => x.checked && niveaux()[i][0]).find(Boolean) : undefined), avecNoms = c => ({ ...c, nomActivite: ACTIVITES[c.activite]?.nom, nomNiveau: nomNiveau(c) });
 const deBase = s => { const [, kmMin, kmMax, , rythme] = NIVEAUX[s][1]; return nettoyer({ saison: s, activite: Object.keys(ACTIVITES).find(k => ACTIVITES[k].saison === s), kmMin, kmMax, rythme: +rythme, sac: s === 'hiver' ? 2 : 3 }); };
 // Ce que « Du terrain technique » va chercher, avec la difficulté choisie juste au-dessus.
 function direTechnique() { const t5 = +form.elements.sac.value >= 5; $('technique-dit').textContent = { rando: t5 ? 'Des passages T5, escalade facile' : 'Des sentiers T4, avec les mains par endroits', trail: t5 ? 'Des passages T5, escalade facile' : 'Des sentiers T3 et T4', alpi: 'Des passages T5, escalade facile' }[activite()] || ''; }
@@ -273,7 +276,7 @@ const brouillon = () => { const c = lire(); ecrire(localStorage, 'pm-criteres', 
 form.addEventListener('input', ev => {
   const n = ev.target.name;
   if (n === 'saison') { const avant = [...form.elements.niveau].findIndex(x => x.checked), h = saison() === 'hiver'; habiller(); appliquerNiveau(avant < 0 ? 1 : avant); form.elements.sac.value = h ? 2 : 3; if (h && form.elements.mode.value === 'tente') form.elements.mode.value = 'refuge'; }
-  if (n === 'activite') { const a = activite(); habiller(); appliquerNiveau(1); for (const [k, v] of Object.entries(REGLAGES[a])) form.elements[k].value = String(v); }
+  if (n === 'activite') { const a = activite(); habiller(); appliquerNiveau(1); for (const [k, v] of Object.entries(REGLAGES[a])) form.elements[k].value = String(v); if (saison() === 'hiver') form.elements.sac.value = 2; }
   if (n === 'technique') { const t5 = ev.target.value === 'true' && form.elements.sac.value === '5'; for (const [k, v] of Object.entries((ev.target.value === 'true' ? TECHNIQUE : REGLAGES)[activite()] || {})) form.elements[k].value = String(v); if (t5) form.elements.sac.value = '5'; }
   // Choisir T4 ou T5, c'est vouloir en trouver : sans cela, le niveau n'est qu'un plafond et les séjours se ressemblent. « Non » reste possible ensuite.
   if (n === 'sac') { const s = +ev.target.value; if (/^(rando|trail)$/.test(activite())) form.elements.technique.value = String(s >= 4); else if (activite() === 'alpi' && s < 5) form.elements.technique.value = 'false'; }
@@ -303,7 +306,7 @@ function maPosition(faire) {
 }
 const chercheur = pres => (champ, sugg, choisi) => { const b = barre(champ, sugg, {}, choisi, pres, null, () => true); champ.addEventListener('input', () => b.proposer()); champ.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.defaultPrevented) sugg.querySelector('li[role=option]')?.click(); }); };
 const traceur = ecranTrace({ chercher: chercheur(() => vue()), ici: maPosition, voir: () => { montrer('tracer'); dessiner(null); traceur.entrer(false); }, finir: ouvrirTrace });
-const entrainement = ecranEntrainement({ chercher: chercheur(() => null), sorties: x => sortiesIci(x), tracer: allerTracer, enregistrees: () => allerRange('sorties'), pres: gpsPossible() ? () => maPosition(coord => sortiesIci({ nom: 'Ma position', coord })) : null, demarrer: type => { if (enMarche()) return allerActivite(); retenirType(type); ecrire(localStorage, 'pm-depart', 'libre'); allerDemarrer(); }, carte: type => { itineraires.choisirActivite(type); $('ouvrir-carte').click(); } });
+const entrainement = ecranEntrainement({ chercher: chercheur(() => null), sorties: x => sortiesIci(x), tracer: allerTracer, enregistrees: () => allerRange('sorties'), pres: gpsPossible() ? () => maPosition(coord => sortiesIci({ nom: 'Ma position', coord })) : null, demarrer: type => { if (enMarche()) return allerActivite(); retenirType(type); demarrerLibre(type); if (enMarche()) allerLibre(); }, carte: type => { itineraires.choisirActivite(type); $('ouvrir-carte').click(); } });
 // ---- « Carte » : itinéraires partagés et circuits connus ----
 const refaireParcours = (trace, nom) => { etat.course++; montrer('tracer'); dessiner(null); traceur.charger(trace, nom); };
 const itineraires = ecranParcours({ chercher: chercheur(() => null), refaire: refaireParcours, abonner: pseudo => (dispo ? abonner(pseudo) : null), profil: dispo ? ouvrirProfilDe : null,
@@ -368,7 +371,7 @@ $('passage-carte').addEventListener('input', () => barreCarte.proposer());
 function montrerCompris() { const e = comprendre(form.elements.notes.value), l = [...e.nuits.map(x => `Nuit ${x.n} : ${x.nom}`), ...e.lieux.map(x => (x.nuit ? `Dormir : ${x.nom}` : x.nom)), e.alt && `Passer à ${nb(e.alt)} m`, e.altMax && `Rester sous ${nb(e.altMax)} m`, e.depart && `Départ : ${e.depart}`, e.arrivee && `Arrivée : ${e.arrivee}`, ...e.refus.map(x => `Éviter : ${x.nom}`), ...e.genres.map(g => ({ lac: 'Des lacs', cascade: 'Des cascades', 'point de vue': 'Des points de vue', sommet: 'Des sommets', col: 'Des cols' }[g] || g)), e.calme && 'Peu de monde'].filter(Boolean); $('compris').replaceChildren(...l.map(x => el('li', {}, x[0].toUpperCase() + x.slice(1)))); $('compris').hidden = !l.length; }
 
 // ---- L'app choisit : un pays, des jours, une période (src/surprise-vue.js) ----
-const surpriseVue = ecranSurprise({ niveaux: () => NIVEAUX, lire: () => lire(), niveau: () => Math.max(0, [...form.elements.niveau].findIndex(x => x.checked)), ouvrir: v => { dessiner(null); montrer(v); }, tracer: (c, choisi) => { remplir(nettoyer({ ...c, depart: form.elements.depart.value, budget: form.elements.budget.value })); return chercher(0, choisi); }, erreur });
+const surpriseVue = ecranSurprise({ niveaux: niveauxDe, carte: k => { itineraires.choisirActivite(k); $('ouvrir-carte').click(); }, lire: () => lire(), niveau: () => Math.max(0, [...form.elements.niveau].findIndex(x => x.checked)), ouvrir: v => { dessiner(null); montrer(v); }, tracer: (c, choisi) => { remplir(nettoyer({ ...c, depart: form.elements.depart.value, budget: form.elements.budget.value })); return chercher(0, choisi); }, erreur });
 
 // ---- Recherche ----
 function progres(phase, texte, part) { [...$('etapes-attente').children].forEach((li, i) => { li.className = i < phase ? 'fait' : i === phase ? 'encours' : ''; }); $('etat').textContent = texte; $('jauge').style.width = `${part}%`; }
@@ -584,6 +587,8 @@ brancherActivite({ inviter: a => choisirAmis({ type: a.type, a }), groupe: group
   partir: (s, i) => { retenir(s, i); majGarder(s); }, type: s => activiteDe(s.criteres), lire: async a => { if (a.libre) return { s: null, t: null }; const s = await sejourDe(a), t = traceDe(s, a); return t ? { s, t } : null; },
   deposer: async (a, x) => { if (a.libre) { const ok = await garderApart(ficheActivite({ id: null }, a.nom, x)); if (ok) activiteNeuve(); compter(); return ok; } const s = await sejourDe(a), t = traceDe(s, a), double = await garderApart(ficheActivite(s || { id: a.sejour }, a.nom, x)); if (!t) { if (double) activiteNeuve(); compter(); return double; } verser((s.marche ||= {})[t.nom] ||= {}, t, a); s.activites = { ...s.activites, [t.nom]: [...(s.activites?.[t.nom] || []).filter(y => y.id !== x.id), x] }; const ok = await garder(s); if (ok) activiteNeuve(); compter(); return ok; },
   ouvrir: async a => { if (a.libre) return allerLibre(); if (await ramener(a)) suivreIci(); }, finie: async (a, x) => { arreterTerrain(); guider(false); retirerAppels(a.groupe?.appels); voirActivite.finie = x.id; await voirActivite(x.id); },
+  // Lancée sans le vouloir : rien n'est gardé, et l'on revient d'où l'on peut repartir.
+  supprimee: a => { arreterTerrain(); guider(false); quitterLibre(); retirerAppels(a.groupe?.appels); allerDemarrer(); },
 });
 // Ce qui est marché pendant le suivi va dans le séjour, une fois par minute au plus, puis en arrêtant.
 function marcheur(s, t) { let quand = 0, reste = false; const garde = () => { reste = false; quand = Date.now(); garder(s).then(compter); }; return { pas: x => { guidee(); if (noterPas((s.marche ||= {})[t.nom] ||= {}, t, x)) reste = true; if (reste && Date.now() - quand > 6e4) garde(); }, fin: () => { if (reste) garde(); } }; }

@@ -52,7 +52,7 @@ export function nettoyer(c) {
   if (o.arrivee && o.arrivee.trim().toLowerCase() === o.zone.trim().toLowerCase()) { o.arrivee = o.pointArrivee = ''; o.forme = 'boucle'; } else if (o.arrivee) o.forme = 'traversee'; else o.pointArrivee = '';
   // Montée maximale d'une étape. Option éteinte : seule compte la journée de marche raisonnable.
   o.dplusJour = o.denivele ? o.dplusMax : Math.round(vitesse(o) * journee(o) * 50);
-  o.activite = activiteDe(o); if (o.activite === 'ferrata') o.technique = o.ferrataDure; else if (!TECHNIQUE[o.activite]) o.technique = false;
+  o.activite = activiteDe(o); if (o.activite === 'ferrata') o.technique = o.ferrataDure; else if (!TECHNIQUE[o.activite] || o.saison === 'hiver') o.technique = false;
   return o;
 }
 const SAC = { hiking: 1, mountain_hiking: 2, demanding_mountain_hiking: 3, alpine_hiking: 4, demanding_alpine_hiking: 5, difficult_alpine_hiking: 6 };

@@ -32,7 +32,7 @@
 @media(max-width:389px){.liste-defi>li{grid-template-columns:auto minmax(0,1fr)}.liste-defi>li>.second{grid-column:1/-1}}
 .heure-rappel{display:flex;align-items:center;justify-content:space-between;gap:1rem;font-weight:700;margin:.4rem 0 1rem}.heure-rappel input{width:auto;min-height:44px}#mes-rappels small{display:block;color:var(--doux)}
 /* « Entraînement » : toutes les activités d'un coup d'œil, trois par rangée. */
-#vue-entrainement .types-sortie{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}#vue-entrainement .types-sortie button{justify-items:center;align-content:center;gap:.25rem;min-height:70px;padding:.45rem .2rem;text-align:center;font-size:min(.92rem,3.75vw);line-height:1.15;overflow-wrap:anywhere}#vue-entrainement>[hidden]{display:none}
+
 #changer-defi{position:absolute;top:.9rem;right:.9rem;min-height:44px;padding:.3rem .9rem;background:var(--papier);color:var(--encre)}.pleine .sur-defi{min-height:44px;padding-right:11rem}
 .creer-defi{background:var(--teinte);color:var(--p2);box-shadow:inset 0 0 0 2px var(--p)}.creer-defi small{color:inherit}
 .but-libre label{display:grid;justify-items:center;gap:.1rem;font-weight:650}.but-libre input{width:min(100%,10rem);min-height:60px;padding:.2rem;text-align:center;font:800 2.4rem/1 var(--affiche);appearance:textfield}.but-libre input::-webkit-inner-spin-button{appearance:none}#amis .segments button:disabled{opacity:.4}
