@@ -20,6 +20,7 @@ const liste = k => ({ lire: () => { try { const l = JSON.parse(lireStock(localSt
 // `AFAIRE` : « compte/publication ». `MASQUES` : des comptes bloqués et des publications signalées, à ne plus montrer.
 const AFAIRE = liste('pm-a-faire'), BRAVOS = liste('pm-feed-bravos'), MASQUES = liste('pm-feed-masques'), ref = x => `${x.uid}/${x.id}`;
 let liens = {}, E = { ou: 'amis', type: '', l: [], etat: '', suite: null, quand: 0, cle: '' }, tour = 0; const gens = new Map(), comptes = new Map(), photos = new Map();
+const montrable = a => !!(a.x.salle || a.x.dit || morceaux(a.x).length);
 const page = () => document.body.dataset.vue === 'feed', perime = () => { E.quand = 0; };
 // ---- Aller chercher ----
 const personne = uid => { if (!gens.has(uid)) gens.set(uid, serveur().then(async s => { const [pseudo, x] = await Promise.all([s.compte.pseudoDe(uid), s.compte.publicDe(uid).catch(() => null)]); return { pseudo, portrait: x?.photo ? en64(x.photo) : null }; }).catch(e => { gens.delete(uid); throw e; })); return gens.get(uid); };
@@ -45,7 +46,7 @@ function dessiner() {
   if (!page()) return; const v = $('vue-feed'), glisse = v.querySelector('.types-feed')?.scrollLeft || 0;
   v.replaceChildren(...pageFeed(E.l, { ...E, suite: E.suite && (() => charger(true)), changer: k => { if (k === 'afaire' || E.ou === 'afaire') E.type = ''; E.ou = k; charger(); }, filtrer: k => { E.type = k; if (E.ou === 'tous') charger(); else dessiner(); }, publier: () => avecCompte(choisirActivite) && choisirActivite(), inviter: () => liens.amis(), reprendre: () => { perime(); charger(); }, faire: { ...gestes, ...(E.ou === 'afaire' ? { preparer: x => liens.refaire(x.lignes, x.nom) } : {}) } })); const t = v.querySelector('.types-feed'); if (t) t.scrollLeft = glisse;
 }
-export function listerFeed() { if (!pret()) { Object.assign(E, { l: [], etat: '', suite: null, cle: '' }); return dessiner(); } charger(); }
+export function listerFeed(force = false) { if (force) perime(); if (!pret()) { Object.assign(E, { l: [], etat: '', suite: null, cle: '' }); return dessiner(); } return charger(); }
 // ---- Du nouveau ? ----
 // Lu à l'accueil, au plus toutes les dix minutes, et gardé pour la page : l'ouvrir ensuite ne redemande rien.
 const VU = 'pm-feed-vu'; let neufs = [], veille = 0;
@@ -55,7 +56,7 @@ function montrerNeufs() {
   p.hidden = !n; p.textContent = n > 9 ? '9+' : n; $('ouvrir-feed').setAttribute('aria-label', n ? `Feed : les activités de tes amis, ${n} à voir` : 'Feed : les activités de tes amis');
   c.hidden = !dispo; c.replaceChildren(el('i', {}, vignette(x)), el('span', {}, ...(x ? [el('small', n ? { class: 'neuf' } : {}, n ? 'Nouveau dans le feed' : 'Dernière sortie des amis'), el('strong', { translate: 'no' }, x.nom), el('small', {}, el('span', { translate: 'no' }, `@${x.pseudo}`), ' · ', el('span', {}, moment(x.le)))] : [el('strong', {}, 'Le feed'), el('small', {}, 'Les sorties de tes amis')])), picto('retour', 20));
 }
-export async function veillerFeed() {
+export async function veillerFeed(force = false) { if (force) veille = 0;
   if (!dispo) return; montrerNeufs(); if (!pret() || navigator.onLine === false || Date.now() - veille < 6e5) return; veille = Date.now();
   try { await session(); const l = await habiller(await amis()); annoncer(l); if (!page() && E.ou === 'amis') Object.assign(E, { l, suite: null, etat: '', quand: Date.now(), cle: `amis||${pseudoGarde()}` }); } catch { veille = Date.now() - 54e4; }
 }
@@ -105,9 +106,11 @@ export async function preparerImage(f) {
     throw clair('Cette photo n’a pas pu être préparée. Choisis-en une autre.');
   } finally { URL.revokeObjectURL(u); }
 }
+// Faite sans l'app : l'ajouter d'abord, la publier ensuite.
+const oubliee = classe => b(classe, 'Ajouter une activité oubliée', () => { D().close(); liens.ajouter(); }, { id: 'oubliee-feed' });
 async function choisirActivite() {
-  const l = (await liens.activites()).filter(a => !a.x.feed && (a.x.salle || morceaux(a.x).length)).slice(0, 12), fiche = a => el('li', {}, b('', [picto(pictoDe(a.x.type || 'rando'), 26), el('span', {}, el('strong', { translate: 'no' }, a.nom), el('small', {}, [new Date(a.x.debut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }), a.x.km ? `${km(a.x.km)} km` : null, temps(a.x.duree)].filter(Boolean).join(', ')))], () => ouvrirPublier(a)));
-  ouvrir('Publier une activité', ...(l.length ? [el('p', {}, 'Laquelle veux-tu montrer ?'), el('ul', { class: 'fils' }, l.map(fiche))] : [el('p', {}, 'Tes activités terminées apparaissent ici. Enregistre la première, puis reviens la publier.'), b('principal', 'Démarrer une activité', () => { D().close(); liens.demarrer(); })]));
+  const l = (await liens.activites()).filter(a => !a.x.feed && montrable(a)).slice(0, 12), fiche = a => el('li', {}, b('', [picto(pictoDe(a.x.type || 'rando'), 26), el('span', {}, el('strong', { translate: 'no' }, a.nom), el('small', {}, [new Date(a.x.debut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }), a.x.km ? `${km(a.x.km)} km` : null, temps(a.x.duree)].filter(Boolean).join(', ')))], () => ouvrirPublier(a)));
+  ouvrir('Publier une activité', ...(l.length ? [el('p', {}, 'Laquelle veux-tu montrer ?'), el('ul', { class: 'fils' }, l.map(fiche)), oubliee('second')] : [el('p', {}, 'Tes activités terminées apparaissent ici. Enregistre la première, puis reviens la publier.'), b('principal', 'Démarrer une activité', () => { D().close(); liens.demarrer(); }), oubliee('second')]));
 }
 const modifier = async x => { const a = (await liens.activites()).find(y => y.x.feed === x.id); return ouvrirPublier(a || null, x); };
 export async function ouvrirPublier(a, post = null) {
@@ -132,7 +135,7 @@ export async function ouvrirPublier(a, post = null) {
   ouvrir(post ? 'Modifier la publication' : 'Publier dans le feed', motif ? el('p', { class: 'avis' }, `La modération a retiré la publication précédente. Motif : ${direMotif(motif)}.`) : null, f);
 }
 // ---- Sur la page d'une activité ----
-export const boutonPublier = a => (dispo && (a.x.salle || morceaux(a.x).length) ? b('second', a.x.feed ? 'Modifier la publication' : 'Publier dans le feed', () => ouvrirPublier(a), { id: 'publier-activite' }) : null);
+export const boutonPublier = a => (dispo && montrable(a) ? b('second', a.x.feed ? 'Modifier la publication' : 'Publier dans le feed', () => ouvrirPublier(a), { id: 'publier-activite' }) : null);
 // Juste après « Terminer » : le bon moment pour les photos.
-export const proposerPublier = a => (dispo && !a.x.feed && (a.x.salle || morceaux(a.x).length) ? el('section', { class: 'carton', id: 'proposer-feed' }, el('h2', {}, 'Montre ta sortie'), el('p', { class: 'note' }, 'Ajoute tes photos et un mot. Rien ne part tant que tu n’as pas publié.'), b('principal', 'Publier dans le feed', () => ouvrirPublier(a), { id: 'publier-activite' })) : null);
+export const proposerPublier = a => (dispo && !a.x.feed && montrable(a) ? el('section', { class: 'carton', id: 'proposer-feed' }, el('h2', {}, 'Montre ta sortie'), el('p', { class: 'note' }, 'Ajoute tes photos et un mot. Rien ne part tant que tu n’as pas publié.'), b('principal', 'Publier dans le feed', () => ouvrirPublier(a), { id: 'publier-activite' })) : null);
 export function brancherFeed(x) { liens = x; $('ouvrir-feed').hidden = !dispo; for (const k of ['ouvrir-feed', 'accueil-feed']) $(k).addEventListener('click', () => liens.page()); montrerNeufs(); document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.vue === 'form') veillerFeed(); }); D().addEventListener('click', ev => { if (ev.target === D()) D().close(); }); }

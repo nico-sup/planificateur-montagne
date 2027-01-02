@@ -13,6 +13,7 @@ import { ecrirePrises, lirePrises } from './sac.js';
 import { ecrirePlus, lireAi, lirePlus } from './sac-groupe.js';
 import { ouvrirEnvois } from './envoi-serveur.js';
 import { ouvrirAmis } from './amis-serveur.js';
+import { ouvrirCommuns } from './communs-serveur.js';
 import { ouvrirDefi } from './defi-serveur.js';
 import { ouvrirNotifs } from './notifs-serveur.js';
 import { ouvrirFeed } from './feed-serveur.js';
@@ -79,7 +80,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   // Une fois par personne. Signaler deux fois ne change rien : la première suffit, et on ne le dit pas comme une erreur.
   const signalerProfil = async (vise, motif) => { if (!MOTIFS.some(([k]) => k === motif)) throw clair('Choisis un motif.'); const chemin = `profilsSignales/${moi()}_${vise}`; try { await ecrireSimple(chemin, { par: moi(), vise, motif }, 'le'); } catch (e) { if (e.code !== 'permission-denied' || !(await lireSimple(chemin)).exists()) throw e; } };
   // Rendu avec le compte : quelqu'un d'autre pourra le prendre. Un serveur sans ces règles n'a rien à rendre.
-  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await notifs.vider(boite).catch(refuse); await defis.vider(boite).catch(refuse); await amities.vider(boite).catch(refuse); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`, `rythmes/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
+  const rendrePseudo = async () => { const d = await lireSimple(`identites/${moi()}`).catch(refuse); if (!d?.exists()) return; const { pseudo: p, boite } = d.data(); await notifs.vider(boite).catch(refuse); await defis.vider(boite).catch(refuse); await ensemble.vider(boite).catch(refuse); await amities.vider(boite).catch(refuse); await vider(boite); await insister(`${ORIGINE.base}/v1/${RACINE}:commit`, { writes: [rendre(p), ...[`identites/${moi()}`, `boites/${boite}`, `envois/${moi()}`, `rythmes/${moi()}`].map(c => ({ delete: `${RACINE}/${c}` }))] }); };
   const qui = u => (u ? { uid: u.uid, email: u.email, sur: u.emailVerified, invite: u.isAnonymous } : null);
   const suivreCompte = f => onAuthStateChanged(auth, u => f(qui(u)));
   const compte = {
@@ -204,7 +205,7 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   const carte = ouvrirParcours({ attendre: () => auth.authStateReady(), db, moi, monPseudo });
   const feedEntier = ouvrirFeed({ db, moi, attendre: () => auth.authStateReady(), pseudoDe, lireSimple, outils });
   const amities = ouvrirAmis({ db, moi, lireSimple, pseudoDe, outils });
-  const defis = ouvrirDefi({ db, moi, lireSimple, outils });
+  const defis = ouvrirDefi({ db, moi, lireSimple, outils }), ensemble = ouvrirCommuns({ db, moi, lireSimple, outils });
   const notifs = ouvrirNotifs({ db, maBoite: outils.maBoite });
   // Pièces lues d'un coup, dans l'ordre demandé. null : elle n'existe pas.
   const lirePlusieurs = async (chemins, delai) => { const r = await insister(`${ORIGINE.base}/v1/${RACINE}:batchGet`, { documents: chemins.map(c => `${RACINE}/${c}`) }, delai), m = new Map(r.filter(x => x.found).map(x => [x.found.name, Object.fromEntries(Object.entries(x.found.fields).map(([k, y]) => [k, lu(y)]))])); return chemins.map(c => m.get(`${RACINE}/${c}`) || null); };
@@ -212,5 +213,5 @@ export function ouvrirServeur(config, { essai = '', nom = '[DEFAULT]', poster = 
   // Privé : les publications quittent « Tout le monde » avant que le profil se ferme. Public : elles y entrent après.
   const rendrePublic = async oui => { if (!oui) await feedEntier.feed.suivreProfil(false).catch(refuse); await amities.amis.rendrePublic(oui); if (oui) await feedEntier.feed.suivreProfil(true).catch(refuse); };
   const { annonce, fil, ...reste } = pret;
-  return { sauvegarde, feed: presserTout(feedEntier.feed), defi: presserTout(defis.defi), moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout({ ...amities.amis, rendrePublic }), suivre: amities.suivre, suivreDemandes: amities.suivreDemandes }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
+  return { sauvegarde, feed: presserTout(feedEntier.feed), defi: presserTout(defis.defi), communs: presserTout(ensemble.communs), moderation: presserTout(moderation), pret: { ...presserTout(reste), annonce: presserTout(annonce), fil: presserTout(fil) }, envois: presserTout(envois), amis: { ...presserTout({ ...amities.amis, rendrePublic }), suivre: amities.suivre, suivreDemandes: amities.suivreDemandes }, notifs: presserTout(notifs), parcours: presserTout(carte.parcours), compte: { ...presserTout(compte), suivre: suivreCompte }, groupe: { ...presserTout(groupe), suivre: suivreGroupe, envoyer }, fermer: () => deleteApp(app) };
 }

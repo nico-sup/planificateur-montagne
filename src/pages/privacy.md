@@ -59,9 +59,12 @@ You can paste the link to your Instagram profile: we keep only the name, not the
 | Choice of a public profile | Show your profile to all accounts | Your consent | Until you go back to private |
 | Photo, likes: activities, what you like outdoors, hobbies (optional) | Help people recognise you, suggest challenges to you | Your consent | Until you remove them |
 | Challenge of the year (optional): chosen challenge and goal, active days, number and types of activities; “Well done!” sent: who, to whom, date (we see them) | Show your challenge on your profile, cheer each other on between friends | Your consent | Until you hide it, stop the challenge or delete your account |
+| Shared challenges (optional): your username, your total over the period, who invited you, update date (we see them) | Work towards a goal with friends | Your consent | Until you leave the challenge or delete your account |
 | Profile report: who reports, who is reported, reason, date | Protect users | Legitimate interest: safety | For as long as needed to handle it and protect users |
 
 If you take up the challenge of the year, you choose whether to show it. People who can see your profile then see the challenge you chose and its goal, your active days, how many activities you did and their types. Never a place, a track, a time or a distance. You can change your mind at any time, in “Who sees my challenge?”.
+
+In a shared challenge, all participants and invited people see your username and your total (kilometres, ascent, hours or number of activities), even if they are not your friends. Never a place, a track or a time.
 
 ## Your friends and followers
 

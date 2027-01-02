@@ -15,7 +15,7 @@ const CRETE = [[0, 118], [34, 108], [62, 112], [98, 92], [126, 97], [164, 74], [
 const PAS = CRETE.slice(1).map((p, i) => Math.hypot(p[0] - CRETE[i][0], p[1] - CRETE[i][1])), LONG = PAS.reduce((a, b) => a + b, 0);
 // Où l'on en est sur la crête : le point, et le chemin déjà fait.
 function vers(f) { let r = Math.min(1, f) * LONG; for (let i = 0; i < PAS.length; i++) { if (r <= PAS[i]) { const k = r / PAS[i], [a, b] = CRETE[i], [c, d] = CRETE[i + 1], p = [a + (c - a) * k, b + (d - b) * k]; return { p, fait: [...CRETE.slice(0, i + 1), p] }; } r -= PAS[i]; } return { p: CRETE.at(-1), fait: CRETE }; }
-function montee(n, total, paliers) {
+export function montee(n, total, paliers) {
   const m = vers(n / total), t = l => l.map(p => p.map(v => v.toFixed(1)).join()).join(' ');
   return svg('svg', { viewBox: '0 0 340 140', class: 'montee', 'aria-hidden': 'true', preserveAspectRatio: 'xMidYMax meet' },
     svg('path', { class: 'loin-1', d: 'M0 96L40 66l26 18 44-44 34 32 30-20 48 30 40-46 36 26 42-20V140H0z' }), svg('polygon', { class: 'pres', points: `0,140 ${t(CRETE)} 340,40 340,140` }),
@@ -65,8 +65,8 @@ function lesAmis(r, { principal = r, amis, moi, profil, bravo, versAmis, souci, 
     x.moi ? null : el('button', { type: 'button', class: 'second', disabled: x.envoye, onclick: async ev => { const b = ev.currentTarget; b.disabled = true; if (await bravo(x)) b.textContent = 'Envoyé'; else b.disabled = false; } }, x.envoye ? 'Envoyé' : x.r.fait ? 'Bravo !' : 'Encourager'));
   return el('section', { class: 'bloc', id: 'amis-defi' }, el('h2', {}, 'Avec mes amis'),
     bravos?.length ? el('p', { class: 'bravos', role: 'status' }, picto('main', 24), el('span', {}, bravos.length > 1 ? `${nb(bravos.length)} amis t’encouragent : ${bravos.map(x => `@${x}`).join(', ')}` : `@${bravos[0]} t’encourage`)) : null,
-    souci ? el('p', { class: 'note' }, souci) : amis === null ? el('p', { class: 'note', role: 'status' }, 'Un instant…') : l.length ? el('ul', { class: 'liste-defi' }, rangs.map(ligne)) : el('p', {}, 'À plusieurs, on tient mieux. Ajoute un ami : vous verrez vos jours et vous pourrez vous encourager.'),
-    l.length || (amis === null && !souci) ? null : el('button', { type: 'button', class: 'second', id: 'defi-amis', onclick: versAmis }, 'Ajouter un ami'));
+    souci ? el('p', { class: 'note' }, souci) : amis === null ? el('p', { class: 'note', role: 'status' }, 'Un instant…') : l.length ? el('ul', { class: 'liste-defi' }, rangs.map(ligne)) : el('p', {}, amis.length ? 'Tes amis ne montrent pas encore leur défi. Lance un défi commun : vous avancez ensemble, sans rien régler d’autre.' : 'À plusieurs, on tient mieux. Ajoute un ami : vous verrez vos jours et vous pourrez vous encourager.'),
+    l.length || amis?.length || (amis === null && !souci) ? null : el('button', { type: 'button', class: 'second', id: 'defi-amis', onclick: versAmis }, 'Ajouter un ami'));
 }
 // ---- La page ----
 export function montrerDefi(r, o) {
@@ -75,7 +75,7 @@ export function montrerDefi(r, o) {
     nombres(r),
     r.choix === 'jour' && suivant ? el('div', { class: 'prochain-defi' }, el('p', {}, el('strong', {}, suivant - r.n > 1 ? `Encore ${suivant - r.n} jours` : 'Encore 1 jour'), ` pour le timbre des ${suivant} jours`), el('div', { class: 'jauge', 'aria-hidden': 'true' }, el('i', { style: `width:${(r.n / suivant * 100).toFixed(1)}%` }))) : null,
     o.rappels ? el('button', { type: 'button', class: 'second', id: 'defi-rappels', onclick: o.rappels }, 'Mes rappels') : null,
-    lesAmis(r, o), el('button', { type: 'button', class: 'principal partager-defi', id: 'partager-defi', onclick: o.partager }, picto('partager', 20), 'Partager mon défi'),
+    o.communs, lesAmis(r, o), el('button', { type: 'button', class: 'principal partager-defi', id: 'partager-defi', onclick: o.partager }, picto('partager', 20), 'Partager mon défi'),
     el('section', { class: 'bloc' }, el('h2', {}, 'Mon année'), grille(r)), parType(r) ? el('section', { class: 'bloc' }, el('h2', {}, 'Mes activités'), parType(r)) : null,
     el('details', { class: 'plus', id: 'regles-defi' }, el('summary', {}, 'Comment ça compte ?'), el('ul', {}, ['Une activité d’au moins dix minutes, ou d’un kilomètre, et le jour est gagné.', 'Un jour manqué n’efface rien : tes jours restent gagnés.', 'Un jour de repos par semaine ne casse pas ta série. Blessé, malade ou mauvais temps : repose-toi.', 'Tes activités depuis le 1er janvier comptent déjà.'].map(x => el('li', {}, x)))),
     el('details', { class: 'plus', id: 'reglages-defi' }, el('summary', {}, 'Qui voit mon défi ?'), o.peutMontrer ? el('label', { class: 'case' }, el('input', { type: 'checkbox', id: 'montrer-defi', checked: !!etat.montre, onchange: o.montrer }), el('span', {}, 'Le montrer sur mon profil', el('small', {}, 'Aux mêmes personnes que ton profil'))) : el('p', {}, 'Toi seul. Pour le montrer à tes amis, choisis un pseudo dans « Mon compte ».'), el('p', { class: 'note' }, 'Ils voient ton premier défi, où tu en es, tes jours, leur nombre et tes types d’activité. Jamais un lieu, un tracé ni une heure.'), el('button', { type: 'button', class: 'lien', id: 'arreter-defi', onclick: o.arreter }, 'Arrêter le défi'))].filter(Boolean));

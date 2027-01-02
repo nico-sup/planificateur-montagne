@@ -59,9 +59,12 @@ Tu peux coller le lien de ton profil Instagram : nous gardons seulement le nom, 
 | Choix d’un profil public | Montrer ton profil à tous les comptes | Ton accord | Jusqu’à ce que tu repasses en privé |
 | Photo, goûts : activités, ce que tu aimes dehors, loisirs (facultatifs) | Te faire reconnaître, te proposer des défis | Ton accord | Jusqu’à ce que tu les retires |
 | Défi de l’année (facultatif) : défi choisi et objectif, jours actifs, nombre et types d’activités ; « Bravo ! » envoyés : qui, à qui, date (nous les voyons) | Montrer ton défi sur ton profil, vous encourager entre amis | Ton accord | Jusqu’à ce que tu le caches, arrêtes le défi ou effaces ton compte |
+| Défis communs (facultatifs) : ton pseudo, ton total sur la période, qui t’a invité, date de mise à jour (nous les voyons) | Avancer vers un objectif entre amis | Ton accord | Jusqu’à ce que tu quittes le défi ou effaces ton compte |
 | Signalement d’un profil : qui signale, qui est signalé, motif, date | Protéger les utilisateurs | Intérêt légitime : la sécurité | Le temps de le traiter et de protéger les utilisateurs |
 
 Si tu relèves le défi de l’année, tu choisis de le montrer ou non. Les personnes qui voient ton profil voient alors le défi choisi et son objectif, tes jours actifs, le nombre de tes activités et leurs types. Jamais un lieu, un tracé, une heure ni une distance. Tu changes d’avis quand tu veux, dans « Qui voit mon défi ? ».
+
+Dans un défi commun, tous les participants et les personnes invitées voient ton pseudo et ton total (kilomètres, montée, heures ou nombre d’activités), même s’ils ne sont pas tes amis. Jamais un lieu, un tracé ni une heure.
 
 ## Tes amis et tes abonnés
 

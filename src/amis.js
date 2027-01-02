@@ -2,8 +2,8 @@
 // Ami : l'accord des deux. Abonné : à sens unique, sans rien voir de plus que ce qui est déjà public. La position ne va jamais à un abonné.
 import { ecrire, lireStock } from './stockage.js';
 export const MAX_LIENS = 200;
-// La liste à montrer dans « Mes amis » : celle du nombre touché dans le profil. `ici` : aller droit dessus.
-export const liste = { voir: 'amis', ici: false };
+// Un nombre touché en haut du profil ouvre sa liste, dans une fenêtre (amis-vue.js).
+export const liste = { ouvrir: () => {} };
 // `miens` : ce que j'ai demandé, par boîte. `liens` : ce que les autres ont inscrit dans la mienne.
 export function ranger(miens, liens) {
   const M = new Map(miens.map(x => [x.b, x])), L = new Map(liens.map(x => [x.b, x])), nom = (a, z) => (a.de.toLowerCase() < z.de.toLowerCase() ? -1 : 1);

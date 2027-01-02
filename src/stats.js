@@ -9,7 +9,8 @@ export function statsEtape(e) {
 export function statsSejour(t) { const l = t.etapes.map(statsEtape), s = k => l.reduce((a, x) => a + x[k], 0); return { jours: l, km: s('km'), dplus: s('dplus'), dmoins: s('dmoins'), heures: s('heures'), effort: s('effort'), vitesse: s('km') / s('heures'), monteeKm: s('monteeKm'), descenteKm: s('descenteKm'), haut: s('haut'), pentemax: Math.max(...l.map(x => x.pentemax)), max: Math.max(...l.map(x => x.max)), min: Math.min(...l.map(x => x.min)) }; }
 export function lireGpx(xml) {
   const doc = new DOMParser().parseFromString(xml, 'application/xml'); if (doc.querySelector('parsererror')) throw new Error("Ce fichier n'est pas un GPX lisible.");
-  const l = [...doc.getElementsByTagName('trkpt')].map(p => ({ c: [+p.getAttribute('lon'), +p.getAttribute('lat')], z: parseFloat(p.getElementsByTagName('ele')[0]?.textContent), t: Date.parse(p.getElementsByTagName('time')[0]?.textContent || '') })).filter(p => p.c.every(Number.isFinite));
+  // Un itinéraire (rtept) se lit aussi, s'il n'y a pas de trace enregistrée.
+  const trk = [...doc.getElementsByTagName('trkpt')], l = (trk.length ? trk : [...doc.getElementsByTagName('rtept')]).map(p => ({ c: [+p.getAttribute('lon'), +p.getAttribute('lat')], z: parseFloat(p.getElementsByTagName('ele')[0]?.textContent), t: Date.parse(p.getElementsByTagName('time')[0]?.textContent || '') })).filter(p => p.c.every(Number.isFinite));
   if (l.length < 10) throw new Error('Ce GPX ne contient pas de trace.');
   return l;
 }

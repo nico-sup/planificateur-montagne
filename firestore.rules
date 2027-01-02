@@ -169,9 +169,46 @@ service cloud.firestore {
         allow update: if moi() != '' && bon() && request.time > resource.data.le + duration.value(12, 'h');
         allow delete: if moi() != '' && maBoite() in [b, par];
       }
+      // Mes défis communs, et ceux où un ami m'invite (`oui` : j'ai rejoint). Pour moi seul.
+      match /defis/{id} {
+        function ami(x, y) { return get(/databases/$(base)/documents/boites/$(x)/liens/$(y)).data.type == 'ami'; }
+        function place() { return /databases/$(base)/documents/communs/$(id)/membres/$(moi()); }
+        function signe() { return request.resource.data.keys().hasOnly(['de', 'par', 'oui', 'le']) && request.resource.data.par == maBoite() && request.resource.data.de == get(identite()).data.pseudo && request.resource.data.le == request.time; }
+        allow get, delete: if moi() != '' && maBoite() == b;
+        allow list: if moi() != '' && maBoite() == b && request.query.limit <= 20;
+        // Le mien, en le créant ; ou une invitation, d'un participant à un ami.
+        allow create: if moi() != '' && id.matches('[A-Za-z0-9_-]{22}') && signe()
+          && ((maBoite() == b && request.resource.data.oui == true && existsAfter(place()))
+            || (maBoite() != b && request.resource.data.oui == false && exists(place()) && ami(b, maBoite()) && ami(maBoite(), b)));
+        allow update: if moi() != '' && maBoite() == b && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['oui']) && request.resource.data.oui == true && existsAfter(place());
+      }
       match /bloques/{par} {
         allow get, list, delete: if moi() != '' && maBoite() == b;
         allow create, update: if moi() != '' && maBoite() == b && request.resource.data.keys().hasOnly(['de', 'le']) && request.resource.data.de is string && request.resource.data.de.size() <= 30 && request.resource.data.le == request.time;
+      }
+    }
+    // ---- Défis communs ----
+    // Ce qu'on compte et l'objectif, fixés à la création. Lus par les participants et les invités seulement ; aucun texte libre.
+    match /communs/{id} {
+      function commun() { return /databases/$(base)/documents/communs/$(id); }
+      function dedans() { return exists(/databases/$(base)/documents/communs/$(id)/membres/$(moi())); }
+      function invite() { return exists(/databases/$(base)/documents/boites/$(maBoite())/defis/$(id)); }
+      allow get: if moi() != '' && (dedans() || invite());
+      allow create: if moi() != '' && id.matches('[A-Za-z0-9_-]{22}') && existsAfter(/databases/$(base)/documents/communs/$(id)/membres/$(moi()))
+        && request.resource.data.keys().hasOnly(['choix', 'but', 'le']) && request.resource.data.le == request.time
+        && request.resource.data.choix is string && request.resource.data.choix.matches('perso:(fois|km|m|h):(sem|mois|an):(tout|(rando|trail|skifond|ferrata|alpi|escalade|renfo|muscu|yoga|autre|raquettes|skirando)([+](rando|trail|skifond|ferrata|alpi|escalade|renfo|muscu|yoga|autre|raquettes|skirando)){0,11})')
+        && request.resource.data.but is int && request.resource.data.but >= 1 && request.resource.data.but <= 200000;
+      // La place de chacun : son pseudo vérifié, et son total sur la période. Chacun n'écrit que la sienne.
+      match /membres/{uid} {
+        function bon(d) {
+          return d.keys().hasOnly(['de', 'b', 'an', 'debut', 'v', 'le']) && d.de == get(identite()).data.pseudo && d.b == maBoite() && d.le == request.time
+            && d.an is int && d.an >= 2026 && d.an <= 2100 && d.debut is int && d.debut >= 0 && d.debut <= 366 && d.v is number && d.v >= 0 && d.v < 10000000;
+        }
+        allow get: if moi() != '' && (dedans() || invite());
+        allow list: if moi() != '' && (dedans() || invite()) && request.query.limit <= 20;
+        allow create: if moi() == uid && bon(request.resource.data) && (invite() || (!exists(commun()) && existsAfter(commun())));
+        allow update: if moi() == uid && bon(request.resource.data);
+        allow delete: if moi() == uid;
       }
     }
     // ---- Notifications ----
